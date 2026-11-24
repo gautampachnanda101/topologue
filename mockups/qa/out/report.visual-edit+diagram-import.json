@@ -1,0 +1,178 @@
+[
+  {
+    "page": "visual-edit.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "visual-edit.light.desktop.png",
+    "errors": [],
+    "axe": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          "g[data-id=\"Order\"]"
+        ],
+        "summary": "Fix any of the following:   Text inside the element is not included in the accessible name"
+      }
+    ],
+    "layout": []
+  },
+  {
+    "page": "visual-edit.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "visual-edit.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "visual-edit.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "visual-edit.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "visual-edit.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "visual-edit.dark.desktop.png",
+    "errors": [],
+    "axe": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          "g[data-id=\"Order\"]"
+        ],
+        "summary": "Fix any of the following:   Text inside the element is not included in the accessible name"
+      }
+    ],
+    "layout": []
+  },
+  {
+    "page": "visual-edit.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "visual-edit.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "visual-edit.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "visual-edit.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "diagram-import.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "diagram-import.light.desktop.png",
+    "errors": [],
+    "axe": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 3,
+        "targets": [
+          "g[data-id=\"OrderLine\"]",
+          "g[data-id=\"Customer\"]",
+          "g[data-id=\"Address\"]"
+        ],
+        "summary": "Fix any of the following:   Text inside the element is not included in the accessible name"
+      }
+    ],
+    "layout": [
+      {
+        "type": "svg-label-collision",
+        "detail": "text \"±\" ⟷ text \"warehouseAddress\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-import.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "diagram-import.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "svg-label-collision",
+        "detail": "text \"±\" ⟷ text \"warehouseAddress\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-import.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "diagram-import.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "diagram-import.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "diagram-import.dark.desktop.png",
+    "errors": [],
+    "axe": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 3,
+        "targets": [
+          "g[data-id=\"OrderLine\"]",
+          "g[data-id=\"Customer\"]",
+          "g[data-id=\"Address\"]"
+        ],
+        "summary": "Fix any of the following:   Text inside the element is not included in the accessible name"
+      }
+    ],
+    "layout": [
+      {
+        "type": "svg-label-collision",
+        "detail": "text \"±\" ⟷ text \"warehouseAddress\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-import.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "diagram-import.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "svg-label-collision",
+        "detail": "text \"±\" ⟷ text \"warehouseAddress\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-import.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "diagram-import.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "name": "topologue-mockups-qa",
+  "private": true,
+  "type": "module",
+  "description": "Visual + accessibility QA for the Topologue mockups (headless Chrome, axe-core)",
+  "scripts": { "qa": "node qa.mjs" },
+  "devDependencies": { "axe-core": "^4.10.0", "puppeteer-core": "^24.0.0" }
+}

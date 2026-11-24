@@ -1,0 +1,11 @@
+{
+  "name": "@topologue/mcp",
+  "version": "0.1.0",
+  "description": "Topologue MCP server: architecture and contract graph tools for AI assistants",
+  "type": "module",
+  "bin": { "topologue-mcp": "dist/bin.js" },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "license": "Apache-2.0",
+  "dependencies": { "@topologue/core": "0.1.0", "@topologue/interop": "0.1.0", "@modelcontextprotocol/sdk": "^1.32.2", "zod": "^4.0.0" }
+}

@@ -1,0 +1,92 @@
+[
+  {
+    "page": "index.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "index.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "index.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "index.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "diagram-style.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "diagram-style.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "search-usages.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "search-usages.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      }
+    ]
+  }
+]

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Prototype gallery: Topologue</title>
+<style>
+/*@@base@@*/
+.wrap { max-width: 1200px; margin: 0 auto; padding: 28px 20px 64px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px; align-items: end; padding-bottom: 22px; border-bottom: 2px solid var(--ink); }
+.hero h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.05; letter-spacing: -.025em; margin: 6px 0 10px; }
+.hero p { margin: 0; color: var(--ink-2); max-width: 60ch; }
+.loop { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; font: 600 13px var(--mono); }
+.loop .box { border: 1.5px solid var(--ink); padding: 10px 12px; text-align: center; background: var(--surface); }
+.loop .arrows { display: grid; gap: 2px; text-align: center; color: var(--vd-gold-deep); font-size: 12px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 18px 0 6px; }
+.tools .input { width: min(320px, 100%); height: 34px; }
+.tools .count { color: var(--muted); font-size: 13px; }
+.start { margin: 18px 0 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; }
+.start ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; counter-reset: s; }
+.start li { counter-increment: s; }
+.start li a { display: inline-flex; gap: 6px; align-items: center; min-height: 30px; padding: 0 10px; border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); text-decoration: none; }
+.start li a::before { content: counter(s); font: 600 11px var(--mono); color: var(--vd-gold-deep); }
+.start li a:hover { border-color: var(--ink); }
+section.grp { margin-top: 30px; }
+section.grp > h2 { display: flex; gap: 10px; align-items: baseline; font-size: 18px; margin: 0 0 4px; }
+section.grp > h2 .num { font: 600 12px var(--mono); color: var(--vd-gold-deep); }
+section.grp > p { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.card { position: relative; display: grid; grid-template-rows: auto auto 1fr auto; gap: 6px; padding: 14px 14px 12px; border: 1px solid var(--rule-strong); background: var(--surface); min-height: 168px; }
+.card:hover { border-color: var(--ink); }
+.card .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; font: 600 11.5px var(--mono); color: var(--muted); }
+.card h3 { font-size: 15.5px; margin: 0; line-height: 1.25; }
+.card h3 a { color: var(--ink); text-decoration: none; }
+.card h3 a::after { content: ""; position: absolute; inset: 0; }
+.card h3 a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.card p { margin: 0; font-size: 13px; color: var(--ink-2); }
+.card .beats { font-size: 12px; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 6px; }
+.card .beats b { color: var(--ink-2); font-weight: 600; }
+.card .deep { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; }
+.card .deep a { min-height: 24px; display: inline-flex; align-items: center; }
+.card.soon { background: var(--surface-2); border-style: dashed; }
+.card.soon h3 a { color: var(--muted); }
+.st { font: 600 11px var(--sans); padding: 1px 6px; border: 1px solid currentColor; }
+.st.ready { color: var(--ok); }
+.st.wip { color: var(--warn); }
+.empty { padding: 20px; border: 1px dashed var(--rule-strong); color: var(--muted); }
+footer.note { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 20px; }
+@media (max-width: 760px) { .hero { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the prototypes</a>
+<header class="topbar">
+  <a class="brand" href="index.html" aria-current="page">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <span class="ws-name">Prototype gallery</span>
+  <span class="spacer"></span>
+  <span id="kitHost"></span>
+  <button class="btn ghost" type="button" id="themeBtn" aria-pressed="false" title="Toggle light or dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span></button>
+</header>
+
+<main class="wrap" id="main">
+  <div class="hero">
+    <div>
+      <div class="eyebrow">Gate 0 · clickable prototypes</div>
+      <h1>Your specs, as pictures you can edit.</h1>
+      <p>Every Topologue feature as a working prototype. Everything runs offline in this folder. Each card links to the page and straight into the state worth checking.</p>
+    </div>
+    <div class="loop" aria-label="Topologue keeps specs and visuals in sync in both directions">
+      <div class="box">OpenAPI · AsyncAPI<br>JSON Schema · Topo · ADRs</div>
+      <div class="arrows" aria-hidden="true"><span>spec → visual ⟶</span><span>⟵ visual → spec</span></div>
+      <div class="box">Graphs · C4 · 11 views<br>draw.io · Mermaid · Backstage</div>
+    </div>
+  </div>
+
+  <div class="start">
+    <b>New here? A 5-minute tour:</b>
+    <ol>
+      <li><a href="workspace.html#ws=shop">Explore a spec</a></li>
+      <li><a href="visual-edit.html">Edit it on the graph</a></li>
+      <li><a href="diff-impact.html">See what a change breaks</a></li>
+      <li><a href="architecture-c4.html">Zoom out to C4</a></li>
+      <li><a href="ai-chat.html">Ask your AI assistant</a></li>
+    </ol>
+  </div>
+
+  <div class="tools">
+    <label class="sr-only" for="q">Filter prototypes</label>
+    <input class="input" id="q" type="search" placeholder="Filter: e.g. C4, Mermaid, ADR, keyboard" autocomplete="off">
+    <div class="seg" role="group" aria-label="Show">
+      <button type="button" data-f="all" aria-pressed="true">All</button>
+      <button type="button" data-f="ready" aria-pressed="false">Ready to review</button>
+      <button type="button" data-f="wip" aria-pressed="false">In progress</button>
+    </div>
+    <span class="count" id="count" aria-live="polite"></span>
+  </div>
+
+  <div id="groups"></div>
+
+  <footer class="note">
+    <span>Review notes go in <code>mockups/REVIEW.md</code>.</span>
+    <span>Every page: light and dark, keyboard only, <kbd>?</kbd> for shortcuts.</span>
+    <span>Sample data is fictional (Acme Shop, Acme Retail).</span>
+  </footer>
+</main>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  VDG.initTheme(document.getElementById('themeBtn'));
+  VDG.a11yKit(document.getElementById('kitHost'));
+  var esc = VDG.esc;
+
+  // file, title, what it shows, the competitor it must beat and how, deep links [label, hash]
+  var GROUPS = [
+    { k: 'A', title: 'Spec → visual and visual → spec', blurb: 'The core loop: load specs, see them, change them on the picture, get a minimal diff back.', items: [
+      ['workspace.html', 'Explore a workspace', 'One graph across OpenAPI, AsyncAPI and JSON Schema. Semantic zoom from clusters to fields; graph, tree and list views.', 'JSON Crack and Stoplight show one file at a time; here every document is one connected graph.', [['Large workspace', 'ws=large'], ['Broken spec', 'ws=broken'], ['Focus Order', 'sel=Order']]],
+      ['visual-edit.html', 'Edit on the graph', 'Add properties, draw $refs, rename everywhere, extract components. A live YAML diff keeps your comments.', 'No API tool edits by drawing; Stoplight forms rewrite the whole file.', []],
+      ['search-usages.html', 'Search and find usages', '⌘K across every document, then every place a schema is used, with the path that reaches it.', 'Swagger and Redocly have no "find usages"; IDEs stop at one file.', [['Usages of Address', 'sel=Address']]],
+      ['diff-impact.html', 'Diff and impact', 'v1.3 → v2.0 on the graph: breaking changes, everything they reach, the CI comment and the ADRs at risk.', 'oasdiff and Bump.sh list changes as text; this shows the blast radius.', [['Only affected', 'only=1']]],
+      ['export.html', 'Export to every tool', 'Mermaid, draw.io, Excalidraw, PlantUML, D2, DOT, GraphML, SVG, PNG. Exports stay checked against the spec in CI.', 'Other tools export a picture that goes stale; topo check fails the build instead.', [['draw.io', 'fmt=drawio'], ['Stale check', 'fmt=check']]],
+      ['diagram-import.html', 'Import diagrams', 'Round-trip edits from draw.io with a 3-way merge; whiteboard, Mermaid, PlantUML and Excalidraw into draft specs.', 'Nobody turns a diagram back into a spec.', []]
+    ] },
+    { k: 'B', title: 'Architecture, diagram types and decisions', blurb: 'C4 derived from your specs, every diagram type from one selection, and your ADRs on the map.', items: [
+      ['architecture-c4.html', 'C4 from landscape to fields', 'One canvas from the system landscape down to schemas, with provenance badges and flow step-through.', 'Structurizr and IcePanel stop at components; LikeC4 needs hand-written models.', []],
+      ['views.html', 'Eleven diagram types', 'ER, class, sequence, event flow, state, deployment, DSM and more from the same selection, without losing your place.', 'Mermaid Live draws one type at a time from text you write by hand.', [['Sequence', 'view=sequence'], ['ER', 'view=er']]],
+      ['architectures.html', 'Architecture styles', 'Detects microservices, event-driven, hexagonal and more, shows the evidence, and re-lays out by style.', 'No competitor recognises the style you are using.', []],
+      ['adr.html', 'Architecture decisions', 'Reads MADR, Nygard and adr-tools files. Timeline, decision graph, coverage and "Why is it like this?".', 'log4brains publishes ADRs but never connects them to the architecture.', []]
+    ] },
+    { k: 'C', title: 'Where you already work', blurb: 'The same engine in your AI assistant, your IDE and Backstage.', items: [
+      ['ai-chat.html', 'AI assistants', 'Chat app, IDE agent panel and terminal agent through one MCP server. Sourced answers, proposed edits you approve.', 'Other tools have no MCP server, so assistants guess from raw YAML.', []],
+      ['ide.html', 'IDE side-by-side', 'YAML and visual editor in sync both ways with minimal, comment-preserving edits and a problems panel.', 'Swagger Editor previews docs; it does not edit visually.', []],
+      ['backstage.html', 'Backstage plugin', 'Entity tabs, catalog-wide graph, C4 for a system, decisions, propose change as a PR. No other plugins required.', 'The stock API docs plugin shows one spec per entity.', []]
+    ] },
+    { k: 'D', title: 'Modelling complex systems (Topo)', blurb: 'A small language for systems, teams and rules, with a live diagram.', items: [
+      ['dsl-editor.html', 'Topo editor', 'Topo text and live diagram, diagnostics, autocomplete, go-to-definition, and diagram edits that insert minimal lines.', 'Structurizr DSL has no live two-way editing.', []],
+      ['multi-org.html', 'Many teams, many orgs', 'Org chart as a filter, ownership map, cross-org dependencies with agreements, and "who do I talk to?".', 'IcePanel has teams; nobody shows agreements and violations.', []],
+      ['federation.html', 'Federated workspaces', 'Three repos with import aliases and lock pins; update pins with impact; open a PR in another repo.', 'Structurizr workspaces do not compose across repos.', []],
+      ['rules.html', 'Architecture rules', 'Write rules with live parsing, see violations by severity, the CI output and the trend per team.', 'ArchUnit checks code, not the architecture model.', []],
+      ['interop.html', 'Convert between formats', 'Topo ↔ JSON ↔ Backstage ↔ Structurizr ↔ Mermaid C4 ↔ LikeC4 with a report of what each drops.', 'Converters drop things silently.', []]
+    ] },
+    { k: 'E', title: 'Themes and accessibility', blurb: 'WCAG 2.2 AA throughout, and an optional GOV.UK theme.', items: [
+      ['govuk-theme.html', 'GOV.UK theme', 'GOV.UK Design System patterns for public-sector teams: phase banner, error summary, yellow focus.', 'No architecture tool ships a GOV.UK theme.', []],
+      ['diagram-style.html', 'Diagram colours and icons (proposal)', 'Category colours validated for colour-blind readers, status colours kept for status, and 62 shapes from Section 13.5 in one icon family.', 'Structurizr, Mermaid and IcePanel leave colour choices to you; here colour has one meaning everywhere.', []],
+      ['accessibility.html', 'Accessibility', 'List view kept in sync with the graph, keyboard-only use, screen-reader log, live contrast and target-size checks.', 'Diagram tools are largely unusable with a screen reader.', []]
+    ] }
+  ];
+  var BUILT = { 'index.html': 1 /*@@built@@*/ };
+  var READY = /*@@ready@@*/ {};
+
+  var filter = 'all', q = '';
+  function status(f) { return BUILT[f] ? (READY[f] ? 'ready' : 'wip') : 'soon'; }
+  function render() {
+    var host = document.getElementById('groups'), shown = 0, total = 0, html = '';
+    GROUPS.forEach(function (g) {
+      var cards = g.items.filter(function (it) {
+        total++;
+        var st = status(it[0]);
+        if (filter === 'ready' && st !== 'ready') return false;
+        if (filter === 'wip' && st === 'ready') return false;
+        if (q && (it.join(' ') + ' ' + g.title).toLowerCase().indexOf(q) < 0) return false;
+        return true;
+      });
+      shown += cards.length;
+      if (!cards.length) return;
+      html += '<section class="grp" aria-labelledby="g-' + g.k + '"><h2 id="g-' + g.k + '"><span class="num">' + g.k + '</span>' + esc(g.title) + '</h2><p>' + esc(g.blurb) + '</p><ul class="cards">' +
+        cards.map(function (it) {
+          var st = status(it[0]);
+          var tag = st === 'ready' ? '<span class="st ready">Ready to review</span>' : st === 'wip' ? '<span class="st wip">In progress</span>' : '<span class="st">Not built yet</span>';
+          var deep = st !== 'soon' && it[4].length ? '<div class="deep">' + it[4].map(function (d) { return '<a href="' + it[0] + '#' + d[1] + '">' + esc(d[0]) + '</a>'; }).join('') + '</div>' : '';
+          return '<li class="card' + (st === 'soon' ? ' soon' : '') + '"><div class="top"><span>' + esc(it[0]) + '</span>' + tag + '</div>' +
+            '<h3>' + (st === 'soon' ? esc(it[1]) : '<a href="' + it[0] + '">' + esc(it[1]) + '</a>') + '</h3><p>' + esc(it[2]) + '</p>' +
+            '<div><p class="beats"><b>Better than the rest:</b> ' + esc(it[3]) + '</p>' + deep + '</div></li>';
+        }).join('') + '</ul></section>';
+    });
+    host.innerHTML = html || '<p class="empty">No prototypes match “' + esc(q) + '”. Try “C4”, “Mermaid” or “ADR”.</p>';
+    document.getElementById('count').textContent = shown + ' of ' + total + ' prototypes';
+  }
+  document.getElementById('q').addEventListener('input', function (e) { q = e.target.value.trim().toLowerCase(); render(); });
+  document.querySelectorAll('[data-f]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      filter = b.getAttribute('data-f');
+      document.querySelectorAll('[data-f]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      render();
+    });
+  });
+  render();
+})();
+</script>
+</body>
+</html>

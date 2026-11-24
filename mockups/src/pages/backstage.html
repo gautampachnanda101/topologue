@@ -1,0 +1,1090 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Developer portal with the Topologue plugin</title>
+<style>
+/*@@base@@*/
+/* page-local additions on top of base.css semantic zoom and C4 styles */
+.vdg-node.k-c4.no-prov .vdg-prov { display: none; }
+.vdg-prov text { fill: var(--vd-gold-deep); font-weight: 600; }
+.vdg-line.e-uses { stroke: var(--e-references); }
+.mk-uses { fill: var(--e-references); }
+.vdg[data-zoom="overview"] .vdg-node.k-c4 .c4-person ~ .vdg-name, .vdg[data-zoom="overview"] .vdg-node.k-c4 .c4-system ~ .vdg-name { stroke: var(--vd-ink); }
+h1[tabindex="-1"]:focus { outline: none; }
+/* team topology (Team Topologies notation: shape, fill and label all differ by team type) */
+.tt-shape { stroke-width: 2; }
+.t-stream .tt-shape { fill: color-mix(in srgb, var(--vd-gold) 22%, var(--surface)); stroke: var(--vd-gold-deep); }
+.t-platform .tt-shape { fill: color-mix(in srgb, var(--vd-node-operation) 14%, var(--surface)); stroke: var(--vd-node-operation); }
+.t-enabling .tt-shape { fill: color-mix(in srgb, var(--vd-node-channel) 14%, var(--surface)); stroke: var(--vd-node-channel); }
+.t-complicated .tt-shape { fill: color-mix(in srgb, var(--vd-node-message) 14%, var(--surface)); stroke: var(--vd-node-message); }
+.tt-team { cursor: pointer; outline: none; }
+.tt-team.is-out .tt-shape { stroke-dasharray: 6 4; fill-opacity: .45; }
+.tt-team:focus-visible .tt-shape, .tt-team.is-sel .tt-shape { stroke-width: 4; }
+.tt-team:focus-visible .tt-shape { stroke: var(--vd-focus); }
+.tt-name { font: 700 15px var(--sans); fill: var(--ink); } .tt-type { font: 12px var(--mono); fill: var(--ink-2); }
+.tt-link { color: var(--ink-2); } .tt-link path { fill: none; stroke: currentColor; stroke-width: 2; }
+.tt-link.m-collab path { stroke: var(--vd-node-channel); stroke-width: 10; stroke-opacity: .45; }
+.tt-link.m-facil path { stroke-dasharray: 2 5; stroke-linecap: round; stroke-width: 3; stroke: var(--vd-node-channel); }
+.tt-link rect { fill: var(--surface); stroke: var(--rule-strong); } .tt-link text { font: 600 11px var(--mono); fill: var(--ink-2); }
+.tt-legend { font-size: 12.5px; gap: 6px 14px; } .tt-key { display: inline-flex; align-items: center; gap: 6px; }
+
+
+/* ---------- portal chrome (generic developer portal, not any vendor's branding) ---------- */
+html, body { height: 100%; }
+body { display: grid; grid-template-columns: 224px minmax(0, 1fr); }
+.side { background: var(--vd-ink); color: var(--vd-on-ink); display: flex; flex-direction: column; min-height: 100vh; position: sticky; top: 0; height: 100vh; }
+.side-brand { display: flex; align-items: center; gap: 10px; padding: 16px 18px 18px; font-weight: 700; letter-spacing: -.01em; color: var(--vd-on-ink); text-decoration: none; border-bottom: 1px solid var(--hdr-rule); }
+.side-brand .mark { width: 26px; height: 26px; border: 1.5px solid var(--vd-gold); display: grid; place-items: center; font: 700 12px var(--mono); color: var(--vd-gold); }
+.side-brand small { display: block; font: 400 11px var(--mono); color: var(--vd-on-ink-muted); }
+.side nav { padding: 10px 0; display: grid; gap: 1px; }
+.side nav a { display: flex; align-items: center; gap: 10px; padding: 0 18px; min-height: 38px; color: var(--vd-on-ink-muted); text-decoration: none; font-size: 13.5px; border-left: 2px solid transparent; }
+.side nav a:hover { color: var(--vd-on-ink); background: rgba(244, 241, 234, .06); }
+.side nav a[aria-current="page"] { color: var(--vd-on-ink); border-left-color: var(--vd-gold); background: var(--vd-ink-2); }
+.side nav a svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; flex: none; }
+.side .grp { font: 500 11px var(--mono); color: var(--vd-on-ink-muted); padding: 14px 18px 4px; opacity: .8; }
+.side-foot { margin-top: auto; padding: 14px 18px; font-size: 11.5px; color: var(--vd-on-ink-muted); border-top: 1px solid var(--hdr-rule); }
+.side :focus-visible { outline-color: var(--vd-gold); }
+.main { min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+.top { display: flex; align-items: center; gap: 10px; padding: 10px 24px; border-bottom: 1px solid var(--rule); background: var(--surface); position: sticky; top: 0; z-index: 20; }
+.top .search { flex: 1; max-width: 420px; }
+.top .spacer { flex: 1; }
+.avatar { width: 32px; height: 32px; display: grid; place-items: center; background: var(--vd-ink); color: var(--vd-on-ink); font: 600 12px var(--mono); }
+.ent-head { padding: 22px 28px 0; background: var(--surface); border-bottom: 1px solid var(--rule); }
+.crumbs { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+.crumbs a { color: var(--muted); }
+.ent-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ent-title h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; line-height: 1.15; color: var(--ink-2); }
+.ent-title .grow { flex: 1; }
+.ent-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 14px; font-size: 12.5px; color: var(--muted); }
+.ent-meta b { color: var(--ink-2); font-weight: 600; }
+.etabs { display: flex; gap: 0; overflow-x: auto; }
+.etabs a { padding: 10px 14px; min-height: 40px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 500; }
+.etabs a:hover { color: var(--ink); }
+.etabs a[aria-current="page"] { color: var(--ink-2); border-bottom-color: var(--vd-gold-deep); font-weight: 600; }
+.content { padding: 22px 28px 48px; display: grid; gap: 18px; align-content: start; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--rule); }
+.card > h2, .card > header { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--rule); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.card > header h2 { margin: 0; font-size: 14px; }
+.card > header .grow { flex: 1; }
+.card .body { padding: 14px 16px; }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; margin: 0; font-size: 13px; }
+.kv dt { color: var(--muted); font-size: 12px; font-weight: 600; }
+.kv dd { margin: 0; word-break: break-word; }
+.rel-group { margin-bottom: 14px; }
+.rel-group:last-child { margin-bottom: 0; }
+.rel-group h3 { font-size: 12px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.rel-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rel-group li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.rel-group li a { display: inline-block; padding: 3px 0; }
+.rel-group li .k { font: 11px var(--mono); color: var(--muted); min-width: 74px; }
+.plugin-note { display: flex; gap: 10px; align-items: flex-start; border-left: 2px solid var(--vd-gold-deep); background: var(--sunk); padding: 8px 10px; font-size: 12.5px; margin-top: 12px; }
+.plugin-note code { font-weight: 600; }
+.banner { border: 1px solid var(--rule-strong); border-left: 3px solid var(--vd-gold-deep); background: var(--surface); padding: 10px 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.banner.ok { border-left-color: var(--ok); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar .grow { flex: 1; }
+.toolbar .sep { width: 1px; align-self: stretch; background: var(--rule); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; border: 1px solid var(--rule); background: var(--surface); }
+.gwrap { position: relative; height: clamp(440px, 64vh, 720px); }
+.gwrap > .g { position: absolute; inset: 0; }
+.panel { border-left: 1px solid var(--rule); padding: 14px 16px; overflow: auto; max-height: clamp(440px, 64vh, 720px); display: grid; gap: 14px; align-content: start; font-size: 13px; }
+.panel h3 { margin: 0 0 6px; font-size: 12.5px; color: var(--ink-2); }
+.panel .ttl { font: 600 16px/1.3 var(--mono); margin: 2px 0 0; word-break: break-word; }
+.src { font: 11.5px/1.5 var(--mono); background: var(--sunk); padding: 6px 8px; word-break: break-all; }
+.legend-pop { position: absolute; left: 12px; top: 12px; z-index: 6; background: var(--surface); border: 1px solid var(--rule); padding: 12px 14px; box-shadow: var(--shadow-pop); max-width: calc(100% - 24px); }
+.legend-pop .legend { flex-direction: column; gap: 12px; }
+.adr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.adr-list button { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; width: 100%; text-align: left; border: 1px solid var(--rule); background: var(--surface); padding: 6px 8px; cursor: pointer; }
+.adr-list button:hover { border-color: var(--vd-gold-deep); }
+.adr-num { font: 600 12px var(--mono); color: var(--muted); }
+.st { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--mono); padding: 1px 7px; border: 1px solid currentColor; white-space: nowrap; }
+.st::before { content: ""; width: 7px; height: 7px; background: currentColor; }
+.st.accepted { color: var(--ok); } .st.proposed { color: var(--warn); } .st.proposed::before { background: none; border: 1.5px solid currentColor; width: 5px; height: 5px; }
+.st.superseded, .st.deprecated { color: var(--muted); } .st.superseded::before { height: 2px; } .st.deprecated::before { transform: rotate(45deg); }
+.st.rejected { color: var(--bad); } .st.rejected::before { width: 8px; height: 2px; transform: rotate(45deg); }
+table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.t th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--rule-strong); }
+table.t td { padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.filters fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.filters legend { float: left; font-size: 12px; font-weight: 600; color: var(--muted); margin-right: 8px; padding: 0; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 28px; cursor: pointer; }
+.chk input { width: 16px; height: 16px; accent-color: var(--vd-gold-deep); margin: 0; }
+details.adr { border: 1px solid var(--rule); background: var(--surface); }
+details.adr > summary { list-style: none; display: grid; grid-template-columns: 70px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px; cursor: pointer; }
+details.adr > summary::-webkit-details-marker { display: none; }
+details.adr[open] > summary { border-bottom: 1px solid var(--rule); }
+details.adr .adr-body { padding: 12px 14px; display: grid; gap: 10px; font-size: 13px; max-width: 80ch; }
+details.adr h4 { margin: 0 0 2px; font-size: 12px; color: var(--muted); }
+details.adr p { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.timeline { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(120px, 1fr); gap: 0; overflow-x: auto; border-top: 2px solid var(--rule-strong); padding-top: 0; }
+.timeline .ev { position: relative; padding: 14px 10px 4px 0; font-size: 12px; }
+.timeline .ev::before { content: ""; position: absolute; top: -6px; left: 0; width: 10px; height: 10px; background: var(--surface); border: 2px solid var(--ink-2); }
+.timeline .ev.accepted::before { background: var(--ok); border-color: var(--ok); }
+.timeline .ev.proposed::before { border-color: var(--warn); }
+.timeline .ev.rejected::before { border-color: var(--bad); }
+.timeline .date { font: 11px var(--mono); color: var(--muted); display: block; }
+.prov-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.prov { font: 600 10.5px var(--mono); color: var(--vd-gold-deep); border: 1px solid currentColor; padding: 0 5px; }
+.tree-split { display: grid; grid-template-columns: 240px minmax(0, 1fr); border: 1px solid var(--rule); background: var(--surface); min-height: 420px; }
+.tree-nav { border-right: 1px solid var(--rule); padding: 10px; display: grid; gap: 2px; align-content: start; }
+.tree-nav button { display: flex; gap: 7px; align-items: center; border: 0; background: none; text-align: left; padding: 5px 8px; min-height: 28px; font: 12.5px var(--mono); cursor: pointer; color: var(--ink); }
+.tree-nav button:hover { background: var(--sunk); }
+.tree-nav button[aria-current="true"] { background: var(--vd-ink); color: var(--vd-on-ink); box-shadow: inset 2px 0 0 var(--vd-gold); }
+.tree-main { padding: 18px 22px; }
+.tv { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--rule-strong); }
+.tv .tv { margin-left: 14px; }
+.tv li { position: relative; padding: 6px 0 6px 16px; }
+.tv li::before { content: ""; position: absolute; left: 0; top: 17px; width: 11px; border-top: 1px solid var(--rule-strong); }
+.tv-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.tv-name { font: 600 13px var(--mono); } .tv-type { font: 12.5px var(--mono); color: var(--muted); } .tv-req { font-size: 11px; color: var(--bad); font-weight: 600; }
+.tv-desc { width: 100%; font-size: 12.5px; color: var(--ink-2); }
+.tv-toggle { border: 1px solid var(--rule-strong); background: var(--surface); font: 12px var(--mono); padding: 0 6px; min-height: 24px; cursor: pointer; color: var(--link); }
+/* dialogs */
+dialog { border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); padding: 0; box-shadow: var(--shadow-pop); max-width: min(720px, calc(100vw - 32px)); width: 100%; }
+dialog::backdrop { background: rgba(16, 28, 36, .55); }
+dialog.full { max-width: calc(100vw - 32px); width: calc(100vw - 32px); height: calc(100vh - 32px); max-height: none; }
+dialog.full[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.dlg-head { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--vd-ink); color: var(--vd-on-ink); }
+.dlg-head h2 { margin: 0; font-size: 16px; }
+.dlg-head .eyebrow { color: var(--vd-gold); }
+.dlg-head .grow { flex: 1; }
+.dlg-head .btn { background: transparent; color: var(--vd-on-ink); border-color: var(--hdr-rule); }
+.dlg-head :focus-visible { outline-color: var(--vd-gold); }
+.dlg-body { padding: 16px 18px; overflow: auto; display: grid; gap: 14px; align-content: start; }
+.dlg-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--rule); }
+.dlg-foot .grow { flex: 1; }
+.ed-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) minmax(320px, 40%); min-height: 0; overflow: hidden; }
+.ed-grid > section { min-width: 0; min-height: 0; overflow: auto; padding: 14px 16px; border-right: 1px solid var(--rule); display: grid; gap: 12px; align-content: start; }
+.ed-grid > section:last-child { border-right: 0; }
+.ed-grid h3 { margin: 0; font-size: 13px; display: flex; gap: 8px; align-items: baseline; }
+.ed-graph { position: relative; min-height: 340px; height: 100%; padding: 0 !important; }
+.ed-graph > .g { position: absolute; inset: 0; }
+.err { color: var(--bad); font-size: 12.5px; font-weight: 600; }
+.input[aria-invalid="true"] { border-color: var(--bad); border-width: 2px; }
+.ops { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font: 12px var(--mono); }
+.ops li { display: flex; gap: 8px; align-items: center; border: 1px solid var(--rule); padding: 5px 8px; }
+.ops li .grow { flex: 1; }
+.valid { font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.files { display: grid; gap: 4px; }
+.files .f { display: flex; gap: 10px; align-items: center; font: 12.5px var(--mono); padding: 6px 8px; border: 1px solid var(--rule); }
+.files .f .grow { flex: 1; word-break: break-all; }
+.add { color: var(--ok); font-weight: 600; } .del { color: var(--bad); font-weight: 600; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.steps li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+.steps .num { font-family: var(--mono); }
+.warnbox { border: 1px solid var(--warn); border-left-width: 3px; background: var(--warn-bg); padding: 10px 12px; font-size: 13px; }
+.okbox { border: 1px solid var(--ok); border-left-width: 3px; background: var(--ok-bg); padding: 10px 12px; font-size: 13px; }
+.proto { border: 1px dashed var(--rule-strong); padding: 8px 10px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.seg3 { display: inline-flex; border: 1px solid var(--rule-strong); }
+.seg3 label { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; min-height: 32px; cursor: pointer; font-size: 13px; }
+.seg3 label + label { border-left: 1px solid var(--rule); }
+.seg3 input { accent-color: var(--vd-gold-deep); }
+.stat { display: flex; gap: 18px; flex-wrap: wrap; }
+.stat div { font-size: 12px; color: var(--muted); } .stat b { display: block; font: 600 20px var(--mono); color: var(--ink-2); }
+@media (max-width: 1100px) {
+  .split { grid-template-columns: 1fr; } .panel { border-left: 0; border-top: 1px solid var(--rule); max-height: none; }
+  .ed-grid { grid-template-columns: 1fr; overflow: auto; } .ed-grid > section { border-right: 0; border-bottom: 1px solid var(--rule); overflow: visible; } .ed-graph { height: 380px; }
+}
+@media (max-width: 760px) {
+  body { grid-template-columns: 1fr; }
+  .side { position: static; height: auto; min-height: 0; }
+  .side nav { display: flex; flex-wrap: wrap; padding: 4px 8px; } .side nav a { padding: 0 10px; border-left: 0; border-bottom: 2px solid transparent; } .side nav a[aria-current="page"] { border-bottom-color: var(--vd-gold); } .side .grp, .side-foot { display: none; }
+  .side-brand { padding: 10px 16px; }
+  .top { padding: 8px 16px; flex-wrap: wrap; } .top .search { min-width: 0; flex: 1 1 160px; }
+  .kv { grid-template-columns: 1fr; gap: 2px 0; } .kv dd { margin-bottom: 8px; }
+  .ent-title h1 { font-size: 22px; word-break: break-word; }
+  .content, .ent-head { padding-left: 16px; padding-right: 16px; }
+  .etabs { flex-wrap: wrap; overflow: visible; } .etabs a { padding: 8px 10px; }
+  .tree-split { grid-template-columns: 1fr; } .tree-nav { border-right: 0; border-bottom: 1px solid var(--rule); }
+  details.adr > summary { grid-template-columns: 1fr; gap: 4px; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#page">Skip to content</a>
+<aside class="side" aria-label="Portal">
+  <a class="side-brand" href="#/catalog"><span class="mark" aria-hidden="true">dp</span><span>Developer portal<small>example-shop internal</small></span></a>
+  <nav aria-label="Main">
+    <a href="#/home" data-sec="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.5 8 2.5l6 5V14H2Z"/></svg>Home</a>
+    <a href="#/catalog" data-sec="catalog"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></svg>Catalog</a>
+    <a href="#/apis" data-sec="apis"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4 1.5 8 5 12M11 4l3.5 4L11 12"/></svg>APIs</a>
+    <a href="#/docs" data-sec="docs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h7l3 3v9H3Z M10 2v3h3"/></svg>Docs</a>
+    <div class="grp">Plugins</div>
+    <a href="#/topologue" data-sec="topologue"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="6" height="4"/><rect x="8.5" y="10" width="6" height="4"/><path d="M7.5 4C12 4 9 12 8.5 12"/></svg>Schema graph</a>
+    <div class="grp">You</div>
+    <a href="#/settings" data-sec="settings"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.5"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>Settings</a>
+  </nav>
+  <div class="side-foot">Generic portal mock. Plugin: <code>@topologue/backstage-plugin</code></div>
+</aside>
+<div class="main">
+  <header class="top">
+    <label class="sr-only" for="portalSearch">Search the catalog</label>
+    <input id="portalSearch" class="input search" type="search" placeholder="Search the catalog, e.g. orders" autocomplete="off" list="entList">
+    <datalist id="entList"></datalist>
+    <span class="spacer"></span>
+    <button class="btn ghost" type="button" id="themeQuick" aria-pressed="false" title="Portal theme (Settings, Appearance)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span id="themeQuickLabel">Theme</span></button>
+    <span class="avatar" aria-label="Signed in as Ada Lovelace" role="img">AL</span>
+  </header>
+  <main id="page" tabindex="-1"></main>
+</div>
+
+<dialog id="dlgEditor" class="full" aria-labelledby="edTitle">
+  <header class="dlg-head">
+    <div><div class="eyebrow">Propose change, Topologue editor</div><h2 id="edTitle">Edit orders-api.yaml</h2></div>
+    <span class="grow"></span>
+    <button class="btn" type="button" data-close>Cancel</button>
+  </header>
+  <div class="ed-grid">
+    <section aria-labelledby="edFormH">
+      <h3 id="edFormH"><span class="num">01</span> Add a property</h3>
+      <p class="muted" style="margin:0;font-size:12.5px">Every change here is also available by dragging in the graph. This form is the keyboard and menu equivalent.</p>
+      <div id="edErrors"></div>
+      <form id="edForm" novalidate>
+        <div class="field"><label for="edSchema">Schema</label><select id="edSchema" class="input"></select></div>
+        <div class="field"><label for="edName">Property name</label><span class="hint" id="edNameHint">camelCase, for example giftMessage</span><span class="err" id="edNameErr" hidden></span><input id="edName" class="input mono" autocomplete="off" aria-describedby="edNameHint edNameErr"></div>
+        <div class="field"><label for="edType">Type</label><select id="edType" class="input"><option>string</option><option>integer</option><option>number</option><option>boolean</option><option value="$ref">Reference to a schema ($ref)</option></select></div>
+        <div class="field" id="edRefWrap" hidden><label for="edRef">Referenced schema</label><span class="err" id="edRefErr" hidden></span><select id="edRef" class="input" aria-describedby="edRefErr"></select></div>
+        <div class="field" id="edFmtWrap"><label for="edFmt">Format <span class="muted" style="font-weight:400">(optional)</span></label><select id="edFmt" class="input"><option value="">none</option><option>date-time</option><option>email</option><option>uuid</option><option>uri</option></select></div>
+        <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="edReq"> Required</label>
+        <div class="field"><label for="edDesc">Description <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="edDesc" class="input" rows="2"></textarea></div>
+        <button class="btn outline" type="submit">Add property</button>
+      </form>
+      <div><h3><span class="num">02</span> Changes in this proposal</h3><ul class="ops" id="edOps" style="margin-top:8px"></ul></div>
+    </section>
+    <section class="ed-graph" aria-label="Preview of the edited graph"><div class="g" id="edGraph"></div></section>
+    <section aria-labelledby="edDiffH">
+      <h3 id="edDiffH"><span class="num">03</span> Preview before write</h3>
+      <div class="valid" id="edValid"></div>
+      <div id="edImpact" style="font-size:12.5px"></div>
+      <div class="term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span id="edFile">api/orders-api.yaml</span></div><div class="diff" id="edDiff" tabindex="0" aria-label="Unified diff of the YAML"></div></div>
+      <p class="muted" style="font-size:12px;margin:0">Only the lines the edit needs change. Comments, key order and quoting are kept.</p>
+    </section>
+  </div>
+  <footer class="dlg-foot">
+    <span class="muted" id="edCount" style="font-size:12.5px"></span><span class="grow"></span>
+    <button class="btn" type="button" id="edPatch">Download patch</button>
+    <button class="btn primary" type="button" id="edPR">Create pull request…</button>
+  </footer>
+</dialog>
+
+<dialog id="dlgPR" aria-labelledby="prTitle">
+  <header class="dlg-head"><div><div class="eyebrow">Open as pull request</div><h2 id="prTitle">Propose these changes</h2></div><span class="grow"></span><button class="btn" type="button" data-close>Close</button></header>
+  <div class="dlg-body" id="prBody"></div>
+  <footer class="dlg-foot" id="prFoot"></footer>
+</dialog>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var D = window.VD_DATA, esc = VDG.esc, nm = VDG.nodeName;
+  VDG.KIND_NAME.c4 = 'C4 element'; // engine has no name for C4 nodes; page-local so aria labels read well
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  /* ================= catalog model ================= */
+  D.docs.payments = { id: 'payments', title: 'Payments API', format: 'OpenAPI 3.1', file: 'payments-api.yaml', version: '2.1.0' };
+  D.docs.fulfil = { id: 'fulfil', title: 'Fulfilment Events', format: 'AsyncAPI 3.0', file: 'fulfilment-events.yaml', version: '1.0.0' };
+  var DOC2ENT = { orders: 'orders-api', events: 'order-events', customer: 'customer-schema', payments: 'payments-api', fulfil: 'fulfilment-events' };
+  var APIS = {
+    'orders-api': { title: 'Orders API', type: 'openapi', owner: 'team-orders', system: 'shop', lifecycle: 'production', doc: 'orders', providedBy: ['orders-service'], consumedBy: ['storefront-web'], desc: 'Create, list and fetch customer orders.', path: 'api/orders-api.yaml', tags: ['orders', 'rest'] },
+    'order-events': { title: 'Order Events', type: 'asyncapi', owner: 'team-orders', system: 'shop', lifecycle: 'production', doc: 'events', providedBy: ['orders-service'], consumedBy: ['fulfilment-service'], desc: 'Order lifecycle events on the shop-events Kafka cluster.', path: 'api/order-events.yaml', tags: ['events', 'kafka'] },
+    'customer-schema': { title: 'Customer', type: 'jsonschema', owner: 'team-identity', system: 'identity', lifecycle: 'production', doc: 'customer', providedBy: ['customer-service'], consumedBy: ['orders-service'], desc: 'Standalone JSON Schema for shopper accounts.', path: 'schemas/customer.schema.json', tags: ['schema'] },
+    'payments-api': { title: 'Payments API', type: 'openapi', owner: 'team-payments', system: 'payments', lifecycle: 'production', doc: 'payments', providedBy: ['payments-service'], consumedBy: ['orders-service'], desc: 'Take payments and issue refunds.', path: 'api/payments-api.yaml', tags: ['payments', 'rest'] },
+    'fulfilment-events': { title: 'Fulfilment Events', type: 'asyncapi', owner: 'team-fulfilment', system: 'logistics', lifecycle: 'experimental', doc: 'fulfil', providedBy: ['fulfilment-service'], consumedBy: ['orders-service'], desc: 'Shipment events from the warehouse.', path: 'api/fulfilment-events.yaml', tags: ['events'] }
+  };
+  var COMPONENTS = {
+    'orders-service': { owner: 'team-orders', system: 'shop', type: 'service', lifecycle: 'production', desc: 'Takes orders, records payments and tracks shipping.', provides: ['orders-api', 'order-events'], consumes: ['payments-api', 'customer-schema', 'fulfilment-events'], dependsOn: ['resource:orders-db', 'resource:shop-events'] },
+    'storefront-web': { owner: 'team-web', system: 'shop', type: 'website', lifecycle: 'production', desc: 'The web shop.', provides: [], consumes: ['orders-api'], dependsOn: [] },
+    'payments-service': { owner: 'team-payments', system: 'payments', type: 'service', lifecycle: 'production', desc: 'Card and bank payments.', provides: ['payments-api'], consumes: [], dependsOn: [] },
+    'fulfilment-service': { owner: 'team-fulfilment', system: 'logistics', type: 'service', lifecycle: 'production', desc: 'Pick, pack and ship.', provides: ['fulfilment-events'], consumes: ['order-events'], dependsOn: [] },
+    'customer-service': { owner: 'team-identity', system: 'identity', type: 'service', lifecycle: 'production', desc: 'Shopper accounts.', provides: ['customer-schema'], consumes: [], dependsOn: [] }
+  };
+  var EXTRA_NODES = [
+    { id: 'op_pay', kind: 'op', method: 'POST', path: '/payments', label: 'POST /payments', doc: 'payments', pointer: '#/paths/~1payments/post', summary: 'Take a payment', desc: 'Charges the payment method for an order.', params: [], body: 'Payment', responses: [{ status: 201, schema: 'Payment', desc: 'Payment taken' }] },
+    { id: 'op_refund', kind: 'op', method: 'POST', path: '/payments/{id}/refunds', label: 'POST /payments/{id}/refunds', doc: 'payments', pointer: '#/paths/~1payments~1{id}~1refunds/post', summary: 'Refund a payment', desc: 'Refunds all or part of a payment.', params: [], responses: [{ status: 201, schema: 'Refund', desc: 'Refund issued' }] },
+    { id: 'Payment', kind: 'schema', label: 'Payment', doc: 'payments', pointer: '#/components/schemas/Payment', desc: 'A payment taken against an order.', props: [
+      { name: 'id', type: 'string', format: 'uuid', required: true }, { name: 'orderId', type: 'string', format: 'uuid', required: true },
+      { name: 'amount', type: 'Money', ref: 'Money', required: true }, { name: 'method', type: 'PaymentMethod', ref: 'PaymentMethod', required: true },
+      { name: 'status', type: 'string', enum: ['authorised', 'captured', 'failed'], required: true }] },
+    { id: 'Refund', kind: 'schema', label: 'Refund', doc: 'payments', pointer: '#/components/schemas/Refund', desc: 'Money returned to the shopper.', props: [
+      { name: 'id', type: 'string', required: true }, { name: 'amount', type: 'Money', ref: 'Money', required: true }, { name: 'reason', type: 'string' }] },
+    { id: 'ch_dispatch', kind: 'channel', label: 'shipment.dispatched', doc: 'fulfil', action: 'send', protocol: 'kafka', pointer: '#/channels/shipmentDispatched', desc: 'Published when a parcel leaves the warehouse.' },
+    { id: 'ShipmentDispatched', kind: 'message', label: 'ShipmentDispatched', doc: 'fulfil', pointer: '#/components/messages/ShipmentDispatched', desc: 'Parcel and carrier details.', props: [
+      { name: 'shipmentId', type: 'string', required: true }, { name: 'orderId', type: 'string', format: 'uuid', required: true }, { name: 'carrier', type: 'string', required: true }, { name: 'address', type: 'Address', ref: 'Address', required: true }] }
+  ];
+  var EXTRA_EDGES = [
+    { id: 'x1', from: 'op_pay', to: 'Payment', kind: 'produces', label: '201' },
+    { id: 'x2', from: 'op_refund', to: 'Refund', kind: 'produces', label: '201' },
+    { id: 'x3', from: 'Payment', to: 'Money', kind: 'references', label: 'amount', prop: 'amount', crossDoc: true },
+    { id: 'x4', from: 'Payment', to: 'PaymentMethod', kind: 'references', label: 'method', prop: 'method', crossDoc: true },
+    { id: 'x5', from: 'Refund', to: 'Money', kind: 'references', label: 'amount', prop: 'amount', crossDoc: true },
+    { id: 'x6', from: 'ch_dispatch', to: 'ShipmentDispatched', kind: 'produces', label: 'send' },
+    { id: 'x7', from: 'ShipmentDispatched', to: 'Address', kind: 'references', label: 'address', prop: 'address', crossDoc: true }
+  ];
+  var ALL = { nodes: clone(D.nodes).concat(EXTRA_NODES), edges: clone(D.edges).concat(EXTRA_EDGES) };
+  ALL.nodes.forEach(function (n) { n.entity = DOC2ENT[n.doc]; });
+  var BY = VDQ.byId(ALL);
+
+  var ADRS = [
+    { n: 3, title: 'Use OpenAPI 3.1 for HTTP contracts', status: 'accepted', date: '2025-02-11', deciders: 'Architecture forum', affects: ['orders-api', 'payments-api'], context: 'Teams described HTTP APIs in three styles. Tooling could not read all of them.', decision: 'All HTTP APIs are described in OpenAPI 3.1, one file per API, next to the code.', consequences: 'JSON Schema 2020-12 is used inside every contract. Older 3.0 files are migrated by March.' },
+    { n: 4, title: 'Offset pagination for list endpoints', status: 'rejected', date: '2025-03-02', deciders: 'team-orders', affects: ['op_list'], context: 'GET /orders needs paging.', decision: 'Rejected in favour of cursor pagination, because offsets skip rows when orders arrive during paging.', consequences: 'GET /orders takes an opaque cursor.' },
+    { n: 5, title: 'Publish order lifecycle events on Kafka', status: 'accepted', date: '2025-04-18', deciders: 'team-orders, team-fulfilment', affects: ['order-events', 'ch_created', 'OrderCreated', 'orders-service', 'kafka'], context: 'Fulfilment polled the Orders API every minute.', decision: 'Orders publishes order.created with the full Order as payload.', consequences: 'Order is a shared schema between the REST API and the event. Changes to Order are reviewed by both teams.' },
+    { n: 6, title: 'Synchronous fulfilment callback', status: 'deprecated', date: '2025-05-07', deciders: 'team-fulfilment', affects: ['fulfil', 'orders-service'], context: 'Fulfilment called back into Orders over HTTP when a parcel shipped.', decision: 'Deprecated by ADR-0005 events; the callback stays until Q1 2027.', consequences: 'Two ways to learn about shipping exist for a while.' },
+    { n: 7, title: 'Model payment method as oneOf with a type discriminator', status: 'accepted', date: '2025-06-23', deciders: 'team-payments, team-orders', affects: ['PaymentMethod', 'pm_oneOf', 'Card', 'BankTransfer', 'payments-api'], context: 'Card and bank transfer payments share nothing but a type.', decision: 'PaymentMethod is oneOf Card or BankTransfer, chosen by type.', consequences: 'New payment methods are a new branch, not new optional fields.' },
+    { n: 8, title: 'Money as decimal amount plus ISO 4217 currency', status: 'superseded', date: '2025-01-20', deciders: 'Architecture forum', affects: ['Money'], supersededBy: 12, context: 'Prices needed a currency.', decision: 'Money has amount (number) and currency.', consequences: 'Rounding errors appeared in refunds.' },
+    { n: 10, title: 'Customer schema owned by Identity as standalone JSON Schema', status: 'accepted', date: '2025-08-14', deciders: 'team-identity', affects: ['Customer', 'customer-schema', 'identity'], context: 'Three APIs copied the Customer shape.', decision: 'customer.schema.json is the single source; APIs $ref it.', consequences: 'Orders API references Customer across files.' },
+    { n: 11, title: 'Idempotency-Key header on POST /orders', status: 'accepted', date: '2025-09-30', deciders: 'team-orders', affects: ['op_create', 'storefront'], context: 'Retries from the storefront created duplicate orders.', decision: 'POST /orders takes an Idempotency-Key header. Retries with the same key return the original order.', consequences: 'Keys are stored for 24 hours in orders-db.' },
+    { n: 12, title: 'Money amounts in minor units (integer pence)', status: 'proposed', date: '2026-10-28', deciders: 'team-payments', affects: ['Money', 'OrderLine', 'Order', 'Payment', 'Refund', 'payments'], supersedes: 8, context: 'Decimal amounts caused rounding errors in refunds (ADR-0008).', decision: 'Money.amount becomes an integer number of minor units.', consequences: 'Breaking change for Orders API v2.0.0 and every consumer of Money.' }
+  ];
+  function adrFile(a) { return 'docs/adr/' + String(a.n).padStart(4, '0') + '-' + a.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '') + '.md'; }
+  function adrNum(a) { return 'ADR-' + String(a.n).padStart(4, '0'); }
+  function adrsFor(id) { return ADRS.filter(function (a) { return a.affects.indexOf(id) >= 0; }); }
+  function adrsForEntity(ent) {
+    var ids = new Set(ALL.nodes.filter(function (n) { return n.entity === ent; }).map(function (n) { return n.id; })); ids.add(ent);
+    return ADRS.filter(function (a) { return a.affects.some(function (x) { return ids.has(x); }); });
+  }
+  function stTag(s) { return '<span class="st ' + s + '">' + s + '</span>'; }
+
+  /* C4 container view, derived (FR-20) */
+  var PROV = { catalog: 'catalog', openapi: 'OpenAPI servers', asyncapi: 'AsyncAPI send/receive', overrides: 'overrides file' };
+  var C4 = {
+    nodes: [
+      { id: 'shopper', kind: 'c4', c4: 'person', label: 'Shopper', tech: 'Person', desc: 'Browses products and places orders', group: 'people', prov: [['overrides', 'topologue.c4.yaml, line 4']] },
+      { id: 'storefront', kind: 'c4', c4: 'container', label: 'storefront-web', tech: 'Container: React SPA', desc: 'The web shop shoppers use', group: 'shop', component: 'storefront-web', prov: [['catalog', 'Component storefront-web, catalog-info.yaml line 2']] },
+      { id: 'orders', kind: 'c4', c4: 'container', label: 'orders-service', tech: 'Container: Node.js', desc: 'Takes orders and tracks them', group: 'shop', component: 'orders-service', apis: ['orders-api', 'order-events'], prov: [['catalog', 'Component orders-service, catalog-info.yaml line 2'], ['openapi', 'orders-api.yaml servers[0] api.example-shop.test']] },
+      { id: 'ordersdb', kind: 'c4', c4: 'db', label: 'orders-db', tech: 'Container: PostgreSQL', desc: 'Orders, lines and idempotency keys', group: 'shop', prov: [['catalog', 'Resource orders-db, via dependsOn']] },
+      { id: 'kafka', kind: 'c4', c4: 'broker', label: 'shop-events', tech: 'Kafka', desc: 'order.created and shipment topics', group: 'shop', prov: [['asyncapi', 'order-events.yaml servers.production']] },
+      { id: 'payments', kind: 'c4', c4: 'external', label: 'Payments', tech: 'Software system', desc: 'Takes card and bank payments', group: 'payments', ext: true, apis: ['payments-api'], prov: [['catalog', 'System payments, owner team-payments']] },
+      { id: 'fulfil', kind: 'c4', c4: 'external', label: 'Fulfilment', tech: 'Software system', desc: 'Picks, packs and ships parcels', group: 'logistics', ext: true, apis: ['fulfilment-events'], prov: [['catalog', 'System logistics'], ['asyncapi', 'fulfilment-events.yaml receive order.created']] },
+      { id: 'identity', kind: 'c4', c4: 'external', label: 'Identity', tech: 'Software system', desc: 'Shopper accounts and addresses', group: 'identity', ext: true, apis: ['customer-schema'], prov: [['catalog', 'System identity']] }
+    ],
+    edges: [
+      { id: 'c1', from: 'shopper', to: 'storefront', kind: 'uses', label: 'Places orders [HTTPS]', prov: ['overrides', 'topologue.c4.yaml, line 9'] },
+      { id: 'c2', from: 'storefront', to: 'orders', kind: 'uses', label: 'POST /orders [HTTPS]', prov: ['catalog', 'storefront-web consumesApi orders-api'] },
+      { id: 'c3', from: 'orders', to: 'ordersdb', kind: 'uses', label: 'Reads, writes [SQL]', prov: ['catalog', 'orders-service dependsOn resource:orders-db'] },
+      { id: 'c4', from: 'orders', to: 'kafka', kind: 'async', label: 'sends order.created', prov: ['asyncapi', 'order-events.yaml operations.sendOrderCreated'] },
+      { id: 'c5', from: 'fulfil', to: 'kafka', kind: 'async', label: 'receives order.created', prov: ['asyncapi', 'fulfilment-events.yaml operations.onOrderCreated'] },
+      { id: 'c6', from: 'orders', to: 'payments', kind: 'uses', label: 'POST /payments [HTTPS]', prov: ['catalog', 'orders-service consumesApi payments-api'] },
+      { id: 'c7', from: 'orders', to: 'identity', kind: 'uses', label: 'Customer [$ref]', prop: null, prov: ['catalog', 'orders-service consumesApi customer-schema'] }
+    ]
+  };
+  var C4BY = VDQ.byId(C4);
+  var SYSNAME = { people: 'People', shop: 'Shop (this system)', payments: 'Payments', logistics: 'Logistics', identity: 'Identity' };
+
+  /* ================= portal theme (plugin follows it, Section 15.1) ================= */
+  var mq = matchMedia('(prefers-color-scheme: dark)');
+  function portalTheme() { try { return localStorage.getItem('devportal-theme') || 'auto'; } catch (e) { return 'auto'; } }
+  function isDark() { var t = portalTheme(); return t === 'auto' ? mq.matches : t === 'dark'; }
+  function applyTheme(t) {
+    if (t) { try { localStorage.setItem('devportal-theme', t); } catch (e) { /* ignore */ } }
+    var cur = portalTheme(), root = document.documentElement;
+    if (cur === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', cur);
+    $('#themeQuick').setAttribute('aria-pressed', isDark() ? 'true' : 'false');
+    $('#themeQuickLabel').textContent = isDark() ? 'Dark' : 'Light';
+    $$('[data-theme-note]').forEach(function (el) { el.textContent = 'Follows the portal theme: ' + (cur === 'auto' ? 'Auto (' + (isDark() ? 'dark' : 'light') + ')' : cur === 'dark' ? 'Dark' : 'Light'); });
+    $$('input[name="appearance"]').forEach(function (r) { r.checked = r.value === cur; });
+  }
+  $('#themeQuick').addEventListener('click', function () { applyTheme(isDark() ? 'light' : 'dark'); });
+  mq.addEventListener && mq.addEventListener('change', function () { applyTheme(); });
+
+  /* ================= router ================= */
+  var page = $('#page'), state = { sel: {}, badges: true, prov: true, scm: true, proposals: [], graph: null, catFilter: null };
+  function go(h) { location.hash = h; }
+  function route() {
+    var parts = (location.hash.replace(/^#\/?/, '') || 'api/orders-api/overview').split('/');
+    var sec = parts[0] === 'api' || parts[0] === 'component' || parts[0] === 'system' || parts[0] === 'group' ? 'catalog' : parts[0];
+    $$('.side nav a').forEach(function (a) { if (a.getAttribute('data-sec') === sec) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    state.graph = null;
+    if (parts[0] === 'api' && APIS[parts[1]]) renderApi(parts[1], parts[2] || 'overview');
+    else if (parts[0] === 'component' && COMPONENTS[parts[1]]) renderComponent(parts[1]);
+    else if (parts[0] === 'system') renderSystem(parts[2] || 'c4');
+    else if (parts[0] === 'group' && PODS[parts[1]]) renderGroup(parts[1], parts[2] || 'overview');
+    else if (parts[0] === 'topologue') renderCatalogGraph();
+    else if (parts[0] === 'settings') renderSettings();
+    else if (parts[0] === 'apis') renderCatalog('API');
+    else renderCatalog();
+    applyTheme();
+    var h1 = $('#page h1'); if (h1 && route.ran) { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: false }); }
+    route.ran = true;
+  }
+  window.addEventListener('hashchange', route);
+  function entLink(ref) {
+    var m = /^(resource:)?(.+)$/.exec(ref), name = m[2];
+    if (APIS[name]) return '<a href="#/api/' + name + '/overview">' + esc(name) + '</a>';
+    if (COMPONENTS[name] && name === 'orders-service') return '<a href="#/component/' + name + '">' + esc(name) + '</a>';
+    return '<span class="mono">' + esc(name) + '</span>';
+  }
+
+  function header(o) {
+    return '<div class="ent-head"><div class="crumbs">' + o.crumbs + '</div><div class="ent-title"><h1>' + esc(o.title) + '</h1>' + (o.tags || '') + '<span class="grow"></span>' + (o.actions || '') + '</div>' +
+      '<div class="ent-meta">' + o.meta + '</div>' + (o.tabs ? '<nav class="etabs" aria-label="Entity tabs">' + o.tabs + '</nav>' : '<div style="height:14px"></div>') + '</div>';
+  }
+  function tabs(base, list, cur) { return list.map(function (t) { return '<a href="' + base + t[0] + '"' + (t[0] === cur ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join(''); }
+  function pluginCard(extra) {
+    return '<section class="card" aria-labelledby="plugH"><header><h2 id="plugH">Plugins</h2></header><div class="body">' + (extra || '') +
+      '<div class="plugin-note"><span><b>Installed:</b> <code>@topologue/backstage-plugin</code> — no other plugins required. Parsers, layout and rendering are bundled; nothing loads from a CDN.</span></div>' +
+      '<p class="muted" style="font-size:12px;margin:8px 0 0" data-theme-note></p></div></section>';
+  }
+  function proposalBanner(ent) {
+    var ps = state.proposals.filter(function (p) { return p.ent === ent; }); if (!ps.length) return '';
+    return ps.map(function (p) { return '<div class="banner ok" role="status"><b>' + (p.pr ? 'Pull request #' + p.pr + ' open' : 'Patch downloaded') + '</b><span>' + esc(p.summary) + '</span><span class="muted mono">' + esc(p.branch || '') + '</span></div>'; }).join('');
+  }
+
+  /* ================= API entity ================= */
+  function entityGraph(ent) {
+    var ids = new Set(ALL.nodes.filter(function (n) { return n.entity === ent; }).map(function (n) { return n.id; }));
+    ALL.edges.forEach(function (e) { if (ids.has(e.from)) ids.add(e.to); });
+    return { nodes: ALL.nodes.filter(function (n) { return ids.has(n.id); }), edges: ALL.edges.filter(function (e) { return ids.has(e.from) && ids.has(e.to); }) };
+  }
+  function defaultSel(ent) { var a = APIS[ent]; return state.sel[ent] || { 'orders-api': 'Order', 'order-events': 'OrderCreated', 'customer-schema': 'Customer', 'payments-api': 'Payment', 'fulfilment-events': 'ShipmentDispatched' }[ent]; }
+  function renderApi(ent, tab) {
+    var a = APIS[ent], adrs = adrsForEntity(ent);
+    var html = header({
+      crumbs: '<a href="#/catalog">Catalog</a> / <a href="#/apis">APIs</a> / ' + esc(ent),
+      title: ent, tags: '<span class="tag">API</span><span class="tag">' + a.type + '</span>',
+      actions: '<button class="btn primary" type="button" data-act="propose">Propose change</button>',
+      meta: '<span>Owner <b>' + a.owner + '</b></span><span>System <b>' + (a.system === 'shop' ? '<a href="#/system/shop/c4">shop</a>' : a.system) + '</b></span><span>Lifecycle <b>' + a.lifecycle + '</b></span><span>Definition <b class="mono">' + esc(a.path) + '</b></span>',
+      tabs: tabs('#/api/' + ent + '/', [['overview', 'Overview'], ['schema', 'Schema graph'], ['tree', 'Tree'], ['c4', 'C4'], ['decisions', 'Decisions (' + adrs.length + ')']], tab)
+    });
+    html += '<div class="content" id="content">' + proposalBanner(ent);
+    if (tab === 'overview') html += apiOverview(ent);
+    else if (tab === 'schema') html += schemaTab(ent);
+    else if (tab === 'tree') html += treeTab(ent);
+    else if (tab === 'c4') html += c4Tab(ent);
+    else html += decisionsTab(adrs, 'entity ' + ent);
+    html += '</div>';
+    page.innerHTML = html;
+    if (tab === 'schema') mountSchema(ent);
+    if (tab === 'tree') mountTree(ent);
+    if (tab === 'c4') mountC4($('#c4g'), apiC4Ids(ent));
+    if (tab === 'decisions') mountDecisions();
+    page.querySelector('[data-act="propose"]').onclick = function () { openEditor(ent); };
+  }
+  function apiOverview(ent) {
+    var a = APIS[ent], G = entityGraph(ent), own = G.nodes.filter(function (n) { return n.entity === ent; });
+    var cnt = function (k) { return own.filter(function (n) { return n.kind === k; }).length; };
+    var h = '<div class="cols">';
+    h += '<section class="card" aria-labelledby="aboutH"><header><h2 id="aboutH">About</h2></header><div class="body"><dl class="kv">' +
+      '<dt>Description</dt><dd>' + esc(a.desc) + '</dd><dt>Owner</dt><dd>' + a.owner + '</dd><dt>System</dt><dd>' + a.system + '</dd><dt>Type</dt><dd><code>spec.type: ' + a.type + '</code></dd>' +
+      '<dt>Lifecycle</dt><dd>' + a.lifecycle + '</dd><dt>Tags</dt><dd class="chips">' + a.tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</dd>' +
+      '<dt>Source location</dt><dd class="mono" style="font-size:12px"><span style="display:block">shop/' + ent + '</span><span style="display:block">' + esc(a.path) + '</span></dd></dl></div></section>';
+    h += '<section class="card" aria-labelledby="relH"><header><h2 id="relH">Provided by and consumed by</h2></header><div class="body">' +
+      '<div class="rel-group"><h3>Provided by</h3><ul>' + a.providedBy.map(function (c) { return '<li><span class="k">component</span>' + entLink(c) + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="rel-group"><h3>Consumed by</h3><ul>' + a.consumedBy.map(function (c) { return '<li><span class="k">component</span>' + entLink(c) + '</li>'; }).join('') + '</ul></div></div></section>';
+    h += pluginCard('<div class="stat"><div><b>' + cnt('op') + '</b>operations</div><div><b>' + cnt('channel') + '</b>channels</div><div><b>' + (cnt('schema') + cnt('message')) + '</b>schemas and messages</div><div><b>' + adrsForEntity(ent).length + '</b>decisions</div></div>' +
+      '<p style="margin:12px 0 0;display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="#/api/' + ent + '/schema">Open schema graph</a><a class="btn ghost" href="#/topologue">Catalog-wide graph</a></p>');
+    h += '</div>';
+    return h;
+  }
+  function schemaTab(ent) {
+    return '<div class="toolbar" role="toolbar" aria-label="Graph tools"><button class="btn" type="button" id="expAll">Expand all</button><button class="btn ghost" type="button" id="colAll">Collapse all</button><span class="sep"></span>' +
+      '<label class="chk"><input type="checkbox" id="badgeChk"' + (state.badges ? ' checked' : '') + '> ADR badges on nodes</label><span class="sep"></span>' +
+      '<button class="btn ghost" type="button" id="legendBtn" aria-expanded="false" aria-controls="legendPop">Legend</button><span class="grow"></span>' +
+      '<span class="muted" style="font-size:12px">Ctrl + wheel or pinch to zoom, drag to pan, keys + − 0 F and arrows</span></div>' +
+      '<div class="split"><div class="gwrap"><div class="g" id="sg"></div><div class="legend-pop" id="legendPop" hidden></div></div><aside class="panel" id="sgPanel" aria-label="Selected node" aria-live="polite"></aside></div>';
+  }
+  function badgeDeco(n) {
+    if (!state.badges) return null;
+    var list = n.kind === 'c4' ? adrsFor(n.id).concat(n.component ? adrsFor(n.component) : []) : adrsFor(n.id); if (!list.length) return null;
+    return { badge: { text: String(list.length), tone: list.some(function (a) { return a.status === 'proposed'; }) ? 'warn' : 'info', title: list.length + ' decision' + (list.length > 1 ? 's' : '') + ': ' + list.map(adrNum).join(', ') } };
+  }
+  function mountSchema(ent) {
+    var G = entityGraph(ent), sel = defaultSel(ent);
+    var g = VDG.create($('#sg'), {
+      graph: G, label: 'Schema graph of ' + ent, minimap: true, selected: sel, expanded: [sel], storageKey: 'bs-' + ent,
+      decorate: badgeDeco,
+      onSelect: function (id) { state.sel[ent] = id; renderNodePanel(ent, id); },
+      menuItems: function (n) {
+        return [
+          { label: 'Why is it like this?', action: function (n) { renderNodePanel(ent, n.id); var w = $('#why'); if (w) w.focus(); } },
+          { label: 'Show in tree', action: function (n) { state.sel[ent] = n.id; go('#/api/' + ent + '/tree'); } },
+          { label: 'Propose change to ' + n.label, action: function (n) { openEditor(ent, n.id); } }
+        ].concat(n.props && n.props.length ? [{ label: g.isExpanded(n.id) ? 'Collapse fields' : 'Expand fields', hint: 'Enter', action: function (n) { g.toggleExpand(n.id); } }] : []);
+      }
+    });
+    state.graph = g;
+    $('#legendPop').innerHTML = VDG.legendHTML({ extra: '<div class="legend-group"><h3 class="legend-title">Decisions</h3><ul><li><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true" class="vdg-badge"><circle r="10"/><text y="4" text-anchor="middle">2</text></svg><span>ADRs affecting the node</span></li></ul></div>' });
+    $('#legendBtn').onclick = function () { var p = $('#legendPop'), open = p.hidden; p.hidden = !open; this.setAttribute('aria-expanded', String(open)); };
+    $('#expAll').onclick = function () { g.expandAll(true); };
+    $('#colAll').onclick = function () { g.expandAll(false); };
+    $('#badgeChk').onchange = function () { state.badges = this.checked; g.redecorate(); };
+    renderNodePanel(ent, sel);
+  }
+  function renderNodePanel(ent, id) {
+    var p = $('#sgPanel'); if (!p) return; var n = BY[id];
+    if (!n) { p.innerHTML = '<p class="muted">Select a node to see its details and decisions.</p>'; return; }
+    var d = D.docs[n.doc], adrs = adrsFor(id);
+    var h = '<div><div class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px">' + VDG.kindIcon(n.kind) + VDG.KIND_NAME[n.kind] + (n.entity !== ent ? ', from ' + entLink(n.entity) : '') + '</div><p class="ttl">' + esc(nm(n)) + '</p></div>';
+    h += '<p style="margin:0">' + esc(n.desc || n.summary || '') + '</p><div><h3>Source</h3><div class="src">' + esc(d.file + n.pointer) + '</div></div>';
+    if (n.props) h += '<div><h3>Fields (' + n.props.length + ')</h3><p class="mono" style="margin:0;font-size:12px;line-height:1.7">' + n.props.map(function (pr) { return esc(pr.name) + (pr.required ? '*' : ''); }).join(', ') + '</p></div>';
+    h += '<div id="why" tabindex="-1"><h3>Why is it like this? (' + adrs.length + ')</h3>' + (adrs.length ? '<ul class="adr-list">' + adrs.map(function (a) { return '<li><button type="button" data-adr="' + a.n + '"><span class="adr-num">' + adrNum(a) + '</span><span>' + esc(a.title) + '</span><span></span><span>' + stTag(a.status) + '</span></button></li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:0">No recorded decisions affect this node. Consider drafting one.</p>') + '</div>';
+    h += '<div style="display:flex;flex-wrap:wrap;gap:6px"><button class="btn" type="button" data-p="tree">Show in tree</button><button class="btn outline" type="button" data-p="edit">Propose change</button></div>';
+    p.innerHTML = h;
+    p.onclick = function (ev) {
+      var b = ev.target.closest('[data-adr]'); if (b) { state.openAdr = +b.getAttribute('data-adr'); go('#/api/' + ent + '/decisions'); return; }
+      var q = ev.target.closest('[data-p]'); if (!q) return;
+      if (q.getAttribute('data-p') === 'tree') go('#/api/' + ent + '/tree'); else openEditor(ent, id);
+    };
+  }
+
+  /* tree view (FR-6: same selection as the graph) */
+  var treeOpen = new Set();
+  function treeTab(ent) { return '<p class="muted" style="margin:0">Classic tree view. The selection is shared with the Schema graph tab, so switching tabs keeps your place.</p><div class="tree-split"><nav class="tree-nav" id="treeNav" aria-label="Nodes"></nav><div class="tree-main" id="treeMain" aria-live="polite"></div></div>'; }
+  function mountTree(ent) {
+    var G = entityGraph(ent), sel = defaultSel(ent);
+    var list = G.nodes.filter(function (n) { return n.kind !== 'branch'; });
+    $('#treeNav').innerHTML = list.map(function (n) { return '<button type="button" data-id="' + n.id + '"' + (n.id === sel ? ' aria-current="true"' : '') + '>' + VDG.kindIcon(n.kind) + esc(nm(n)) + '</button>'; }).join('');
+    function props(id, path, anc) {
+      var n = BY[id], h = '<ul class="tv">';
+      if (n.oneOf) h += '<li><div class="tv-row"><span class="tv-name">oneOf</span><span class="tv-type">' + n.oneOf.map(esc).join(' | ') + '</span></div></li>';
+      (n.props || []).forEach(function (p) {
+        var pp = path + '.' + p.name;
+        h += '<li><div class="tv-row"><span class="tv-name">' + esc(p.name) + '</span><span class="tv-type">' + esc(p.type) + (p.format ? ' &lt;' + esc(p.format) + '&gt;' : '') + '</span>' + (p.required ? '<span class="tv-req">required</span>' : '');
+        if (p.ref) {
+          if (anc.indexOf(p.ref) >= 0) h += '<span class="muted">recursive, see ' + esc(p.ref) + '</span></div>';
+          else { var open = treeOpen.has(pp); h += '<button type="button" class="tv-toggle" data-tv="' + esc(pp) + '" aria-expanded="' + open + '">' + (open ? 'Hide fields' : 'Show fields') + '</button></div>' + (open ? props(p.ref, pp, anc.concat([p.ref])) : ''); }
+        } else h += (p.enum ? '<span class="tv-desc">One of ' + p.enum.map(function (e) { return '<code>' + esc(e) + '</code>'; }).join(', ') + '</span>' : '') + (p.desc ? '<span class="tv-desc">' + esc(p.desc) + '</span>' : '') + '</div>';
+        h += '</li>';
+      });
+      return h + '</ul>';
+    }
+    function draw() {
+      var n = BY[sel], h = '<h2 style="margin:0 0 4px;font:600 20px var(--mono)">' + esc(nm(n)) + '</h2><p class="muted" style="margin:0 0 14px">' + esc(n.desc || '') + '</p>';
+      if (n.kind === 'op') { (n.responses || []).forEach(function (r) { h += '<h3 style="font-size:13px;margin:12px 0 6px">' + r.status + ' ' + esc(r.desc) + ': <span class="mono">' + r.schema + '</span></h3>' + props(r.schema, n.id + r.status, [r.schema]); }); }
+      else if (n.kind === 'channel') { var m = VDQ.uses(ALL, n.id)[0]; h += '<h3 style="font-size:13px">Message: <span class="mono">' + m.to + '</span></h3>' + props(m.to, n.id, [m.to]); }
+      else h += props(sel, sel, [sel]);
+      $('#treeMain').innerHTML = h;
+    }
+    $('#treeNav').onclick = function (ev) { var b = ev.target.closest('[data-id]'); if (!b) return; sel = b.getAttribute('data-id'); state.sel[ent] = sel; $$('#treeNav button').forEach(function (x) { x.setAttribute('aria-current', String(x === b)); }); draw(); };
+    $('#treeMain').onclick = function (ev) { var t = ev.target.closest('[data-tv]'); if (!t) return; var k = t.getAttribute('data-tv'); if (treeOpen.has(k)) treeOpen.delete(k); else treeOpen.add(k); draw(); var a = $('[data-tv="' + CSS.escape(k) + '"]'); if (a) a.focus(); };
+    draw();
+  }
+
+  /* C4 */
+  function apiC4Ids(ent) {
+    var a = APIS[ent], ids = new Set();
+    C4.nodes.forEach(function (n) { if ((n.apis || []).indexOf(ent) >= 0 || a.consumedBy.indexOf(n.component) >= 0) ids.add(n.id); });
+    C4.edges.forEach(function (e) { if (ids.has(e.from) && (C4BY[e.to].apis || []).indexOf(ent) >= 0) ids.add(e.to); });
+    if (ent === 'order-events') { ids.add('kafka'); ids.add('fulfil'); }
+    if (ent === 'fulfilment-events') { ids.add('orders'); ids.add('kafka'); }
+    return Array.from(ids);
+  }
+  function c4Tab(ent) {
+    return '<p class="muted" style="margin:0">Containers that provide or consume <b>' + esc(ent) + '</b>, derived from the catalog. <a href="#/system/shop/c4">Open the full shop container view</a>.</p>' + c4Shell('c4g');
+  }
+  function c4Shell(id) {
+    return '<div class="toolbar"><div class="prov-legend" aria-label="Provenance"><span>Provenance:</span>' + Object.keys(PROV).map(function (k) { return '<span class="prov">' + PROV[k] + '</span>'; }).join('') + '</div><span class="grow"></span>' +
+      '<label class="chk"><input type="checkbox" id="provChk"' + (state.prov ? ' checked' : '') + '> Provenance tags</label><label class="chk"><input type="checkbox" id="c4BadgeChk"' + (state.badges ? ' checked' : '') + '> ADR badges</label></div>' +
+      '<div class="split"><div class="gwrap"><div class="g" id="' + id + '"></div></div><aside class="panel" id="c4Panel" aria-label="Selected element" aria-live="polite"><p class="muted">Select an element to see where it came from.</p></aside></div>';
+  }
+  function mountC4(el, ids, G, label) {
+    G = G || C4; state.c4G = G;
+    var g = VDG.create(el, {
+      graph: G, visible: ids, label: label || 'C4 container view', minimap: true, fitPad: 30,
+      clusterBy: function (n) { return n.group; }, clusterName: function (k) { return SYSNAME[k] || k; },
+      decorate: function (n) { var d = badgeDeco(n) || {}; d.tag = n.prov && n.prov.map(function (p) { return PROV[p[0]]; }).join(' + '); d.cls = state.prov ? '' : 'no-prov'; return d; },
+      onSelect: function (id) { c4Panel(id); },
+      menuItems: function (n) { return n.apis ? n.apis.map(function (a) { return { label: 'Zoom into ' + a + ' contracts', action: function () { go('#/api/' + a + '/schema'); } }; }) : []; }
+    });
+    state.graph = g;
+    $('#provChk').onchange = function () { state.prov = this.checked; g.redecorate(); };
+    $('#c4BadgeChk').onchange = function () { state.badges = this.checked; g.redecorate(); };
+  }
+  function c4Panel(id) {
+    var CB = VDQ.byId(state.c4G || C4), n = CB[id], p = $('#c4Panel'); if (!n || !p) return;
+    var es = (state.c4G || C4).edges.filter(function (e) { return e.from === id || e.to === id; }), adrs = adrsFor(id).concat(n.component ? adrsFor(n.component) : []);
+    var h = '<div><div class="muted" style="font-size:12px">' + esc(n.tech) + (n.ext ? ', external system' : '') + '</div><p class="ttl">' + esc(n.label) + '</p></div><p style="margin:0">' + esc(n.desc) + '</p>';
+    h += '<div><h3>Where this element comes from</h3><ul style="margin:0;padding-left:18px;display:grid;gap:4px">' + n.prov.map(function (pv) { return '<li><span class="prov">' + PROV[pv[0]] + '</span> <span class="mono" style="font-size:12px">' + esc(pv[1]) + '</span></li>'; }).join('') + '</ul></div>';
+    h += '<div><h3>Relationships</h3><ul style="margin:0;padding-left:18px;display:grid;gap:6px">' + es.map(function (e) { return '<li>' + esc(CB[e.from].label) + ' → ' + esc(CB[e.to].label) + ': ' + esc(e.label) + '<br><span class="prov">' + PROV[e.prov[0]] + '</span> <span class="mono muted" style="font-size:11.5px">' + esc(e.prov[1]) + '</span></li>'; }).join('') + '</ul></div>';
+    h += '<div><h3>Decisions (' + adrs.length + ')</h3>' + (adrs.length ? '<ul class="adr-list">' + adrs.map(function (a) { return '<li><button type="button" data-adr="' + a.n + '"><span class="adr-num">' + adrNum(a) + '</span><span>' + esc(a.title) + '</span><span></span><span>' + stTag(a.status) + '</span></button></li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:0">No decisions recorded.</p>') + '</div>';
+    if (n.apis) h += '<div><h3>Contracts (FR-21)</h3><div style="display:flex;flex-wrap:wrap;gap:6px">' + n.apis.map(function (a) { return '<a class="btn" href="#/api/' + a + '/schema">Zoom into ' + a + '</a>'; }).join('') + '</div></div>';
+    if (n.component === 'orders-service') h += '<a href="#/component/orders-service">Open component orders-service</a>';
+    if (n.sys === 'shop') h += '<p style="margin:0"><a class="btn" href="#/system/shop/c4">Open containers</a></p>';
+    p.innerHTML = h;
+    p.onclick = function (ev) { var b = ev.target.closest('[data-adr]'); if (b) { state.openAdr = +b.getAttribute('data-adr'); go('#/system/shop/decisions'); } };
+  }
+
+  /* decisions */
+  var adrFilter = new Set(['accepted', 'proposed', 'deprecated', 'superseded', 'rejected']);
+  function decisionsTab(adrs, scope) {
+    var sorted = adrs.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var h = '<p class="muted" style="margin:0">Read from <code>docs/adr/*.md</code> in the entity\'s repository. ' + adrs.length + ' decisions affect this ' + esc(scope) + ' or the nodes inside it. No separate ADR plugin is needed.</p>';
+    h += '<section class="card" aria-labelledby="tlH"><header><h2 id="tlH">Decision timeline</h2></header><div class="body"><ol class="timeline" style="list-style:none;margin:0;padding-left:0">' + sorted.map(function (a) { return '<li class="ev ' + a.status + '"><span class="date">' + a.date + '</span><b class="mono">' + adrNum(a) + '</b> ' + stTag(a.status) + '<br>' + esc(a.title) + '</li>'; }).join('') + '</ol></div></section>';
+    h += '<div class="filters"><fieldset><legend>Status</legend>' + ['accepted', 'proposed', 'deprecated', 'superseded', 'rejected'].map(function (s) { return '<label class="chk"><input type="checkbox" data-st="' + s + '"' + (adrFilter.has(s) ? ' checked' : '') + '> ' + s + ' (' + adrs.filter(function (a) { return a.status === s; }).length + ')</label>'; }).join('') + '</fieldset></div>';
+    h += '<div id="adrList" style="display:grid;gap:6px">' + adrs.map(function (a) {
+      var chain = a.supersedes ? 'Supersedes ' + adrNum({ n: a.supersedes }) : a.supersededBy ? 'Superseded by ' + adrNum({ n: a.supersededBy }) : '';
+      return '<details class="adr" data-n="' + a.n + '" data-status="' + a.status + '"' + (state.openAdr === a.n ? ' open' : '') + '><summary><span class="adr-num">' + adrNum(a) + '</span><span><b>' + esc(a.title) + '</b>' + (chain ? ' <span class="muted" style="font-size:12px">' + chain + '</span>' : '') + '</span><span class="muted mono" style="font-size:12px">' + a.date + '</span>' + stTag(a.status) + '</summary>' +
+        '<div class="adr-body"><div><h4>Context</h4><p>' + esc(a.context) + '</p></div><div><h4>Decision</h4><p>' + esc(a.decision) + '</p></div><div><h4>Consequences</h4><p>' + esc(a.consequences) + '</p></div>' +
+        '<div><h4>Affects</h4><div class="chips">' + a.affects.map(function (x) { var n = BY[x]; return n ? '<a class="chip" href="#/api/' + n.entity + '/schema" data-sel-node="' + x + '">' + esc(nm(n)) + '</a>' : APIS[x] ? '<a class="chip" href="#/api/' + x + '/overview">' + esc(x) + '</a>' : '<a class="chip" href="#/system/shop/c4">' + esc(C4BY[x] ? C4BY[x].label : x) + '</a>'; }).join('') + '</div></div>' +
+        '<p class="muted mono" style="font-size:12px">' + esc(adrFile(a)) + ', deciders: ' + esc(a.deciders) + '</p></div></details>';
+    }).join('') + '</div>';
+    return h;
+  }
+  function mountDecisions() {
+    function apply() { $$('#adrList details').forEach(function (d) { d.hidden = !adrFilter.has(d.getAttribute('data-status')); }); }
+    $$('[data-st]').forEach(function (c) { c.onchange = function () { if (c.checked) adrFilter.add(c.getAttribute('data-st')); else adrFilter.delete(c.getAttribute('data-st')); apply(); }; });
+    $('#adrList').addEventListener('click', function (ev) { var a = ev.target.closest('[data-sel-node]'); if (a) { var n = BY[a.getAttribute('data-sel-node')]; state.sel[n.entity] = n.id; } });
+    apply();
+    var o = state.openAdr && $('#adrList details[data-n="' + state.openAdr + '"]'); if (o) { o.scrollIntoView({ block: 'center' }); o.querySelector('summary').focus(); } state.openAdr = null;
+  }
+
+  /* ================= component page with Uses / Used by card ================= */
+  function renderComponent(c) {
+    var k = COMPONENTS[c], usedBy = Object.keys(COMPONENTS).filter(function (o) { return COMPONENTS[o].consumes.some(function (a) { return k.provides.indexOf(a) >= 0; }); });
+    var html = header({ crumbs: '<a href="#/catalog">Catalog</a> / Components / ' + esc(c), title: c, tags: '<span class="tag">Component</span><span class="tag">' + k.type + '</span>', meta: '<span>Owner <b>' + k.owner + '</b></span><span>System <b><a href="#/system/shop/c4">' + k.system + '</a></b></span><span>Lifecycle <b>' + k.lifecycle + '</b></span>', tabs: tabs('#/component/' + c, [['', 'Overview']], '') });
+    html += '<div class="content" id="content"><div class="cols">';
+    html += '<section class="card" aria-labelledby="aboutH"><header><h2 id="aboutH">About</h2></header><div class="body"><dl class="kv"><dt>Description</dt><dd>' + esc(k.desc) + '</dd><dt>Owner</dt><dd>' + k.owner + '</dd><dt>Type</dt><dd>' + k.type + '</dd><dt>Source</dt><dd class="mono" style="font-size:12px">git.example.test/shop/' + c + '</dd></dl></div></section>';
+    html += '<section class="card" aria-labelledby="usesH"><header><h2 id="usesH">Uses and used by</h2><span class="grow"></span><span class="muted" style="font-size:12px">from Topologue</span></header><div class="body">' +
+      '<div class="rel-group"><h3>Uses (' + (k.consumes.length + k.dependsOn.length) + ')</h3><ul>' + k.consumes.map(function (a) { return '<li><span class="k">consumesApi</span>' + entLink(a) + ' <span class="tag">' + APIS[a].type + '</span></li>'; }).join('') + k.dependsOn.map(function (a) { return '<li><span class="k">dependsOn</span>' + entLink(a) + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="rel-group"><h3>Provides (' + k.provides.length + ')</h3><ul>' + k.provides.map(function (a) { return '<li><span class="k">providesApi</span>' + entLink(a) + ' <span class="tag">' + APIS[a].type + '</span></li>'; }).join('') + '</ul></div>' +
+      '<div class="rel-group"><h3>Used by (' + usedBy.length + ')</h3><ul>' + usedBy.map(function (o) { var via = COMPONENTS[o].consumes.filter(function (a) { return k.provides.indexOf(a) >= 0; }); return '<li><span class="k">component</span>' + entLink(o) + ' <span class="muted" style="font-size:12px">via ' + via.join(', ') + '</span></li>'; }).join('') + '</ul></div>' +
+      '<div class="rel-group"><h3>Shared schemas</h3><p style="margin:0;font-size:13px"><span class="mono">Order</span> is used by both <a href="#/api/orders-api/schema">orders-api</a> and <a href="#/api/order-events/schema">order-events</a>. <span class="mono">Money</span> is also used by <a href="#/api/payments-api/schema">payments-api</a>.</p></div>' +
+      '</div></section>';
+    html += pluginCard('<p style="margin:0;font-size:13px">Shows the C4 container this component maps to and the contracts it provides.</p><p style="margin:10px 0 0"><a class="btn" href="#/system/shop/c4">Open in C4 view</a></p>');
+    html += '</div></div>';
+    page.innerHTML = html;
+  }
+
+  /* ================= system page ================= */
+  /* ================= C4 system context, team topology (system and group pages) ================= */
+  var CTX = {
+    nodes: [
+      { id: 'x_shopper', kind: 'c4', c4: 'person', label: 'Shopper', tech: 'Person', desc: 'Buys products online', group: 'people', prov: [['overrides', 'topologue.c4.yaml, line 4']] },
+      { id: 'x_staff', kind: 'c4', c4: 'person', label: 'Warehouse staff', tech: 'Person', desc: 'Picks and packs parcels', group: 'people', prov: [['overrides', 'topologue.c4.yaml, line 7']] },
+      { id: 'x_shop', kind: 'c4', c4: 'system', label: 'Shop', tech: 'Software system', desc: 'Storefront and orders', group: 'shop', pod: 'commerce-pod', sys: 'shop', prov: [['catalog', 'System shop, owner team-orders']] },
+      { id: 'x_logistics', kind: 'c4', c4: 'system', label: 'Logistics', tech: 'Software system', desc: 'Fulfilment and shipping', group: 'logistics', pod: 'commerce-pod', sys: 'logistics', prov: [['catalog', 'System logistics, owner team-fulfilment']] },
+      { id: 'x_payments', kind: 'c4', c4: 'system', label: 'Payments', tech: 'Software system', desc: 'Card and bank payments', group: 'payments', pod: 'money-pod', sys: 'payments', prov: [['catalog', 'System payments, owner team-payments']] },
+      { id: 'x_identity', kind: 'c4', c4: 'system', label: 'Identity', tech: 'Software system', desc: 'Shopper accounts', group: 'identity', pod: 'platform-pod', sys: 'identity', prov: [['catalog', 'System identity, owner team-identity']] },
+      { id: 'x_cards', kind: 'c4', c4: 'external', label: 'Card networks', tech: 'External system', desc: 'Visa and Mastercard', group: 'external', prov: [['overrides', 'topologue.c4.yaml, line 12']] }
+    ],
+    edges: [
+      { id: 'k1', from: 'x_shopper', to: 'x_shop', kind: 'uses', label: 'Browses, buys [HTTPS]', prov: ['overrides', 'topologue.c4.yaml, line 15'] },
+      { id: 'k2', from: 'x_shop', to: 'x_payments', kind: 'uses', label: 'Takes payments', prov: ['catalog', 'orders-service consumesApi payments-api'] },
+      { id: 'k3', from: 'x_shop', to: 'x_identity', kind: 'uses', label: 'Reads customers', prov: ['catalog', 'orders-service consumesApi customer-schema'] },
+      { id: 'k4', from: 'x_shop', to: 'x_logistics', kind: 'async', label: 'order.created', prov: ['asyncapi', 'order-events.yaml send, fulfilment-events.yaml receive'] },
+      { id: 'k5', from: 'x_staff', to: 'x_logistics', kind: 'uses', label: 'Picks and packs', prov: ['overrides', 'topologue.c4.yaml, line 18'] },
+      { id: 'k6', from: 'x_payments', to: 'x_cards', kind: 'uses', label: 'Authorises cards', prov: ['overrides', 'topologue.c4.yaml, line 21'] }
+    ]
+  };
+  function ctxGraph(inScope) {
+    var g = clone(CTX); g.nodes.forEach(function (n) { if (n.c4 === 'system' && !inScope(n)) n.c4 = 'external'; }); return g;
+  }
+  var PODS = { 'commerce-pod': { title: 'Commerce pod', desc: 'Everything a shopper touches, from browsing to delivery.', lead: 'Grace Hopper' }, 'money-pod': { title: 'Money pod', desc: 'Payments and refunds.' }, 'platform-pod': { title: 'Platform pod', desc: 'Shared platforms and enabling teams.' } };
+  var TT_TYPE = { stream: 'Stream-aligned', platform: 'Platform', enabling: 'Enabling', complicated: 'Complicated subsystem' };
+  var TEAMS = {
+    'team-web': { name: 'Web', type: 'stream', pod: 'commerce-pod', members: 5, owns: ['storefront-web'] },
+    'team-orders': { name: 'Orders', type: 'stream', pod: 'commerce-pod', members: 7, owns: ['orders-service', 'orders-api', 'order-events'] },
+    'team-fulfilment': { name: 'Fulfilment', type: 'stream', pod: 'commerce-pod', members: 6, owns: ['fulfilment-service', 'fulfilment-events'] },
+    'team-payments': { name: 'Payments engine', type: 'complicated', pod: 'money-pod', members: 5, owns: ['payments-service', 'payments-api'] },
+    'team-identity': { name: 'Identity', type: 'platform', pod: 'platform-pod', members: 4, owns: ['customer-service', 'customer-schema'] },
+    'team-platform': { name: 'Data and messaging', type: 'platform', pod: 'platform-pod', members: 6, owns: ['orders-db', 'shop-events'] },
+    'team-architecture': { name: 'Architecture', type: 'enabling', pod: 'platform-pod', members: 3, owns: [] }
+  };
+  var MODE = { xaas: 'X-as-a-Service', collab: 'Collaboration', facil: 'Facilitating' };
+  var TT_LINKS = [
+    { a: 'team-orders', b: 'team-web', mode: 'xaas', why: 'orders-api', src: 'catalog: storefront-web consumesApi orders-api' },
+    { a: 'team-orders', b: 'team-fulfilment', mode: 'collab', why: 'order and shipping events, until Q1 2027', src: 'ADR-0005 deciders: team-orders, team-fulfilment' },
+    { a: 'team-payments', b: 'team-orders', mode: 'xaas', why: 'payments-api', src: 'catalog: orders-service consumesApi payments-api' },
+    { a: 'team-identity', b: 'team-orders', mode: 'xaas', why: 'customer-schema', src: 'catalog: orders-service consumesApi customer-schema' },
+    { a: 'team-platform', b: 'team-orders', mode: 'xaas', why: 'Kafka shop-events, orders-db', src: 'catalog: orders-service dependsOn resource:orders-db' },
+    { a: 'team-platform', b: 'team-fulfilment', mode: 'xaas', why: 'Kafka shop-events', src: 'AsyncAPI: fulfilment-events.yaml servers' },
+    { a: 'team-architecture', b: 'team-payments', mode: 'facil', why: 'ADR-0012 money in minor units', src: 'topologue.teams.yaml, line 9' },
+    { a: 'team-architecture', b: 'team-orders', mode: 'facil', why: 'ADR-0012 money in minor units', src: 'topologue.teams.yaml, line 11' }
+  ];
+  function ttFor(scope) { // scope: function(teamId) -> true if in scope; also includes direct partners
+    var ins = Object.keys(TEAMS).filter(scope), all = new Set(ins);
+    TT_LINKS.forEach(function (l) { if (all.has(l.a) || ins.indexOf(l.b) >= 0) { if (ins.indexOf(l.a) >= 0 || ins.indexOf(l.b) >= 0) { all.add(l.a); all.add(l.b); } } });
+    return { teams: Array.from(all), inScope: new Set(ins), links: TT_LINKS.filter(function (l) { return all.has(l.a) && all.has(l.b) && (ins.indexOf(l.a) >= 0 || ins.indexOf(l.b) >= 0); }) };
+  }
+  function ttSvg(m) {
+    var pos = {}, ena = m.teams.filter(function (t) { return TEAMS[t].type === 'enabling'; }), str = m.teams.filter(function (t) { return TEAMS[t].type === 'stream'; }),
+      cmp = m.teams.filter(function (t) { return TEAMS[t].type === 'complicated'; }), plt = m.teams.filter(function (t) { return TEAMS[t].type === 'platform'; });
+    var order = ['team-web', 'team-orders', 'team-fulfilment']; str.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    var ox = ena.length ? ena.length * 110 + 30 : 0, rowW = Math.max(str.length, 1) * 360 - 120;
+    ena.forEach(function (t, i) { pos[t] = { x: i * 110, y: 0, w: 84, h: 430 }; });
+    str.forEach(function (t, i) { pos[t] = { x: ox + i * 360, y: 0, w: 240, h: 84 }; });
+    cmp.forEach(function (t, i) { pos[t] = { x: ox + rowW + 60, y: 170 + i * 110, w: 240, h: 84 }; });
+    var pw = plt.length ? (rowW - (plt.length - 1) * 30) / plt.length : 0;
+    plt.forEach(function (t, i) { pos[t] = { x: ox + i * (pw + 30), y: 330, w: pw, h: 84 }; });
+    function c(t) { var p = pos[t]; return { x: p.x + p.w / 2, y: p.y + p.h / 2 }; }
+    function port(t, o) {
+      var p = pos[t], a = c(t), b = c(o), dx = b.x - a.x, dy = b.y - a.y;
+      if (TEAMS[t].type === 'enabling') return { x: p.x + p.w, y: Math.max(p.y + 20, Math.min(p.y + p.h - 20, b.y)) };
+      if (Math.abs(dy) > p.h / 2 + 10 && Math.abs(dy) * 1.4 > Math.abs(dx) * 0.4) return { x: Math.max(p.x + 20, Math.min(p.x + p.w - 20, a.x + dx * 0.25)), y: dy > 0 ? p.y + p.h : p.y };
+      return { x: dx > 0 ? p.x + p.w : p.x, y: a.y };
+    }
+    var h = '<g class="tt-links">';
+    m.links.forEach(function (l, i) {
+      var A = port(l.a, l.b), B = port(l.b, l.a), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, lab = MODE[l.mode], d = 'M' + A.x + ',' + A.y + ' L' + B.x + ',' + B.y;
+      if (l.mode === 'facil') { var E = pos[l.a], T = pos[l.b], yT = T.y + T.h + 26, tx = T.x + T.w * 0.3; d = 'M' + (E.x + E.w) + ',' + yT + ' H' + tx + ' V' + (T.y + T.h); mx = E.x + E.w + 70; my = yT; }
+      h += '<g class="tt-link m-' + l.mode + '"><path d="' + d + '"' + (l.mode === 'xaas' ? ' marker-end="url(#tt-xaas)"' : '') + '/>' +
+        '<g transform="translate(' + mx + ',' + my + ')"><rect x="' + (-lab.length * 3.6 - 8) + '" y="-10" width="' + (lab.length * 7.2 + 16) + '" height="20"/><text y="4" text-anchor="middle">' + lab + '</text></g></g>';
+    });
+    h += '</g><g class="tt-teams">';
+    m.teams.forEach(function (t) {
+      var T = TEAMS[t], p = pos[t], out = !m.inScope.has(t), shape;
+      if (T.type === 'complicated') shape = '<path class="tt-shape" d="M16,0 H' + (p.w - 16) + ' L' + p.w + ',16 V' + (p.h - 16) + ' L' + (p.w - 16) + ',' + p.h + ' H16 L0,' + (p.h - 16) + ' V16 Z"/>';
+      else shape = '<rect class="tt-shape" width="' + p.w + '" height="' + p.h + '" rx="' + (T.type === 'stream' ? 14 : 0) + '"/>';
+      var label = T.type === 'enabling' ? '<text class="tt-name" transform="translate(' + (p.w / 2 + 5) + ',' + (p.h / 2) + ') rotate(-90)" text-anchor="middle">' + esc(T.name) + '</text><text class="tt-type" transform="translate(' + (p.w / 2 + 22) + ',' + (p.h / 2) + ') rotate(-90)" text-anchor="middle">' + TT_TYPE[T.type] + '</text>'
+        : '<text class="tt-name" x="14" y="28">' + esc(T.name) + '</text><text class="tt-type" x="14" y="48">' + TT_TYPE[T.type] + ', ' + T.members + ' people</text><text class="tt-type" x="14" y="66">' + esc(t) + '</text>';
+      h += '<g class="tt-team t-' + T.type + (out ? ' is-out' : '') + '" data-team="' + t + '" transform="translate(' + p.x + ',' + p.y + ')" tabindex="0" role="button" aria-label="' + esc(T.name + ', ' + TT_TYPE[T.type] + ' team' + (out ? ', outside this view' : '')) + '">' + shape + label + '</g>';
+    });
+    h += '</g>';
+    var xs = m.teams.map(function (t) { return pos[t]; });
+    var b = { x: Math.min.apply(null, xs.map(function (p) { return p.x; })) - 20, y: -20, w: 0, h: 0 };
+    b.w = Math.max.apply(null, xs.map(function (p) { return p.x + p.w; })) + 20 - b.x; b.h = Math.max.apply(null, xs.map(function (p) { return p.y + p.h; })) + 40;
+    return { svg: h, bounds: b };
+  }
+  var TT_DEFS = '<marker id="tt-xaas" viewBox="0 -7 10 14" refX="9" refY="0" markerWidth="10" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M1,-6 H9 V6 H1" fill="none" stroke="currentColor" stroke-width="2"/></marker>';
+  function ttShell(intro) {
+    return '<p class="muted" style="margin:0;max-width:80ch">' + intro + '</p>' +
+      '<div class="toolbar tt-legend" aria-label="Key"><span class="muted">Teams:</span>' + Object.keys(TT_TYPE).map(function (k) { return '<span class="tt-key t-' + k + '"><svg width="22" height="14" aria-hidden="true"><rect x="1" y="1" width="20" height="12" class="tt-shape"/></svg>' + TT_TYPE[k] + '</span>'; }).join('') +
+      '<span class="tt-key"><svg width="22" height="14" aria-hidden="true"><rect x="1" y="1" width="20" height="12" fill="none" stroke="currentColor" stroke-dasharray="4 3"/></svg>Dashed: outside this view</span><span class="sep"></span><span class="muted">Interactions:</span>' + Object.keys(MODE).map(function (k) { return '<span class="tt-key"><svg width="34" height="14" aria-hidden="true"><g class="tt-link m-' + k + '"><path d="M2,7 H32"/></g></svg>' + MODE[k] + '</span>'; }).join('') + '</div>' +
+      '<div class="split"><div class="gwrap"><div class="g" id="ttg"></div></div><aside class="panel" id="ttPanel" aria-label="Selected team" aria-live="polite"><p class="muted">Select a team to see what it owns and how it works with others.</p></aside></div>' +
+      '<section class="card" aria-labelledby="ttTableH"><header><h2 id="ttTableH">Team interactions as a table</h2></header><div class="body" style="overflow-x:auto"><table class="t" id="ttTable"></table></div></section>';
+  }
+  function mountTT(m) {
+    var r = ttSvg(m);
+    var surf = VDG.surface($('#ttg'), { content: r.svg, bounds: r.bounds, label: 'Team topology', minimap: true, defs: TT_DEFS, noPanOn: '.tt-team', maxFit: 1.1 });
+    surf.fit(false); var v0 = surf.view(); if (v0.k < 0.9) surf.zoomAt(0.9 / v0.k); // keep labels at 11px or more (§11.1)
+    state.graph = surf;
+    function show(t) {
+      var T = TEAMS[t], ls = TT_LINKS.filter(function (l) { return l.a === t || l.b === t; });
+      $$('#ttg .tt-team').forEach(function (g) { g.classList.toggle('is-sel', g.getAttribute('data-team') === t); });
+      $('#ttPanel').innerHTML = '<div><div class="muted" style="font-size:12px">' + TT_TYPE[T.type] + ' team, ' + esc(PODS[T.pod].title) + '</div><p class="ttl">' + esc(T.name) + '</p><p class="muted mono" style="margin:2px 0 0;font-size:12px">group:' + esc(t) + '</p></div>' +
+        '<div><h3>Owns (' + T.owns.length + ')</h3>' + (T.owns.length ? '<ul style="margin:0;padding-left:18px">' + T.owns.map(function (o) { return '<li>' + entLink(o) + '</li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:0">No software. Enabling teams coach other teams.</p>') + '</div>' +
+        '<div><h3>Interactions (' + ls.length + ')</h3><ul style="margin:0;padding-left:18px;display:grid;gap:6px">' + ls.map(function (l) { var o = l.a === t ? l.b : l.a; return '<li><b>' + MODE[l.mode] + '</b> ' + (l.mode === 'xaas' ? (l.a === t ? 'provides to ' : 'consumes from ') : 'with ') + esc(TEAMS[o].name) + ': ' + esc(l.why) + '<br><span class="prov">source</span> <span class="mono muted" style="font-size:11.5px">' + esc(l.src) + '</span></li>'; }).join('') + '</ul></div>' +
+        '<p style="margin:0"><a href="#/group/' + T.pod + '/teams">Open ' + esc(PODS[T.pod].title) + '</a></p>';
+      surf.announce(T.name + ' selected. ' + ls.length + ' interactions.');
+    }
+    $('#ttg').addEventListener('click', function (ev) { var g = ev.target.closest('[data-team]'); if (g) show(g.getAttribute('data-team')); });
+    $('#ttg').addEventListener('keydown', function (ev) { var g = ev.target.closest('[data-team]'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ev.stopPropagation(); show(g.getAttribute('data-team')); } }, true);
+    $('#ttTable').innerHTML = '<thead><tr><th scope="col">Team</th><th scope="col">Interaction</th><th scope="col">With</th><th scope="col">About</th><th scope="col">Derived from</th></tr></thead><tbody>' +
+      m.links.map(function (l) { return '<tr><td><button type="button" class="linkish" data-tt="' + l.a + '">' + esc(TEAMS[l.a].name) + '</button></td><td>' + MODE[l.mode] + '</td><td><button type="button" class="linkish" data-tt="' + l.b + '">' + esc(TEAMS[l.b].name) + '</button></td><td>' + esc(l.why) + '</td><td class="mono" style="font-size:12px">' + esc(l.src) + '</td></tr>'; }).join('') + '</tbody>';
+    $('#ttTable').onclick = function (ev) { var b = ev.target.closest('[data-tt]'); if (b) { show(b.getAttribute('data-tt')); $('#ttPanel').scrollIntoView({ block: 'nearest' }); } };
+    var first = m.teams.filter(function (t) { return m.inScope.has(t); })[0]; if (first) show(first);
+  }
+  var CTX_INTRO = 'System context, derived from catalog Systems and the APIs their components consume, plus people and external systems from <code>topologue.c4.yaml</code>. Every element and relationship shows its provenance.';
+
+  function renderSystem(tab) {
+    var shopAdrs = ADRS.filter(function (a) { return a.affects.some(function (x) { return (C4BY[x] && C4BY[x].group === 'shop') || x === 'orders-service' || x === 'storefront' || (APIS[x] && APIS[x].system === 'shop') || (BY[x] && APIS[BY[x].entity].system === 'shop'); }); });
+    var html = header({ crumbs: '<a href="#/catalog">Catalog</a> / Systems / shop', title: 'shop', tags: '<span class="tag">System</span>', meta: '<span>Owner <b>team-orders</b></span><span>Pod <b><a href="#/group/commerce-pod/overview">commerce-pod</a></b></span><span>Components <b>2</b></span><span>APIs <b>2</b></span><span>Resources <b>2</b></span>',
+      tabs: tabs('#/system/shop/', [['overview', 'Overview'], ['context', 'C4 context'], ['c4', 'C4 containers'], ['teams', 'Team topology'], ['decisions', 'Decisions (' + shopAdrs.length + ')']], tab) });
+    html += '<div class="content" id="content">';
+    if (tab === 'overview') html += '<div class="cols"><section class="card" aria-labelledby="aboutH"><header><h2 id="aboutH">About</h2></header><div class="body"><dl class="kv"><dt>Description</dt><dd>The online shop: storefront, orders and their data.</dd><dt>Components</dt><dd>' + entLink('storefront-web') + ', ' + entLink('orders-service') + '</dd><dt>APIs</dt><dd>' + entLink('orders-api') + ', ' + entLink('order-events') + '</dd><dt>Pod</dt><dd><a href="#/group/commerce-pod/overview">commerce-pod</a></dd></dl></div></section>' + pluginCard('<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px"><a class="btn" href="#/system/shop/context">C4 context</a><a class="btn" href="#/system/shop/c4">C4 containers</a><a class="btn" href="#/system/shop/teams">Team topology</a></p>') + '</div>';
+    else if (tab === 'context') html += '<p class="muted" style="margin:0;max-width:80ch">' + CTX_INTRO + ' Select Shop and choose Open containers to go one level down.</p>' + c4Shell('c4g');
+    else if (tab === 'c4') html += '<p class="muted" style="margin:0;max-width:80ch">Derived from the catalog (System, Component, API, providesApi, consumesApi, dependsOn), AsyncAPI send and receive, OpenAPI servers and <code>topologue.c4.yaml</code>. Every element and relationship shows where it came from. Zoom out to see systems as clusters; select a container and choose Zoom into contracts to reach its schema graph.</p>' + c4Shell('c4g');
+    else if (tab === 'teams') html += ttShell('Teams that own the shop and the teams they work with, in Team Topologies notation. Owners come from catalog <code>ownedBy</code>; team types from the Group annotation <code>topologue.dev/team-type</code>; interaction modes from consumed APIs, shared ADRs and <code>topologue.teams.yaml</code>.');
+    else html += decisionsTab(shopAdrs, 'system');
+    html += '</div>';
+    page.innerHTML = html;
+    if (tab === 'c4') { mountC4($('#c4g'), null); state.graph.select('orders', { silent: true }); c4Panel('orders'); }
+    if (tab === 'context') { mountC4($('#c4g'), null, ctxGraph(function (n) { return n.sys === 'shop'; }), 'C4 system context'); state.graph.select('x_shop', { silent: true }); c4Panel('x_shop'); }
+    if (tab === 'teams') mountTT(ttFor(function (t) { return t === 'team-orders' || t === 'team-web'; }));
+    if (tab === 'decisions') mountDecisions();
+  }
+  function renderGroup(pod, tab) {
+    var P = PODS[pod], teams = Object.keys(TEAMS).filter(function (t) { return TEAMS[t].pod === pod; });
+    var html = header({ crumbs: '<a href="#/catalog">Catalog</a> / Groups / ' + esc(pod), title: pod, tags: '<span class="tag">Group</span><span class="tag">pod</span>', meta: '<span>' + esc(P.title) + '</span><span>Teams <b>' + teams.length + '</b></span>' + (P.lead ? '<span>Lead <b>' + esc(P.lead) + '</b></span>' : ''),
+      tabs: tabs('#/group/' + pod + '/', [['overview', 'Overview'], ['context', 'C4 context'], ['teams', 'Team topology']], tab) });
+    html += '<div class="content" id="content">';
+    if (tab === 'overview') html += '<div class="cols"><section class="card" aria-labelledby="aboutH"><header><h2 id="aboutH">About</h2></header><div class="body"><p style="margin:0 0 10px">' + esc(P.desc) + '</p><table class="t"><thead><tr><th scope="col">Team</th><th scope="col">Type</th><th scope="col">Owns</th></tr></thead><tbody>' + teams.map(function (t) { return '<tr><td>' + esc(TEAMS[t].name) + '<br><span class="mono muted" style="font-size:12px">' + t + '</span></td><td>' + TT_TYPE[TEAMS[t].type] + '</td><td>' + (TEAMS[t].owns.map(entLink).join(', ') || '<span class="muted">none</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></section>' +
+      pluginCard('<p style="margin:0;display:flex;flex-wrap:wrap;gap:8px"><a class="btn" href="#/group/' + pod + '/context">C4 context</a><a class="btn" href="#/group/' + pod + '/teams">Team topology</a></p>') + '</div>';
+    else if (tab === 'context') html += '<p class="muted" style="margin:0;max-width:80ch">' + CTX_INTRO + ' Systems owned by teams in ' + esc(P.title) + ' are solid; everything else is shown as external.</p>' + c4Shell('c4g');
+    else html += ttShell('Teams in ' + esc(P.title) + ' (solid) and the teams they interact with (faded), in Team Topologies notation.');
+    html += '</div>';
+    page.innerHTML = html;
+    if (tab === 'context') { var g = ctxGraph(function (n) { return n.pod === pod; }); mountC4($('#c4g'), null, g, 'C4 system context for ' + P.title); var f = g.nodes.filter(function (n) { return n.c4 === 'system'; })[0]; if (f) { state.graph.select(f.id, { silent: true }); c4Panel(f.id); } }
+    if (tab === 'teams') mountTT(ttFor(function (t) { return TEAMS[t].pod === pod; }));
+  }
+
+  /* ================= catalog-wide schema graph ================= */
+  function renderCatalogGraph() {
+    var owners = Array.from(new Set(Object.keys(APIS).map(function (k) { return APIS[k].owner; }))), systems = Array.from(new Set(Object.keys(APIS).map(function (k) { return APIS[k].system; })));
+    var f = state.catFilter || (state.catFilter = { owner: new Set(owners), system: new Set(systems) });
+    var html = header({ crumbs: 'Plugins / Topologue', title: 'Schema graph', tags: '<span class="tag">5 API entities</span>', meta: '<span>Every <code>kind: API</code> entity in the catalog, merged into one graph. Shared schemas such as <span class="mono">Order</span>, <span class="mono">Money</span> and <span class="mono">Address</span> appear once.</span>' });
+    html += '<div class="content" id="content"><div class="filters" role="group" aria-label="Filters">' +
+      '<fieldset><legend>Owner</legend>' + owners.map(function (o) { return '<label class="chk"><input type="checkbox" data-f="owner" value="' + o + '"' + (f.owner.has(o) ? ' checked' : '') + '> ' + o + '</label>'; }).join('') + '</fieldset>' +
+      '<fieldset><legend>System</legend>' + systems.map(function (s) { return '<label class="chk"><input type="checkbox" data-f="system" value="' + s + '"' + (f.system.has(s) ? ' checked' : '') + '> ' + s + '</label>'; }).join('') + '</fieldset>' +
+      '<button class="btn ghost" type="button" id="fReset">Show all</button></div>' +
+      '<p id="fCount" class="muted" style="margin:0" role="status"></p>' +
+      '<div class="split"><div class="gwrap"><div class="g" id="cg"></div></div><aside class="panel" id="cgPanel" aria-label="Entities"></aside></div></div>';
+    page.innerHTML = html;
+    var g = VDG.create($('#cg'), {
+      graph: ALL, label: 'Catalog-wide schema graph', minimap: true, selected: 'Order', expanded: ['Order'], minFit: 0.45, storageKey: 'bs-catalog',
+      clusterBy: function (n) { return n.entity; }, clusterName: function (k) { return k; }, decorate: badgeDeco,
+      onSelect: function (id) { panel(id); }
+    });
+    state.graph = g;
+    function vis() { return ALL.nodes.filter(function (n) { var a = APIS[n.entity]; return f.owner.has(a.owner) && f.system.has(a.system); }).map(function (n) { return n.id; }); }
+    function apply(first) {
+      var ids = vis(), ents = Object.keys(APIS).filter(function (k) { return f.owner.has(APIS[k].owner) && f.system.has(APIS[k].system); });
+      $('#fCount').textContent = ids.length ? 'Showing ' + ids.length + ' nodes from ' + ents.length + ' of 5 API entities.' : 'No API entities match. Tick at least one owner and one system.';
+      if (!first) g.setVisible(ids.length === ALL.nodes.length ? null : ids);
+      panel(null);
+    }
+    function panel(id) {
+      var n = id && BY[id], ents = Object.keys(APIS);
+      var h = n ? '<div><div class="muted" style="font-size:12px">' + VDG.KIND_NAME[n.kind] + ' in ' + entLink(n.entity) + '</div><p class="ttl">' + esc(nm(n)) + '</p><p style="margin:6px 0 0">' + esc(n.desc || '') + '</p>' + (VDQ.usedBy(ALL, id).length ? '<p class="muted" style="margin:6px 0 0;font-size:12.5px">Used by ' + VDQ.usedBy(ALL, id).map(function (e) { return esc(nm(BY[e.from])); }).join(', ') + '</p>' : '') + '<p style="margin:8px 0 0"><a href="#/api/' + n.entity + '/schema">Open in ' + n.entity + '</a></p></div>' : '';
+      h += '<div><h3>API entities</h3><table class="t"><thead><tr><th scope="col">Entity</th><th scope="col">Owner</th><th scope="col">System</th></tr></thead><tbody>' + ents.map(function (k) { var a = APIS[k], on = f.owner.has(a.owner) && f.system.has(a.system); return '<tr' + (on ? '' : ' class="muted"') + '><td>' + entLink(k) + '<br><span class="tag">' + a.type + '</span></td><td>' + a.owner + '</td><td>' + a.system + (on ? '' : '<br><i>filtered out</i>') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      $('#cgPanel').innerHTML = h;
+    }
+    $$('[data-f]').forEach(function (c) { c.onchange = function () { var s = f[c.getAttribute('data-f')]; if (c.checked) s.add(c.value); else s.delete(c.value); apply(); }; });
+    $('#fReset').onclick = function () { f.owner = new Set(owners); f.system = new Set(systems); $$('[data-f]').forEach(function (c) { c.checked = true; }); apply(); };
+    var initial = vis(); if (initial.length !== ALL.nodes.length) g.setVisible(initial, { instant: true });
+    apply(true); panel('Order');
+  }
+
+  /* ================= catalog list, settings ================= */
+  function renderCatalog(kind) {
+    var rows = Object.keys(APIS).map(function (k) { return ['API', k, APIS[k].owner, APIS[k].system, APIS[k].type]; });
+    if (kind !== 'API') rows = rows.concat(Object.keys(COMPONENTS).map(function (k) { return ['Component', k, COMPONENTS[k].owner, COMPONENTS[k].system, COMPONENTS[k].type]; }), [['System', 'shop', 'team-orders', '', ''], ['Group', 'commerce-pod', '', '', 'pod'], ['Group', 'money-pod', '', '', 'pod'], ['Group', 'platform-pod', '', '', 'pod']]);
+    var html = header({ crumbs: 'Catalog', title: kind === 'API' ? 'APIs' : 'Catalog', meta: '<span>' + rows.length + ' entities</span>' });
+    html += '<div class="content" id="content"><section class="card"><div class="body" style="overflow-x:auto"><table class="t"><thead><tr><th scope="col">Kind</th><th scope="col">Name</th><th scope="col">Owner</th><th scope="col">System</th><th scope="col">Type</th></tr></thead><tbody>' +
+      rows.map(function (r) { var link = r[0] === 'System' ? '<a href="#/system/shop/overview">shop</a>' : r[0] === 'Group' ? '<a href="#/group/' + r[1] + '/overview">' + r[1] + '</a>' : entLink(r[1]); return '<tr><td>' + r[0] + '</td><td>' + link + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td><td>' + r[4] + '</td></tr>'; }).join('') + '</tbody></table></div></section></div>';
+    page.innerHTML = html;
+  }
+  function renderSettings() {
+    var html = header({ crumbs: 'Settings', title: 'Settings', meta: '<span>Signed in as Ada Lovelace</span>' });
+    html += '<div class="content" id="content"><section class="card" aria-labelledby="appH"><header><h2 id="appH">Appearance</h2></header><div class="body"><fieldset style="border:0;padding:0;margin:0"><legend class="sr-only">Portal theme</legend><div class="seg3">' +
+      ['auto', 'light', 'dark'].map(function (v) { return '<label><input type="radio" name="appearance" value="' + v + '"> ' + { auto: 'Auto (follow the OS)', light: 'Light', dark: 'Dark' }[v] + '</label>'; }).join('') + '</div></fieldset>' +
+      '<p class="muted" style="margin:10px 0 0;font-size:12.5px">The portal\'s own setting. The Topologue plugin has no theme switch of its own: its graphs, diffs and dialogs follow this choice.</p></div></section>' + pluginCard() + '</div>';
+    page.innerHTML = html;
+    $$('input[name="appearance"]').forEach(function (r) { r.onchange = function () { applyTheme(r.value); }; });
+  }
+  $('#entList').innerHTML = Object.keys(APIS).concat(['orders-service', 'shop']).map(function (k) { return '<option value="' + k + '">'; }).join('');
+  $('#portalSearch').addEventListener('change', function () { var v = this.value.trim(); if (APIS[v]) go('#/api/' + v + '/overview'); else if (v === 'orders-service') go('#/component/orders-service'); else if (v === 'shop') go('#/system/shop/c4'); else go('#/catalog'); this.value = ''; });
+
+  /* ================= Propose change: editor (FR-28, FR-11) ================= */
+  var ed = null, edGraph = null;
+  function refYaml(fromEnt, target) {
+    var t = BY[target] || ed.byId[target];
+    if (!t || t.entity === fromEnt) return "'#/components/schemas/" + target + "'";
+    if (t.entity === 'customer-schema') return "'./customer.schema.json'";
+    return "'./" + D.docs[t.doc].file + '#/components/schemas/' + target + "'";
+  }
+  function yamlScalar(v) { return typeof v === 'string' && /: | #|^[\[\]{}&*!|>'"%@`-]|^\s|\s$/.test(v) ? "'" + v.replace(/'/g, "''") + "'" : String(v); }
+  function schemaYaml(n, ent) {
+    var o = ['    ' + n.label + ':'];
+    if (n.desc) o.push('      description: ' + yamlScalar(n.desc));
+    if (n.oneOf) { o.push('      oneOf:'); n.oneOf.forEach(function (v) { o.push("        - $ref: '#/components/schemas/" + v + "'"); }); o.push('      discriminator:', '        propertyName: type'); }
+    o.push('      type: object');
+    var req = (n.props || []).filter(function (p) { return p.required; }).map(function (p) { return p.name; });
+    if (req.length) o.push('      required: [' + req.join(', ') + ']');
+    if (n.props && n.props.length) {
+      o.push('      properties:');
+      n.props.forEach(function (p) {
+        o.push('        ' + p.name + ':');
+        if (p.ref && p.array) o.push('          type: array', '          items:', '            $ref: ' + refYaml(ent, p.ref));
+        else if (p.ref) o.push('          $ref: ' + refYaml(ent, p.ref));
+        else {
+          var t = p.type.charAt(0) === '"' ? 'string' : /\[\]$/.test(p.type) ? 'array' : p.type;
+          o.push('          type: ' + t);
+          if (p.type.charAt(0) === '"') o.push('          const: ' + JSON.parse(p.type));
+          if (p.format) o.push('          format: ' + p.format);
+          if (p.enum) o.push('          enum: [' + p.enum.join(', ') + ']');
+        }
+        if (p.desc) o.push('          description: ' + yamlScalar(p.desc));
+        if (p.example !== undefined) o.push('          example: ' + yamlScalar(p.example));
+      });
+    }
+    return o;
+  }
+  function fileYaml(ent, nodes) {
+    var a = APIS[ent], o = [];
+    if (a.type === 'asyncapi') o.push('asyncapi: 3.0.0', 'info:', '  title: ' + a.title, '  version: ' + (D.docs[a.doc].version || '1.0.0'), 'channels:');
+    else if (a.type === 'jsonschema') o.push('# customer.schema.json shown as YAML for review', '$schema: https://json-schema.org/draft/2020-12/schema', 'title: Customer', 'components:', '  schemas:');
+    else o.push('openapi: 3.1.0', 'info:', '  title: ' + a.title, '  version: ' + (D.docs[a.doc].version || '1.0.0'), 'servers:', '  - url: ' + D.server, 'paths:');
+    nodes.filter(function (n) { return n.entity === ent && n.kind === 'op'; }).forEach(function (op) {
+      o.push('  ' + op.path + ':', '    ' + op.method.toLowerCase() + ':', '      summary: ' + op.summary, '      responses:');
+      op.responses.forEach(function (r) { o.push("        '" + r.status + "':", '          description: ' + r.desc, '          content:', '            application/json:', '              schema:'); o.push(r.array ? '                type: array' : '                $ref: ' + refYaml(ent, r.schema)); if (r.array) o.push('                items:', '                  $ref: ' + refYaml(ent, r.schema)); });
+    });
+    nodes.filter(function (n) { return n.entity === ent && n.kind === 'channel'; }).forEach(function (c) { o.push('  ' + c.pointer.split('/').pop() + ':', '    address: ' + c.label); });
+    if (a.type !== 'jsonschema') o.push('components:', a.type === 'asyncapi' ? '  messages:' : '  schemas:');
+    nodes.filter(function (n) { return n.entity === ent && (n.kind === 'schema' || n.kind === 'message'); }).forEach(function (n) { o = o.concat(schemaYaml(n, ent)); });
+    return o;
+  }
+  function diffLines(a, b) {
+    var n = a.length, m = b.length, dp = [];
+    for (var i = 0; i <= n; i++) dp.push(new Int32Array(m + 1));
+    for (i = n - 1; i >= 0; i--) for (var j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    var out = []; i = 0; j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i] === b[j]) { out.push({ t: ' ', s: a[i], a: i + 1, b: j + 1 }); i++; j++; }
+      else if (i < n && (j >= m || dp[i + 1][j] >= dp[i][j + 1])) { out.push({ t: '-', s: a[i], a: i + 1 }); i++; }
+      else { out.push({ t: '+', s: b[j], b: j + 1 }); j++; }
+    }
+    return out;
+  }
+  function hunks(ops) {
+    var idx = []; ops.forEach(function (o, k) { if (o.t !== ' ') idx.push(k); }); if (!idx.length) return [];
+    var groups = [], s = Math.max(0, idx[0] - 3), e = Math.min(ops.length - 1, idx[0] + 3);
+    idx.forEach(function (k) { if (k - 3 <= e + 1) e = Math.min(ops.length - 1, k + 3); else { groups.push([s, e]); s = Math.max(0, k - 3); e = Math.min(ops.length - 1, k + 3); } });
+    groups.push([s, e]);
+    return groups.map(function (g) { return ops.slice(g[0], g[1] + 1); });
+  }
+  function hunkHead(h) {
+    var a0 = (h.filter(function (x) { return x.a; })[0] || { a: 0 }).a, b0 = (h.filter(function (x) { return x.b; })[0] || { b: 0 }).b;
+    return '@@ -' + a0 + ',' + h.filter(function (x) { return x.t !== '+'; }).length + ' +' + b0 + ',' + h.filter(function (x) { return x.t !== '-'; }).length + ' @@';
+  }
+  function edDiff() {
+    var hs = hunks(diffLines(ed.base, fileYaml(ed.ent, ed.nodes))), add = 0, del = 0;
+    hs.forEach(function (h) { h.forEach(function (x) { if (x.t === '+') add++; if (x.t === '-') del++; }); });
+    return { hunks: hs, add: add, del: del };
+  }
+  function patchText() {
+    var path = APIS[ed.ent].path, d = edDiff(), o = ['diff --git a/' + path + ' b/' + path, '--- a/' + path, '+++ b/' + path];
+    d.hunks.forEach(function (h) { o.push(hunkHead(h)); h.forEach(function (x) { o.push(x.t + x.s); }); });
+    if (ed.adr) { var t = adrText(); o.push('diff --git a/' + ed.adr + ' b/' + ed.adr, 'new file mode 100644', '--- /dev/null', '+++ b/' + ed.adr, '@@ -0,0 +1,' + t.length + ' @@'); t.forEach(function (l) { o.push('+' + l); }); }
+    return o.join('\n') + '\n';
+  }
+  function openEditor(ent, schemaId) {
+    var nodes = clone(ALL.nodes), byId = {}; nodes.forEach(function (n) { byId[n.id] = n; });
+    var schemas = nodes.filter(function (n) { return n.entity === ent && (n.kind === 'schema' || n.kind === 'message'); });
+    if (!schemas.length) { alert('This entity has no schemas to edit.'); return; }
+    ed = { ent: ent, nodes: nodes, byId: byId, ops: [], base: null, schema: schemaId && byId[schemaId] && byId[schemaId].entity === ent && byId[schemaId].props ? schemaId : schemas[0].id, adr: null };
+    ed.base = fileYaml(ent, nodes);
+    $('#edTitle').textContent = 'Edit ' + D.docs[APIS[ent].doc].file;
+    $('#edFile').textContent = APIS[ent].path;
+    $('#edSchema').innerHTML = schemas.map(function (n) { return '<option value="' + n.id + '"' + (n.id === ed.schema ? ' selected' : '') + '>' + esc(n.label) + '</option>'; }).join('');
+    $('#edRef').innerHTML = '<option value="">Choose a schema</option>' + ALL.nodes.filter(function (n) { return n.kind === 'schema'; }).map(function (n) { return '<option value="' + n.id + '">' + esc(n.label) + (n.entity !== ent ? ' (' + n.entity + ')' : '') + '</option>'; }).join('');
+    $('#edForm').reset(); $('#edSchema').value = ed.schema; clearErrors(); syncType();
+    var dlg = $('#dlgEditor'); dlg.showModal();
+    var G = entityGraph(ent); G = { nodes: G.nodes.map(function (n) { return byId[n.id]; }), edges: clone(G.edges) };
+    ed.G = G;
+    edGraph = VDG.create($('#edGraph'), { graph: G, label: 'Preview of the edited graph', minimap: false, selected: ed.schema, expanded: [ed.schema], minFit: 0.6,
+      decorate: function (n) { var c = ed.ops.filter(function (o) { return o.schema === n.id; }).length; return c ? { badge: { text: '+' + c, tone: 'ok', title: c + ' added' } } : null; },
+      onSelect: function (id) { if (byId[id] && byId[id].entity === ent && byId[id].props) { ed.schema = id; $('#edSchema').value = id; } } });
+    setTimeout(function () { edGraph.select(ed.schema, { silent: true }); edGraph.zoomTo(1.05, ed.schema); }, 30);
+    renderEd();
+    $('#edName').focus();
+  }
+  function syncType() { var r = $('#edType').value === '$ref'; $('#edRefWrap').hidden = !r; $('#edFmtWrap').hidden = r || $('#edType').value !== 'string'; }
+  $('#edType').onchange = syncType;
+  $('#edSchema').onchange = function () { ed.schema = this.value; edGraph.setExpanded(ed.schema, true); var id = ed.schema; setTimeout(function () { edGraph.select(id, { silent: true }); edGraph.zoomTo(1.05, id); }, 320); };
+  function clearErrors() { $('#edErrors').innerHTML = ''; ['edName', 'edRef'].forEach(function (id) { $('#' + id).removeAttribute('aria-invalid'); $('#' + id + 'Err').hidden = true; }); }
+  function fieldErr(id, msg) { $('#' + id).setAttribute('aria-invalid', 'true'); var e = $('#' + id + 'Err'); e.textContent = msg; e.hidden = false; }
+  $('#edForm').addEventListener('submit', function (ev) {
+    ev.preventDefault(); clearErrors();
+    var s = ed.byId[ed.schema], name = $('#edName').value.trim(), type = $('#edType').value, ref = $('#edRef').value, errs = [];
+    if (!name) errs.push(['edName', 'Enter a property name']);
+    else if (!/^[a-z][A-Za-z0-9]*$/.test(name)) errs.push(['edName', 'Property name must be camelCase, starting with a lower-case letter']);
+    else if (s.props.some(function (p) { return p.name === name; })) errs.push(['edName', s.label + ' already has a property called ' + name]);
+    if (type === '$ref' && !ref) errs.push(['edRef', 'Choose the schema to reference']);
+    if (errs.length) {
+      errs.forEach(function (e) { fieldErr(e[0], e[1]); });
+      $('#edErrors').innerHTML = '<div class="warnbox" role="alert" tabindex="-1" id="edErrBox"><b>Fix ' + errs.length + ' problem' + (errs.length > 1 ? 's' : '') + '</b><ul style="margin:4px 0 0;padding-left:18px">' + errs.map(function (e) { return '<li><a href="#' + e[0] + '" data-focus="' + e[0] + '">' + esc(e[1]) + '</a></li>'; }).join('') + '</ul></div>';
+      $('#edErrBox').focus(); return;
+    }
+    var p = { name: name, type: type === '$ref' ? ref : type, required: $('#edReq').checked, mark: 'added' };
+    if (type === '$ref') p.ref = ref;
+    if (type === 'string' && $('#edFmt').value) p.format = $('#edFmt').value;
+    if ($('#edDesc').value.trim()) p.desc = $('#edDesc').value.trim();
+    s.props.push(p);
+    if (p.ref) { if (!ed.G.nodes.some(function (n) { return n.id === ref; })) ed.G.nodes.push(ed.byId[ref]); ed.G.edges.push({ id: 'new' + ed.ops.length, from: s.id, to: ref, kind: 'references', label: name, prop: name, crossDoc: ed.byId[ref].entity !== ed.ent }); }
+    ed.ops.push({ schema: s.id, prop: name, text: 'add ' + s.label + '.' + name + ': ' + p.type + (p.required ? ' (required)' : '') });
+    edGraph.update(); edGraph.setExpanded(s.id, true); edGraph.redecorate();
+    setTimeout(function () { edGraph.select(s.id, { silent: true }); edGraph.zoomTo(1.05, s.id); }, 320);
+    $('#edName').value = ''; $('#edDesc').value = ''; $('#edReq').checked = false;
+    renderEd(); $('#edName').focus();
+  });
+  $('#edErrors').addEventListener('click', function (ev) { var a = ev.target.closest('[data-focus]'); if (a) { ev.preventDefault(); $('#' + a.getAttribute('data-focus')).focus(); } });
+  $('#edOps').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-undo]'); if (!b) return; var i = +b.getAttribute('data-undo'), op = ed.ops[i], s = ed.byId[op.schema];
+    s.props = s.props.filter(function (p) { return !(p.name === op.prop && p.mark === 'added'); });
+    ed.G.edges = ed.G.edges.filter(function (e) { return !(e.from === op.schema && e.prop === op.prop && /^new/.test(e.id)); });
+    ed.ops.splice(i, 1); edGraph.update(); edGraph.redecorate(); renderEd(); $('#edName').focus();
+  });
+  function renderEd() {
+    $('#edOps').innerHTML = ed.ops.length ? ed.ops.map(function (o, i) { return '<li><span class="grow">' + esc(o.text) + '</span><button class="btn ghost" type="button" data-undo="' + i + '" aria-label="Remove change: ' + esc(o.text) + '">Remove</button></li>'; }).join('') : '<li class="muted" style="font-family:var(--sans)">No changes yet. Add a property to see the diff.</li>';
+    var d = edDiff(), h = '';
+    d.hunks.forEach(function (hk) { h += '<div class="hunk">' + esc(hunkHead(hk)) + '</div>'; hk.forEach(function (x) { h += '<div class="ln' + (x.t === '+' ? ' add' : x.t === '-' ? ' del' : '') + '"><span>' + (x.a || '') + '</span><span>' + (x.b || '') + '</span><span>' + (x.t === ' ' ? '' : x.t) + '</span><span>' + esc(x.s) + '</span></div>'; }); });
+    $('#edDiff').innerHTML = h || '<div class="hunk">No changes</div>';
+    var touched = Array.from(new Set(ed.ops.map(function (o) { return o.schema; })));
+    var impact = new Map(); if (touched.length) impact = VDQ.impact(ALL, touched);
+    var opsHit = Array.from(impact.keys()).filter(function (id) { return BY[id] && (BY[id].kind === 'op' || BY[id].kind === 'channel'); });
+    var reqAdded = ed.ops.some(function (o) { var p = ed.byId[o.schema].props.filter(function (x) { return x.name === o.prop; })[0]; return p && p.required; });
+    $('#edValid').innerHTML = ed.ops.length ? '<span class="tag ok">Valid</span><span>OpenAPI 3.1 schema checks pass.</span>' + (reqAdded ? '<span class="tag warn">Breaking</span><span>A new required field rejects existing requests.</span>' : '') : '<span class="muted">Validation runs as you edit.</span>';
+    var adrs = []; touched.forEach(function (t) { adrsFor(t).forEach(function (a) { if (a.status === 'accepted' && adrs.indexOf(a) < 0) adrs.push(a); }); });
+    $('#edImpact').innerHTML = touched.length ? '<b>Impact:</b> ' + opsHit.length + ' operations and channels use the changed schema' + (opsHit.length ? ' (' + opsHit.map(function (id) { return esc(nm(BY[id])); }).join(', ') + ')' : '') + '.' + (adrs.length ? '<br><b>Decisions to check:</b> ' + adrs.map(function (a) { return adrNum(a) + ' ' + esc(a.title); }).join('; ') : '') : '';
+    $('#edCount').textContent = ed.ops.length + ' change' + (ed.ops.length === 1 ? '' : 's') + ', +' + d.add + ' −' + d.del + ' lines in 1 file';
+    $('#edPR').disabled = !ed.ops.length; $('#edPatch').disabled = !ed.ops.length;
+  }
+  $('#edPatch').onclick = function () { downloadPatch(); };
+  function downloadPatch() { VDG.download('topologue-' + ed.ent + '.patch', patchText(), 'text/x-diff'); recordProposal(null); }
+  function adrText() {
+    var touched = ed.ops.map(function (o) { return o.text; });
+    return ['---', 'status: proposed', 'date: 2026-11-22', 'affects: [' + Array.from(new Set(ed.ops.map(function (o) { return o.schema; }))).join(', ') + ']', '---', '# ' + adrTitle(), '', '## Context', '', 'Proposed from the developer portal (Topologue) on ' + ed.ent + ':', ''].concat(touched.map(function (t) { return '- ' + t; }), ['', '## Decision', '', 'TODO', '', '## Consequences', '', 'See the impact summary in the pull request.']);
+  }
+  function adrTitle() { var o = ed.ops[0]; return 'Add ' + o.prop + ' to ' + ed.byId[o.schema].label; }
+  function branchName() { var o = ed.ops[0]; return 'topologue/' + ed.byId[o.schema].label.toLowerCase() + '-add-' + o.prop.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }); }
+
+  /* PR dialog */
+  $('#edPR').onclick = function () { openPR(); };
+  function openPR() {
+    var d = edDiff(), path = APIS[ed.ent].path, ops = ed.ops;
+    var h = '<div class="proto"><span>Prototype control:</span><label class="chk"><input type="checkbox" id="scmChk"' + (state.scm ? ' checked' : '') + '> An SCM integration is configured for git.example.test</label></div><div id="prMain"></div>';
+    $('#prBody').innerHTML = h;
+    function draw() {
+      var m = '';
+      if (state.scm) {
+        m += '<div class="okbox">Uses your configured SCM integration: <code>integrations.github</code> for <b>git.example.test</b> in <code>app-config.yaml</code>. The branch and pull request are created as you, against the entity\'s source location. Topologue has no backend and stores no tokens.</div>';
+        m += '<div class="field"><label for="prBranch">Branch</label><input id="prBranch" class="input mono" value="' + esc(branchName()) + '"></div>';
+        m += '<div class="field"><label for="prMsg">Commit message</label><input id="prMsg" class="input" value="' + esc(ops.length === 1 ? ops[0].text.replace(/^add/, 'Add') : 'Update ' + ed.byId[ops[0].schema].label + ' (' + ops.length + ' changes)') + '"></div>';
+        m += '<div class="field"><label for="prDesc">Pull request description</label><textarea id="prDesc" class="input" rows="5">Proposed from the developer portal with Topologue.\n\nChanges:\n' + esc(ops.map(function (o) { return '- ' + o.text; }).join('\n')) + '\n\nValidation: passes. Diff: +' + d.add + ' −' + d.del + '.</textarea></div>';
+      } else {
+        m += '<div class="warnbox" role="status"><b>No SCM integration is configured for git.example.test.</b> The portal cannot open a pull request for you. Download the patch and apply it with <code>git apply</code>, or ask a portal admin to add <code>integrations.github</code> to <code>app-config.yaml</code>.</div>';
+      }
+      m += '<label class="chk"><input type="checkbox" id="adrChk"' + (ed.adr ? ' checked' : '') + '> Also draft an ADR for this change</label>';
+      m += '<div><h3 style="font-size:13px;margin:0 0 6px">Files changed</h3><div class="files"><div class="f"><span class="grow">' + esc(path) + '</span><span class="add">+' + d.add + '</span><span class="del">−' + d.del + '</span></div>' + (ed.adr ? '<div class="f"><span class="grow">' + esc(ed.adr) + ' <span class="tag">new</span></span><span class="add">+' + adrText().length + '</span><span class="del">−0</span></div>' : '') + '</div></div>';
+      $('#prMain').innerHTML = m;
+      $('#adrChk').onchange = function () { ed.adr = this.checked ? 'docs/adr/0013-' + adrTitle().toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.md' : null; draw(); };
+      $('#prFoot').innerHTML = '<span class="grow"></span><button class="btn" type="button" id="prPatch">Download patch</button>' + (state.scm ? '<button class="btn primary" type="button" id="prGo">Create pull request</button>' : '');
+      $('#prPatch').onclick = function () { downloadPatch(); $('#prMain').insertAdjacentHTML('afterbegin', '<div class="okbox" role="status">patch downloaded: topologue-' + ed.ent + '.patch</div>'); };
+      if (state.scm) $('#prGo').onclick = createPR;
+    }
+    $('#scmChk').onchange = function () { state.scm = this.checked; draw(); };
+    draw();
+    $('#dlgPR').showModal();
+  }
+  function createPR() {
+    var branch = $('#prBranch').value.trim() || branchName(), msg = $('#prMsg').value.trim();
+    var steps = ['Create branch ' + branch + ' from main', 'Commit ' + (ed.adr ? 2 : 1) + ' file' + (ed.adr ? 's' : '') + ': ' + msg, 'Open pull request against git.example.test/shop/' + ed.ent];
+    $('#prMain').innerHTML = '<ol class="steps" id="prSteps" aria-live="polite">' + steps.map(function (s, i) { return '<li><span class="num">' + String(i + 1).padStart(2, '0') + '</span><span>' + esc(s) + '</span><span class="muted" data-s>waiting</span></li>'; }).join('') + '</ol>';
+    $('#prFoot').innerHTML = '<span class="muted">Working…</span>';
+    var i = 0;
+    (function tick() {
+      var li = $$('#prSteps li');
+      if (i > 0) li[i - 1].querySelector('[data-s]').innerHTML = '<span class="tag ok">done</span>';
+      if (i < li.length) { li[i].querySelector('[data-s]').textContent = 'running'; i++; setTimeout(tick, 550); return; }
+      var pr = 480 + state.proposals.length + 2;
+      recordProposal(pr, branch);
+      $('#prMain').insertAdjacentHTML('beforeend', '<div class="okbox" role="status" tabindex="-1" id="prDone"><b>Pull request #' + pr + ' opened</b> on <span class="mono">' + esc(branch) + '</span>. Reviewers from ' + APIS[ed.ent].owner + ' were requested by CODEOWNERS.</div>');
+      $('#prFoot').innerHTML = '<span class="grow"></span><button class="btn primary" type="button" id="prClose">Done</button>';
+      $('#prClose').onclick = function () { $('#dlgPR').close(); $('#dlgEditor').close(); route(); };
+      $('#prDone').focus();
+    })();
+  }
+  function recordProposal(pr, branch) {
+    state.proposals = state.proposals.filter(function (p) { return !(p.ent === ed.ent && !p.pr); });
+    state.proposals.push({ ent: ed.ent, pr: pr, branch: branch, summary: ed.ops.map(function (o) { return o.text; }).join('; ') });
+  }
+  $$('dialog [data-close]').forEach(function (b) { b.onclick = function () { b.closest('dialog').close(); }; });
+
+  route();
+  window.__vd = { state: state, ALL: ALL };
+})();
+</script>
+</body>
+</html>

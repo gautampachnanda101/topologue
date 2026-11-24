@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en" class="govuk-template">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order – Orders API – Service name</title>
+<!-- theme-govuk (spec §15.2): no tokens.css. GOV.UK Frontend-style tokens are defined below and mapped onto the --vd-* names the graph engine reads. -->
+<style>
+/*@@base@@*/
+/* ---------- theme-govuk tokens ---------- */
+:root {
+  color-scheme: light;
+  --gk-text: #0b0c0c; --gk-secondary: #505a5f; --gk-link: #1d70b8; --gk-link-visited: #4c2c92; --gk-link-hover: #003078;
+  --gk-focus: #ffdd00; --gk-focus-text: #0b0c0c; --gk-border: #b1b4b6; --gk-input-border: #0b0c0c; --gk-bg: #ffffff; --gk-grey: #f3f2f1;
+  --gk-error: #d4351c; --gk-success: #00703c; --gk-success-shadow: #002d18; --gk-brand: #1d70b8; --gk-header: #0b0c0c; --gk-header-text: #ffffff;
+  --gk-tag-bg: #bbd4ea; --gk-tag-text: #0c2d4a;
+  /* mapped for base.css + engine */
+  --vd-bg: var(--gk-bg); --vd-surface: #ffffff; --vd-surface-2: var(--gk-grey); --vd-border: var(--gk-border); --vd-border-strong: #6f777b;
+  --vd-fg: var(--gk-text); --vd-heading: var(--gk-text); --vd-muted: var(--gk-secondary); --vd-link: var(--gk-link); --vd-link-hover: var(--gk-link-hover);
+  --vd-ink: var(--gk-header); --vd-ink-2: #383f43; --vd-ink-3: #505a5f; --vd-gold: var(--gk-focus); --vd-gold-deep: var(--gk-link); --vd-accent: var(--gk-link);
+  --vd-on-ink: #ffffff; --vd-on-ink-muted: #d9dbdc; --vd-focus: var(--gk-text); --vd-selection: rgba(29, 112, 184, .14);
+  --vd-success: var(--gk-success); --vd-warning: #6f4b00; --vd-danger: var(--gk-error); --vd-added-bg: rgba(0, 112, 60, .12); --vd-removed-bg: rgba(212, 53, 28, .1);
+  --vd-node-operation: #1d70b8; --vd-node-channel: #4c2c92; --vd-node-message: #00703c; --vd-node-schema: #0b0c0c; --vd-node-c4: #0b0c0c;
+  --vd-edge: #505a5f; --vd-edge-ref: #1d70b8; --vd-edge-compose: #912b88; --vd-edge-flow: #00703c; --vd-highlight: #1d70b8; --vd-impact: var(--gk-error);
+  --vd-code-inline-bg: var(--gk-grey); --vd-code-inline-fg: var(--gk-text);
+  --vd-terminal-bg: var(--gk-grey); --vd-terminal-bar: #dee0e2; --vd-terminal-fg: var(--gk-text); --vd-terminal-muted: var(--gk-secondary); --vd-terminal-dot: #b1b4b6;
+  --vd-font-text: arial, sans-serif; --vd-font-code: ui-monospace, Menlo, Consolas, monospace; --vd-text-xs: .75rem; --vd-shadow: none;
+  --r-s: 0; --r-m: 0;
+}
+html[data-mode="dark"] {
+  color-scheme: dark;
+  --gk-text: #f3f2f1; --gk-secondary: #b1b4b6; --gk-link: #8eb8dc; --gk-link-visited: #c3a6f0; --gk-link-hover: #c5dcf0;
+  --gk-border: #6f777b; --gk-input-border: #f3f2f1; --gk-bg: #161a1d; --gk-grey: #23292d; --gk-error: #ff8a7a; --gk-success: #00703c;
+  --gk-tag-bg: #1d4f7a; --gk-tag-text: #f3f2f1;
+  --vd-surface: #1d2226; --vd-border-strong: #b1b4b6; --vd-ink-2: #2b3135;
+  --vd-node-operation: #8eb8dc; --vd-node-channel: #c3a6f0; --vd-node-message: #7fd1a1; --vd-node-schema: #f3f2f1;
+  --vd-edge: #b1b4b6; --vd-edge-ref: #8eb8dc; --vd-edge-compose: #f0a8e6; --vd-edge-flow: #7fd1a1; --vd-selection: rgba(142, 184, 220, .2);
+  --vd-success: #7fd1a1; --vd-warning: #ffdd00; --vd-added-bg: rgba(127, 209, 161, .16); --vd-removed-bg: rgba(255, 138, 122, .14);
+  --vd-terminal-bar: #2b3135;
+}
+body { font-family: arial, sans-serif; font-size: 19px; line-height: 1.3157; background: var(--gk-bg); color: var(--gk-text); -webkit-font-smoothing: antialiased; }
+html.govuk-template { background: var(--gk-grey); }
+* { border-radius: 0 !important; }
+
+/* links and the yellow-and-black focus state */
+a, .govuk-link { color: var(--gk-link); text-decoration: underline; text-decoration-thickness: max(1px, .0625rem); text-underline-offset: .1578em; }
+a:visited { color: var(--gk-link-visited); }
+a:hover { color: var(--gk-link-hover); text-decoration-thickness: max(3px, .1875rem); }
+a:focus, a:focus-visible { outline: 3px solid transparent; color: var(--gk-focus-text) !important; background-color: var(--gk-focus); box-shadow: 0 -2px var(--gk-focus), 0 4px var(--gk-focus-text); text-decoration: none; }
+:focus-visible { outline: 3px solid var(--gk-focus); outline-offset: 0; }
+
+.govuk-skip-link { position: absolute; left: 0; top: -100px; z-index: 100; padding: 10px 15px; background: var(--gk-focus); color: var(--gk-focus-text) !important; font-size: 16px; }
+.govuk-skip-link:focus { top: 0; position: static; display: block; }
+.govuk-header { background: var(--gk-header); color: var(--gk-header-text); border-bottom: 10px solid var(--gk-brand); }
+.govuk-header__inner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 30px; padding: 12px 0 8px; }
+.govuk-header__service-name { color: var(--gk-header-text) !important; font-weight: 700; font-size: 24px; text-decoration: none; }
+.govuk-header__service-name:hover { text-decoration: underline; }
+.govuk-header__nav { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; margin: 0; padding: 0; font-size: 16px; font-weight: 700; }
+.govuk-header__nav a { color: var(--gk-header-text) !important; text-decoration: none; }
+.govuk-header__nav a:hover { text-decoration: underline; }
+.govuk-header__nav a[aria-current] { color: #8eb8dc !important; }
+.govuk-header a:focus { color: var(--gk-focus-text) !important; }
+.govuk-header .grow { flex: 1; }
+.mode-toggle { font: 700 16px arial, sans-serif; background: transparent; color: #fff; border: 2px solid #fff; padding: 6px 10px; cursor: pointer; min-height: 40px; }
+.mode-toggle:focus { outline: 3px solid transparent; background: var(--gk-focus); color: var(--gk-focus-text); border-color: var(--gk-focus-text); box-shadow: 0 2px 0 var(--gk-focus-text); }
+.mode-toggle small { display: block; font-weight: 400; font-size: 12px; }
+.govuk-width-container { max-width: 1140px; margin: 0 30px; }
+@media (min-width: 1200px) { .govuk-width-container { margin: 0 auto; } }
+.govuk-main-wrapper { background: var(--gk-bg); }
+.page-bg { background: var(--gk-bg); padding-bottom: 40px; }
+.govuk-phase-banner { padding: 10px 0; border-bottom: 1px solid var(--gk-border); font-size: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.govuk-tag { display: inline-block; padding: 2px 8px 3px; font-weight: 700; font-size: 16px; background: var(--gk-tag-bg); color: var(--gk-tag-text); }
+.govuk-tag--grey { background: #e5e6e7; color: #282d30; }
+.govuk-tag--green { background: #cce2d8; color: #005a30; } .govuk-tag--red { background: #f4cdc6; color: #942514; }
+html[data-mode="dark"] .govuk-tag--green { background: #10432b; color: #cce2d8; } html[data-mode="dark"] .govuk-tag--red { background: #5a1c12; color: #f4cdc6; } html[data-mode="dark"] .govuk-tag--grey { background: #383f43; color: #f3f2f1; }
+.crown-note { font-size: 14px; color: var(--gk-secondary); padding: 8px 0 0; }
+.govuk-breadcrumbs { padding: 15px 0 0; font-size: 16px; }
+.govuk-breadcrumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }
+.govuk-breadcrumbs li { display: flex; align-items: center; }
+.govuk-breadcrumbs li + li::before { content: ""; width: 7px; height: 7px; border: solid var(--gk-secondary); border-width: 1px 1px 0 0; transform: rotate(45deg); margin: 0 10px 0 8px; }
+.govuk-breadcrumbs a { color: var(--gk-text); display: inline-block; padding: 2px 0; }
+code { white-space: nowrap; }
+.govuk-grid-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 30px; padding-top: 30px; }
+.govuk-heading-xl { font-size: 48px; line-height: 1.04; font-weight: 700; margin: 0 0 30px; word-break: break-word; }
+.govuk-heading-l { font-size: 36px; line-height: 1.11; font-weight: 700; margin: 0 0 20px; }
+.govuk-heading-m { font-size: 24px; line-height: 1.25; font-weight: 700; margin: 0 0 15px; }
+.govuk-heading-s { font-size: 19px; font-weight: 700; margin: 0 0 15px; }
+.govuk-caption-l { display: block; font-size: 24px; color: var(--gk-secondary); margin-bottom: 5px; }
+.govuk-body { margin: 0 0 20px; } .govuk-body-s { font-size: 16px; margin: 0 0 15px; }
+.govuk-body-l { font-size: 24px; line-height: 1.25; margin: 0 0 30px; }
+.govuk-hint { color: var(--gk-secondary); margin-bottom: 15px; display: block; }
+.govuk-visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; white-space: nowrap; }
+.govuk-inset-text { padding: 15px; margin: 0 0 30px; border-left: 10px solid var(--gk-border); }
+.contents-nav h2 { font-size: 24px; margin: 0 0 15px; font-weight: 700; }
+.contents-nav h3 { font-size: 16px; color: var(--gk-secondary); font-weight: 700; margin: 20px 0 5px; }
+.contents-nav ul { list-style: none; margin: 0; padding: 0; font-size: 16px; }
+.contents-nav li { padding: 5px 0 5px 12px; border-left: 4px solid transparent; }
+.contents-nav li[aria-current] { border-left-color: var(--gk-brand); font-weight: 700; }
+.contents-nav li[aria-current] a { text-decoration: none; color: var(--gk-text); }
+.contents-nav code { font-family: var(--vd-font-code); font-size: 15px; }
+/* tabs */
+.govuk-tabs { margin: 0 0 30px; }
+.govuk-tabs__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--gk-border); }
+.govuk-tabs__item { margin-right: 5px; margin-bottom: -1px; }
+.govuk-tabs__tab { display: block; padding: 10px 20px; background: var(--gk-grey); color: var(--gk-text) !important; text-decoration: underline; border: 1px solid transparent; }
+.govuk-tabs__item--selected .govuk-tabs__tab { background: var(--gk-bg); border-color: var(--gk-border); border-bottom-color: var(--gk-bg); text-decoration: none; padding-top: 14px; margin-top: -5px; }
+.govuk-tabs__panel { padding: 30px 20px; border: 1px solid var(--gk-border); border-top: 0; }
+.govuk-tabs__panel[hidden] { display: none; }
+/* details */
+.govuk-details { margin: 0 0 20px; font-size: 16px; }
+.govuk-details__summary { display: inline-block; position: relative; padding-left: 25px; color: var(--gk-link); cursor: pointer; list-style: none; }
+.govuk-details__summary::-webkit-details-marker { display: none; }
+.govuk-details__summary::before { content: ""; position: absolute; left: 0; top: 4px; border-style: solid; border-width: 7px 0 7px 12px; border-color: transparent transparent transparent currentColor; }
+.govuk-details[open] > .govuk-details__summary::before { border-width: 12px 7px 0 7px; border-color: currentColor transparent transparent transparent; top: 6px; }
+.govuk-details__summary-text { text-decoration: underline; }
+.govuk-details__summary:focus { outline: 3px solid transparent; color: var(--gk-focus-text); background: var(--gk-focus); box-shadow: 0 -2px var(--gk-focus), 0 4px var(--gk-focus-text); }
+.govuk-details__summary:focus .govuk-details__summary-text { text-decoration: none; }
+.govuk-details__text { padding: 15px 15px 15px 20px; border-left: 5px solid var(--gk-border); margin-top: 5px; }
+/* buttons */
+.govuk-button { font: 400 19px/1.2 arial, sans-serif; display: inline-block; position: relative; padding: 8px 10px 7px; border: 2px solid transparent; color: #fff; background: var(--gk-success); box-shadow: 0 2px 0 var(--gk-success-shadow); text-align: center; cursor: pointer; margin: 0 15px 22px 0; vertical-align: top; text-decoration: none; }
+.govuk-button:hover { background: #005a30; }
+.govuk-button:active { top: 2px; box-shadow: none; }
+.govuk-button:focus, .govuk-button:focus-visible { outline: 3px solid transparent; border-color: var(--gk-focus); color: var(--gk-focus-text); background: var(--gk-focus); box-shadow: inset 0 0 0 1px var(--gk-focus), 0 2px 0 var(--gk-focus-text); }
+.govuk-button--secondary { background: var(--gk-grey); color: var(--gk-text); box-shadow: 0 2px 0 #929191; }
+.govuk-button--secondary:hover { background: #dbdad9; }
+html[data-mode="dark"] .govuk-button--secondary:hover { background: #383f43; }
+.govuk-button--warning { background: #d4351c; box-shadow: 0 2px 0 #55150b; }
+.govuk-button-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 15px; }
+.govuk-button-group .govuk-link { font-size: 19px; }
+/* forms */
+.govuk-form-group { margin-bottom: 30px; }
+.govuk-form-group--error { border-left: 5px solid var(--gk-error); padding-left: 15px; }
+.govuk-label, .govuk-fieldset__legend { display: block; margin-bottom: 5px; font-weight: 400; }
+.govuk-label--s, .govuk-fieldset__legend--s { font-weight: 700; }
+.govuk-fieldset__legend--m { font-size: 24px; font-weight: 700; margin-bottom: 15px; }
+.govuk-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.govuk-error-message { display: block; color: var(--gk-error); font-weight: 700; margin-bottom: 15px; }
+.govuk-input, .govuk-select, .govuk-textarea { font: 19px arial, sans-serif; width: 100%; max-width: 30em; height: 40px; padding: 5px; border: 2px solid var(--gk-input-border); background: var(--gk-bg); color: var(--gk-text); appearance: none; }
+.govuk-select { appearance: auto; width: auto; min-width: 11.5em; }
+.govuk-textarea { height: auto; min-height: 100px; resize: vertical; display: block; }
+.govuk-input--width-20 { max-width: 20ch; }
+.govuk-input:focus, .govuk-select:focus, .govuk-textarea:focus { outline: 3px solid var(--gk-focus); outline-offset: 0; box-shadow: inset 0 0 0 2px; }
+.govuk-input--error, .govuk-select--error, .govuk-textarea--error { border-color: var(--gk-error); }
+.govuk-input--error:focus, .govuk-textarea--error:focus { border-color: var(--gk-input-border); }
+.govuk-radios__item, .govuk-checkboxes__item { position: relative; min-height: 40px; padding-left: 40px; margin-bottom: 10px; display: block; }
+.govuk-radios__input, .govuk-checkboxes__input { position: absolute; z-index: 1; top: -2px; left: -2px; width: 44px; height: 44px; margin: 0; opacity: 0; cursor: pointer; }
+.govuk-radios__label, .govuk-checkboxes__label { display: inline-block; padding: 8px 15px 5px; cursor: pointer; touch-action: manipulation; }
+.govuk-radios__label::before { content: ""; box-sizing: border-box; position: absolute; top: 0; left: 0; width: 40px; height: 40px; border: 2px solid currentColor; border-radius: 50% !important; background: transparent; }
+.govuk-radios__label::after { content: ""; position: absolute; top: 10px; left: 10px; width: 0; height: 0; border: 10px solid currentColor; border-radius: 50% !important; opacity: 0; background: currentColor; }
+.govuk-radios__input:checked + .govuk-radios__label::after { opacity: 1; }
+.govuk-radios__input:focus + .govuk-radios__label::before { border-width: 4px; outline: 3px solid transparent; outline-offset: 1px; box-shadow: 0 0 0 4px var(--gk-focus); }
+.govuk-checkboxes__label::before { content: ""; box-sizing: border-box; position: absolute; top: 0; left: 0; width: 40px; height: 40px; border: 2px solid currentColor; background: transparent; }
+.govuk-checkboxes__label::after { content: ""; box-sizing: border-box; position: absolute; top: 11px; left: 9px; width: 23px; height: 12px; transform: rotate(-45deg); border: solid; border-width: 0 0 5px 5px; border-top-color: transparent; opacity: 0; background: transparent; }
+.govuk-checkboxes__input:checked + .govuk-checkboxes__label::after { opacity: 1; }
+.govuk-checkboxes__input:focus + .govuk-checkboxes__label::before { border-width: 4px; outline: 3px solid transparent; box-shadow: 0 0 0 3px var(--gk-focus); }
+.govuk-checkboxes__hint, .govuk-radios__hint { display: block; padding-left: 15px; color: var(--gk-secondary); font-size: 16px; }
+.govuk-radios__conditional { margin-left: 18px; padding-left: 33px; border-left: 4px solid var(--gk-border); margin-bottom: 15px; }
+.govuk-radios__conditional--hidden { display: none; }
+.govuk-character-count__message { display: block; margin-top: 5px; color: var(--gk-secondary); font-size: 16px; }
+.govuk-character-count__message.is-over { color: var(--gk-error); font-weight: 700; }
+/* error summary and notification banner */
+.govuk-error-summary { padding: 20px; margin-bottom: 30px; border: 5px solid var(--gk-error); }
+.govuk-error-summary:focus { outline: 3px solid var(--gk-focus); outline-offset: 0; }
+.govuk-error-summary__title { margin: 0 0 15px; font-size: 24px; font-weight: 700; }
+.govuk-error-summary__list { list-style: none; margin: 0; padding: 0; }
+.govuk-error-summary__list li { margin-bottom: 10px; }
+.govuk-error-summary__list a { color: var(--gk-error); font-weight: 700; }
+.govuk-error-summary__list a:focus { color: var(--gk-focus-text); }
+.govuk-error-summary__node { display: block; font-size: 16px; font-weight: 400; margin-top: 2px; }
+.govuk-notification-banner { border: 5px solid var(--gk-success); background: var(--gk-success); margin-bottom: 30px; }
+.govuk-notification-banner__header { padding: 2px 15px 5px; color: #fff; font-weight: 700; font-size: 16px; }
+.govuk-notification-banner__content { padding: 15px; background: var(--gk-bg); }
+.govuk-notification-banner__content:focus { outline: 3px solid var(--gk-focus); }
+.govuk-notification-banner__heading { font-size: 24px; font-weight: 700; margin: 0 0 15px; }
+/* summary list for the tree view */
+.govuk-summary-list { margin: 0 0 20px; width: 100%; border-collapse: collapse; font-size: 19px; }
+.govuk-summary-list__row { border-bottom: 1px solid var(--gk-border); }
+.govuk-summary-list__key, .govuk-summary-list__value { padding: 10px 20px 10px 0; vertical-align: top; text-align: left; }
+.govuk-summary-list__key { font-weight: 700; width: 35%; font-family: var(--vd-font-code); font-size: 17px; word-break: break-word; }
+.govuk-summary-list .govuk-details { margin: 8px 0 0; }
+.nested { padding-left: 15px; border-left: 5px solid var(--gk-border); margin-top: 10px; }
+.nested .govuk-summary-list { font-size: 16px; }
+.nested .govuk-summary-list__key { font-size: 15px; }
+/* graph in the GOV.UK theme */
+.graph-box { position: relative; height: 520px; border: 1px solid var(--gk-border); margin-bottom: 20px; }
+.graph-box > .g { position: absolute; inset: 0; }
+.vdg { background: var(--gk-bg); }
+.vdg-canvas { background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--gk-text) 14%, transparent) 1.2px, transparent 1.3px); }
+.vdg-node:focus-visible .vdg-ring, .vdg-node:focus .vdg-ring { stroke: var(--gk-focus-text); stroke-width: 3; fill: var(--gk-focus); stroke-dasharray: none; }
+html[data-mode="dark"] .vdg-node:focus .vdg-ring { stroke: #0b0c0c; }
+.vdg-node.is-selected .vdg-shape { stroke-width: 4; }
+.vdg-edge.is-focus .vdg-hit { stroke: var(--gk-focus); }
+.vdg-btn { border: 2px solid var(--gk-input-border); background: var(--gk-bg); color: var(--gk-text); width: 34px; height: 34px; }
+.vdg-btn:focus, .vdg-btn:focus-visible { outline: 3px solid transparent; background: var(--gk-focus); color: var(--gk-focus-text); box-shadow: 0 2px 0 var(--gk-focus-text); }
+.vdg-pad { grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); }
+.vdg-level { background: var(--gk-header); color: #fff; font-family: arial, sans-serif; letter-spacing: 0; text-transform: none; font-size: 14px; }
+.vdg-level::before { color: #d9dbdc; }
+.vdg-menu { border: 2px solid var(--gk-input-border); }
+.vdg-menu button { font: 16px arial, sans-serif; min-height: 40px; }
+.vdg-menu button:focus { background: var(--gk-focus); color: var(--gk-focus-text); outline: none; }
+.vdg-tip { background: var(--gk-header); border-left: 5px solid var(--gk-focus); }
+.vdg-name { font-family: arial, sans-serif; font-weight: 700; }
+.vdg-node.is-invalid .vdg-shape { stroke: var(--gk-error); stroke-width: 4; stroke-dasharray: 6 3; }
+.legend { font-size: 16px; }
+.diff-box { font: 15px/1.5 var(--vd-font-code); background: var(--gk-grey); border-left: 5px solid var(--gk-border); padding: 10px 15px; overflow-x: auto; margin: 0 0 20px; white-space: pre; }
+.diff-box .add { color: var(--gk-success); font-weight: 700; display: block; background: var(--vd-added-bg); }
+html[data-mode="dark"] .diff-box .add { color: #7fd1a1; }
+.diff-box .del { color: var(--gk-error); display: block; background: var(--vd-removed-bg); }
+.experimental { border: 2px dashed var(--gk-focus); padding: 10px 15px; margin: 15px 0 0; font-size: 16px; }
+.govuk-footer { background: var(--gk-grey); border-top: 1px solid var(--gk-border); padding: 25px 0; font-size: 16px; color: var(--gk-secondary); }
+.govuk-footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: 5px 20px; margin: 0 0 15px; padding: 0; }
+.govuk-footer a { color: var(--gk-text); }
+@media (max-width: 800px) {
+  .govuk-width-container { margin: 0 15px; }
+  .govuk-grid-row { grid-template-columns: 1fr; }
+  .govuk-heading-xl { font-size: 32px; } .govuk-body-l, .govuk-caption-l { font-size: 18px; }
+  body { font-size: 16px; }
+  .govuk-tabs__panel { padding: 20px 10px; }
+  .graph-box { height: 420px; }
+  .govuk-summary-list__key, .govuk-summary-list__value { display: block; width: auto; padding-bottom: 4px; }
+}
+</style>
+</head>
+<body>
+<a href="#main-content" class="govuk-skip-link">Skip to main content</a>
+<header class="govuk-header" role="banner">
+  <div class="govuk-width-container govuk-header__inner">
+    <a href="#main-content" class="govuk-header__service-name">Service name</a>
+    <nav aria-label="Menu"><ul class="govuk-header__nav"><li><a href="#" aria-current="page">API schemas</a></li><li><a href="#">Changes</a></li><li><a href="#">Export</a></li><li><a href="#">Help</a></li></ul></nav>
+    <span class="grow"></span>
+    <button type="button" class="mode-toggle" id="modeBtn" aria-pressed="false">Dark mode<small>experimental, not part of the GOV.UK Design System</small></button>
+  </div>
+</header>
+<div class="page-bg">
+<div class="govuk-width-container">
+  <section aria-label="Service status">
+  <div class="govuk-phase-banner"><strong class="govuk-tag">Beta</strong><span>This is a new service. Help us improve it and <a href="#feedback">give your feedback</a>.</span></div>
+  <p class="crown-note">Neutral header and Arial by default. The crown, the GOV.UK logotype and the GDS Transport font are opt-in assets for genuine GOV.UK services only, so they are not shown here.</p>
+  <p class="experimental" id="expNote" hidden><strong>Experimental dark mode.</strong> This is not part of the GOV.UK Design System. It keeps the yellow and black focus state and GOV.UK component shapes, with colours adjusted for contrast.</p>
+  </section>
+  <nav class="govuk-breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="#">Home</a></li><li><a href="#">Orders API</a></li><li><a href="#" id="crumbKind">Schemas</a></li><li aria-current="page" id="crumbCur">Order</li></ol></nav>
+  <div class="govuk-grid-row">
+    <div><nav class="contents-nav" aria-labelledby="contentsH" id="contents"><h2 id="contentsH">Contents</h2></nav></div>
+    <main id="main-content" tabindex="-1">
+      <div id="summaryHost"></div>
+      <span class="govuk-caption-l" id="caption">Orders API schema</span>
+      <h1 class="govuk-heading-xl" id="h1">Order</h1>
+      <p class="govuk-body-l" id="lede"></p>
+      <div class="govuk-tabs" id="tabs">
+        <h2 class="govuk-visually-hidden">Views</h2>
+        <ul class="govuk-tabs__list" role="tablist">
+          <li class="govuk-tabs__item govuk-tabs__item--selected" role="presentation"><a class="govuk-tabs__tab" href="#tab-graph" id="t-graph" role="tab" aria-controls="tab-graph" aria-selected="true">Graph</a></li>
+          <li class="govuk-tabs__item" role="presentation"><a class="govuk-tabs__tab" href="#tab-tree" id="t-tree" role="tab" aria-controls="tab-tree" aria-selected="false" tabindex="-1">Tree</a></li>
+          <li class="govuk-tabs__item" role="presentation"><a class="govuk-tabs__tab" href="#tab-edit" id="t-edit" role="tab" aria-controls="tab-edit" aria-selected="false" tabindex="-1">Edit</a></li>
+        </ul>
+        <section class="govuk-tabs__panel" id="tab-graph" role="tabpanel" aria-labelledby="t-graph">
+          <h2 class="govuk-heading-m">Schema graph</h2>
+          <p class="govuk-body">Select a schema to see what it uses and what uses it. The Tree tab shows the same information as text.</p>
+          <div class="graph-box"><div class="g" id="graph"></div></div>
+          <details class="govuk-details"><summary class="govuk-details__summary"><span class="govuk-details__summary-text">How to use the graph with a keyboard</span></summary>
+            <div class="govuk-details__text"><p class="govuk-body-s">Tab to the graph, then use the arrow keys to move between schemas. Enter shows or hides fields. ] and [ step through relationships. Shift and an arrow key pans. + and − zoom, 0 resets, F fits the whole graph. Shift F10 opens actions for a schema.</p><p class="govuk-body-s" style="margin:0">Zooming out shows names only, then whole documents. Zooming in shows every field type.</p></div></details>
+          <details class="govuk-details"><summary class="govuk-details__summary"><span class="govuk-details__summary-text">Key to shapes and lines</span></summary><div class="govuk-details__text" id="legend"></div></details>
+        </section>
+        <section class="govuk-tabs__panel" id="tab-tree" role="tabpanel" aria-labelledby="t-tree" hidden>
+          <h2 class="govuk-heading-m" id="treeH">Fields</h2>
+          <div id="tree"></div>
+        </section>
+        <section class="govuk-tabs__panel" id="tab-edit" role="tabpanel" aria-labelledby="t-edit" hidden>
+          <div id="bannerHost"></div>
+          <form id="form" novalidate>
+            <h2 class="govuk-heading-m" id="formH">Add a property to Order</h2>
+            <div class="govuk-form-group" id="g-name">
+              <label class="govuk-label govuk-label--s" for="prop-name">Property name</label>
+              <div class="govuk-hint" id="prop-name-hint">Use camelCase, for example giftMessage</div>
+              <p class="govuk-error-message" id="prop-name-error" hidden></p>
+              <input class="govuk-input govuk-input--width-20" id="prop-name" name="name" type="text" spellcheck="false" autocomplete="off" aria-describedby="prop-name-hint">
+            </div>
+            <div class="govuk-form-group" id="g-type">
+              <fieldset class="govuk-fieldset" aria-describedby="type-hint">
+                <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Type</legend>
+                <div class="govuk-hint" id="type-hint">Select one option</div>
+                <p class="govuk-error-message" id="type-error" hidden></p>
+                <div class="govuk-radios">
+                  <div class="govuk-radios__item"><input class="govuk-radios__input" id="type-string" name="type" type="radio" value="string" aria-controls="cond-format"><label class="govuk-label govuk-radios__label" for="type-string">Text (string)</label></div>
+                  <div class="govuk-radios__conditional govuk-radios__conditional--hidden" id="cond-format">
+                    <div class="govuk-form-group" style="margin-bottom:15px"><label class="govuk-label" for="format">Format (optional)</label><select class="govuk-select" id="format"><option value="">None</option><option>date-time</option><option>email</option><option>uuid</option><option>uri</option></select></div>
+                  </div>
+                  <div class="govuk-radios__item"><input class="govuk-radios__input" id="type-integer" name="type" type="radio" value="integer"><label class="govuk-label govuk-radios__label" for="type-integer">Whole number (integer)</label></div>
+                  <div class="govuk-radios__item"><input class="govuk-radios__input" id="type-number" name="type" type="radio" value="number"><label class="govuk-label govuk-radios__label" for="type-number">Number (number)</label></div>
+                  <div class="govuk-radios__item"><input class="govuk-radios__input" id="type-boolean" name="type" type="radio" value="boolean"><label class="govuk-label govuk-radios__label" for="type-boolean">Yes or no (boolean)</label></div>
+                  <div class="govuk-radios__item"><input class="govuk-radios__input" id="type-ref" name="type" type="radio" value="$ref" aria-controls="cond-ref"><label class="govuk-label govuk-radios__label" for="type-ref">Another schema ($ref)</label></div>
+                  <div class="govuk-radios__conditional govuk-radios__conditional--hidden" id="cond-ref">
+                    <div class="govuk-form-group" id="g-ref" style="margin-bottom:15px"><label class="govuk-label" for="ref-target">Schema to reference</label><p class="govuk-error-message" id="ref-target-error" hidden></p><select class="govuk-select" id="ref-target"></select></div>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+            <div class="govuk-form-group">
+              <fieldset class="govuk-fieldset"><legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Rules</legend>
+                <div class="govuk-checkboxes">
+                  <div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="rule-required" type="checkbox"><label class="govuk-label govuk-checkboxes__label" for="rule-required">Required</label><div class="govuk-checkboxes__hint">Every request and event must include it. This is a breaking change.</div></div>
+                  <div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="rule-nullable" type="checkbox"><label class="govuk-label govuk-checkboxes__label" for="rule-nullable">Can be empty (nullable)</label></div>
+                  <div class="govuk-checkboxes__item"><input class="govuk-checkboxes__input" id="rule-deprecated" type="checkbox"><label class="govuk-label govuk-checkboxes__label" for="rule-deprecated">Deprecated</label></div>
+                </div>
+              </fieldset>
+            </div>
+            <div class="govuk-form-group" id="g-desc">
+              <label class="govuk-label govuk-label--s" for="desc">Description (optional)</label>
+              <div class="govuk-hint" id="desc-hint">Explain what the property is for. Readers see this in the API docs.</div>
+              <p class="govuk-error-message" id="desc-error" hidden></p>
+              <textarea class="govuk-textarea" id="desc" rows="3" aria-describedby="desc-hint desc-count"></textarea>
+              <span class="govuk-character-count__message" id="desc-count" aria-live="polite">You have 200 characters remaining</span>
+            </div>
+            <div class="govuk-button-group"><button type="submit" class="govuk-button" data-module="govuk-button">Add property</button><button type="button" class="govuk-button govuk-button--secondary" id="resetBtn">Clear form</button></div>
+          </form>
+          <details class="govuk-details"><summary class="govuk-details__summary"><span class="govuk-details__summary-text">Try the error summary</span></summary><div class="govuk-details__text"><p class="govuk-body-s" style="margin:0">Submit the form empty, use the name <code>status</code>, or reference <code>Voucher</code>, which is not defined. Each error links to its field, and errors about the spec also link to the schema on the graph.</p></div></details>
+        </section>
+      </div>
+      <h2 class="govuk-heading-m" id="feedback">Help us improve this service</h2>
+      <p class="govuk-body">This page is a prototype of the Topologue <code>theme-govuk</code> option.</p>
+    </main>
+  </div>
+</div>
+</div>
+<footer class="govuk-footer" role="contentinfo"><div class="govuk-width-container"><h2 class="govuk-visually-hidden">Support links</h2><ul><li><a href="#">Help</a></li><li><a href="#">Accessibility statement</a></li><li><a href="#">Cookies</a></li><li><a href="index.html">Back to mockups</a></li></ul><p style="margin:0">Topologue with the optional GOV.UK theme. Neutral footer: no crown or copyright mark.</p></div></footer>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var D = window.VD_DATA, esc = VDG.esc, nm = VDG.nodeName;
+  function $(s) { return document.querySelector(s); }
+  function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  var nodes = JSON.parse(JSON.stringify(D.nodes.filter(function (n) { return n.doc === 'orders' || n.id === 'Customer'; })));
+  var ids = new Set(nodes.map(function (n) { return n.id; }));
+  var G = { nodes: nodes, edges: JSON.parse(JSON.stringify(D.edges.filter(function (e) { return ids.has(e.from) && ids.has(e.to); }))) };
+  var by = function (id) { for (var i = 0; i < G.nodes.length; i++) if (G.nodes[i].id === id) return G.nodes[i]; };
+  var state = { sel: 'Order', invalid: new Set(), added: [] };
+
+  /* experimental dark mode, kept separate from the default theme's vd-theme setting */
+  var modeBtn = $('#modeBtn');
+  function setMode(dark, persist) {
+    if (dark) document.documentElement.setAttribute('data-mode', 'dark'); else document.documentElement.removeAttribute('data-mode');
+    modeBtn.setAttribute('aria-pressed', String(dark)); $('#expNote').hidden = !dark;
+    if (persist) { try { localStorage.setItem('vd-govuk-mode', dark ? 'dark' : 'light'); } catch (e) { /* ignore */ } }
+  }
+  var savedMode = null; try { savedMode = localStorage.getItem('vd-govuk-mode'); } catch (e) { /* ignore */ }
+  // Follows an explicit choice on this page first; otherwise the shared Topologue theme (data-theme / vd-theme). Never the OS alone: dark is experimental here.
+  var shared = null; try { shared = localStorage.getItem('vd-theme'); } catch (e) { /* ignore */ }
+  setMode(savedMode ? savedMode === 'dark' : (document.documentElement.getAttribute('data-theme') || shared) === 'dark');
+  modeBtn.onclick = function () { setMode(modeBtn.getAttribute('aria-pressed') !== 'true', true); };
+
+  /* graph */
+  var graph = VDG.create($('#graph'), {
+    graph: G, label: 'Schema graph of the Orders API', minimap: true, selected: 'Order', expanded: ['Order'], storageKey: 'govuk',
+    decorate: function (n) {
+      var d = {};
+      if (state.invalid.has(n.id)) { d.cls = 'is-invalid'; d.badge = { text: '!', tone: 'bad', title: 'Has a validation error' }; }
+      else if (state.added.some(function (a) { return a.schema === n.id; })) d.badge = { text: '+', tone: 'ok', title: 'Changed in this session' };
+      return d;
+    },
+    onSelect: function (id) { if (id) setSel(id, 'graph'); },
+    menuItems: function (n) {
+      var items = [{ label: 'Show fields as text', action: function (n) { setSel(n.id); showTab('tree', true); } }];
+      if (n.kind === 'schema') items.push({ label: 'Add a property to ' + n.label, action: function (n) { setSel(n.id); showTab('edit', true); $('#prop-name').focus(); } });
+      return items;
+    }
+  });
+  $('#legend').innerHTML = VDG.legendHTML();
+
+  /* contents nav */
+  function renderContents() {
+    var groups = [['op', 'Operations'], ['schema', 'Schemas']], h = '<h2 id="contentsH">Contents</h2>';
+    groups.forEach(function (g) {
+      h += '<h3>' + g[1] + '</h3><ul>' + G.nodes.filter(function (n) { return n.kind === g[0] && !n.phantom; }).map(function (n) {
+        return '<li' + (n.id === state.sel ? ' aria-current="true"' : '') + '><a href="#' + n.id + '" data-sel="' + n.id + '"' + (n.id === state.sel ? ' aria-current="page"' : '') + '>' + (n.kind === 'op' ? '<code>' + esc(n.method) + '</code> ' + esc(n.path) : esc(n.label)) + '</a></li>';
+      }).join('') + '</ul>';
+    });
+    $('#contents').innerHTML = h;
+  }
+  $('#contents').addEventListener('click', function (ev) { var a = ev.target.closest('[data-sel]'); if (!a) return; ev.preventDefault(); setSel(a.getAttribute('data-sel')); graph.select(state.sel, { center: true, silent: true }); $('#h1').focus(); });
+  $('#h1').setAttribute('tabindex', '-1');
+
+  function setSel(id, from) {
+    var n = by(id); if (!n || n.phantom) return; state.sel = id;
+    $('#h1').textContent = nm(n);
+    $('#caption').textContent = 'Orders API ' + (n.kind === 'op' ? 'operation' : 'schema');
+    $('#crumbKind').textContent = n.kind === 'op' ? 'Operations' : 'Schemas';
+    $('#crumbCur').textContent = nm(n);
+    $('#lede').textContent = n.desc || n.summary || '';
+    document.title = (document.title.indexOf('Error: ') === 0 ? 'Error: ' : '') + nm(n) + ' – Orders API – Service name';
+    var schema = n.kind === 'schema' && n.props;
+    $('#formH').textContent = schema ? 'Add a property to ' + n.label : 'Choose a schema to edit';
+    $('#form').hidden = !schema;
+    renderContents(); renderTree(); renderRefOptions();
+  }
+
+  /* tabs (GOV.UK tabs pattern: arrow keys move between tabs) */
+  function showTab(name, focusPanel) {
+    ['graph', 'tree', 'edit'].forEach(function (t) {
+      var on = t === name, tab = $('#t-' + t);
+      tab.setAttribute('aria-selected', String(on)); tab.setAttribute('tabindex', on ? '0' : '-1');
+      tab.parentNode.classList.toggle('govuk-tabs__item--selected', on); $('#tab-' + t).hidden = !on;
+    });
+    if (name === 'graph') setTimeout(function () { graph.select(state.sel, { center: true, silent: true }); }, 0);
+    if (focusPanel) $('#tab-' + name).setAttribute('tabindex', '-1');
+  }
+  $$('.govuk-tabs__tab').forEach(function (t) {
+    t.addEventListener('click', function (ev) { ev.preventDefault(); showTab(t.id.slice(2)); });
+    t.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return; ev.preventDefault();
+      var tabs = $$('.govuk-tabs__tab'), i = tabs.indexOf(t), nx = tabs[(i + (ev.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+      showTab(nx.id.slice(2)); nx.focus();
+    });
+  });
+
+  /* tree view as GOV.UK summary lists with details for references */
+  function rows(id, anc, depth) {
+    var n = by(id), h = '<dl class="govuk-summary-list">';
+    if (n.oneOf) h += '<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">oneOf</dt><dd class="govuk-summary-list__value">Exactly one of ' + n.oneOf.map(esc).join(' or ') + ', chosen by <code>type</code></dd></div>';
+    (n.props || []).forEach(function (p) {
+      h += '<div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">' + esc(p.name) + '</dt><dd class="govuk-summary-list__value">' +
+        (p.ref ? esc(p.type) : esc(p.type) + (p.format ? ' (' + esc(p.format) + ')' : '')) + ' ' + (p.required ? '<strong class="govuk-tag govuk-tag--grey">Required</strong>' : '') +
+        (p.mark === 'added' ? ' <strong class="govuk-tag govuk-tag--green">New</strong>' : '') +
+        (p.enum ? '<br><span class="govuk-hint" style="margin:0">One of ' + p.enum.map(esc).join(', ') + '</span>' : '') + (p.desc ? '<br><span class="govuk-hint" style="margin:0">' + esc(p.desc) + '</span>' : '');
+      if (p.ref && by(p.ref) && !by(p.ref).phantom) {
+        if (anc.indexOf(p.ref) >= 0) h += '<br><span class="govuk-hint" style="margin:0">Refers back to ' + esc(p.ref) + ' (recursive)</span>';
+        else if (depth < 3) h += '<details class="govuk-details"><summary class="govuk-details__summary"><span class="govuk-details__summary-text">Show ' + esc(p.ref) + ' fields</span></summary><div class="nested">' + rows(p.ref, anc.concat([p.ref]), depth + 1) + '</div></details>';
+      }
+      h += '</dd></div>';
+    });
+    return h + '</dl>';
+  }
+  function renderTree() {
+    var n = by(state.sel);
+    if (n.kind === 'op') {
+      var h = '';
+      (n.responses || []).forEach(function (r) { h += '<h3 class="govuk-heading-s">' + r.status + ' ' + esc(r.desc) + ': ' + esc(r.schema) + (r.array ? ' list' : '') + '</h3>' + rows(r.schema, [r.schema], 1); });
+      $('#treeH').textContent = 'Responses'; $('#tree').innerHTML = h;
+    } else { $('#treeH').textContent = 'Fields of ' + n.label; $('#tree').innerHTML = n.props && n.props.length ? rows(n.id, [n.id], 0) : '<p class="govuk-body">' + esc(n.label) + ' has no fields of its own.</p>'; }
+  }
+
+  /* edit form */
+  function renderRefOptions() {
+    $('#ref-target').innerHTML = '<option value="">Choose a schema</option>' + G.nodes.filter(function (n) { return n.kind === 'schema' && !n.phantom; }).map(function (n) { return '<option value="' + n.id + '">' + esc(n.label) + '</option>'; }).join('') + '<option value="Voucher">Voucher</option>';
+  }
+  $$('input[name="type"]').forEach(function (r) { r.addEventListener('change', syncCond); });
+  function syncCond() {
+    var v = (($$('input[name="type"]').filter(function (r) { return r.checked; })[0]) || {}).value;
+    $('#cond-format').classList.toggle('govuk-radios__conditional--hidden', v !== 'string');
+    $('#cond-ref').classList.toggle('govuk-radios__conditional--hidden', v !== '$ref');
+    $('#type-string').setAttribute('aria-expanded', String(v === 'string')); $('#type-ref').setAttribute('aria-expanded', String(v === '$ref'));
+  }
+  function count() { var left = 200 - $('#desc').value.length, m = $('#desc-count'); m.textContent = left >= 0 ? 'You have ' + left + ' character' + (left === 1 ? '' : 's') + ' remaining' : 'You have ' + (-left) + ' character' + (left === -1 ? '' : 's') + ' too many'; m.classList.toggle('is-over', left < 0); $('#desc').classList.toggle('govuk-textarea--error', left < 0); }
+  $('#desc').addEventListener('input', count);
+  var FIELDS = { 'prop-name': ['g-name', 'govuk-input--error'], 'type-string': ['g-type', null], 'ref-target': ['g-ref', 'govuk-select--error'], 'desc': ['g-desc', 'govuk-textarea--error'] };
+  function clearErrors() {
+    Object.keys(FIELDS).forEach(function (f) {
+      var g = $('#' + FIELDS[f][0]); g.classList.remove('govuk-form-group--error');
+      var em = g.querySelector('.govuk-error-message'); em.hidden = true;
+      if (FIELDS[f][1]) $('#' + f).classList.remove(FIELDS[f][1]);
+      var el = f === 'type-string' ? null : $('#' + f); if (el) el.setAttribute('aria-describedby', el.getAttribute('aria-describedby').split(' ').filter(function (x) { return !/-error$/.test(x); }).join(' '));
+    });
+    $('#summaryHost').innerHTML = '';
+    if (document.title.indexOf('Error: ') === 0) document.title = document.title.slice(7);
+    var hadPhantom = G.nodes.some(function (n) { return n.phantom; });
+    G.nodes = G.nodes.filter(function (n) { return !n.phantom; }); G.edges = G.edges.filter(function (e) { return !e.phantom; });
+    state.invalid.clear(); if (hadPhantom) graph.update(); graph.redecorate();
+  }
+  function fieldError(f, msg) {
+    var g = $('#' + FIELDS[f][0]); g.classList.add('govuk-form-group--error');
+    var em = g.querySelector('.govuk-error-message'); em.innerHTML = '<span class="govuk-visually-hidden">Error:</span> ' + esc(msg); em.hidden = false;
+    if (FIELDS[f][1]) $('#' + f).classList.add(FIELDS[f][1]);
+    var el = f === 'type-string' ? null : $('#' + f); if (el) el.setAttribute('aria-describedby', (el.getAttribute('aria-describedby') || '') + ' ' + em.id);
+  }
+  $('#form').addEventListener('submit', function (ev) {
+    ev.preventDefault(); clearErrors();
+    var s = by(state.sel), name = $('#prop-name').value.trim(), typeEl = $$('input[name="type"]').filter(function (r) { return r.checked; })[0], type = typeEl && typeEl.value, ref = $('#ref-target').value, desc = $('#desc').value.trim(), errs = [];
+    if (!name) errs.push({ f: 'prop-name', msg: 'Enter a property name' });
+    else if (!/^[a-z][A-Za-z0-9]*$/.test(name)) errs.push({ f: 'prop-name', msg: 'Property name must start with a lower-case letter and use only letters and numbers' });
+    else if (s.props.some(function (p) { return p.name === name; })) errs.push({ f: 'prop-name', msg: s.label + ' already has a property called ' + name, node: s.id, nodeText: 'See ' + s.label + ' on the graph' });
+    if (!type) errs.push({ f: 'type-string', msg: 'Select the type of the property' });
+    else if (type === '$ref' && !ref) errs.push({ f: 'ref-target', msg: 'Select the schema to reference' });
+    else if (type === '$ref' && ref === 'Voucher') errs.push({ f: 'ref-target', msg: 'Voucher is not defined in orders-api.yaml. Add the Voucher schema first, or choose another schema', node: 'Voucher', nodeText: 'See the unresolved reference on the graph' });
+    if (desc.length > 200) errs.push({ f: 'desc', msg: 'Description must be 200 characters or fewer' });
+    if (errs.length) {
+      errs.forEach(function (e) { fieldError(e.f, e.msg); if (e.node) state.invalid.add(e.node === 'Voucher' ? s.id : e.node); });
+      if (errs.some(function (e) { return e.node === 'Voucher'; })) {
+        G.nodes.push({ id: 'Voucher', kind: 'schema', label: 'Voucher', doc: 'orders', pointer: '#/components/schemas/Voucher', desc: 'Unresolved: not defined in orders-api.yaml', props: [], phantom: true });
+        G.edges.push({ id: 'vx', from: s.id, to: 'Voucher', kind: 'error', label: "$ref '#/components/schemas/Voucher'", phantom: true });
+        state.invalid.add('Voucher'); graph.update();
+      }
+      graph.redecorate();
+      $('#summaryHost').innerHTML = '<div class="govuk-error-summary" data-module="govuk-error-summary" tabindex="-1" role="alert" aria-labelledby="errTitle" id="errSummary"><h2 class="govuk-error-summary__title" id="errTitle">There is a problem</h2><ul class="govuk-error-summary__list">' +
+        errs.map(function (e) { return '<li><a href="#' + e.f + '" data-field="' + e.f + '">' + esc(e.msg) + '</a>' + (e.node ? '<a class="govuk-error-summary__node" href="#graph" data-node="' + e.node + '">' + esc(e.nodeText) + '</a>' : '') + '</li>'; }).join('') + '</ul></div>';
+      document.title = 'Error: ' + document.title;
+      $('#errSummary').focus(); window.scrollTo(0, $('#errSummary').getBoundingClientRect().top + scrollY - 20);
+      return;
+    }
+    var p = { name: name, type: type === '$ref' ? ref : type, mark: 'added' };
+    if (type === '$ref') p.ref = ref;
+    if (type === 'string' && $('#format').value) p.format = $('#format').value;
+    if ($('#rule-required').checked) p.required = true;
+    if (desc) p.desc = desc;
+    var before = yamlOf(s);
+    s.props.push(p);
+    if (p.ref) G.edges.push({ id: 'add' + state.added.length, from: s.id, to: ref, kind: 'references', label: name, prop: name });
+    state.added.push({ schema: s.id, prop: name });
+    var after = yamlOf(s, { nullable: $('#rule-nullable').checked, deprecated: $('#rule-deprecated').checked, name: name });
+    graph.update(); graph.setExpanded(s.id, true); graph.redecorate();
+    $('#bannerHost').innerHTML = '<div class="govuk-notification-banner" role="alert" aria-labelledby="bnTitle" tabindex="-1" id="banner"><div class="govuk-notification-banner__header"><h2 id="bnTitle" style="margin:0;font-size:16px">Success</h2></div><div class="govuk-notification-banner__content"><h3 class="govuk-notification-banner__heading">' + esc(name) + ' added to ' + esc(s.label) + '</h3>' +
+      '<p class="govuk-body">This change to <code>orders-api.yaml</code> is ready to review. Only these lines change.</p><div class="diff-box" tabindex="0" aria-label="Changes to orders-api.yaml">' + diffHtml(before, after) + '</div>' +
+      '<p class="govuk-body" style="margin:0"><a href="#graph" data-node="' + s.id + '">See ' + esc(s.label) + ' on the graph</a></p></div></div>';
+    $('#form').reset(); syncCond(); count(); renderTree();
+    $('#banner').focus();
+  });
+  $('#resetBtn').onclick = function () { $('#form').reset(); syncCond(); count(); clearErrors(); };
+  document.addEventListener('click', function (ev) {
+    var f = ev.target.closest('[data-field]');
+    if (f) { ev.preventDefault(); var id = f.getAttribute('data-field'); showTab('edit'); var el = $('#' + id); var lab = id === 'type-string' ? $('#g-type legend') : document.querySelector('label[for="' + id + '"]'); el.focus({ preventScroll: true }); (lab || el).scrollIntoView({ block: 'start' }); return; }
+    var n = ev.target.closest('[data-node]');
+    if (n) { ev.preventDefault(); var nid = n.getAttribute('data-node'); showTab('graph'); setTimeout(function () { graph.select(nid, { center: true, focus: true, silent: nid === 'Voucher' }); $('#graph').scrollIntoView({ block: 'center' }); }, 30); }
+  });
+  function yamlOf(s, o) {
+    o = o || {};
+    var L = ['    ' + s.label + ':', '      type: object'], req = s.props.filter(function (p) { return p.required; }).map(function (p) { return p.name; });
+    if (req.length) L.push('      required: [' + req.join(', ') + ']');
+    L.push('      properties:');
+    s.props.forEach(function (p) {
+      L.push('        ' + p.name + ':');
+      if (p.ref) L.push(p.array ? '          type: array' : "          $ref: '#/components/schemas/" + p.ref + "'"); else L.push('          type: ' + (/\[\]$/.test(p.type) ? 'array' : p.type.replace(/"/g, '')));
+      if (p.format) L.push('          format: ' + p.format);
+      if (p.name === o.name && o.nullable) L.push('          nullable: true');
+      if (p.name === o.name && o.deprecated) L.push('          deprecated: true');
+      if (p.desc && p.mark === 'added') L.push('          description: ' + p.desc);
+    });
+    return L;
+  }
+  function diffHtml(a, b) {
+    var out = [], i = 0, j = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && a[i] === b[j]) { out.push('  ' + esc(a[i])); i++; j++; }
+      else if (i < a.length && b.indexOf(a[i], j) < 0) { out.push('<span class="del">- ' + esc(a[i]) + '</span>'); i++; }
+      else { out.push('<span class="add">+ ' + esc(b[j]) + '</span>'); j++; }
+    }
+    return out.join('\n');
+  }
+
+  renderContents(); setSel('Order'); syncCond(); count();
+  window.__vd = { graph: graph, G: G, state: state };
+})();
+</script>
+</body>
+</html>

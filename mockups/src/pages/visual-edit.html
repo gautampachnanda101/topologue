@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Visual editing: Topologue</title>
+<style>
+/*@@base@@*/
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: 52px auto 1fr; overflow: hidden; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 14px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; text-decoration: none; }
+.brand svg { width: 26px; height: 26px; }
+.ws-name { font-size: 13px; padding-left: 14px; border-left: 1px solid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spacer { flex: 1; }
+.dirty { font: 12px var(--mono); color: var(--vd-gold); white-space: nowrap; }
+.etool { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--rule); }
+.etool .sep { width: 1px; align-self: stretch; background: var(--rule); }
+.etool .hint { font-size: 12.5px; color: var(--muted); margin-left: auto; }
+.etool { flex-wrap: nowrap; overflow-x: auto; }
+.brand { white-space: nowrap; }
+#themeBtn svg { width: 16px; height: 16px; }
+@media (max-width: 1439px) { .etool .hint { display: none; } }
+@media (max-width: 1279px) { .topbar .opt { display: none; } }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 40%); min-height: 0; }
+.stage { position: relative; min-height: 0; overflow: hidden; border-right: 1px solid var(--rule); }
+#graph { position: absolute; inset: 0; }
+#dragLine { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; }
+#dragLine path { fill: none; stroke: var(--vd-accent); stroke-width: 2; stroke-dasharray: 6 4; }
+#dragLine circle { fill: var(--vd-accent); }
+/* selection card */
+.selcard { position: absolute; left: 12px; top: 12px; width: 300px; max-height: calc(100% - 150px); overflow: auto; z-index: 7; background: var(--surface); border: 1px solid var(--rule-strong); box-shadow: var(--vd-shadow); }
+.selcard header { padding: 10px 12px; border-bottom: 1px solid var(--rule); display: grid; gap: 2px; }
+.selcard h2 { margin: 0; font: 600 16px var(--mono); letter-spacing: -.01em; word-break: break-word; }
+.selcard .body { padding: 10px 12px 12px; display: grid; gap: 10px; }
+.flist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.flist li { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 6px 0; border-bottom: 1px solid var(--rule); align-items: center; }
+.flist .fn { font: 600 12.5px var(--mono); }
+.flist .ft { font: 12px var(--mono); color: var(--muted); grid-column: 1; }
+.flist .fa { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 2px; }
+.flist .fa .btn { height: 26px; padding: 0 7px; font-size: 12px; }
+.flist li.m-added { box-shadow: inset 3px 0 0 var(--ok); padding-left: 8px; }
+.flist li.m-changed { box-shadow: inset 3px 0 0 var(--vd-warning); padding-left: 8px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* inline field editor */
+.fed { position: absolute; z-index: 12; width: 300px; background: var(--surface); border: 1px solid var(--vd-accent); box-shadow: var(--vd-shadow); padding: 10px 12px 12px; }
+.fed h3 { margin: 0 0 8px; font-size: 13px; }
+.fed .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fed .checks { display: flex; gap: 14px; margin: 2px 0 10px; font-size: 13px; }
+.fed .checks label { display: flex; gap: 6px; align-items: center; }
+.fed .btns { display: flex; gap: 6px; justify-content: flex-end; }
+.err { color: var(--bad); font-size: 12px; }
+/* right panel */
+.side { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; background: var(--paper); }
+.side-head { padding: 12px 16px 10px; border-bottom: 1px solid var(--rule); background: var(--surface); }
+.side-head h2 { margin: 2px 0 0; font-size: 20px; letter-spacing: -.03em; }
+.side-body { overflow: auto; padding: 0 0 20px; }
+.blk { padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+.blk h3 { margin: 0 0 8px; font-size: 13px; display: flex; align-items: baseline; gap: 8px; }
+.status { display: flex; gap: 10px; align-items: flex-start; }
+.status .ico { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+.status p { margin: 0; color: var(--ink); }
+.issues { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.issues button { width: 100%; text-align: left; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; background: var(--surface); border: 1px solid var(--rule); padding: 6px 8px; cursor: pointer; }
+.issues button:hover { border-color: var(--bad); }
+.issues .lvl { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.issues .lvl.error { color: var(--bad); } .issues .lvl.warning { color: var(--vd-warning); }
+.issues .where { grid-column: 2; font: 11.5px var(--mono); color: var(--muted); }
+.impact-sum { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--rule); margin-bottom: 10px; }
+.impact-sum div { padding: 8px 10px; }
+.impact-sum div + div { border-left: 1px solid var(--rule); }
+.impact-sum b { display: block; font: 600 22px/1.1 var(--sans); letter-spacing: -.03em; }
+.impact-sum span { font-size: 12px; color: var(--muted); }
+.impact-sum .is-bad b { color: var(--bad); }
+.clog { list-style: none; margin: 0; padding: 0; counter-reset: c; }
+.clog li { display: grid; grid-template-columns: 2.2em 1fr; gap: 2px 8px; padding: 7px 0; border-top: 1px solid var(--rule); }
+.clog .num { padding-top: 2px; }
+.clog .t { font-size: 13px; }
+.clog .t button { font: inherit; }
+.clog .aff { grid-column: 2; font-size: 12px; color: var(--muted); }
+.clog .tags { grid-column: 2; display: flex; gap: 4px; flex-wrap: wrap; }
+.files { display: grid; gap: 12px; }
+.file .term-bar { justify-content: space-between; }
+.file .term-bar .name { color: var(--vd-terminal-fg); margin-right: auto; }
+.file .stat { color: var(--vd-terminal-muted); }
+.file .stat .a { color: #a9e6c2; } .file .stat .d { color: #ffb3ab; }
+.file .diff { max-height: 340px; }
+.nochange { color: var(--muted); font-size: 13px; padding: 4px 0; }
+.side-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--rule); background: var(--surface); }
+.side-foot .why { font-size: 12px; color: var(--muted); flex-basis: 100%; }
+/* dialogs */
+dialog { border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); padding: 0; width: min(520px, calc(100vw - 32px)); box-shadow: var(--vd-shadow); }
+dialog::backdrop { background: rgba(16, 28, 36, .5); }
+dialog form > header { background: var(--vd-ink); color: var(--vd-on-ink); padding: 12px 16px; }
+dialog form > header h2 { margin: 2px 0 0; font-size: 18px; letter-spacing: -.02em; }
+dialog .dbody { padding: 14px 16px; display: grid; gap: 4px; }
+dialog .dfoot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px 14px; }
+.preview { border: 1px solid var(--rule); background: var(--surface-2); padding: 8px 10px; font-size: 13px; }
+.preview ul { margin: 4px 0 0; padding-left: 18px; font: 12px var(--mono); }
+.hist { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.hist li { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px solid var(--rule); }
+.hist li.is-now { font-weight: 600; } .hist .btn { height: 26px; font-size: 12px; padding: 0 8px; }
+.form-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.form-tbl th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11.5px; padding: 4px 3px; border-bottom: 1px solid var(--rule); }
+.form-tbl td { padding: 3px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.form-tbl .input { height: 28px; padding: 0 5px; font-size: 12px; }
+.form-tbl input[type=checkbox] { width: 16px; height: 16px; }
+.selcard.is-form { width: 520px; }
+.toast { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; background: var(--vd-ink); color: var(--vd-on-ink); padding: 8px 12px; display: flex; gap: 12px; align-items: center; border-left: 2px solid var(--vd-gold); font-size: 13px; }
+.toast .linkish { color: var(--vd-gold); }
+@media (max-width: 860px) {
+  html, body { height: auto; }
+  body { display: block; overflow: auto; }
+  .topbar { padding: 6px 10px; }
+  .etool { flex-wrap: wrap; overflow-x: visible; }
+  .main { grid-template-columns: 1fr; }
+  .stage { height: calc(100vh - 170px); min-height: 440px; border-right: 0; }
+  .selcard { width: calc(100% - 24px); max-height: 40%; }
+  .side { min-height: calc(100vh - 100px); }
+  .side-foot { position: sticky; bottom: 0; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#stage">Skip to graph</a>
+<header class="topbar" id="top">
+  <a class="brand" href="index.html" title="Topologue feature gallery">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <span class="ws-name opt">Editing Shop on branch <code>main</code></span>
+  <span class="spacer"></span>
+  <span class="dirty" id="dirty" aria-live="polite"></span>
+  <details class="more"><summary class="btn ghost">More</summary>
+    <div class="more-menu">
+      <a href="workspace.html">Back to reference view</a>
+      <a href="diagram-import.html">Import a diagram</a>
+      <span id="kitHost"></span>
+    </div>
+  </details>
+  <button class="btn ghost" type="button" id="themeBtn" title="Switch between light and dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span></button>
+</header>
+
+<main id="mainwrap" style="display:contents">
+<h1 class="sr-only">Topologue visual editor</h1>
+<div class="etool" role="toolbar" aria-label="Edit tools" data-pane="graph">
+  <button class="btn" type="button" id="tNew">New schema</button>
+  <button class="btn" type="button" id="tAdd" aria-keyshortcuts="Alt+N">Add field</button>
+  <button class="btn" type="button" id="tRef">Add reference…</button>
+  <button class="btn" type="button" id="tRename">Rename…</button>
+  <button class="btn" type="button" id="tCompose">Compose…</button>
+  <button class="btn" type="button" id="tNewOp">New operation…</button>
+  <button class="btn" type="button" id="tNewCh">New channel…</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="btn" type="button" id="tUndo" aria-keyshortcuts="Meta+Z Control+Z">Undo</button>
+  <button class="btn" type="button" id="tRedo" aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z">Redo</button>
+  <span class="hint">Drag a field handle onto a schema to make a <code>$ref</code>, or use Add reference.</span>
+</div>
+
+<div class="main">
+  <section class="stage" id="stage" tabindex="-1" aria-label="Editable schema graph" data-pane="graph">
+    <div id="graph"></div>
+    <svg id="dragLine" aria-hidden="true"></svg>
+    <section class="selcard" id="selcard" aria-label="Selected node"></section>
+    <div id="fedHost"></div>
+    <div class="toast" id="toast" role="status" hidden></div>
+  </section>
+  <aside class="side" aria-label="Generated change" data-pane="changes">
+    <div class="side-head">
+      <div class="eyebrow">Live change to the source</div>
+      <h2 id="sideTitle">No changes yet</h2>
+    </div>
+    <div class="side-body">
+      <section class="blk" aria-labelledby="valH"><h3 id="valH">Validation</h3><div id="validation"></div></section>
+      <section class="blk" aria-labelledby="impH"><h3 id="impH">Impact</h3><div id="impact"></div></section>
+      <section class="blk" aria-labelledby="histH"><h3 id="histH">History <span class="muted" style="font-weight:400">undo back to any step</span></h3><ol class="hist" id="history"></ol></section>
+      <section class="blk" aria-labelledby="diffH"><h3 id="diffH">Source diff <span class="muted" style="font-weight:400">comments and key order are kept</span></h3><div class="files" id="files"></div></section>
+    </div>
+    <div class="side-foot">
+      <button class="btn danger" type="button" id="bDiscard">Discard</button>
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn outline" type="button" id="bSave">Save to file</button>
+      <button class="btn primary" type="button" id="bPR">Open as pull request</button>
+      <span class="why" id="footWhy" aria-live="polite"></span>
+    </div>
+  </aside>
+</div>
+</main>
+
+<dialog id="dRename" aria-labelledby="dRenameH"><form method="dialog">
+  <header><div class="eyebrow">Rename schema</div><h2 id="dRenameH">Rename <span id="rnOld"></span></h2></header>
+  <div class="dbody">
+    <div class="field"><label for="rnName">New name</label><input class="input mono" id="rnName" autocomplete="off" required></div>
+    <div class="preview" id="rnPreview" aria-live="polite"></div>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok" id="rnOk">Rename</button></div>
+</form></dialog>
+
+<dialog id="dRef" aria-labelledby="dRefH"><form method="dialog">
+  <header><div class="eyebrow">Keyboard alternative to dragging</div><h2 id="dRefH">Add reference</h2></header>
+  <div class="dbody">
+    <div class="field"><label for="rfFrom">From schema</label><select class="input" id="rfFrom"></select></div>
+    <div class="field"><label for="rfField">Field</label><select class="input" id="rfField"></select><span class="hint">Pick an existing field to change its type to a reference, or create a new one.</span></div>
+    <div class="field" id="rfNewWrap"><label for="rfNew">New field name</label><input class="input mono" id="rfNew" autocomplete="off"></div>
+    <div class="field"><label for="rfTo">Refers to</label><select class="input" id="rfTo"></select></div>
+    <div class="checks" style="display:flex;gap:16px;font-size:13px"><label><input type="checkbox" id="rfArr"> List of these</label><label><input type="checkbox" id="rfReq"> Required</label></div>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Add reference</button></div>
+</form></dialog>
+
+<dialog id="dNew" aria-labelledby="dNewH"><form method="dialog">
+  <header><div class="eyebrow">New component</div><h2 id="dNewH">New schema</h2></header>
+  <div class="dbody">
+    <div class="field"><label for="nsName">Name</label><input class="input mono" id="nsName" autocomplete="off" placeholder="LoyaltyAccount"></div>
+    <div class="field"><label for="nsDoc">Document</label><select class="input" id="nsDoc"><option value="orders">orders-api.yaml, components/schemas</option></select><span class="hint">Appended after the last schema, so existing key order is untouched.</span></div>
+    <div class="field"><label for="nsDesc">Description</label><input class="input" id="nsDesc" autocomplete="off"></div>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Create schema</button></div>
+</form></dialog>
+
+<dialog id="dCompose" aria-labelledby="dCompH"><form method="dialog">
+  <header><div class="eyebrow">Composition</div><h2 id="dCompH">Compose schema</h2></header>
+  <div class="dbody">
+    <div class="field"><label for="cpTarget">Schema</label><select class="input" id="cpTarget"></select></div>
+    <div class="field"><label for="cpKind">Keyword</label><select class="input" id="cpKind"><option value="oneOf">oneOf (exactly one)</option><option value="anyOf">anyOf (at least one)</option><option value="allOf">allOf (all, merged)</option></select></div>
+    <fieldset style="border:0;padding:0;margin:0"><legend class="lab" style="font-size:12.5px;font-weight:600">Branches</legend><div id="cpList" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:13px"></div></fieldset>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Apply composition</button></div>
+</form></dialog>
+
+<dialog id="dNewOp" aria-labelledby="dNewOpH"><form method="dialog">
+  <header><div class="eyebrow">orders-api.yaml</div><h2 id="dNewOpH">New operation</h2></header>
+  <div class="dbody">
+    <div style="display:grid;grid-template-columns:110px 1fr;gap:8px"><div class="field"><label for="noMethod">Method</label><select class="input" id="noMethod"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select></div><div class="field"><label for="noPath">Path</label><input class="input mono" id="noPath" value="/orders/{id}/cancel"></div></div>
+    <div class="field"><label for="noSum">Summary</label><input class="input" id="noSum" value="Cancel an order"></div>
+    <div class="field"><label for="noResp">200 response</label><select class="input" id="noResp"></select></div>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Add operation</button></div>
+</form></dialog>
+
+<dialog id="dNewCh" aria-labelledby="dNewChH"><form method="dialog">
+  <header><div class="eyebrow">order-events.yaml</div><h2 id="dNewChH">New channel and message</h2></header>
+  <div class="dbody">
+    <div style="display:grid;grid-template-columns:1fr 120px;gap:8px"><div class="field"><label for="ncAddr">Channel address</label><input class="input mono" id="ncAddr" value="order.cancelled"></div><div class="field"><label for="ncAct">Action</label><select class="input" id="ncAct"><option value="send">send</option><option value="receive">receive</option></select></div></div>
+    <div class="field"><label for="ncMsg">Message name</label><input class="input mono" id="ncMsg" value="OrderCancelled"></div>
+    <div class="field"><label for="ncPay">Payload</label><select class="input" id="ncPay"></select></div>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Add channel</button></div>
+</form></dialog>
+
+<dialog id="dMove" aria-labelledby="dMoveH"><form method="dialog">
+  <header><div class="eyebrow">Refactor</div><h2 id="dMoveH">Move <span id="mvName"></span> to another file</h2></header>
+  <div class="dbody">
+    <div class="field"><label for="mvTo">Destination</label><select class="input" id="mvTo"><option value="shared">shared/common.schemas.yaml (new file)</option><option value="orders">orders-api.yaml components</option></select></div>
+    <p class="preview" id="mvPrev" style="margin:0"></p>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Move schema</button></div>
+</form></dialog>
+
+<dialog id="dSave" aria-labelledby="dSaveH"><form method="dialog">
+  <header><div class="eyebrow">Save to file</div><h2 id="dSaveH">Write changes to disk</h2></header>
+  <div class="dbody" id="saveBody"></div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Save files</button></div>
+</form></dialog>
+
+<dialog id="dPR" aria-labelledby="dPRH"><form method="dialog">
+  <header><div class="eyebrow">Open as pull request</div><h2 id="dPRH">Propose these changes</h2></header>
+  <div class="dbody" id="prBody"></div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok" id="prOk">Create pull request</button></div>
+</form></dialog>
+
+<dialog id="dDiscard" aria-labelledby="dDiscardH"><form method="dialog">
+  <header><div class="eyebrow">Discard</div><h2 id="dDiscardH">Discard all changes?</h2></header>
+  <div class="dbody"><p id="discardText" style="margin:0"></p></div>
+  <div class="dfoot"><button class="btn" value="cancel">Keep editing</button><button class="btn danger" value="ok">Discard changes</button></div>
+</form></dialog>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var D = window.VD_DATA, esc = VDG.esc, nm = VDG.nodeName;
+  VDG.initTheme(document.getElementById('themeBtn'));
+  VDG.a11yKit(document.getElementById('kitHost'));
+  var mp = VDG.mobilePanes(document.getElementById('top'), [['graph', 'Graph'], ['changes', 'Changes']], 'graph');
+  document.getElementById('top').after(document.querySelector('.mpanes'));
+
+  /* ---------------- editable model ---------------- */
+  // Comments that live in the source files. They must survive every edit (format-preserving write-back).
+  var COMMENTS = {
+    'Address.postcode': 'Optional until the v2 cut-over (ADR-012). Do not make required here.',
+    'Money.amount': 'Decimal for now; integer minor units are planned for v2.',
+    'Order.status': 'Keep in sync with the order state machine in docs/states.md'
+  };
+  function cloneNodes() {
+    var ns = JSON.parse(JSON.stringify(D.nodes));
+    ns.forEach(function (n) {
+      (n.props || []).forEach(function (p) { var c = COMMENTS[n.id + '.' + p.name]; if (c) p.comment = c; });
+      if (n.id === 'Error') n.props.forEach(function (p) { if (p.name === 'details') { p.inline = [{ name: 'field', type: 'string', required: true }, { name: 'issue', type: 'string', required: true }]; p.array = true; } });
+      if (n.id === 'ch_created') n.message = 'OrderCreated';
+      if (n.id === 'ch_shipped') n.message = 'OrderShipped';
+    });
+    return ns.filter(function (n) { return n.kind !== 'branch'; });
+  }
+  var ORIG = cloneNodes(), ORIGBY = {}; ORIG.forEach(function (n) { ORIGBY[n.id] = n; });
+  var G = { nodes: cloneNodes(), edges: [] };
+  var log = [], undo = [], redo = [], seq = 0;
+  function byId(id) { for (var i = 0; i < G.nodes.length; i++) if (G.nodes[i].id === id) return G.nodes[i]; }
+  var COMPOSE = ['oneOf', 'anyOf', 'allOf'];
+  function deriveEdges() {
+    var M = G.nodes.filter(function (n) { return n.kind !== 'branch'; }), es = [], branches = [];
+    G.nodes = M;
+    M.forEach(function (n) {
+      if (n.kind === 'op') {
+        if (n.body && byId(n.body)) es.push({ id: 'b:' + n.id, from: n.id, to: n.body, kind: 'consumes', label: 'request body' });
+        var seen = {}; (n.responses || []).forEach(function (r) { if (!byId(r.schema)) return; if (seen[r.schema]) { seen[r.schema].label += ', ' + r.status; return; } seen[r.schema] = { id: 'o:' + n.id + r.status, from: n.id, to: r.schema, kind: 'produces', label: String(r.status) + (r.array ? ' (array)' : '') }; es.push(seen[r.schema]); });
+      }
+      if (n.kind === 'channel' && n.message && byId(n.message)) es.push({ id: 'c:' + n.id, from: n.id, to: n.message, kind: n.action === 'send' ? 'produces' : 'consumes', label: n.action });
+      COMPOSE.forEach(function (kw) {
+        if (!n[kw] || !n[kw].length) return;
+        var bid = n.id === 'PaymentMethod' && kw === 'oneOf' ? 'pm_oneOf' : n.id + '_' + kw;
+        branches.push({ id: bid, kind: 'branch', label: kw, doc: n.doc, compose: kw, pointer: '#/components/schemas/' + n.label + '/' + kw, desc: kw === 'oneOf' ? 'Exactly one branch must match.' : kw === 'anyOf' ? 'At least one branch must match.' : 'All branches apply and are merged.' });
+        es.push({ id: 'k:' + bid, from: n.id, to: bid, kind: 'composesWith', label: kw });
+        n[kw].forEach(function (v) { if (byId(v)) es.push({ id: 'k:' + bid + v, from: bid, to: v, kind: 'composesWith', label: byId(v).label }); });
+      });
+    });
+    G.nodes = M.concat(branches);
+    G.nodes.forEach(function (n) {
+      (n.props || []).forEach(function (p) {
+        if (!p.ref || !byId(p.ref)) return;
+        var t = byId(p.ref);
+        es.push({ id: 'r:' + n.id + '.' + p.name, from: n.id, to: p.ref, kind: p.ref === n.id ? 'cycle' : 'references', label: p.name + (p.array ? '[]' : ''), prop: p.name, crossDoc: n.doc !== t.doc });
+      });
+    });
+    G.edges = es;
+  }
+  deriveEdges();
+  function snapshot() { return JSON.stringify({ nodes: G.nodes, log: log }); }
+  function restore(s) { var o = JSON.parse(s); G.nodes = o.nodes; log = o.log; deriveEdges(); }
+  function edit(entry, fn) {
+    undo.push(snapshot()); redo = [];
+    fn(); entry.seq = ++seq; log.push(entry); deriveEdges(); afterChange();
+  }
+
+  /* ---------------- YAML / JSON writers (format-preserving: fixed key order, comments kept) ---------------- */
+  function refFor(fromDoc, t) {
+    if (t.doc === 'shared') return fromDoc === 'shared' ? '#/$defs/' + t.label : './shared/common.schemas.yaml#/$defs/' + t.label;
+    if (fromDoc === 'shared') return '../orders-api.yaml#/components/schemas/' + t.label;
+    if (fromDoc === 'orders') return '#/components/schemas/' + t.label;
+    if (t.doc === 'customer' && fromDoc !== 'customer') return './customer.schema.json';
+    return './orders-api.yaml#/components/schemas/' + t.label;
+  }
+  function baseType(p) {
+    var t = p.type.replace(/\[\]$/, '');
+    if (t.charAt(0) === '"') return { konst: JSON.parse(t) };
+    return { type: t };
+  }
+  function propYaml(p, ind, doc) {
+    var I = new Array(ind + 1).join(' '), J = I + '  ', o = [];
+    if (p.comment) o.push(I + '# ' + p.comment);
+    o.push(I + p.name + ':');
+    if (p.ref) {
+      var t = byId(p.ref), r = t ? refFor(doc, t) : '#/components/schemas/' + p.ref;
+      if (p.array) o.push(J + 'type: array', J + 'items:', J + "  $ref: '" + r + "'"); else o.push(J + "$ref: '" + r + "'");
+    } else if (p.inline) {
+      var K = p.array ? J + '  ' : J;
+      if (p.array) o.push(J + 'type: array', J + 'items:');
+      o.push(K + 'type: object', K + 'required: [' + p.inline.filter(function (x) { return x.required; }).map(function (x) { return x.name; }).join(', ') + ']', K + 'properties:');
+      p.inline.forEach(function (x) { o.push(K + '  ' + x.name + ':'); if (x.ref) o.push(K + "    $ref: '" + refFor(doc, byId(x.ref)) + "'"); else { o.push(K + '    type: ' + x.type.replace(/\[\]$/, '')); if (x.format) o.push(K + '    format: ' + x.format); if (x.enum) o.push(K + '    enum: [' + x.enum.join(', ') + ']'); } });
+    } else {
+      var b = baseType(p);
+      if (/\[\]$/.test(p.type)) { o.push(J + 'type: array', J + 'items:', J + '  type: ' + b.type); }
+      else if (b.konst != null) o.push(J + 'const: ' + b.konst);
+      else o.push(J + 'type: ' + b.type);
+      if (p.format) o.push(J + 'format: ' + p.format);
+      if (p.enum) o.push(J + 'enum: [' + p.enum.join(', ') + ']');
+    }
+    if (p.desc && !p.inline) o.push(J + 'description: ' + p.desc);
+    return o;
+  }
+  function schemaYaml(n, ind, doc) {
+    var I = new Array(ind + 1).join(' '), J = I + '  ', o = [I + n.label + ':'];
+    if (n.id === 'Customer' && doc === 'orders') { o.push(J + '# Defined once in the shared JSON Schema.', J + "$ref: './customer.schema.json'"); return o; }
+    if (n.id === 'Error') o.push(J + '# RFC 9457-style problem details');
+    o.push(J + 'type: object');
+    if (n.desc) o.push(J + 'description: ' + n.desc);
+    var req = (n.props || []).filter(function (p) { return p.required; }).map(function (p) { return p.name; });
+    if (req.length) o.push(J + 'required: [' + req.join(', ') + ']');
+    if (n.props && n.props.length) { o.push(J + 'properties:'); n.props.forEach(function (p) { o = o.concat(propYaml(p, ind + 4, doc)); }); }
+    else o.push(J + 'properties: {}');
+    COMPOSE.forEach(function (kw) {
+      if (!n[kw] || !n[kw].length) return;
+      o.push(J + kw + ':'); n[kw].forEach(function (v) { o.push(J + "  - $ref: '" + refFor(doc, byId(v)) + "'"); });
+      if (kw === 'oneOf' && n.id === 'PaymentMethod') o.push(J + 'discriminator:', J + '  propertyName: type');
+    });
+    return o;
+  }
+  function ordersYaml() {
+    var o = ['# Orders API: public contract for Shop checkout.', '# Owned by team-checkout. Edit through pull requests; CI runs `topo diff`.', 'openapi: 3.1.0', 'info:', '  title: Orders API', '  version: 1.3.0', 'servers:', '  - url: ' + D.server, 'paths:'];
+    var paths = {};
+    G.nodes.filter(function (n) { return n.kind === 'op'; }).forEach(function (op) { (paths[op.path] = paths[op.path] || []).push(op); });
+    var opIds = { op_list: 'listOrders', op_create: 'createOrder', op_get: 'getOrder', op_cust: 'getCustomer' };
+    G.nodes.forEach(function (n) { if (n.kind === 'op' && !opIds[n.id]) opIds[n.id] = n.operationId; });
+    Object.keys(paths).forEach(function (pth) {
+      o.push('  ' + pth + ':');
+      paths[pth].forEach(function (op) {
+        o.push('    ' + op.method.toLowerCase() + ':', '      operationId: ' + opIds[op.id], '      summary: ' + op.summary);
+        if (op.params && op.params.length) { o.push('      parameters:'); op.params.forEach(function (p) { o.push('        - { name: ' + p.name + ', in: ' + p.in + (p.required ? ', required: true' : '') + ', schema: { type: ' + p.type + ' } }'); }); }
+        if (op.body) o.push('      requestBody:', '        required: true', '        content:', '          application/json:', '            schema:', "              $ref: '#/components/schemas/" + byId(op.body).label + "'");
+        o.push('      responses:');
+        op.responses.forEach(function (r) {
+          o.push("        '" + r.status + "':", '          description: ' + r.desc, '          content:', '            application/json:', '              schema:');
+          if (r.array) o.push('                type: array', '                items:', "                  $ref: '#/components/schemas/" + byId(r.schema).label + "'");
+          else o.push("                $ref: '#/components/schemas/" + byId(r.schema).label + "'");
+        });
+      });
+    });
+    o.push('components:', '  schemas:');
+    G.nodes.filter(function (n) { return n.kind === 'schema' && (n.doc === 'orders' || n.id === 'Customer'); }).forEach(function (n) { o = o.concat(schemaYaml(n, 4, 'orders')); });
+    return o.join('\n') + '\n';
+  }
+  function camel(addr) { return addr.split(/[._-]/).map(function (w, i) { return i ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join(''); }
+  function eventsYaml() {
+    var chans = G.nodes.filter(function (n) { return n.kind === 'channel'; }), msgs = G.nodes.filter(function (n) { return n.kind === 'message'; });
+    var o = ['# Order Events: what the Orders service publishes and listens to.', 'asyncapi: 3.0.0', 'info:', '  title: Order Events', '  version: 1.4.0', 'channels:'];
+    chans.forEach(function (c) { var m = byId(c.message); o.push('  ' + camel(c.address || c.label) + ':', '    address: ' + (c.address || c.label), '    messages:', '      ' + m.label + ':', "        $ref: '#/components/messages/" + m.label + "'"); });
+    o.push('operations:');
+    chans.forEach(function (c) { var m = byId(c.message); o.push('  ' + (c.action === 'send' ? 'publish' : 'receive') + m.label + ':', '    action: ' + c.action, '    channel:', "      $ref: '#/channels/" + camel(c.address || c.label) + "'"); });
+    o.push('components:', '  messages:');
+    msgs.forEach(function (m) {
+      o.push('    ' + m.label + ':');
+      var payload = m.props.filter(function (p) { return p.name === 'payload'; })[0];
+      var headers = m.props.filter(function (p) { return p.name === 'correlationId'; });
+      if (headers.length) { o.push('      headers:', '        type: object', '        properties:'); headers.forEach(function (p) { o = o.concat(propYaml(p, 10, 'events')); }); }
+      if (payload && payload.ref) o.push('      payload:', "        $ref: '" + refFor('events', byId(payload.ref)) + "'");
+      var rest = m.props.filter(function (p) { return p.name !== 'payload' && p.name !== 'correlationId'; });
+      if (rest.length) {
+        o.push('      payload:', '        type: object', '        required: [' + rest.filter(function (p) { return p.required; }).map(function (p) { return p.name; }).join(', ') + ']', '        properties:');
+        rest.forEach(function (p) { o = o.concat(propYaml(p, 10, 'events')); });
+      }
+    });
+    return o.join('\n') + '\n';
+  }
+  function sharedYaml() {
+    var ns = G.nodes.filter(function (n) { return n.doc === 'shared'; }); if (!ns.length) return '';
+    var o = ['# Shared schemas, moved out of orders-api.yaml by Topologue.', '$schema: https://json-schema.org/draft/2020-12/schema', '$defs:'];
+    ns.forEach(function (n) { o = o.concat(schemaYaml(n, 2, 'shared')); });
+    return o.join('\n') + '\n';
+  }
+  function customerJson() {
+    var n = byId('Customer'), props = {};
+    n.props.forEach(function (p) {
+      var v;
+      if (p.ref) { var r = { $ref: refFor('customer', byId(p.ref)) }; v = p.array ? { type: 'array', items: r } : r; }
+      else { v = { type: p.type.replace(/\[\]$/, '') }; if (p.format) v.format = p.format; if (p.enum) v.enum = p.enum; if (p.desc) v.description = p.desc; }
+      props[p.name] = v;
+    });
+    var doc = { $schema: 'https://json-schema.org/draft/2020-12/schema', $id: 'https://schemas.example-shop.test/customer.schema.json', title: n.label, description: n.desc, type: 'object', required: n.props.filter(function (p) { return p.required; }).map(function (p) { return p.name; }), properties: props };
+    return JSON.stringify(doc, null, 2) + '\n';
+  }
+  var FILES = [
+    { id: 'orders', name: 'orders-api.yaml', gen: ordersYaml },
+    { id: 'events', name: 'order-events.yaml', gen: eventsYaml },
+    { id: 'customer', name: 'customer.schema.json', gen: customerJson },
+    { id: 'shared', name: 'shared/common.schemas.yaml', gen: sharedYaml }
+  ];
+  var BASE = {};
+  FILES.forEach(function (f) { BASE[f.id] = f.gen(); });
+
+  /* ---------------- unified diff (LCS) ---------------- */
+  function diffLines(a, b) {
+    var n = a.length, m = b.length, dp = new Int32Array((n + 1) * (m + 1)), W = m + 1, i, j;
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) dp[i * W + j] = a[i] === b[j] ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+    var ops = []; i = 0; j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { ops.push({ t: ' ', a: i + 1, b: j + 1, s: a[i] }); i++; j++; }
+      else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) { ops.push({ t: '-', a: i + 1, s: a[i] }); i++; }
+      else { ops.push({ t: '+', b: j + 1, s: b[j] }); j++; }
+    }
+    while (i < n) { ops.push({ t: '-', a: i + 1, s: a[i] }); i++; }
+    while (j < m) { ops.push({ t: '+', b: j + 1, s: b[j] }); j++; }
+    return ops;
+  }
+  function hunks(ops, ctx) {
+    var out = [], cur = null, last = -1;
+    ops.forEach(function (op, k) {
+      if (op.t === ' ') return;
+      var s = Math.max(0, k - ctx), e = Math.min(ops.length - 1, k + ctx);
+      if (cur && s <= last + 1) { cur.e = e; } else { if (cur) out.push(cur); cur = { s: s, e: e }; }
+      last = cur.e;
+    });
+    if (cur) out.push(cur);
+    return out.map(function (h) { return ops.slice(h.s, h.e + 1); });
+  }
+  function fileDiff(f) {
+    var a = BASE[f.id] ? BASE[f.id].split('\n') : [''], b0 = f.gen(), b = b0 ? b0.split('\n') : ['']; a.pop(); b.pop();
+    var ops = diffLines(a, b), hs = hunks(ops, 3), add = 0, del = 0;
+    ops.forEach(function (o) { if (o.t === '+') add++; if (o.t === '-') del++; });
+    return { hunks: hs, add: add, del: del, text: b0, created: !BASE[f.id] && !!b0, unified: unifiedText(f.name, hs) };
+  }
+  function unifiedText(name, hs) {
+    var o = ['--- a/' + name, '+++ b/' + name];
+    hs.forEach(function (h) {
+      var a0 = (h.filter(function (x) { return x.a; })[0] || {}).a || 0, b0 = (h.filter(function (x) { return x.b; })[0] || {}).b || 0;
+      o.push('@@ -' + a0 + ',' + h.filter(function (x) { return x.t !== '+'; }).length + ' +' + b0 + ',' + h.filter(function (x) { return x.t !== '-'; }).length + ' @@');
+      h.forEach(function (x) { o.push(x.t + x.s); });
+    });
+    return o.join('\n') + '\n';
+  }
+
+  /* ---------------- marks, validation, impact ---------------- */
+  function computeMarks() {
+    G.nodes.forEach(function (n) {
+      var o = ORIGBY[n.id];
+      (n.props || []).forEach(function (p) {
+        delete p.mark;
+        var op = o && (o.props || []).filter(function (x) { return x.name === p.name; })[0];
+        if (!op) p.mark = 'added';
+        else if (op.type !== p.type || !!op.required !== !!p.required || op.format !== p.format || String(op.enum) !== String(p.enum) || op.ref !== p.ref) p.mark = 'changed';
+      });
+    });
+  }
+  function validate() {
+    var issues = [], seen = {};
+    G.nodes.forEach(function (n) {
+      if (n.kind !== 'schema' && n.kind !== 'message') return;
+      if (n.kind === 'schema') {
+        if (!/^[A-Za-z0-9._-]+$/.test(n.label)) issues.push({ lvl: 'error', node: n.id, msg: 'Component name “' + n.label + '” has characters OpenAPI does not allow in a key. Use letters, digits, “.”, “-” or “_”.', where: '#/components/schemas/' + n.label });
+        else if (!/^[A-Z]/.test(n.label)) issues.push({ lvl: 'warning', node: n.id, msg: 'Schema names in this API are PascalCase. “' + n.label + '” is not.', where: '#/components/schemas/' + n.label });
+        if (seen[n.label]) issues.push({ lvl: 'error', node: n.id, msg: 'Two schemas are called “' + n.label + '”. Component names must be unique.', where: '#/components/schemas/' + n.label });
+        seen[n.label] = true;
+      }
+      var names = {};
+      (n.props || []).forEach(function (p) {
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(p.name)) issues.push({ lvl: 'error', node: n.id, msg: 'Field name “' + p.name + '” is not a valid identifier for generated clients.', where: n.label + '.properties.' + p.name });
+        if (names[p.name]) issues.push({ lvl: 'error', node: n.id, msg: n.label + ' has two fields called “' + p.name + '”.', where: n.label + '.properties' });
+        names[p.name] = true;
+        if (p.enum && !p.enum.length) issues.push({ lvl: 'error', node: n.id, msg: p.name + ' has an empty enum. Add at least one value or remove the enum.', where: n.label + '.properties.' + p.name + '.enum' });
+      });
+      if (n.kind === 'schema' && !ORIGBY[n.id] && !G.edges.some(function (e) { return e.to === n.id; })) issues.push({ lvl: 'warning', node: n.id, msg: n.label + ' is not referenced by any operation, channel or schema yet.', where: '#/components/schemas/' + n.label });
+    });
+    return issues;
+  }
+  var CHANGE_RULES = {
+    'add-field': function (c) { return c.required ? { breaking: true, why: 'Requests that omit ' + c.field + ' will be rejected.' } : { breaking: false, why: 'New optional field. Existing clients keep working.' }; },
+    'edit-field': function (c) { return c.breaking ? { breaking: true, why: c.why } : { breaking: false, why: c.why }; },
+    'delete-field': function () { return { breaking: true, why: 'Clients that read this field will get undefined.' }; },
+    'retarget': function () { return { breaking: true, why: 'The field’s type changes, so payloads change shape.' }; },
+    'add-ref': function (c) { return c.required ? { breaking: true, why: 'New required field.' } : { breaking: false, why: 'New optional field.' }; },
+    'rename': function () { return { breaking: 'sdk', why: 'Same JSON on the wire. Generated client type names change.' }; },
+    'extract': function () { return { breaking: false, why: 'Same JSON on the wire. The inline object becomes a reusable component.' }; },
+    'new-schema': function () { return { breaking: false, why: 'Not used by anything yet.' }; },
+    'inline': function () { return { breaking: false, why: 'Same JSON on the wire. The component is no longer reusable from here.' }; },
+    'move': function () { return { breaking: false, why: 'Same JSON on the wire. $refs now point at the new file.' }; },
+    'compose': function (c) { return { breaking: true, why: 'Payloads must now match ' + c.kw + ' of the chosen branches.' }; },
+    'new-op': function () { return { breaking: false, why: 'New endpoint. Existing clients are unaffected.' }; },
+    'new-channel': function () { return { breaking: false, why: 'New channel. Existing consumers are unaffected.' }; }
+  };
+  function affected(nodeId) {
+    return VDQ.usages(G, nodeId).map(function (u) { return byId(u.id); }).filter(function (n) { return n.kind === 'op' || n.kind === 'channel'; });
+  }
+
+  /* ---------------- graph ---------------- */
+  var issuesByNode = {};
+  var initial = location.hash ? decodeURIComponent(location.hash.slice(1)) : 'Customer';
+  if (!byId(initial)) initial = 'Customer';
+  computeMarks();
+  var graph = VDG.create(document.getElementById('graph'), {
+    graph: G, label: 'Editable schema graph', minimap: true, selected: initial, expanded: ['Customer', 'Address', 'Order'], storageKey: 'edit',
+    decorate: function (n) {
+      if (n.kind === 'branch') return n.id === 'pm_oneOf' ? null : { badge: { text: '+', tone: 'ok', title: 'New composition' } };
+      var o = ORIGBY[n.id], d = { editable: true, cls: issuesByNode[n.id] ? 'is-invalid' : '' };
+      if (issuesByNode[n.id] === 'error') d.badge = { text: '!', tone: 'bad', title: 'Has validation errors' };
+      else if (!o) d.badge = { text: '+', tone: 'ok', title: 'New schema' };
+      else if (o.label !== n.label || (n.props || []).some(function (p) { return p.mark; }) || (o.props || []).length !== (n.props || []).length) d.badge = { text: '±', tone: 'warn', title: 'Changed' };
+      return d;
+    },
+    onSelect: function () { renderSel(); closeEditor(); },
+    menuItems: function (n) {
+      if (n.kind !== 'schema') return [{ label: 'Open in reference view', action: function (n) { location.href = 'workspace.html#' + n.id; } }];
+      return [
+        { label: 'Add field', hint: 'Alt+N', action: function (n) { openEditor(n.id, null); } },
+        { label: 'Add reference…', action: function (n) { openRefDialog(n.id); } },
+        { label: 'Rename…', action: function (n) { openRename(n.id); } }
+      ];
+    }
+  });
+
+  /* ---------------- selection card ---------------- */
+  function renderSel() {
+    var id = graph.state().selected, el = document.getElementById('selcard'), n = id && byId(id);
+    ['tAdd', 'tRename'].forEach(function (b) { document.getElementById(b).disabled = !(n && n.kind === 'schema'); });
+    if (!n) { el.innerHTML = '<div class="body"><p class="muted" style="margin:0">Select a schema to edit it, or create a new one.</p></div>'; return; }
+    var h = '<header><div class="eyebrow">' + VDG.KIND_NAME[n.kind] + ' in ' + esc(D.docs[n.doc].file) + '</div><h2>' + esc(nm(n)) + '</h2></header><div class="body">';
+    if (n.kind !== 'schema') {
+      h += '<p style="margin:0;font-size:13px">' + (n.kind === 'message' ? 'Message payload fields are edited through the schema they reference.' : 'Operations and channels are edited in the source for now. This screen edits schemas.') + '</p>';
+      el.innerHTML = h + '</div>'; return;
+    }
+    h += '<div class="row-actions"><button class="btn" type="button" data-a="add">Add field</button><button class="btn" type="button" data-a="ref">Add reference…</button><button class="btn" type="button" data-a="rename">Rename…</button><button class="btn" type="button" data-a="move">Move to file…</button><button class="btn" type="button" data-a="compose">Compose…</button></div>' +
+      '<div class="seg" role="group" aria-label="Field editor style"><button type="button" data-a="mode-list" aria-pressed="' + !formMode + '">Fields</button><button type="button" data-a="mode-form" aria-pressed="' + formMode + '">Form</button></div>';
+    el.classList.toggle('is-form', formMode);
+    if (formMode) { el.innerHTML = h + formHTML(n) + '</div>'; return; }
+    h += '<ul class="flist" aria-label="Fields of ' + esc(n.label) + '">';
+    (n.props || []).forEach(function (p, i) {
+      h += '<li class="' + (p.mark ? 'm-' + p.mark : '') + '"><span class="fn">' + esc(p.name) + (p.required ? ' <span class="muted" style="font-weight:400">required</span>' : '') + '</span>' +
+        '<span class="ft">' + esc(p.inline ? 'inline object' + (p.array ? '[]' : '') : p.type) + (p.mark ? ' <span class="tag ' + (p.mark === 'added' ? 'ok' : 'warn') + '">' + p.mark + '</span>' : '') + '</span>' +
+        '<span class="fa">' + (p.inline ? '<button class="btn outline" type="button" data-a="extract" data-i="' + i + '" aria-label="Extract ' + esc(p.name) + ' to a component">Extract</button>' : '') +
+        (p.ref && p.ref !== id && byId(p.ref) && byId(p.ref).props && byId(p.ref).props.length ? '<button class="btn outline" type="button" data-a="inline" data-i="' + i + '" aria-label="Inline ' + esc(p.type) + ' into ' + esc(p.name) + '">Inline</button>' : '') +
+        '<button class="btn ghost" type="button" data-a="edit" data-i="' + i + '" aria-label="Edit ' + esc(p.name) + '">Edit</button><button class="btn ghost" type="button" data-a="del" data-i="' + i + '" aria-label="Delete ' + esc(p.name) + '">Delete</button></span></li>';
+    });
+    if (!n.props || !n.props.length) h += '<li><span class="ft">No fields yet. Add the first one.</span></li>';
+    h += '</ul></div>';
+    el.innerHTML = h;
+  }
+  document.getElementById('selcard').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-a]'); if (!b) return; var id = graph.state().selected, n = byId(id), a = b.getAttribute('data-a'), i = +b.getAttribute('data-i');
+    if (a === 'add') openEditor(id, null);
+    if (a === 'ref') openRefDialog(id);
+    if (a === 'rename') openRename(id);
+    if (a === 'edit') openEditor(id, i);
+    if (a === 'extract') extract(id, i);
+    if (a === 'mode-list' || a === 'mode-form') { formMode = a === 'mode-form'; renderSel(); var f0 = document.querySelector('#selcard [data-a="' + a + '"]'); if (f0) f0.focus(); return; }
+    if (a === 'inline') inlineComp(id, i);
+    if (a === 'move') openMove(id);
+    if (a === 'compose') openCompose(id);
+    if (a === 'del') { var p = n.props[i]; edit({ type: 'delete-field', node: id, field: p.name, text: 'Deleted ' + n.label + '.' + p.name }, function () { n.props.splice(i, 1); }); toast('Deleted ' + n.label + '.' + p.name + '.'); }
+  });
+
+  /* ---------------- form panel (FR-14): same edit operations as the graph ---------------- */
+  var formMode = false;
+  function typeOptions(p) {
+    var refT = p.ref || '', base = p.type.replace(/\[\]$/, '');
+    return ['string', 'integer', 'number', 'boolean'].map(function (t) { return '<option value="' + t + '"' + (!refT && base === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') +
+      '<optgroup label="$ref">' + G.nodes.filter(function (x) { return x.kind === 'schema'; }).map(function (x) { return '<option value="ref:' + x.id + '"' + (refT === x.id ? ' selected' : '') + '>' + esc(x.label) + '</option>'; }).join('') + '</optgroup>';
+  }
+  function formHTML(n) {
+    var h = '<table class="form-tbl"><caption class="sr-only">Fields of ' + esc(n.label) + '</caption><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Req.</th><th scope="col">List</th><th scope="col">Enum</th><th scope="col">Description</th></tr></thead><tbody>';
+    (n.props || []).forEach(function (p, i) {
+      if (p.inline) { h += '<tr><td class="mono">' + esc(p.name) + '</td><td colspan="5" class="muted">inline object: use Extract</td></tr>'; return; }
+      h += '<tr data-row="' + i + '"><td><input class="input mono" data-f="name" value="' + esc(p.name) + '" aria-label="Name of field ' + (i + 1) + '"></td>' +
+        '<td><select class="input" data-f="type" aria-label="Type of ' + esc(p.name) + '">' + typeOptions(p) + '</select></td>' +
+        '<td><input type="checkbox" data-f="required"' + (p.required ? ' checked' : '') + ' aria-label="' + esc(p.name) + ' is required"></td>' +
+        '<td><input type="checkbox" data-f="array"' + (p.array || /\[\]$/.test(p.type) ? ' checked' : '') + ' aria-label="' + esc(p.name) + ' is a list"></td>' +
+        '<td><input class="input mono" data-f="enum" value="' + esc((p.enum || []).join(', ')) + '" aria-label="Allowed values of ' + esc(p.name) + '"' + (p.ref ? ' disabled' : '') + '></td>' +
+        '<td><input class="input" data-f="desc" value="' + esc(p.desc || '') + '" aria-label="Description of ' + esc(p.name) + '"></td></tr>';
+    });
+    return h + '</tbody></table><p class="hint" style="margin:6px 0 0">Changes apply when you leave a cell. They produce the same edits, diff and history as the graph.</p>';
+  }
+  document.getElementById('selcard').addEventListener('change', function (ev) {
+    var tr = ev.target.closest('tr[data-row]'); if (!tr) return;
+    var id = graph.state().selected, n = byId(id), i = +tr.getAttribute('data-row'), old = n.props[i], f = function (k) { return tr.querySelector('[data-f="' + k + '"]'); };
+    var t = f('type').value, isRef = t.indexOf('ref:') === 0, list = f('array').checked, np = { name: f('name').value.trim() || old.name, required: f('required').checked };
+    if (old.comment) np.comment = old.comment;
+    if (isRef) { np.ref = t.slice(4); np.array = list; np.type = byId(np.ref).label + (list ? '[]' : ''); }
+    else { np.type = t + (list ? '[]' : ''); if (old.format && t === 'string') np.format = old.format; var en = f('enum').value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (en.length) np.enum = en; }
+    var d = f('desc').value.trim(); if (d) np.desc = d;
+    applyFieldEdit(n, i, np);
+    var again = document.querySelector('#selcard tr[data-row="' + i + '"] [data-f="' + ev.target.getAttribute('data-f') + '"]'); if (again) again.focus();
+  });
+  function applyFieldEdit(n, idx, np) {
+    var old = n.props[idx], breaking = (!old.required && np.required) || old.type !== np.type || (old.enum && (!np.enum || old.enum.some(function (v) { return np.enum.indexOf(v) < 0; })));
+    var why = !old.required && np.required ? 'Field became required.' : old.type !== np.type ? 'Type changed from ' + old.type + ' to ' + np.type + '.' : breaking ? 'Allowed values were removed.' : 'Compatible change.';
+    edit({ type: 'edit-field', node: n.id, field: np.name, breaking: breaking, why: why, text: 'Changed ' + n.label + '.' + old.name + (old.name !== np.name ? ' (renamed to ' + np.name + ')' : '') }, function () { n.props[idx] = np; });
+  }
+
+  /* ---------------- refactors: inline, move, compose; new operation / channel ---------------- */
+  function inlineComp(id, i) {
+    var n = byId(id), p = n.props[i], t = byId(p.ref), others = G.edges.filter(function (e) { return e.to === t.id && !(e.from === id && e.prop === p.name); }).length;
+    edit({ type: 'inline', node: id, field: p.name, text: 'Inlined ' + t.label + ' into ' + n.label + '.' + p.name + (others ? ' (component kept: ' + others + ' other users)' : ' and removed the unused component') }, function () {
+      n.props[i] = { name: p.name, required: p.required, array: p.array, type: 'object' + (p.array ? '[]' : ''), inline: t.props.map(function (x) { return Object.assign({}, x); }) };
+      if (!others) G.nodes = G.nodes.filter(function (x) { return x.id !== t.id; });
+    });
+    toast('Inlined ' + t.label + ' into ' + n.label + '.' + p.name + '.');
+  }
+  function openMove(id) {
+    var n = byId(id), d = document.getElementById('dMove'); document.getElementById('mvName').textContent = n.label;
+    var users = G.edges.filter(function (e) { return e.to === id; }).length;
+    document.getElementById('mvTo').value = n.doc === 'shared' ? 'orders' : 'shared';
+    document.getElementById('mvPrev').textContent = 'Moves the definition and rewrites ' + users + ' $ref' + (users === 1 ? '' : 's') + ' to point at the new file. Other content and comments stay where they are.';
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () {
+      if (d.returnValue !== 'ok') return; var to = document.getElementById('mvTo').value; if (to === n.doc) return;
+      edit({ type: 'move', node: id, text: 'Moved ' + n.label + ' to ' + (to === 'shared' ? 'shared/common.schemas.yaml' : 'orders-api.yaml') }, function () { n.doc = to; });
+      toast('Moved ' + n.label + '. ' + users + ' $refs now point at the new file.'); graph.focusNode(id);
+    };
+  }
+  function openCompose(id) {
+    var d = document.getElementById('dCompose'), tsel = document.getElementById('cpTarget');
+    tsel.innerHTML = schemaOptions(id && byId(id) && byId(id).kind === 'schema' ? id : 'PaymentMethod');
+    function list() {
+      var n = byId(tsel.value), kw = document.getElementById('cpKind').value, cur = n[kw] || [];
+      document.getElementById('cpList').innerHTML = G.nodes.filter(function (x) { return x.kind === 'schema' && x.id !== n.id; }).map(function (x) { return '<label><input type="checkbox" value="' + x.id + '"' + (cur.indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.label) + '</label>'; }).join('');
+    }
+    tsel.onchange = list; document.getElementById('cpKind').onchange = list; list();
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () {
+      if (d.returnValue !== 'ok') return; var n = byId(tsel.value), kw = document.getElementById('cpKind').value;
+      var picked = Array.prototype.filter.call(document.querySelectorAll('#cpList input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+      if (!picked.length) { toast('Pick at least one branch.'); return; }
+      edit({ type: 'compose', node: n.id, kw: kw, text: n.label + ' is now ' + kw + ' ' + picked.map(function (p) { return byId(p).label; }).join(' | ') }, function () { n[kw] = picked; });
+      graph.select(n.id, { center: true, focus: true }); toast(n.label + ' now composes ' + picked.length + ' schemas with ' + kw + '.');
+    };
+  }
+  function openNewOp() {
+    var d = document.getElementById('dNewOp'); document.getElementById('noResp').innerHTML = schemaOptions('Order');
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () {
+      if (d.returnValue !== 'ok') return; var m = document.getElementById('noMethod').value, p = document.getElementById('noPath').value.trim(), r = document.getElementById('noResp').value, sm = document.getElementById('noSum').value.trim();
+      var id = 'op_' + (++seq) + '_' + m, opid = sm.toLowerCase().replace(/[^a-z0-9]+(.)/g, function (_, c) { return c.toUpperCase(); }).replace(/[^a-zA-Z0-9]/g, '');
+      edit({ type: 'new-op', node: id, text: 'Added operation ' + m + ' ' + p }, function () { G.nodes.push({ id: id, kind: 'op', method: m, path: p, label: m + ' ' + p, doc: 'orders', pointer: '#/paths/' + p.replace(/\//g, '~1') + '/' + m.toLowerCase(), summary: sm, operationId: opid, responses: [{ status: 200, schema: r, desc: 'OK' }] }); });
+      graph.select(id, { center: true, focus: true }); toast('Added ' + m + ' ' + p + '.');
+    };
+  }
+  function openNewCh() {
+    var d = document.getElementById('dNewCh'); document.getElementById('ncPay').innerHTML = schemaOptions('Order');
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () {
+      if (d.returnValue !== 'ok') return; var addr = document.getElementById('ncAddr').value.trim(), act = document.getElementById('ncAct').value, mn = document.getElementById('ncMsg').value.trim(), pay = document.getElementById('ncPay').value;
+      var cid = 'ch_' + (++seq);
+      edit({ type: 'new-channel', node: cid, text: 'Added channel ' + addr + ' (' + act + ') with message ' + mn }, function () {
+        G.nodes.push({ id: mn, kind: 'message', label: mn, doc: 'events', pointer: '#/components/messages/' + mn, props: [{ name: 'payload', type: byId(pay).label, ref: pay, required: true }] });
+        G.nodes.push({ id: cid, kind: 'channel', label: addr, address: addr, doc: 'events', action: act, protocol: 'kafka', message: mn, pointer: '#/channels/' + camel(addr) });
+      });
+      graph.select(cid, { center: true, focus: true }); toast('Added channel ' + addr + '.');
+    };
+  }
+  document.getElementById('tCompose').onclick = function () { openCompose(graph.state().selected); };
+  document.getElementById('tNewOp').onclick = openNewOp;
+  document.getElementById('tNewCh').onclick = openNewCh;
+
+  /* ---------------- inline field editor ---------------- */
+  var TYPES = ['string', 'integer', 'number', 'boolean'];
+  function openEditor(id, idx) {
+    var n = byId(id); if (!n || n.kind !== 'schema') return;
+    closeEditor();
+    if (!graph.isExpanded(id)) graph.setExpanded(id, true);
+    graph.select(id, { silent: true }); renderSel();
+    var p = idx == null ? { name: '', type: 'string', required: false } : n.props[idx];
+    var refT = p.ref ? p.ref : '', arr = !!p.array || (/\[\]$/.test(p.type) && !p.ref);
+    var schemas = G.nodes.filter(function (x) { return x.kind === 'schema'; });
+    var host = document.getElementById('fedHost'), f = document.createElement('form'); f.className = 'fed'; f.id = 'fed';
+    f.setAttribute('aria-label', (idx == null ? 'Add field to ' : 'Edit field of ') + n.label);
+    f.innerHTML = '<h3>' + (idx == null ? 'Add field to ' : 'Edit ') + '<span class="mono">' + esc(idx == null ? n.label : n.label + '.' + p.name) + '</span></h3>' +
+      '<div class="field"><label for="fName">Name</label><input class="input mono" id="fName" autocomplete="off" value="' + esc(p.name) + '" placeholder="loyaltyTier"><span class="err" id="fNameErr" hidden></span></div>' +
+      '<div class="row2"><div class="field"><label for="fType">Type</label><select class="input" id="fType">' + TYPES.map(function (t) { return '<option value="' + t + '"' + (!refT && p.type.replace(/\[\]$/, '') === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') +
+      '<optgroup label="Reference ($ref)">' + schemas.map(function (s) { return '<option value="ref:' + s.id + '"' + (refT === s.id ? ' selected' : '') + '>' + esc(s.label) + '</option>'; }).join('') + '</optgroup></select></div>' +
+      '<div class="field" id="fFmtWrap"><label for="fFmt">Format</label><select class="input" id="fFmt">' + ['', 'date-time', 'date', 'email', 'uuid', 'uri'].map(function (x) { return '<option value="' + x + '"' + ((p.format || '') === x ? ' selected' : '') + '>' + (x || 'none') + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="field" id="fEnumWrap"><label for="fEnum">Allowed values (enum)</label><input class="input mono" id="fEnum" autocomplete="off" value="' + esc((p.enum || []).join(', ')) + '" placeholder="bronze, silver, gold"><span class="hint">Comma-separated. Leave empty for any value.</span></div>' +
+      '<div class="field"><label for="fDesc">Description</label><input class="input" id="fDesc" autocomplete="off" value="' + esc(p.desc || '') + '"></div>' +
+      '<div class="checks"><label><input type="checkbox" id="fReq"' + (p.required ? ' checked' : '') + '> Required</label><label><input type="checkbox" id="fArr"' + (arr ? ' checked' : '') + '> List of these</label></div>' +
+      '<div class="btns"><button type="button" class="btn" id="fCancel">Cancel</button><button type="submit" class="btn primary">' + (idx == null ? 'Add field' : 'Save field') + '</button></div>';
+    host.appendChild(f);
+    function sync() { var t = f.querySelector('#fType').value; f.querySelector('#fFmtWrap').hidden = t !== 'string'; f.querySelector('#fEnumWrap').hidden = t !== 'string'; }
+    sync(); f.querySelector('#fType').addEventListener('change', sync);
+    graph.centerOn(id, false);
+    setTimeout(place, 0);
+    f.querySelector('#fName').focus();
+    f.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); closeEditor(true); } });
+    f.querySelector('#fCancel').addEventListener('click', function () { closeEditor(true); });
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var name = f.querySelector('#fName').value.trim(), err = f.querySelector('#fNameErr');
+      if (!name) { err.hidden = false; err.textContent = 'Enter a field name.'; f.querySelector('#fName').setAttribute('aria-invalid', 'true'); f.querySelector('#fName').setAttribute('aria-describedby', 'fNameErr'); f.querySelector('#fName').focus(); return; }
+      var t = f.querySelector('#fType').value, isRef = t.indexOf('ref:') === 0, list = f.querySelector('#fArr').checked;
+      var np = { name: name, required: f.querySelector('#fReq').checked };
+      if (p.comment) np.comment = p.comment;
+      if (isRef) { np.ref = t.slice(4); np.array = list; np.type = byId(np.ref).label + (list ? '[]' : ''); }
+      else {
+        np.type = t + (list ? '[]' : '');
+        if (t === 'string') { var fm = f.querySelector('#fFmt').value; if (fm) np.format = fm; var en = f.querySelector('#fEnum').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean); if (en.length) np.enum = en; }
+      }
+      var desc = f.querySelector('#fDesc').value.trim(); if (desc) np.desc = desc;
+      if (idx == null) {
+        edit({ type: isRef ? 'add-ref' : 'add-field', node: id, field: name, required: np.required, text: 'Added ' + n.label + '.' + name + ' (' + np.type + (np.required ? ', required' : '') + ')' }, function () { n.props.push(np); });
+        toast('Added ' + n.label + '.' + name + '.');
+      } else {
+        var old = n.props[idx], breaking = (!old.required && np.required) || old.type !== np.type || (old.enum && (!np.enum || old.enum.some(function (v) { return np.enum.indexOf(v) < 0; })));
+        var why = !old.required && np.required ? 'Field became required.' : old.type !== np.type ? 'Type changed from ' + old.type + ' to ' + np.type + '.' : breaking ? 'Allowed values were removed.' : 'Compatible change.';
+        edit({ type: 'edit-field', node: id, field: name, breaking: breaking, why: why, text: 'Changed ' + n.label + '.' + old.name + (old.name !== name ? ' (renamed to ' + name + ')' : '') }, function () { n.props[idx] = np; });
+        toast('Saved ' + n.label + '.' + name + '.');
+      }
+      closeEditor(true);
+    });
+  }
+  function place() {
+    var f = document.getElementById('fed'); if (!f) return; var id = graph.state().selected, r = graph.screenRect(id), st = document.getElementById('stage');
+    if (!r) return;
+    var left = Math.min(Math.max(8, r.x + r.w + 12), st.clientWidth - f.offsetWidth - 8);
+    if (left < r.x + r.w && r.x - f.offsetWidth - 12 > 8) left = r.x - f.offsetWidth - 12;
+    f.style.left = left + 'px'; f.style.top = Math.min(Math.max(8, r.y), st.clientHeight - f.offsetHeight - 8) + 'px';
+  }
+  function closeEditor(refocus) { var f = document.getElementById('fed'); if (f) { f.remove(); if (refocus) graph.focusNode(); } }
+  document.addEventListener('keydown', function (ev) {
+    if (ev.altKey && (ev.key === 'n' || ev.key === 'N' || ev.code === 'KeyN')) { ev.preventDefault(); var id = graph.state().selected; if (id) openEditor(id, null); }
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'z' && !ev.target.closest('input, textarea')) { ev.preventDefault(); if (ev.shiftKey) doRedo(); else doUndo(); }
+  });
+
+  /* ---------------- drag a field handle onto a schema = $ref ---------------- */
+  var dragS = null, line = document.getElementById('dragLine'), groot = document.getElementById('graph');
+  groot.addEventListener('pointerdown', function (ev) {
+    var port = ev.target.closest('.vdg-port'); if (!port) return;
+    ev.stopPropagation(); ev.preventDefault();
+    var g = port.closest('.vdg-node'), r = port.getBoundingClientRect(), sr = document.getElementById('stage').getBoundingClientRect();
+    dragS = { from: g.getAttribute('data-id'), field: port.getAttribute('data-port'), x0: r.left + r.width / 2 - sr.left, y0: r.top + r.height / 2 - sr.top, target: null, pid: ev.pointerId };
+    groot.classList.add('is-dragging'); groot.setPointerCapture(ev.pointerId);
+  }, true);
+  groot.addEventListener('pointermove', function (ev) {
+    if (!dragS) return; var sr = document.getElementById('stage').getBoundingClientRect(), x = ev.clientX - sr.left, y = ev.clientY - sr.top;
+    line.innerHTML = '<path d="M' + dragS.x0 + ',' + dragS.y0 + ' C' + (dragS.x0 + 60) + ',' + dragS.y0 + ' ' + (x - 60) + ',' + y + ' ' + x + ',' + y + '"/><circle cx="' + x + '" cy="' + y + '" r="4"/>';
+    var under = document.elementFromPoint(ev.clientX, ev.clientY), node = under && under.closest && under.closest('.vdg-node');
+    if (dragS.target) dragS.target.classList.remove('is-drop');
+    dragS.target = node && byId(node.getAttribute('data-id')).kind === 'schema' ? node : null;
+    if (dragS.target) dragS.target.classList.add('is-drop');
+  }, true);
+  groot.addEventListener('pointerup', function () {
+    if (!dragS) return; var s = dragS; dragS = null; line.innerHTML = ''; groot.classList.remove('is-dragging');
+    if (s.target) { s.target.classList.remove('is-drop'); applyRef(s.from, s.field || null, s.target.getAttribute('data-id'), false, false); }
+  }, true);
+  function applyRef(fromId, field, toId, arr, req, newName) {
+    var n = byId(fromId), t = byId(toId);
+    if (field) {
+      var i = n.props.map(function (p) { return p.name; }).indexOf(field), old = n.props[i];
+      if (old.ref === toId) { toast(n.label + '.' + field + ' already refers to ' + t.label + '.'); return; }
+      edit({ type: 'retarget', node: fromId, field: field, text: 'Changed ' + n.label + '.' + field + ' from ' + old.type + ' to $ref ' + t.label }, function () {
+        var np = Object.assign({}, old, { ref: toId, array: !!(old.array || arr), type: t.label + (old.array || arr ? '[]' : '') }); delete np.format; delete np.enum; delete np.inline; n.props[i] = np;
+      });
+      toast(n.label + '.' + field + ' now refers to ' + t.label + '.');
+    } else {
+      var base = newName || (t.label.charAt(0).toLowerCase() + t.label.slice(1)), name = base, k = 2;
+      while (n.props.some(function (p) { return p.name === name; })) name = base + k++;
+      edit({ type: 'add-ref', node: fromId, field: name, required: req, text: 'Added ' + n.label + '.' + name + ' → $ref ' + t.label }, function () { n.props.push({ name: name, ref: toId, array: arr, required: req, type: t.label + (arr ? '[]' : '') }); });
+      if (!graph.isExpanded(fromId)) graph.setExpanded(fromId, true);
+      toast('Added ' + n.label + '.' + name + ', a reference to ' + t.label + '.');
+    }
+  }
+
+  /* ---------------- dialogs ---------------- */
+  function schemaOptions(sel) { return G.nodes.filter(function (x) { return x.kind === 'schema'; }).map(function (s) { return '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.label) + '</option>'; }).join(''); }
+  function openRefDialog(id) {
+    var d = document.getElementById('dRef'), from = document.getElementById('rfFrom');
+    var sel = id && byId(id) && byId(id).kind === 'schema' ? id : 'Order';
+    from.innerHTML = schemaOptions(sel);
+    function fields() { var n = byId(from.value); document.getElementById('rfField').innerHTML = '<option value="">New field…</option>' + n.props.map(function (p) { return '<option value="' + esc(p.name) + '">' + esc(p.name) + ' (' + esc(p.type) + ')</option>'; }).join(''); toggleNew(); }
+    function toggleNew() { document.getElementById('rfNewWrap').hidden = !!document.getElementById('rfField').value; }
+    from.onchange = fields; document.getElementById('rfField').onchange = toggleNew;
+    fields();
+    document.getElementById('rfTo').innerHTML = schemaOptions('Address');
+    document.getElementById('rfNew').value = ''; document.getElementById('rfArr').checked = false; document.getElementById('rfReq').checked = false;
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () {
+      if (d.returnValue !== 'ok') { graph.focusNode(); return; }
+      applyRef(from.value, document.getElementById('rfField').value || null, document.getElementById('rfTo').value, document.getElementById('rfArr').checked, document.getElementById('rfReq').checked, document.getElementById('rfNew').value.trim() || null);
+      graph.select(from.value, { focus: true });
+    };
+  }
+  function refCount(id) {
+    // $ref strings that point at this schema, per generated document
+    var t = byId(id), counts = {};
+    FILES.forEach(function (f) {
+      var txt = f.gen(), c = 0, re = f.id === 'customer' ? '"$ref": "' : '$ref: \'';
+      txt.split('\n').forEach(function (l) { if (l.indexOf(re) >= 0 && (l.indexOf('/schemas/' + t.label + "'") >= 0 || l.indexOf('/schemas/' + t.label + '"') >= 0)) c++; });
+      if (c) counts[f.name] = c;
+    });
+    return counts;
+  }
+  function openRename(id) {
+    var n = byId(id); if (!n || n.kind !== 'schema') return;
+    var d = document.getElementById('dRename'), inp = document.getElementById('rnName');
+    document.getElementById('rnOld').textContent = n.label; inp.value = n.label;
+    var counts = refCount(id), files = Object.keys(counts), total = files.reduce(function (s, f) { return s + counts[f]; }, 0);
+    function prev() {
+      var v = inp.value.trim(), bad = !/^[A-Za-z0-9._-]+$/.test(v), dup = G.nodes.some(function (x) { return x.id !== id && x.label === v; });
+      document.getElementById('rnPreview').innerHTML = '<strong>Will update ' + total + ' $ref' + (total === 1 ? '' : 's') + ' across ' + files.length + ' document' + (files.length === 1 ? '' : 's') + '</strong>, plus the component key itself.' +
+        '<ul>' + files.map(function (f) { return '<li>' + esc(f) + ': ' + counts[f] + '</li>'; }).join('') + '</ul>' +
+        (bad && v ? '<p class="err" style="margin:6px 0 0">“' + esc(v) + '” is not a valid component key. You can still rename; validation will flag it.</p>' : '') + (dup ? '<p class="err" style="margin:6px 0 0">Another schema already has this name.</p>' : '');
+    }
+    inp.oninput = prev; prev();
+    d.returnValue = ''; d.showModal(); inp.select();
+    d.onclose = function () {
+      var v = inp.value.trim();
+      if (d.returnValue === 'ok' && v && v !== n.label) {
+        var old = n.label;
+        edit({ type: 'rename', node: id, text: 'Renamed ' + old + ' to ' + v + ' (' + total + ' $refs in ' + files.length + ' documents)' }, function () {
+          n.label = v; G.nodes.forEach(function (x) { (x.props || []).forEach(function (p) { if (p.ref === id) p.type = v + (p.array ? '[]' : ''); }); });
+        });
+        toast('Renamed ' + old + ' to ' + v + '. Updated ' + total + ' $refs.');
+      }
+      graph.focusNode(id);
+    };
+  }
+  function extract(id, i) {
+    var n = byId(id), p = n.props[i], name = n.label + p.name.charAt(0).toUpperCase() + p.name.slice(1).replace(/s$/, ''), nid = name, k = 2;
+    while (byId(nid)) nid = name + k++;
+    edit({ type: 'extract', node: id, field: p.name, text: 'Extracted ' + n.label + '.' + p.name + ' into component ' + nid }, function () {
+      G.nodes.push({ id: nid, kind: 'schema', label: nid, doc: n.doc, pointer: '#/components/schemas/' + nid, desc: 'One entry in ' + n.label + '.' + p.name + '.', props: p.inline.map(function (x) { return Object.assign({}, x); }) });
+      n.props[i] = { name: p.name, ref: nid, array: p.array, required: p.required, type: nid + (p.array ? '[]' : '') };
+    });
+    graph.select(nid, { center: true, focus: true });
+    toast('Extracted ' + n.label + '.' + p.name + ' into ' + nid + '.');
+  }
+  function openNew() {
+    var d = document.getElementById('dNew'); document.getElementById('nsName').value = ''; document.getElementById('nsDesc').value = '';
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () {
+      var v = document.getElementById('nsName').value.trim(); if (d.returnValue !== 'ok' || !v) return;
+      var id = v, k = 2; while (byId(id)) id = v + k++;
+      edit({ type: 'new-schema', node: id, text: 'Created schema ' + v }, function () { G.nodes.push({ id: id, kind: 'schema', label: v, doc: 'orders', pointer: '#/components/schemas/' + v, desc: document.getElementById('nsDesc').value.trim(), props: [] }); });
+      graph.select(id, { center: true }); openEditor(id, null);
+    };
+  }
+  document.getElementById('tNew').onclick = openNew;
+  document.getElementById('tAdd').onclick = function () { openEditor(graph.state().selected, null); };
+  document.getElementById('tRef').onclick = function () { openRefDialog(graph.state().selected); };
+  document.getElementById('tRename').onclick = function () { openRename(graph.state().selected); };
+  function doUndo() { if (!undo.length) return; redo.push(snapshot()); restore(undo.pop()); afterChange(); toast('Undone.'); }
+  function doRedo() { if (!redo.length) return; undo.push(snapshot()); restore(redo.pop()); afterChange(); toast('Redone.'); }
+  document.getElementById('tUndo').onclick = doUndo; document.getElementById('tRedo').onclick = doRedo;
+
+  /* ---------------- side panel ---------------- */
+  var lastDiffs = {};
+  function afterChange() {
+    computeMarks();
+    var issues = validate(); issuesByNode = {};
+    issues.forEach(function (i) { if (i.lvl === 'error' || !issuesByNode[i.node]) issuesByNode[i.node] = i.lvl; });
+    graph.update(); graph.redecorate();
+    renderSel(); renderSide(issues);
+    document.getElementById('tUndo').disabled = !undo.length; document.getElementById('tRedo').disabled = !redo.length;
+  }
+  function renderSide(issues) {
+    var errs = issues.filter(function (i) { return i.lvl === 'error'; }), warns = issues.filter(function (i) { return i.lvl === 'warning'; });
+    document.getElementById('sideTitle').textContent = log.length ? log.length + ' change' + (log.length === 1 ? '' : 's') + ' to the spec' : 'No changes yet';
+    document.getElementById('dirty').textContent = log.length ? log.length + ' unsaved' : '';
+    var v = '';
+    if (!errs.length) v += '<div class="status ok"><svg class="ico" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 9.5 L8 12 L13 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><p><strong>Valid.</strong> OpenAPI 3.1, AsyncAPI 3.0 and JSON Schema 2020-12 all pass.' + (warns.length ? ' ' + warns.length + ' warning' + (warns.length > 1 ? 's' : '') + '.' : '') + '</p></div>';
+    else v += '<div class="status bad"><svg class="ico" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 4.5 V10 M9 12.5 V13.5" stroke="currentColor" stroke-width="1.8"/></svg><p><strong>' + errs.length + ' error' + (errs.length > 1 ? 's' : '') + '.</strong> The spec is not valid OpenAPI 3.1 until these are fixed.</p></div>';
+    if (issues.length) v += '<ul class="issues">' + issues.map(function (i) { return '<li><button type="button" data-go="' + i.node + '"><span class="lvl ' + i.lvl + '">' + i.lvl + '</span><span>' + esc(i.msg) + '</span><span class="where">' + esc(i.where) + '</span></button></li>'; }).join('') + '</ul>';
+    document.getElementById('validation').innerHTML = v;
+
+    var ops = new Set(), chans = new Set(), breaking = 0, h = '';
+    if (!log.length) h = '<p class="nochange">Edits you make in the graph show up here with the operations and channels they reach.</p>';
+    else {
+      var items = log.map(function (c, k) {
+        var rule = CHANGE_RULES[c.type](c), aff = affected(c.node);
+        aff.forEach(function (a) { if (a.kind === 'op') ops.add(a.id); else chans.add(a.id); });
+        if (rule.breaking === true) breaking++;
+        var tag = rule.breaking === true ? '<span class="tag bad">breaking</span>' : rule.breaking === 'sdk' ? '<span class="tag warn">SDK rename</span>' : '<span class="tag ok">non-breaking</span>';
+        return '<li><span class="num">' + String(k + 1).padStart(2, '0') + '</span><span class="t"><button type="button" class="linkish" data-go="' + c.node + '">' + esc(c.text) + '</button></span>' +
+          '<span class="tags">' + tag + '</span><span class="aff">' + esc(rule.why) + (aff.length ? ' Reaches ' + aff.map(function (a) { return nm(a); }).join(', ') + '.' : ' Reaches no operations or channels.') + '</span></li>';
+      });
+      h = '<div class="impact-sum"><div class="' + (breaking ? 'is-bad' : '') + '"><b>' + breaking + '</b><span>breaking</span></div><div><b>' + ops.size + '</b><span>operations</span></div><div><b>' + chans.size + '</b><span>channels</span></div></div><ol class="clog" aria-label="Changes in order">' + items.join('') + '</ol>';
+    }
+    document.getElementById('impact').innerHTML = h;
+    document.getElementById('history').innerHTML = '<li class="' + (!log.length ? 'is-now' : '') + '"><span class="num">00</span><span>Opened files at <code>main</code></span>' + (log.length ? '<button class="btn ghost" type="button" data-undo-to="0">Undo to here</button>' : '<span class="muted">current</span>') + '</li>' +
+      log.map(function (c, k) { var now = k === log.length - 1; return '<li class="' + (now ? 'is-now' : '') + '"><span class="num">' + String(k + 1).padStart(2, '0') + '</span><span>' + esc(c.text) + '</span>' + (now ? '<span class="muted">current</span>' : '<button class="btn ghost" type="button" data-undo-to="' + (k + 1) + '">Undo to here</button>') + '</li>'; }).join('') +
+      (redo.length ? '<li><span class="num">+' + redo.length + '</span><span class="muted">' + redo.length + ' undone step' + (redo.length > 1 ? 's' : '') + ' can be redone</span><button class="btn ghost" type="button" id="hRedo">Redo</button></li>' : '');
+
+    var fh = '';
+    FILES.forEach(function (f) {
+      var d = fileDiff(f); lastDiffs[f.id] = d;
+      fh += '<section class="file term" aria-label="Diff of ' + f.name + '"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="name">' + f.name + '</span><span class="stat">' + (d.add || d.del ? '<span class="a">+' + d.add + '</span> <span class="d">−' + d.del + '</span>' : 'unchanged') + '</span></div>';
+      if (d.hunks.length) {
+        fh += '<div class="diff" tabindex="0" role="region" aria-label="Unified diff of ' + f.name + '">';
+        d.hunks.forEach(function (hk) {
+          var a0 = (hk.filter(function (x) { return x.a; })[0] || {}).a || 0, b0 = (hk.filter(function (x) { return x.b; })[0] || {}).b || 0;
+          fh += '<div class="hunk">@@ -' + a0 + ' +' + b0 + ' @@</div>';
+          hk.forEach(function (x) {
+            var cls = x.t === '+' ? 'add' : x.t === '-' ? 'del' : '', cm = /^\s*#/.test(x.s) ? ' cmt' : '';
+            fh += '<div class="ln ' + cls + cm + '"><span>' + (x.a || '') + '</span><span>' + (x.b || '') + '</span><span>' + (x.t === ' ' ? '' : x.t === '+' ? '+' : '−') + '</span><span>' + esc(x.s) + '</span></div>';
+          });
+        });
+        fh += '</div>';
+      }
+      fh += '</section>';
+    });
+    document.getElementById('files').innerHTML = fh;
+    var why = '';
+    if (!log.length) why = 'Nothing to save yet.'; else if (errs.length) why = 'Fix the validation errors before saving or opening a pull request.';
+    document.getElementById('bSave').disabled = !log.length || !!errs.length;
+    document.getElementById('bPR').disabled = !log.length || !!errs.length;
+    document.getElementById('bDiscard').disabled = !log.length;
+    document.getElementById('footWhy').textContent = why;
+  }
+  document.getElementById('history').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-undo-to]'); if (b) { var to = +b.getAttribute('data-undo-to'); while (log.length > to && undo.length) { redo.push(snapshot()); restore(undo.pop()); } afterChange(); toast('Undid back to step ' + String(to).padStart(2, '0') + '.'); return; }
+    if (ev.target.id === 'hRedo') doRedo();
+  });
+  document.querySelector('.side-body').addEventListener('click', function (ev) { var b = ev.target.closest('[data-go]'); if (b) graph.select(b.getAttribute('data-go'), { center: true, focus: true }); });
+
+  document.getElementById('bSave').onclick = function () {
+    var d = document.getElementById('dSave'), ch = FILES.filter(function (f) { var x = lastDiffs[f.id]; return x && (x.add || x.del); });
+    document.getElementById('saveBody').innerHTML = '<p style="margin:0">These files change. Only the edited lines are rewritten; comments, key order and quoting stay as they were.</p>' +
+      '<fieldset style="border:0;padding:0;margin:0;display:grid;gap:4px">' + ch.map(function (f) { var x = lastDiffs[f.id]; return '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" checked value="' + f.id + '"> <code>' + f.name + '</code> <span class="muted">' + (x.created ? 'new file, ' : '') + '+' + x.add + ' −' + x.del + '</span></label>'; }).join('') + '</fieldset>' +
+      '<p class="hint" style="margin:0">Your browser downloads each file. In the desktop and VS Code builds, files are written in place.</p>';
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () {
+      if (d.returnValue !== 'ok') return; var n = 0;
+      Array.prototype.forEach.call(document.querySelectorAll('#saveBody input:checked'), function (c) { var f = FILES.filter(function (x) { return x.id === c.value; })[0], x = lastDiffs[f.id]; setTimeout(function () { VDG.download(f.name.split('/').pop(), x.text, /json$/.test(f.name) ? 'application/json' : 'application/yaml'); }, n * 250); n++; });
+      toast('Saved ' + n + ' file' + (n === 1 ? '' : 's') + '. Comments and key order were kept.');
+    };
+  };
+  document.getElementById('bDiscard').onclick = function () {
+    var d = document.getElementById('dDiscard'); document.getElementById('discardText').textContent = 'This throws away ' + log.length + ' change' + (log.length === 1 ? '' : 's') + '. You can’t undo it.';
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () { if (d.returnValue !== 'ok') return; undo.push(snapshot()); G.nodes = cloneNodes(); log = []; deriveEdges(); afterChange(); toast('Discarded all changes.'); };
+  };
+  document.getElementById('bPR').onclick = function () {
+    var d = document.getElementById('dPR'), slug = (log[0] ? log[0].text : 'schema-edit').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/-$/, '');
+    var changed = FILES.filter(function (f) { var x = lastDiffs[f.id]; return x && (x.add || x.del); });
+    var body = '## Summary\n' + log.map(function (c) { var r = CHANGE_RULES[c.type](c); return '- ' + c.text + (r.breaking === true ? ' **(breaking)**' : ''); }).join('\n') +
+      '\n\n## Impact\n' + document.querySelector('.impact-sum') .innerText.replace(/\n+/g, ' ').trim() + '\n\nGenerated by Topologue visual editing. Diagram previews are attached by CI.';
+    document.getElementById('prBody').innerHTML =
+      '<div class="field"><label for="prBranch">Branch</label><input class="input mono" id="prBranch" value="topologue/' + esc(slug) + '"></div>' +
+      '<div class="field"><label for="prTitle">Title</label><input class="input" id="prTitle" value="' + esc(log.length === 1 ? log[0].text : log.length + ' schema changes from visual editing') + '"></div>' +
+      '<div class="field"><label for="prCommit">Commit message</label><input class="input mono" id="prCommit" value="' + esc('feat(api): ' + (log.length === 1 ? log[0].text : log.length + ' schema changes')) + '"></div>' +
+      '<div class="field"><label for="prDesc">Description</label><textarea class="input" id="prDesc" rows="8">' + esc(body) + '</textarea></div>' +
+      '<p class="hint" style="margin:0">Files changed: ' + changed.map(function (f) { var x = lastDiffs[f.id]; return '<code>' + f.name + '</code> (+' + x.add + ' −' + x.del + ')'; }).join(', ') + '. Uses your own git credentials; nothing is sent to a Topologue server.</p><p class="hint" id="prResult" role="status" style="margin:0"></p>';
+    document.getElementById('prOk').hidden = false;
+    d.returnValue = ''; d.showModal();
+    d.onclose = function () {
+      if (d.returnValue !== 'ok') return;
+      toast('Mockup: nothing was pushed. The product would push ' + document.getElementById('prBranch').value + ' and open a pull request against main.');
+    };
+  };
+
+  var toastT;
+  function toast(t) {
+    var el = document.getElementById('toast');
+    el.innerHTML = '<span>' + esc(t) + '</span>' + (undo.length ? '<button type="button" class="linkish" id="toastUndo">Undo</button>' : '');
+    el.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { el.hidden = true; }, 5200);
+    var u = document.getElementById('toastUndo'); if (u) u.onclick = function () { doUndo(); };
+  }
+
+  /* seed one edit so the diff panel has something to show */
+  var order = byId('Order');
+  edit({ type: 'add-field', node: 'Order', field: 'notes', required: false, text: 'Added Order.notes (string)' }, function () { order.props.push({ name: 'notes', type: 'string', desc: 'Free-text delivery notes' }); });
+  graph.select(initial, { center: true, silent: true });
+  renderSel();
+  var demo = VDH.get('demo');
+  setTimeout(function () {
+    if (demo === 'add-field') openEditor(VDH.get('sel') || 'Customer', null);
+    if (demo === 'enum') { var c = byId('Customer'); graph.select('Customer', { silent: true }); edit({ type: 'add-field', node: 'Customer', field: 'loyaltyTier', required: false, text: 'Added Customer.loyaltyTier (string, enum)' }, function () { c.props.push({ name: 'loyaltyTier', type: 'string', enum: ['bronze', 'silver', 'gold'] }); }); openEditor('Customer', c.props.length - 1); }
+    if (demo === 'ref') applyRef('Card', null, 'Address', false, false, 'billingAddress');
+    if (demo === 'ref-dialog') openRefDialog('Card');
+    if (demo === 'compose') openCompose('PaymentMethod');
+    if (demo === 'new-op') openNewOp();
+    if (demo === 'new-channel') openNewCh();
+    if (demo === 'rename') { graph.select('Address', { silent: true }); openRename('Address'); }
+    if (demo === 'extract') { graph.select('Error', { silent: true }); renderSel(); extract('Error', 2); }
+    if (demo === 'inline') { graph.select('OrderLine', { silent: true }); inlineComp('OrderLine', 3); graph.select('OrderLine', { center: true }); }
+    if (demo === 'move') { graph.select('Address', { silent: true }); renderSel(); openMove('Address'); }
+    if (demo === 'form') { formMode = true; graph.select('Address', { center: true, silent: true }); renderSel(); }
+    if (demo === 'invalid') { var a = byId('Address'); edit({ type: 'rename', node: 'Address', text: 'Renamed Address to Postal Address' }, function () { a.label = 'Postal Address'; }); graph.select('Address', { center: true }); }
+    if (demo === 'history') { var o2 = byId('Address'); edit({ type: 'edit-field', node: 'Address', field: 'postcode', breaking: true, why: 'Field became required.', text: 'Changed Address.postcode' }, function () { o2.props[3] = Object.assign({}, o2.props[3], { required: true }); }); doUndo(); }
+    if (demo === 'save') document.getElementById('bSave').click();
+    if (demo === 'pr') document.getElementById('bPR').click();
+  }, 80);
+  window.__vd = { graph: graph, G: G, applyRef: applyRef, openRename: openRename, extract: extract, edit: edit, byId: byId, lastDiffs: lastDiffs };
+})();
+</script>
+</body>
+</html>

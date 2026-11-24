@@ -1,0 +1,130 @@
+[
+  {
+    "page": "accessibility.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "accessibility.light.desktop.png",
+    "errors": [],
+    "axe": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 1,
+        "targets": [
+          ".panel:nth-child(2) > table > tbody > tr:nth-child(6) > td:nth-child(2) > .sw[aria-hidden=\"true\"]"
+        ],
+        "summary": "Fix any of the following:   Element has insufficient color contrast of 4.39 (foreground color: #8f989e, background color: #22343d, font size: 9.0pt (12px), font weight: bold). Expected contrast ratio of 4.5:1"
+      }
+    ],
+    "layout": [
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-name \"Address\" ⟷ span.tgt \"Error\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-branch-label \"oneOf\" ⟷ button.node-btn \"POST /orders\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-name \"Category\" ⟷ button.node-btn \"GET /orders\""
+      }
+    ]
+  },
+  {
+    "page": "accessibility.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "accessibility.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-name \"Address\" ⟷ span.verb \"(404)\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-branch-label \"oneOf\" ⟷ span.muted \"Operation\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-name \"Category\" ⟷ span.muted \"Operation\""
+      }
+    ]
+  },
+  {
+    "page": "accessibility.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "accessibility.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "accessibility.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "accessibility.dark.desktop.png",
+    "errors": [],
+    "axe": [
+      {
+        "id": "color-contrast",
+        "impact": "serious",
+        "help": "Elements must meet minimum color contrast ratio thresholds",
+        "nodes": 1,
+        "targets": [
+          ".panel:nth-child(2) > table > tbody > tr:nth-child(6) > td:nth-child(2) > .sw[aria-hidden=\"true\"]"
+        ],
+        "summary": "Fix any of the following:   Element has insufficient color contrast of 4.39 (foreground color: #8f989e, background color: #22343d, font size: 9.0pt (12px), font weight: bold). Expected contrast ratio of 4.5:1"
+      }
+    ],
+    "layout": [
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-name \"Address\" ⟷ span.tgt \"Error\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-branch-label \"oneOf\" ⟷ button.node-btn \"POST /orders\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-name \"Category\" ⟷ button.node-btn \"GET /orders\""
+      }
+    ]
+  },
+  {
+    "page": "accessibility.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "accessibility.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-name \"Address\" ⟷ span.verb \"(404)\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-branch-label \"oneOf\" ⟷ span.muted \"Operation\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "text.vdg-name \"Category\" ⟷ span.muted \"Operation\""
+      }
+    ]
+  },
+  {
+    "page": "accessibility.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "accessibility.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "page": "workspace.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "workspace.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "workspace.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "workspace.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  }
+]

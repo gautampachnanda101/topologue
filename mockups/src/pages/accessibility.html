@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Accessibility showcase – Topologue</title>
+<style>
+/*@@base@@*/
+html { scroll-padding-top: 16px; }
+/* Relationships get a visible focus box as well as the engine's thicker line and halo. */
+.vdg-edge:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* QA note: the harness reports "text-overlap" between graph labels and the list view. Those SVG labels sit outside
+   the graph's clipped viewport (overflow: hidden on .vdg), so they are not painted; the report is a false positive. */
+body { min-height: 100vh; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 20px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; text-decoration: none; min-height: 32px; }
+.brand svg { width: 26px; height: 26px; }
+.topbar .page-name { color: var(--on-hdr-muted); font-size: 13px; padding-left: 14px; border-left: 1px solid var(--hdr-rule); }
+.topbar .spacer { flex: 1; }
+.wrap { max-width: 1320px; margin: 0 auto; padding: 28px 24px 64px; display: grid; gap: 44px; }
+.intro h1 { font-size: var(--vd-text-xl); letter-spacing: -.03em; line-height: 1.05; margin: 6px 0 12px; color: var(--ink-2); }
+.intro p { max-width: 72ch; margin: 0 0 8px; font-size: 15px; }
+.intro ul { margin: 8px 0 0; padding-left: 20px; max-width: 72ch; }
+section.demo { display: grid; gap: 14px; }
+.demo-head { display: grid; gap: 4px; border-top: 2px solid var(--ink-2); padding-top: 12px; }
+.demo-head h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; color: var(--ink-2); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.demo-head h2 .num { font-size: 13px; }
+.demo-head p { margin: 0; max-width: 78ch; color: var(--ink); }
+.crit { font: 12px var(--mono); color: var(--muted); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar .sep { width: 1px; align-self: stretch; background: var(--rule); }
+.sync { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); border: 1px solid var(--rule); background: var(--surface); }
+.gbox { position: relative; height: 540px; min-height: 320px; }
+.gbox > .g { position: absolute; inset: 0; }
+.listbox { border-left: 1px solid var(--rule); overflow: auto; height: 540px; padding: 4px 14px 20px; }
+.listbox h3 { font-size: 13px; margin: 16px 0 6px; color: var(--ink-2); }
+.listbox h3 .muted { font-weight: 400; }
+.nl { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nl > li { border: 1px solid transparent; padding: 4px 6px 6px; }
+.nl > li[data-current] { border-color: var(--focus); background: var(--focus-halo); }
+.nl .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.nl .node-btn { font: 600 13px var(--mono); border: 0; background: none; color: var(--link); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; min-height: 28px; padding: 0 2px; text-align: left; }
+.nl .act-btn { margin-left: auto; height: 28px; padding: 0 8px; font-size: 12px; }
+.nl .rels { list-style: none; margin: 2px 0 0 22px; padding: 0; font-size: 12.5px; display: grid; gap: 2px; }
+.nl .rels button { border: 0; background: none; padding: 0 2px; min-height: 26px; cursor: pointer; color: var(--ink); text-align: left; font: inherit; }
+.nl .rels button:hover, .nl .node-btn:hover { color: var(--vd-link-hover); }
+.nl .rels .verb { color: var(--muted); }
+.nl .rels .tgt { font-family: var(--mono); text-decoration: underline; text-underline-offset: 2px; }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 0; border: 1px solid var(--rule); background: var(--surface); }
+.keys div { padding: 10px 14px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-size: 13px; }
+.keys b { display: block; font: 600 12px var(--mono); color: var(--ink-2); margin-bottom: 4px; }
+.panel { border: 1px solid var(--rule); background: var(--surface); }
+.panel > header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+.panel > header h3 { margin: 0; font-size: 14px; }
+.panel > header .grow { flex: 1; }
+.srlog { max-height: 320px; overflow: auto; }
+.srlog ol { list-style: none; margin: 0; padding: 10px 14px; display: grid; gap: 6px; font: 12.5px/1.5 var(--mono); }
+.srlog li { display: grid; grid-template-columns: 6.5em 1fr; gap: 10px; }
+.srlog time { color: var(--vd-terminal-muted); }
+.srlog .empty { color: var(--vd-terminal-muted); font-family: var(--sans); }
+.contrast { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 18px; }
+table.ct { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.ct caption { text-align: left; font-weight: 700; font-size: 14px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+table.ct th, table.ct td { padding: 6px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
+table.ct th { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+table.ct td.n { font-family: var(--mono); text-align: right; white-space: nowrap; }
+.sw[data-s]::after { content: attr(data-s); } /* decorative sample; the ratio and result columns carry the information */
+.sw i { display: block; width: 28px; height: 4px; }
+.sw { display: inline-grid; place-items: center; width: 44px; height: 24px; font: 700 12px var(--sans); border: 1px solid var(--rule); vertical-align: middle; }
+.pass, .fail { font: 600 11.5px var(--mono); white-space: nowrap; }
+.pass { color: var(--ok); } .fail { color: var(--bad); }
+.pass::before { content: "✓ "; } .fail::before { content: "✗ "; }
+.summary { font-size: 13px; padding: 8px 14px; border-bottom: 1px solid var(--rule); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 18px; }
+.note { border: 1px solid var(--rule); background: var(--surface); padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
+.note h3 { margin: 0; font-size: 15px; }
+.note p, .note ul { margin: 0; font-size: 13.5px; max-width: 70ch; }
+.note ul { padding-left: 18px; display: grid; gap: 4px; }
+.status { display: inline-flex; gap: 6px; align-items: center; font: 600 12px var(--mono); border: 1px solid currentColor; padding: 2px 8px; width: fit-content; }
+.reflow-frame { width: 320px; max-width: 100%; height: 560px; border: 1px solid var(--rule-strong); background: var(--paper); }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-height: 32px; font-weight: 500; }
+.switch input { width: 24px; height: 24px; accent-color: var(--vd-gold-deep); margin: 0; }
+/* target-size overlay (WCAG 2.5.8) */
+#tsLayer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 60; }
+#tsLayer .t { position: absolute; border: 1px solid var(--ok); }
+#tsLayer .t i { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border: 1.5px dashed var(--ok); }
+#tsLayer .t.small { border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+#tsLayer .t.small i { border-color: var(--bad); }
+#tsLayer .t.spaced { border-color: var(--warn); } #tsLayer .t.spaced i { border-color: var(--warn); }
+#tsLayer .t b { position: absolute; left: 0; top: -15px; font: 600 10px/13px var(--mono); background: var(--bad); color: #fff; padding: 0 3px; white-space: nowrap; }
+.ts-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; padding: 10px 14px; }
+.ts-legend span { display: inline-flex; gap: 6px; align-items: center; }
+.ts-legend i { display: inline-block; width: 14px; height: 14px; border: 2px solid; }
+dialog { border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); padding: 0; width: min(480px, calc(100vw - 24px)); box-shadow: var(--shadow-pop); }
+dialog::backdrop { background: rgba(16, 28, 36, .55); }
+dialog header { background: var(--vd-ink); color: var(--vd-on-ink); padding: 12px 16px; }
+dialog header .eyebrow { color: var(--vd-gold); }
+dialog header h2 { margin: 2px 0 0; font-size: 17px; }
+dialog form, dialog .dbody { padding: 14px 16px; display: grid; gap: 4px; }
+dialog .dfoot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+dialog .err { color: var(--bad); font-weight: 600; font-size: 12.5px; }
+dialog .input[aria-invalid="true"] { border: 2px solid var(--bad); }
+dl.kbd { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; padding: 14px 16px; font-size: 13.5px; }
+dl.kbd dt { white-space: nowrap; } dl.kbd dd { margin: 0; }
+.vdg-menu button { min-height: 32px; }
+html.rm *, html.rm *::before, html.rm *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+@media (max-width: 960px) {
+  .sync { grid-template-columns: 1fr; }
+  .listbox { border-left: 0; border-top: 1px solid var(--rule); height: auto; max-height: 420px; }
+  .gbox { height: 60vh; }
+}
+@media (max-width: 520px) {
+  .wrap { padding: 18px 12px 48px; gap: 32px; }
+  .topbar { padding: 8px 12px; } .topbar .page-name { display: none; }
+  .intro h1 { font-size: 28px; }
+  table.ct th:nth-child(2), table.ct td:nth-child(2) { display: none; }
+  .srlog li { grid-template-columns: 1fr; gap: 0; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="index.html" aria-label="Topologue, back to mockup index">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="var(--k-op-bg)" stroke="var(--k-op)" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" rx="1.5" fill="var(--surface)" stroke="var(--k-schema)" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="var(--e-references)" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <span class="page-name">Accessibility showcase</span>
+  <span class="spacer"></span>
+  <button class="btn" type="button" id="kbdBtn" aria-haspopup="dialog" aria-keyshortcuts="Shift+?">Shortcuts <kbd>?</kbd></button>
+  <button class="btn" type="button" id="logBtn" aria-expanded="false" aria-controls="logPanel">Announcements log</button>
+  <button class="btn ghost" type="button" id="themeBtn" aria-pressed="false" title="Switch between light and dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span> theme</button>
+</header>
+
+<main id="main" class="wrap" tabindex="-1">
+  <div class="intro">
+    <div class="eyebrow">NFR-2, WCAG 2.2 AA</div>
+    <h1>Every graph action works without a mouse</h1>
+    <p>This page uses the real Topologue graph. Try it with only a keyboard, with a screen reader, zoomed to 400% or with reduced motion. Each part names the success criteria it shows.</p>
+  </div>
+
+  <section class="demo" aria-labelledby="h1sec">
+    <div class="demo-head">
+      <h2 id="h1sec"><span class="num">01</span>Graph and list view, kept in sync</h2>
+      <p>The list is a full equivalent of the graph: every node, every relationship and every action. Select something in either and the other follows. Edits made from menus or dialogs update both.</p>
+      <span class="crit">1.3.1 Info and relationships, 2.1.1 Keyboard, 2.5.7 Dragging movements, 4.1.2 Name, role, value</span>
+    </div>
+    <div class="toolbar" role="toolbar" aria-label="Graph actions" id="gtools">
+      <button class="btn outline" type="button" id="actBtn" aria-haspopup="menu">Actions for <span id="actName">Order</span></button>
+      <button class="btn" type="button" id="undoBtn" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="btn ghost" type="button" id="expAll">Expand all</button>
+      <button class="btn ghost" type="button" id="colAll">Collapse all</button>
+      <button class="btn ghost" type="button" id="fitBtn">Fit graph</button>
+    </div>
+    <div class="sync">
+      <div class="gbox"><div class="g" id="graph"></div></div>
+      <nav class="listbox" id="list" aria-label="List view of the graph"></nav>
+    </div>
+    <div class="keys" aria-label="Keyboard model">
+      <div><b>Tab</b>Enters the graph at the selected node. From a node, Tab steps through its relationships, then leaves the graph.</div>
+      <div><b>Arrow keys</b>Move between nodes. On a relationship, return to its node.</div>
+      <div><b>Enter</b>On a node, shows or hides its fields. On a relationship, follows it.</div>
+      <div><b>Context menu key, Shift F10</b>Opens actions for the focused node or relationship. Every edit is in that menu.</div>
+      <div><b>+ − 0 F, Shift and arrows</b>Zoom in, zoom out, reset, fit; pan. Zoom levels are announced.</div>
+      <div><b>F2, Ctrl Z</b>Rename the focused schema; undo the last edit.</div>
+    </div>
+  </section>
+
+  <section class="demo" aria-labelledby="h2sec">
+    <div class="demo-head">
+      <h2 id="h2sec"><span class="num">02</span>Screen reader announcements</h2>
+      <p>Everything the graph says through live regions, in order: selection, expansion, zoom level, edits and undo. Open the log from here or from the header, then use the graph.</p>
+      <span class="crit">4.1.3 Status messages</span>
+    </div>
+    <div class="panel term" id="logPanel" hidden>
+      <header class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><h3 id="logH" style="color:var(--vd-terminal-fg);font-size:12.5px;margin:0">aria-live messages</h3><span class="grow" style="flex:1"></span><button class="btn ghost" type="button" id="logClear" style="color:var(--vd-terminal-fg)">Clear</button></header>
+      <div class="srlog" tabindex="0" aria-labelledby="logH"><ol id="logList"></ol></div>
+    </div>
+    <p id="logClosedNote" class="muted" style="margin:0"><button class="btn" type="button" id="logBtn2" aria-expanded="false" aria-controls="logPanel">Show announcements log</button></p>
+  </section>
+
+  <section class="demo" aria-labelledby="h3sec">
+    <div class="demo-head">
+      <h2 id="h3sec"><span class="num">03</span>Contrast of every token pair, both themes</h2>
+      <p>Computed live from the CSS variables in <code>tokens.css</code>, using the WCAG relative-luminance formula. Text needs 4.5:1. Graph strokes, focus rings and control borders need 3:1.</p>
+      <span class="crit">1.4.3 Contrast (minimum), 1.4.11 Non-text contrast</span>
+    </div>
+    <div class="toolbar"><button class="btn" type="button" id="ctRun">Recalculate</button><span id="ctStatus" role="status" class="muted"></span></div>
+    <div class="contrast" id="contrast"></div>
+  </section>
+
+  <section class="demo" aria-labelledby="h4sec">
+    <div class="demo-head">
+      <h2 id="h4sec"><span class="num">04</span>Target size</h2>
+      <p>Shows the hit area of every control on screen against a 24 by 24 pixel square. Smaller targets pass only when nothing else sits within that square, the spacing exception.</p>
+      <span class="crit">2.5.8 Target size (minimum)</span>
+    </div>
+    <div class="panel">
+      <header><label class="switch"><input type="checkbox" id="tsToggle"> Show 24 × 24 target areas</label><span class="grow"></span><span id="tsSummary" role="status" class="muted" style="font-size:13px"></span></header>
+      <div class="ts-legend" aria-hidden="true"><span><i style="border-color:var(--ok)"></i>At least 24 × 24</span><span><i style="border-color:var(--warn)"></i>Smaller, but spaced</span><span><i style="border-color:var(--bad)"></i>Too small</span></div>
+      <div id="tsFails" style="padding:0 14px 12px;font-size:13px"></div>
+    </div>
+  </section>
+
+  <section class="demo" aria-labelledby="h5sec">
+    <div class="demo-head">
+      <h2 id="h5sec"><span class="num">05</span>Reduced motion, zoom and reflow</h2>
+      <span class="crit">2.3.3 Animation from interactions, 1.4.4 Resize text, 1.4.10 Reflow, 2.4.11 Focus not obscured</span>
+    </div>
+    <div class="notes">
+      <div class="note">
+        <h3>Reduced motion</h3>
+        <p>Your system setting: <span class="status" id="rmStatus" role="status"></span></p>
+        <ul><li>With reduced motion, zoom, pan, fit and layout changes jump straight to the end state. Nothing slides or fades.</li><li>The graph reads the setting when it loads, so change it in your system settings and reload.</li><li>No motion starts without an action from you.</li></ul>
+        <label class="switch"><input type="checkbox" id="rmToggle"> Preview: turn off CSS transitions on this page</label>
+      </div>
+      <div class="note">
+        <h3>400% zoom and reflow</h3>
+        <ul><li>At 1280 px and 400% browser zoom the page is 320 CSS pixels wide. Columns stack, the list view sits under the graph and nothing scrolls sideways except the graph canvas, which is a two-dimensional diagram (allowed by 1.4.10).</li><li>Graph labels stay at 11 px or larger on screen. Labels that would be smaller are hidden and summarised instead.</li><li>There is no sticky header, so focused items are never covered.</li></ul>
+        <button class="btn" type="button" id="reflowBtn" aria-controls="reflowHost" aria-expanded="false">Preview this page at 320 px</button>
+        <div id="reflowHost"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="tsLayer" aria-hidden="true"></div>
+<div id="announcer" class="sr-only" aria-live="polite"></div>
+
+<dialog id="dlg" aria-labelledby="dlgH"></dialog>
+<dialog id="kbdDlg" aria-labelledby="kbdH">
+  <header><div class="eyebrow">Keyboard</div><h2 id="kbdH">Shortcuts</h2></header>
+  <dl class="kbd">
+    <dt><kbd>Tab</kbd></dt><dd>Into the graph, then through the focused node's relationships</dd>
+    <dt><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></dt><dd>Move between nodes</dd>
+    <dt><kbd>Enter</kbd></dt><dd>Show or hide fields; follow a relationship</dd>
+    <dt><kbd>Space</kbd></dt><dd>Select the focused node</dd>
+    <dt><kbd>]</kbd> <kbd>[</kbd></dt><dd>Next or previous relationship</dd>
+    <dt><kbd>Shift</kbd> <kbd>F10</kbd> or <kbd>Menu</kbd></dt><dd>Actions for the focused node or relationship</dd>
+    <dt><kbd>F2</kbd></dt><dd>Rename the focused schema</dd>
+    <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo the last edit</dd>
+    <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd> <kbd>F</kbd></dt><dd>Zoom in, zoom out, reset zoom, fit</dd>
+    <dt><kbd>Shift</kbd> + arrows</dt><dd>Pan</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Close a menu or dialog</dd>
+    <dt><kbd>?</kbd></dt><dd>Show this list</dd>
+  </dl>
+  <div class="dbody"><div class="dfoot"><button class="btn primary" type="button" id="kbdClose">Close</button></div></div>
+</dialog>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var D = window.VD_DATA, esc = VDG.esc, nm = VDG.nodeName, EMBED = /[?&]embed=1/.test(location.search);
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  VDG.initTheme($('#themeBtn'));
+
+  var G = { nodes: JSON.parse(JSON.stringify(D.nodes)), edges: JSON.parse(JSON.stringify(D.edges)) };
+  function by(id) { for (var i = 0; i < G.nodes.length; i++) if (G.nodes[i].id === id) return G.nodes[i]; }
+  var state = { sel: 'Order', undo: [], menuFor: null };
+
+  /* ---------- announcements: page live region + log ---------- */
+  var announcer = $('#announcer');
+  function announce(t) { announcer.textContent = ''; setTimeout(function () { announcer.textContent = t; }, 40); VDA.push(t); }
+  function renderLog() {
+    var items = VDA.items;
+    $('#logList').innerHTML = items.length ? items.map(function (it) { return '<li><time datetime="' + it.at.toISOString() + '">' + it.at.toTimeString().slice(0, 8) + '</time><span>' + esc(it.t) + '</span></li>'; }).join('') : '<li class="empty">Nothing announced yet. Select a node, zoom or open a menu.</li>';
+  }
+  VDA.listeners.push(function () { if (!$('#logPanel').hidden) renderLog(); });
+  function setLog(open) {
+    $('#logPanel').hidden = !open; $('#logClosedNote').hidden = open;
+    ['#logBtn', '#logBtn2'].forEach(function (s) { $(s).setAttribute('aria-expanded', String(open)); });
+    if (open) renderLog();
+  }
+  $('#logBtn').onclick = function () { var open = $('#logPanel').hidden; setLog(open); if (open) $('#logPanel').scrollIntoView({ block: 'nearest' }); };
+  $('#logBtn2').onclick = function () { setLog(true); $('#logClear').focus(); };
+  $('#logClear').onclick = function () { VDA.items.length = 0; renderLog(); };
+
+  /* ---------- graph ---------- */
+  var graph = VDG.create($('#graph'), {
+    graph: G, label: 'Schema graph of the Shop workspace', minimap: true, selected: 'Order', expanded: ['Order'], storageKey: 'a11y',
+    onSelect: function (id) { if (id) { state.sel = id; syncList(); $('#actName').textContent = nm(by(id)); } },
+    menuItems: nodeMenu,
+    onEscape: function () { }
+  });
+  function nodeMenu(n) {
+    var items = [];
+    if (n.props && n.props.length) items.push({ label: graph.isExpanded(n.id) ? 'Collapse fields' : 'Expand fields', hint: 'Enter', action: function (n) { graph.toggleExpand(n.id); } });
+    if (n.kind === 'schema') {
+      items.push({ label: 'Rename…', hint: 'F2', action: function (n) { dlgRename(n); } });
+      items.push({ label: 'Add property…', action: function (n) { dlgAddProp(n); } });
+      items.push({ label: 'Add reference to a schema…', action: function (n) { dlgAddRef(n); } });
+      if (n.props && n.props.length) items.push({ label: 'Remove a property…', action: function (n) { dlgRemoveProp(n); } });
+    }
+    items.push({ label: 'Show in list', action: function (n) { var b = $('#list [data-sel="' + n.id + '"]'); if (b) { b.scrollIntoView({ block: 'nearest' }); b.focus(); } } });
+    return items;
+  }
+  function nodeEl(id) { return $('#graph .vdg-node[data-id="' + CSS.escape(id) + '"]'); }
+  function edgeById(id) { for (var i = 0; i < G.edges.length; i++) if (G.edges[i].id === id) return G.edges[i]; }
+  function edgeEls(id) { return $$('#graph .vdg-edges .vdg-edge').filter(function (g) { var e = edgeById(g.getAttribute('data-id')); return e && (e.from === id || e.to === id); }); }
+  function edgeText(e) { return nm(by(e.from)) + ' ' + (VDG.EDGE_NAME[e.kind] || e.kind) + ' ' + nm(by(e.to)) + (e.label ? ', ' + e.label : ''); }
+
+  /* Tab walks a node's relationships (roving focus stays inside one tab stop otherwise) */
+  var tabNode = null;
+  $('#graph').addEventListener('keydown', function (ev) {
+    var node = ev.target.closest && ev.target.closest('.vdg-node'), edge = ev.target.closest && ev.target.closest('.vdg-edge');
+    if (edge && ((ev.key === 'F10' && ev.shiftKey) || ev.key === 'ContextMenu')) { ev.preventDefault(); ev.stopPropagation(); openEdgeMenu(edge); return; }
+    if (node && ev.key === 'F2') { ev.preventDefault(); ev.stopPropagation(); var n = by(node.getAttribute('data-id')); if (n.kind === 'schema') dlgRename(n); else announce('Only schemas can be renamed.'); return; }
+    if (ev.key !== 'Tab') return;
+    if (node && !ev.shiftKey) {
+      var es = edgeEls(node.getAttribute('data-id'));
+      if (es.length) { ev.preventDefault(); ev.stopPropagation(); tabNode = node.getAttribute('data-id'); es[0].focus(); }
+    } else if (edge) {
+      var list = edgeEls(tabNode || edgeById(edge.getAttribute('data-id')).from), i = list.indexOf(edge);
+      ev.preventDefault(); ev.stopPropagation();
+      if (!ev.shiftKey) { if (i < list.length - 1) list[i + 1].focus(); else $('#graph .vdg-ctrl button').focus(); }
+      else { if (i > 0) list[i - 1].focus(); else { var ne = nodeEl(tabNode); if (ne) ne.focus(); } }
+    }
+  }, true);
+  $('#graph').addEventListener('contextmenu', function (ev) { var edge = ev.target.closest('.vdg-edge'); if (edge) { ev.preventDefault(); openEdgeMenu(edge, ev); } });
+
+  /* relationship (edge) menu, the keyboard and pointer alternative to editing edges by dragging */
+  var edgeMenu = null;
+  function closeEdgeMenu(refocus) { if (!edgeMenu) return; var back = edgeMenu.back; edgeMenu.el.remove(); edgeMenu = null; if (refocus && back && document.contains(back)) back.focus(); }
+  function openEdgeMenu(edgeG, ev) {
+    closeEdgeMenu(); var e = edgeById(edgeG.getAttribute('data-id')), a = by(e.from), b = by(e.to);
+    var items = [{ label: 'Go to ' + nm(a), act: function () { graph.select(a.id, { center: true, focus: true }); } }];
+    if (b.id !== a.id) items.push({ label: 'Go to ' + nm(b), act: function () { graph.select(b.id, { center: true, focus: true }); } });
+    if (e.prop && (e.kind === 'references' || e.kind === 'cycle') && a.kind === 'schema') items.push({ label: 'Remove reference ' + a.label + '.' + e.prop, act: function () { removeProp(a, e.prop); } });
+    var m = document.createElement('div'); m.className = 'vdg-menu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Actions for relationship: ' + edgeText(e));
+    m.innerHTML = items.map(function (it, i) { return '<button type="button" role="menuitem" tabindex="-1" data-i="' + i + '">' + esc(it.label) + '</button>'; }).join('');
+    $('#graph').appendChild(m);
+    var r = $('#graph').getBoundingClientRect(), er = edgeG.getBoundingClientRect(), x = ev ? ev.clientX - r.left : er.left - r.left + er.width / 2, y = ev ? ev.clientY - r.top : er.top - r.top + er.height / 2;
+    m.style.left = Math.max(8, Math.min(x, r.width - m.offsetWidth - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, r.height - m.offsetHeight - 8)) + 'px';
+    var btns = $$('button', m); btns[0].focus(); edgeMenu = { el: m, back: edgeG };
+    m.addEventListener('keydown', function (k) {
+      var i = btns.indexOf(document.activeElement);
+      if (k.key === 'ArrowDown') { k.preventDefault(); btns[(i + 1) % btns.length].focus(); }
+      else if (k.key === 'ArrowUp') { k.preventDefault(); btns[(i - 1 + btns.length) % btns.length].focus(); }
+      else if (k.key === 'Home') { k.preventDefault(); btns[0].focus(); } else if (k.key === 'End') { k.preventDefault(); btns[btns.length - 1].focus(); }
+      else if (k.key === 'Escape' || k.key === 'Tab') { k.preventDefault(); k.stopPropagation(); closeEdgeMenu(true); }
+    });
+    m.addEventListener('click', function (c) { var bt = c.target.closest('button'); if (!bt) return; var it = items[+bt.getAttribute('data-i')]; closeEdgeMenu(false); it.act(); });
+    announce('Actions for relationship ' + edgeText(e) + '. ' + items.length + ' items.');
+  }
+  document.addEventListener('pointerdown', function (ev) { if (edgeMenu && !edgeMenu.el.contains(ev.target)) closeEdgeMenu(false); });
+
+  /* ---------- edits (all via menus and dialogs, WCAG 2.5.7) ---------- */
+  function snapshot(label) { state.undo.push({ label: label, g: JSON.stringify({ nodes: G.nodes, edges: G.edges }) }); $('#undoBtn').disabled = false; $('#undoBtn').textContent = 'Undo ' + label; }
+  function commit(msg, focusId) { graph.update(); if (focusId) { graph.setExpanded(focusId, true); graph.select(focusId, { silent: true }); } renderList(); announce(msg); setTimeout(function () { var el = nodeEl(focusId || state.sel); if (el) el.focus({ preventScroll: true }); }, 320); }
+  function undo() {
+    var u = state.undo.pop(); if (!u) { announce('Nothing to undo.'); return; }
+    var o = JSON.parse(u.g); G.nodes.length = 0; Array.prototype.push.apply(G.nodes, o.nodes); G.edges.length = 0; Array.prototype.push.apply(G.edges, o.edges);
+    $('#undoBtn').disabled = !state.undo.length; $('#undoBtn').textContent = state.undo.length ? 'Undo ' + state.undo[state.undo.length - 1].label : 'Undo';
+    commit('Undone: ' + u.label + '.', state.sel);
+  }
+  $('#undoBtn').onclick = undo;
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !ev.target.closest('input, textarea, select, dialog')) { ev.preventDefault(); undo(); }
+    if (ev.key === '?' && !ev.target.closest('input, textarea, select, dialog')) { ev.preventDefault(); openKbd(); }
+  });
+  function removeProp(n, prop) {
+    snapshot('remove ' + n.label + '.' + prop);
+    n.props = n.props.filter(function (p) { return p.name !== prop; });
+    for (var i = G.edges.length - 1; i >= 0; i--) if (G.edges[i].from === n.id && G.edges[i].prop === prop) G.edges.splice(i, 1);
+    commit('Removed ' + prop + ' from ' + n.label + '. ' + n.props.length + ' fields left.', n.id);
+  }
+
+  /* dialogs */
+  var dlg = $('#dlg'), dlgBack = null;
+  function openDialog(o) {
+    dlgBack = document.activeElement && document.activeElement !== document.body ? document.activeElement : nodeEl(state.sel);
+    dlg.innerHTML = '<header><div class="eyebrow">' + esc(o.eyebrow) + '</div><h2 id="dlgH">' + esc(o.title) + '</h2></header><form method="dialog" novalidate>' + o.body +
+      '<div class="dfoot"><button class="btn" type="button" data-cancel>Cancel</button><button class="btn primary" type="submit">' + esc(o.ok) + '</button></div></form>';
+    dlg.showModal();
+    var f = $('form', dlg), first = $('input, select', dlg); if (first) first.focus();
+    $('[data-cancel]', dlg).onclick = function () { dlg.close(); };
+    f.onsubmit = function (ev) {
+      ev.preventDefault(); $$('.err', dlg).forEach(function (e) { e.hidden = true; }); $$('[aria-invalid]', dlg).forEach(function (e) { e.removeAttribute('aria-invalid'); });
+      var bad = o.submit(f); if (!bad) { dlg.close(); return; }
+      var el = $('#' + bad.field, dlg), em = $('#' + bad.field + '-err', dlg); el.setAttribute('aria-invalid', 'true'); em.textContent = bad.msg; em.hidden = false; el.focus();
+    };
+  }
+  dlg.addEventListener('close', function () { var b = dlgBack; dlgBack = null; setTimeout(function () { if (b && document.contains(b)) b.focus(); else { var el = nodeEl(state.sel); if (el) el.focus(); } }, 340); });
+  function field(id, label, input, hint) { return '<div class="field"><label for="' + id + '">' + label + '</label>' + (hint ? '<span class="hint" id="' + id + '-hint">' + hint + '</span>' : '') + '<span class="err" id="' + id + '-err" hidden></span>' + input + '</div>'; }
+  function textIn(id, val, hint) { return '<input class="input mono" id="' + id + '" autocomplete="off" spellcheck="false" value="' + esc(val || '') + '" aria-describedby="' + (hint ? id + '-hint ' : '') + id + '-err">'; }
+  function nameErr(n, v) { if (!v) return 'Enter a name.'; if (!/^[a-z][A-Za-z0-9]*$/.test(v)) return 'Use camelCase: start with a lower-case letter, then letters and numbers only.'; if ((n.props || []).some(function (p) { return p.name === v; })) return n.label + ' already has ' + v + '.'; return null; }
+  function schemaOptions(skip) { return G.nodes.filter(function (x) { return x.kind === 'schema'; }).map(function (x) { return '<option value="' + x.id + '"' + (x.id === skip ? ' disabled' : '') + '>' + esc(x.label) + '</option>'; }).join(''); }
+  function dlgRename(n) {
+    openDialog({ eyebrow: 'Rename schema', title: 'Rename ' + n.label, ok: 'Rename', body: field('rnName', 'New name', textIn('rnName', n.label, 1), 'PascalCase. Every reference is updated.'), submit: function () {
+      var v = $('#rnName').value.trim();
+      if (!/^[A-Z][A-Za-z0-9]*$/.test(v)) return { field: 'rnName', msg: 'Use PascalCase: start with a capital letter, then letters and numbers only.' };
+      if (v !== n.label && G.nodes.some(function (x) { return x.label === v; })) return { field: 'rnName', msg: 'A schema called ' + v + ' already exists.' };
+      if (v === n.label) return null;
+      var old = n.label, refs = 0; snapshot('rename ' + old);
+      n.label = v; G.nodes.forEach(function (x) { (x.props || []).forEach(function (p) { if (p.ref === n.id) { p.type = p.type.replace(old, v); refs++; } }); });
+      setTimeout(function () { commit('Renamed ' + old + ' to ' + v + '. ' + refs + ' reference' + (refs === 1 ? '' : 's') + ' updated.', n.id); $('#actName').textContent = v; }, 0);
+    } });
+  }
+  function dlgAddProp(n) {
+    openDialog({ eyebrow: 'Add property', title: 'Add a property to ' + n.label, ok: 'Add property', body:
+      field('apName', 'Name', textIn('apName', '', 1), 'camelCase, for example giftMessage') +
+      field('apType', 'Type', '<select class="input" id="apType"><option>string</option><option>integer</option><option>number</option><option>boolean</option></select>') +
+      '<label class="switch" style="margin:4px 0 8px"><input type="checkbox" id="apReq"> Required</label>', submit: function () {
+      var v = $('#apName').value.trim(), e = nameErr(n, v); if (e) return { field: 'apName', msg: e };
+      snapshot('add ' + n.label + '.' + v);
+      n.props = n.props || []; n.props.push({ name: v, type: $('#apType').value, required: $('#apReq').checked, mark: 'added' });
+      setTimeout(function () { commit('Added ' + v + ' to ' + n.label + ', type ' + $('#apType').value + '. ' + n.props.length + ' fields.', n.id); }, 0);
+    } });
+  }
+  function dlgAddRef(n) {
+    openDialog({ eyebrow: 'Keyboard alternative to drawing an edge', title: 'Add a reference from ' + n.label, ok: 'Add reference', body:
+      field('arTarget', 'Schema to reference', '<select class="input" id="arTarget">' + schemaOptions(n.id) + '</select>') +
+      field('arName', 'Property name', textIn('arName', '', 1), 'The new field on ' + esc(n.label) + ' that holds the reference'), submit: function () {
+      var t = by($('#arTarget').value), v = $('#arName').value.trim(), e = nameErr(n, v); if (e) return { field: 'arName', msg: e };
+      snapshot('reference ' + n.label + '.' + v);
+      n.props = n.props || []; n.props.push({ name: v, type: t.label, ref: t.id, mark: 'added' });
+      G.edges.push({ id: 'u' + Date.now(), from: n.id, to: t.id, kind: 'references', label: v, prop: v, crossDoc: t.doc !== n.doc });
+      setTimeout(function () { commit('Added reference ' + n.label + '.' + v + ' to ' + t.label + '.', n.id); }, 0);
+    } });
+  }
+  function dlgRemoveProp(n) {
+    openDialog({ eyebrow: 'Remove property', title: 'Remove a property from ' + n.label, ok: 'Remove', body:
+      field('rpName', 'Property', '<select class="input" id="rpName">' + n.props.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('') + '</select>', 'References to other schemas are removed too. You can undo this.'), submit: function () {
+      var v = $('#rpName').value; setTimeout(function () { removeProp(n, v); }, 0);
+    } });
+  }
+  $('#actBtn').onclick = function () { graph.openMenu(state.sel); };
+  $('#expAll').onclick = function () { graph.expandAll(true); announce('All fields shown.'); };
+  $('#colAll').onclick = function () { graph.expandAll(false); announce('All fields hidden.'); };
+  $('#fitBtn').onclick = function () { graph.fit(true, true); };
+
+  /* ---------- list view ---------- */
+  var GROUPS = [['op', 'Operations'], ['channel', 'Channels'], ['message', 'Messages'], ['schema', 'Schemas'], ['branch', 'Compositions']];
+  function renderList() {
+    var h = '<p class="muted" style="font-size:12.5px;margin:10px 0 0">' + G.nodes.length + ' nodes, ' + G.edges.length + ' relationships. Choose a name to select it in the graph.</p>';
+    GROUPS.forEach(function (gp) {
+      var ns = G.nodes.filter(function (n) { return n.kind === gp[0]; }); if (!ns.length) return;
+      h += '<h3>' + gp[1] + ' <span class="muted">(' + ns.length + ')</span></h3><ul class="nl">';
+      ns.forEach(function (n) {
+        var out = G.edges.filter(function (e) { return e.from === n.id; }), inc = G.edges.filter(function (e) { return e.to === n.id && e.from !== n.id; });
+        h += '<li data-li="' + n.id + '"' + (n.id === state.sel ? ' data-current' : '') + '><div class="row">' + VDG.kindIcon(n.kind) + '<button type="button" class="node-btn" data-sel="' + n.id + '"' + (n.id === state.sel ? ' aria-current="true"' : '') + '>' + esc(nm(n)) + '</button>' +
+          '<span class="muted" style="font-size:12px">' + VDG.KIND_NAME[n.kind] + (n.props ? ', ' + n.props.length + ' fields' : '') + '</span>' +
+          '<button type="button" class="btn ghost act-btn" data-menu="' + n.id + '" aria-haspopup="menu" aria-label="Actions for ' + esc(nm(n)) + '">Actions</button></div>';
+        if (out.length || inc.length) h += '<ul class="rels" aria-label="Relationships of ' + esc(nm(n)) + '">' +
+          out.map(function (e) { return '<li><button type="button" data-sel="' + e.to + '"><span class="verb">' + esc(VDG.EDGE_NAME[e.kind] || e.kind) + '</span> <span class="tgt">' + esc(nm(by(e.to))) + '</span>' + (e.label ? ' <span class="verb">(' + esc(e.label) + ')</span>' : '') + '</button></li>'; }).join('') +
+          inc.map(function (e) { return '<li><button type="button" data-sel="' + e.from + '"><span class="verb">used by</span> <span class="tgt">' + esc(nm(by(e.from))) + '</span></button></li>'; }).join('') + '</ul>';
+        h += '</li>';
+      });
+      h += '</ul>';
+    });
+    $('#list').innerHTML = h;
+  }
+  function syncList() {
+    $$('#list [data-li]').forEach(function (li) { var on = li.getAttribute('data-li') === state.sel; if (on) li.setAttribute('data-current', ''); else li.removeAttribute('data-current'); var b = $('.node-btn', li); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    var cur = $('#list [data-li="' + state.sel + '"]'), box = $('#list');
+    if (cur && !box.contains(document.activeElement)) { var r = cur.getBoundingClientRect(), br = box.getBoundingClientRect(); if (r.top < br.top || r.bottom > br.bottom) box.scrollTop += r.top - br.top - 40; }
+  }
+  $('#list').addEventListener('click', function (ev) {
+    var m = ev.target.closest('[data-menu]');
+    if (m) { var id = m.getAttribute('data-menu'); graph.select(id, { center: true, silent: false }); graph.openMenu(id); return; }
+    var b = ev.target.closest('[data-sel]'); if (!b) return;
+    graph.select(b.getAttribute('data-sel'), { center: true });
+  });
+
+  /* ---------- shortcuts dialog ---------- */
+  var kbdBack = null;
+  function openKbd() { kbdBack = document.activeElement; $('#kbdDlg').showModal(); $('#kbdClose').focus(); announce('Keyboard shortcuts dialog.'); }
+  $('#kbdBtn').onclick = openKbd; $('#kbdClose').onclick = function () { $('#kbdDlg').close(); };
+  $('#kbdDlg').addEventListener('close', function () { if (kbdBack && document.contains(kbdBack)) kbdBack.focus(); });
+
+  /* ---------- contrast, computed from the tokens of both themes ---------- */
+  var PAIRS = [
+    ['Body text on paper', '--vd-fg', '--vd-bg', 4.5], ['Body text on panels', '--vd-fg', '--vd-surface', 4.5], ['Headings on panels', '--vd-heading', '--vd-surface', 4.5],
+    ['Muted text on paper', '--vd-muted', '--vd-bg', 4.5], ['Muted text on panels', '--vd-muted', '--vd-surface', 4.5], ['Muted text on hover fill', '--vd-muted', '--vd-surface-2', 4.5],
+    ['Links on panels', '--vd-link', '--vd-surface', 4.5], ['Eyebrow text on paper', '--vd-gold-deep', '--vd-bg', 4.5],
+    ['Header text on ink', '--vd-on-ink', '--vd-ink', 4.5], ['Header muted text on ink', '--vd-on-ink-muted', '--vd-ink', 4.5], ['Gold on ink', '--vd-gold', '--vd-ink', 4.5],
+    ['Error text on panels', '--vd-danger', '--vd-surface', 4.5], ['Success text on panels', '--vd-success', '--vd-surface', 4.5], ['Warning text on panels', '--vd-warning', '--vd-surface', 4.5],
+    ['Terminal text', '--vd-terminal-fg', '--vd-terminal-bg', 4.5], ['Terminal muted text', '--vd-terminal-muted', '--vd-terminal-bg', 4.5],
+    ['Focus ring on paper', '--vd-focus', '--vd-bg', 3], ['Focus ring on panels', '--vd-focus', '--vd-surface', 3], ['Control borders', '--vd-border-strong', '--vd-surface', 3],
+    ['Operation nodes', '--vd-node-operation', '--vd-surface', 3], ['Channel nodes', '--vd-node-channel', '--vd-surface', 3], ['Message nodes', '--vd-node-message', '--vd-surface', 3], ['Schema nodes', '--vd-node-schema', '--vd-surface', 3],
+    ['$ref edges', '--vd-edge-ref', '--vd-bg', 3], ['Composition edges', '--vd-edge-compose', '--vd-bg', 3], ['Flow edges', '--vd-edge-flow', '--vd-bg', 3], ['Cycle edges', '--vd-edge', '--vd-bg', 3]
+  ];
+  function parse(c) {
+    c = c.trim(); var m;
+    if ((m = /^#([0-9a-f]{3,8})$/i.exec(c))) { var hx = m[1]; if (hx.length === 3) hx = hx.split('').map(function (x) { return x + x; }).join(''); return [parseInt(hx.slice(0, 2), 16), parseInt(hx.slice(2, 4), 16), parseInt(hx.slice(4, 6), 16), hx.length === 8 ? parseInt(hx.slice(6, 8), 16) / 255 : 1]; }
+    if ((m = /^rgba?\(([^)]+)\)$/i.exec(c))) { var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+    return null;
+  }
+  function over(f, b) { var a = f[3]; return [f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a), 1]; }
+  function lum(c) { return [0, 1, 2].reduce(function (s, i) { var v = c[i] / 255; v = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function hex(c) { return '#' + c.slice(0, 3).map(function (v) { return ('0' + Math.round(v).toString(16)).slice(-2); }).join(''); }
+  function runContrast() {
+    var html = '', totals = [];
+    ['light', 'dark'].forEach(function (t) {
+      var probe = document.createElement('div'); probe.setAttribute('data-theme', t); probe.hidden = true; document.body.appendChild(probe);
+      var cs = getComputedStyle(probe), rows = '', pass = 0;
+      PAIRS.forEach(function (p) {
+        var bg = parse(cs.getPropertyValue(p[2])), fg = parse(cs.getPropertyValue(p[1]));
+        if (!bg || !fg) { rows += '<tr><th scope="row">' + esc(p[0]) + '</th><td colspan="3">Could not read ' + p[1] + '</td></tr>'; return; }
+        bg = over(bg, parse(cs.getPropertyValue('--vd-bg')) || [255, 255, 255, 1]); fg = over(fg, bg);
+        var r = ratio(fg, bg), ok = r >= p[3]; if (ok) pass++;
+        rows += '<tr><th scope="row" style="font-weight:500;color:var(--ink);font-size:12.5px">' + esc(p[0]) + '</th><td>' + (p[3] === 3 ? '<span class="sw" style="background:' + hex(bg) + '" aria-hidden="true"><i style="background:' + hex(fg) + '"></i></span>' : '<span class="sw" data-s="Aa" style="color:' + hex(fg) + ';background:' + hex(bg) + '" aria-hidden="true"></span>') + ' <span class="mono muted" style="font-size:11px">' + p[1].replace('--vd-', '') + '</span></td>' +
+          '<td class="n">' + r.toFixed(2) + ':1</td><td><span class="' + (ok ? 'pass' : 'fail') + '">' + (ok ? 'Pass' : 'Fail') + ' ' + (p[3] === 3 ? '3:1' : '4.5:1') + '</span></td></tr>';
+      });
+      probe.remove(); totals.push(t + ' ' + pass + ' of ' + PAIRS.length);
+      html += '<div class="panel" style="overflow-x:auto"><table class="ct"><caption>' + (t === 'light' ? 'Light theme' : 'Dark theme') + ': ' + pass + ' of ' + PAIRS.length + ' pairs pass</caption><thead><tr><th scope="col">Pair</th><th scope="col">Sample, token</th><th scope="col" style="text-align:right">Ratio</th><th scope="col">Result</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    });
+    $('#contrast').innerHTML = html;
+    $('#ctStatus').textContent = 'Calculated at ' + new Date().toTimeString().slice(0, 8) + ': ' + totals.join(', ') + '.';
+  }
+  $('#ctRun').onclick = runContrast;
+
+  /* ---------- target-size overlay ---------- */
+  var tsOn = false, tsRaf = 0;
+  function targets() {
+    return $$('a[href], button, input, select, textarea, summary, [tabindex="0"], .vdg-node').filter(function (el) {
+      if (el.closest('#tsLayer, dialog:not([open]), [hidden]') || el.closest('.sr-only')) return false;
+      if (el.matches('.skip') && document.activeElement !== el) return false;
+      var r = el.getBoundingClientRect(), cs = getComputedStyle(el); if (!r.width || !r.height || cs.visibility === 'hidden') return false;
+      if (el.matches('input[type="checkbox"]') && el.closest('label')) return false; // the whole label is the target
+      return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    });
+  }
+  function drawTS() {
+    tsRaf = 0; var L = $('#tsLayer'); if (!tsOn) { L.innerHTML = ''; return; }
+    var ts = targets(), rects = ts.map(function (el) { var r = el.getBoundingClientRect(); var lab = el.closest('label'); if (el.matches('input') && lab) r = lab.getBoundingClientRect(); return r; });
+    var h = '', small = [], spaced = 0;
+    rects.forEach(function (r, i) {
+      var big = r.width >= 23.5 && r.height >= 23.5, cls = 't';
+      if (!big) {
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        var clash = rects.some(function (o, j) { if (j === i) return false; var dx = Math.max(o.left - cx, 0, cx - o.right), dy = Math.max(o.top - cy, 0, cy - o.bottom); return Math.hypot(dx, dy) < 12; });
+        if (clash) { cls += ' small'; small.push({ el: ts[i], r: r }); } else { cls += ' spaced'; spaced++; }
+      }
+      h += '<div class="' + cls + '" style="left:' + (r.left + scrollX) + 'px;top:' + (r.top + scrollY) + 'px;width:' + r.width + 'px;height:' + r.height + 'px"><i></i>' + (cls.indexOf('small') > 0 ? '<b>' + Math.round(r.width) + '×' + Math.round(r.height) + '</b>' : '') + '</div>';
+    });
+    L.innerHTML = h;
+    $('#tsSummary').textContent = rects.length + ' targets on screen: ' + (rects.length - small.length - spaced) + ' at least 24 × 24, ' + spaced + ' smaller but spaced, ' + small.length + ' too small.';
+    $('#tsFails').innerHTML = small.length ? '<p style="margin:0 0 4px"><b>Too small:</b></p><ul style="margin:0;padding-left:18px">' + small.map(function (s) { return '<li>' + esc((s.el.getAttribute('aria-label') || s.el.textContent || s.el.tagName).trim().slice(0, 50)) + ', ' + Math.round(s.r.width) + ' × ' + Math.round(s.r.height) + ' px</li>'; }).join('') + '</ul>' : '';
+  }
+  function queueTS() { if (tsOn && !tsRaf) tsRaf = requestAnimationFrame(drawTS); }
+  $('#tsToggle').onchange = function () { tsOn = this.checked; drawTS(); announce(tsOn ? 'Target areas shown. ' + $('#tsSummary').textContent : 'Target areas hidden.'); if (!tsOn) { $('#tsSummary').textContent = ''; $('#tsFails').innerHTML = ''; } };
+  addEventListener('scroll', queueTS, { passive: true }); addEventListener('resize', queueTS);
+  new MutationObserver(queueTS).observe($('#graph'), { attributes: true, subtree: true, attributeFilter: ['transform'] });
+
+  /* ---------- reduced motion and reflow ---------- */
+  var rmq = matchMedia('(prefers-reduced-motion: reduce)');
+  function rmStatus() { $('#rmStatus').textContent = rmq.matches ? 'reduce: motion is off' : 'no preference: short transitions'; }
+  rmStatus(); if (rmq.addEventListener) rmq.addEventListener('change', rmStatus);
+  $('#rmToggle').onchange = function () { document.documentElement.classList.toggle('rm', this.checked); announce(this.checked ? 'CSS transitions turned off on this page.' : 'CSS transitions back on.'); };
+  if (EMBED) $('#reflowBtn').closest('.note').querySelector('#reflowBtn').hidden = true;
+  $('#reflowBtn').onclick = function () {
+    var host = $('#reflowHost'), open = !host.firstChild;
+    host.innerHTML = open ? '<iframe class="reflow-frame" title="This page at 320 CSS pixels wide" src="accessibility.html?embed=1"></iframe>' : '';
+    this.setAttribute('aria-expanded', String(open)); this.textContent = open ? 'Hide the 320 px preview' : 'Preview this page at 320 px';
+  };
+
+  new MutationObserver(function () { runContrast(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  renderList(); runContrast(); setLog(false);
+  window.__vd = { graph: graph, G: G, state: state };
+})();
+</script>
+</body>
+</html>

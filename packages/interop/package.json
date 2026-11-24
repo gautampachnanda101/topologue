@@ -1,0 +1,11 @@
+{
+  "name": "@topologue/interop",
+  "version": "0.1.0",
+  "description": "Topologue interoperability: Backstage, Structurizr, LikeC4, Mermaid, JSON and JSON Schema",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": { ".": "./dist/index.js" },
+  "license": "Apache-2.0",
+  "dependencies": { "@topologue/core": "0.1.0", "yaml": "^2.9.1" }
+}

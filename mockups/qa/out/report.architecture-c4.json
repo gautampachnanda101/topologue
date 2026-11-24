@@ -1,0 +1,56 @@
+[
+  {
+    "page": "architecture-c4.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "architecture-c4.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "architecture-c4.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "architecture-c4.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "architecture-c4.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "architecture-c4.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "architecture-c4.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "architecture-c4.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "architecture-c4.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "architecture-c4.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "architecture-c4.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "architecture-c4.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  }
+]

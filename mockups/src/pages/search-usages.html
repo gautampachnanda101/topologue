@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Search and find usages: Topologue</title>
+<style>
+/*@@base@@*/
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: 52px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+.searchbtn { display: inline-flex; gap: 10px; align-items: center; min-width: 240px; justify-content: space-between; }
+.searchbtn kbd { font: 600 11px var(--mono); border: 1px solid currentColor; padding: 0 4px; opacity: .8; }
+.app { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); min-height: 0; }
+.panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-height: 0; border-right: 1px solid var(--rule); background: var(--surface); }
+.phead { padding: 12px 14px 10px; border-bottom: 1px solid var(--rule); }
+.phead h1 { font-size: 16px; margin: 2px 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.phead h1 code { font-size: 15px; }
+.phead p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.ptools { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
+.ptools .seg button { height: 28px; font-size: 12.5px; }
+.ptools label { display: inline-flex; gap: 6px; align-items: center; min-height: 28px; cursor: pointer; }
+.results { overflow: auto; padding: 4px 0 12px; }
+.results h2 { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--vd-gold-deep); margin: 12px 14px 4px; display: flex; justify-content: space-between; }
+.results ul { list-style: none; margin: 0; padding: 0; }
+.use { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 8px; width: 100%; text-align: left; border: 0; background: none; padding: 7px 14px; cursor: pointer; color: var(--ink); min-height: 40px; }
+.use:hover { background: var(--surface-2); }
+.use[aria-current="true"] { background: var(--focus-halo); box-shadow: inset 3px 0 0 var(--focus); }
+.use:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.use .nm { font-weight: 600; font-size: 13.5px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.use .nm .doc { font: 400 11.5px var(--mono); color: var(--muted); }
+.use .path { grid-column: 2; font: 12px var(--mono); color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; }
+.use .path .arr { color: var(--muted); }
+.use .path .via { color: var(--vd-gold-deep); }
+.pfoot { border-top: 1px solid var(--rule); padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.empty { padding: 16px 14px; color: var(--muted); font-size: 13px; }
+.empty b { color: var(--ink); }
+.stage { position: relative; min-height: 0; min-width: 0; display: grid; }
+.stage > div { min-height: 0; }
+.vdg-node.is-dim { opacity: .28; }
+.vdg-node.is-target .vdg-box, .vdg-node.is-target rect:first-of-type { stroke: var(--vd-gold); stroke-width: 2.5; }
+.vdg-edge.is-dim { opacity: .15; }
+.vdg-edge.is-path path { stroke: var(--vd-gold-deep); stroke-width: 2.5; }
+.crumb { position: absolute; left: 12px; top: 12px; z-index: 2; background: var(--surface); border: 1px solid var(--rule-strong); padding: 6px 10px; font: 12px var(--mono); max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.crumb[hidden] { display: none; }
+/* command palette */
+dialog.pal { width: min(680px, calc(100vw - 24px)); padding: 0; border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); margin-top: 10vh; box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+dialog.pal::backdrop { background: rgba(10, 20, 30, .35); }
+.pal .qrow { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+.pal .qrow input { flex: 1; border: 0; background: transparent; font: 16px var(--sans); color: var(--ink); min-height: 32px; }
+.pal .qrow input:focus { outline: none; }
+.pal .qrow:focus-within { box-shadow: inset 0 -2px 0 var(--focus); }
+.pal .scope { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--rule); font-size: 12px; }
+.pal .scope button { min-height: 26px; padding: 0 8px; border: 1px solid var(--rule-strong); background: none; cursor: pointer; color: var(--ink-2); font-size: 12px; }
+.pal .scope button[aria-pressed="true"] { background: var(--vd-ink); color: var(--vd-on-ink); border-color: var(--vd-ink); }
+.pal ul { list-style: none; margin: 0; padding: 4px 0; max-height: min(52vh, 440px); overflow: auto; }
+.pal li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 12px; cursor: pointer; min-height: 38px; }
+.pal li[aria-selected="true"] { background: var(--focus-halo); box-shadow: inset 3px 0 0 var(--focus); }
+.pal li .t { font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal li .t mark { background: none; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--vd-gold); text-underline-offset: 3px; }
+.pal li .t small { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.pal li .m { font: 11.5px var(--mono); color: var(--muted); white-space: nowrap; }
+.pal .grp { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--vd-gold-deep); padding: 8px 12px 2px; cursor: default; min-height: 0; display: block; }
+.pal .foot { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 12px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted); }
+.pal .foot kbd { font: 600 11px var(--mono); border: 1px solid var(--rule-strong); padding: 0 4px; }
+.pal .none { padding: 18px 12px; color: var(--muted); font-size: 13.5px; }
+@media (max-width: 860px) {
+  body { overflow: auto; height: auto; grid-template-rows: auto auto; }
+  .app { grid-template-columns: 1fr; }
+  .panel { border-right: 0; border-bottom: 1px solid var(--rule); max-height: none; }
+  .results { max-height: 46vh; }
+  .stage { height: 64vh; }
+  .searchbtn { min-width: 0; }
+  .searchbtn .lbl { display: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#results">Skip to usages</a>
+<header class="topbar">
+  <a class="brand" href="index.html" title="Topologue prototype gallery">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <span id="wsHost"></span>
+  <span class="spacer"></span>
+  <button class="btn searchbtn" type="button" id="searchBtn" aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog"><span class="lbl">Search everything</span><kbd aria-hidden="true">⌘K</kbd></button>
+  <span id="kitHost"></span>
+  <button class="btn ghost" type="button" id="themeBtn" aria-pressed="false" title="Toggle light or dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span></button>
+</header>
+
+<main class="app" id="main">
+  <section class="panel" aria-labelledby="useH">
+    <div class="phead">
+      <div class="eyebrow">FR-4 · Find all usages <span class="muted">(⇧F12)</span></div>
+      <h1 id="useH">Usages of <code id="tgtName">—</code></h1>
+      <p id="tgtSum"></p>
+    </div>
+    <div class="ptools">
+      <div class="seg" role="group" aria-label="Depth">
+        <button type="button" data-depth="1" aria-pressed="false">Direct</button>
+        <button type="button" data-depth="99" aria-pressed="true">All (transitive)</button>
+      </div>
+      <label><input type="checkbox" id="onlyUses"> Only show usages on the graph</label>
+    </div>
+    <div class="results" id="results" tabindex="-1" aria-live="polite"></div>
+    <div class="pfoot">
+      <button class="btn" type="button" id="copyBtn">Copy as list</button>
+      <button class="btn" type="button" id="mmBtn" title="Mermaid flowchart of the usage paths">Copy as Mermaid</button>
+      <span id="copied" aria-live="polite"></span>
+    </div>
+  </section>
+  <div class="stage" id="stage">
+    <div class="crumb" id="crumb" hidden aria-live="polite"></div>
+    <div id="graph"></div>
+  </div>
+</main>
+
+<dialog class="pal" id="pal" aria-label="Search everything">
+  <div class="qrow">
+    <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6"/></svg>
+    <input id="palQ" type="text" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" aria-label="Search schemas, operations, channels, properties" placeholder="Search schemas, operations, channels, properties…" autocomplete="off" spellcheck="false">
+    <button class="btn ghost" type="button" id="palClose" aria-label="Close search">Esc</button>
+  </div>
+  <div class="scope" role="group" aria-label="Only search">
+    <button type="button" data-k="" aria-pressed="true">Everything</button>
+    <button type="button" data-k="schema" aria-pressed="false">Schemas</button>
+    <button type="button" data-k="op" aria-pressed="false">Operations</button>
+    <button type="button" data-k="channel" aria-pressed="false">Channels</button>
+    <button type="button" data-k="message" aria-pressed="false">Messages</button>
+    <button type="button" data-k="prop" aria-pressed="false">Properties</button>
+  </div>
+  <ul id="palList" role="listbox" aria-label="Results"></ul>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> show on graph</span><span><kbd>⇧</kbd><kbd>Enter</kbd> find usages</span><span>Fuzzy: <code>ordaddr</code> finds <code>Order.shippingAddress</code></span></div>
+</dialog>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = VDG.esc;
+  VDG.initTheme($('themeBtn'));
+  VDG.a11yKit($('kitHost'), [['⌘K / Ctrl K', 'Search everything'], ['⇧F12', 'Find all usages of the selection'], ['U', 'Toggle "only usages"']]);
+
+  var wsId = VDH.get('ws') || 'shop', G, BY, graph, target = null, depthMax = 99, only = false, current = null, usages = [];
+  var recent = [];
+
+  function docOf(n) { var d = G.docs && G.docs[n.doc]; return d ? d.file : (n.doc || ''); }
+  function hop(e) {
+    var to = BY[e.to];
+    if (e.kind === 'produces' || e.kind === 'consumes') return e.kind === 'produces' ? 'publishes' : 'receives';
+    if (e.prop) return '.' + e.prop;
+    if (e.label) return e.label;
+    return VDG.EDGE_NAME[e.kind] || e.kind;
+  }
+  function pathHTML(u) {
+    // u.path: edges from the user to the target
+    return u.path.map(function (e, i) {
+      return (i ? '<span class="arr" aria-hidden="true">→</span>' : '') + '<span class="via">' + esc(hop(e)) + '</span><span class="arr" aria-hidden="true">→</span><span>' + esc(VDG.nodeName(BY[e.to])) + '</span>';
+    }).join(' ');
+  }
+  function pathText(u) { return VDG.nodeName(BY[u.id]) + ' ' + u.path.map(function (e) { return hop(e) + ' → ' + VDG.nodeName(BY[e.to]); }).join(' '); }
+
+  function load(id) {
+    wsId = id; G = VD_WORKSPACES[id] || VD_WORKSPACES.shop; BY = VDQ.byId(G);
+    var first = VDH.get('sel');
+    if (!first || !BY[first]) first = BY.Address ? 'Address' : (G.nodes.find(function (n) { return n.kind === 'schema'; }) || G.nodes[0]).id;
+    $('graph').innerHTML = '';
+    graph = VDG.create($('graph'), {
+      graph: G, label: 'Workspace graph with usages highlighted', minimap: true, hash: false, selected: first,
+      decorate: function (n) {
+        if (!target) return {};
+        var cls = n.id === target ? 'is-target' : (inSet(n.id) ? '' : 'is-dim');
+        var u = usages.find(function (x) { return x.id === n.id; });
+        return { cls: cls, badge: u ? { text: u.depth === 1 ? 'direct' : u.depth + ' hops', tone: u.depth === 1 ? 'warn' : 'info', title: pathText(u) } : null };
+      },
+      decorateEdge: function (e) {
+        if (!target) return '';
+        if (current) { var u = usages.find(function (x) { return x.id === current; }); if (u && u.path.indexOf(e) >= 0) return 'is-path'; }
+        return inSet(e.from) && (inSet(e.to) || e.to === target) ? '' : 'is-dim';
+      },
+      onSelect: function (id) { if (id && id !== target && !inSet(id)) setTarget(id); else if (id && inSet(id)) pick(id, false); },
+      menuItems: function (n) { return [{ label: 'Find all usages', hint: '⇧F12', action: function () { setTarget(n.id); } }]; }
+    });
+    setTarget(first);
+  }
+  function inSet(id) { return usages.some(function (u) { return u.id === id; }); }
+
+  function setTarget(id) {
+    target = id; current = null;
+    usages = VDQ.usages(G, id).filter(function (u) { return u.depth <= depthMax; });
+    var n = BY[id];
+    $('tgtName').textContent = VDG.nodeName(n);
+    var direct = usages.filter(function (u) { return u.depth === 1; }).length;
+    var docs = new Set(usages.map(function (u) { return BY[u.id].doc; }));
+    $('tgtSum').textContent = (VDG.KIND_NAME[n.kind] || n.kind) + ' in ' + docOf(n) + '. ' +
+      (usages.length ? usages.length + ' usage' + (usages.length > 1 ? 's' : '') + ', ' + direct + ' direct, across ' + docs.size + ' document' + (docs.size > 1 ? 's' : '') + '.' : 'Nothing uses it.');
+    VDH.set({ sel: id });
+    renderList();
+    graph.setVisible(only ? [id].concat(usages.map(function (u) { return u.id; })) : null, { keepView: false });
+    graph.redecorate();
+    graph.select(id, { center: true, silent: true });
+    $('crumb').hidden = true;
+    VDA.push('Usages of ' + VDG.nodeName(n) + ': ' + $('tgtSum').textContent);
+  }
+
+  function renderList() {
+    var host = $('results');
+    if (!usages.length) {
+      host.innerHTML = '<p class="empty"><b>Nothing uses ' + esc(VDG.nodeName(BY[target])) + '.</b><br>It is safe to change or remove. Try <button class="btn" type="button" data-t="Address">Address</button> or <button class="btn" type="button" data-t="Money">Money</button>.</p>';
+      host.querySelectorAll('[data-t]').forEach(function (b) { if (!BY[b.dataset.t]) b.remove(); b.onclick = function () { setTarget(b.dataset.t); }; });
+      return;
+    }
+    // group by kind of the user: operations and channels first (what breaks for consumers), then messages, then schemas
+    var order = ['op', 'channel', 'message', 'schema', 'branch', 'c4'], names = { op: 'Operations', channel: 'Channels', message: 'Messages', schema: 'Schemas', branch: 'Variants', c4: 'Containers' };
+    var html = '';
+    order.forEach(function (k) {
+      var list = usages.filter(function (u) { return BY[u.id].kind === k; }).sort(function (a, b) { return a.depth - b.depth; });
+      if (!list.length) return;
+      html += '<h2><span>' + names[k] + '</span><span>' + list.length + '</span></h2><ul>' + list.map(function (u) {
+        var n = BY[u.id];
+        return '<li><button type="button" class="use" data-id="' + esc(u.id) + '"' + (u.id === current ? ' aria-current="true"' : '') + '>' + VDG.kindIcon(n.kind, 14) +
+          '<span class="nm">' + esc(VDG.nodeName(n)) + ' <span class="doc">' + esc(docOf(n)) + '</span><span class="tag ' + (u.depth === 1 ? 'warn' : '') + '">' + (u.depth === 1 ? 'direct' : u.depth + ' hops') + '</span></span>' +
+          '<span class="path">' + pathHTML(u) + '</span></button></li>';
+      }).join('') + '</ul>';
+    });
+    host.innerHTML = html;
+  }
+  function pick(id, focusGraph) {
+    current = id;
+    var u = usages.find(function (x) { return x.id === id; }); if (!u) return;
+    $('results').querySelectorAll('.use').forEach(function (b) { b.setAttribute('aria-current', String(b.dataset.id === id)); });
+    graph.redecorate();
+    graph.select(id, { center: true, silent: true, focus: !!focusGraph });
+    var c = $('crumb'); c.hidden = false;
+    c.innerHTML = '<b>' + esc(VDG.nodeName(BY[id])) + '</b> ' + pathHTML(u);
+    VDA.push('Path: ' + pathText(u));
+  }
+  $('results').addEventListener('click', function (e) { var b = e.target.closest('.use'); if (b) pick(b.dataset.id, false); });
+  $('results').addEventListener('keydown', function (e) {
+    var b = e.target.closest('.use'); if (!b) return;
+    var all = Array.prototype.slice.call($('results').querySelectorAll('.use')), i = all.indexOf(b);
+    if (e.key === 'ArrowDown' && all[i + 1]) { e.preventDefault(); all[i + 1].focus(); pick(all[i + 1].dataset.id); }
+    if (e.key === 'ArrowUp' && all[i - 1]) { e.preventDefault(); all[i - 1].focus(); pick(all[i - 1].dataset.id); }
+    if (e.key === 'F12' && e.shiftKey) { e.preventDefault(); setTarget(b.dataset.id); }
+  });
+  document.querySelectorAll('[data-depth]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      depthMax = +b.dataset.depth;
+      document.querySelectorAll('[data-depth]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      setTarget(target);
+    });
+  });
+  $('onlyUses').addEventListener('change', function (e) { only = e.target.checked; setTarget(target); });
+
+  function listText() { return 'Usages of ' + VDG.nodeName(BY[target]) + '\n' + usages.map(function (u) { return '- ' + pathText(u) + ' (' + docOf(BY[u.id]) + ')'; }).join('\n'); }
+  function mermaidText() {
+    var ids = {}, k = 0, id = function (x) { return ids[x] || (ids[x] = 'n' + (k++)); }, lines = ['flowchart LR'], seen = new Set();
+    usages.forEach(function (u) { u.path.forEach(function (e) { var key = e.from + '>' + e.to; if (seen.has(key)) return; seen.add(key); lines.push('  ' + id(e.from) + '["' + VDG.nodeName(BY[e.from]) + '"] -->|' + hop(e).replace(/[|"]/g, '') + '| ' + id(e.to) + '["' + VDG.nodeName(BY[e.to]) + '"]'); }); });
+    lines.push('  style ' + id(target) + ' stroke:#c8a64b,stroke-width:3px');
+    return lines.join('\n');
+  }
+  function copy(text, what) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $('copied').textContent = what + ' copied.'; }, function () { $('copied').textContent = 'Copy blocked here; downloaded instead.'; VDG.download('usages.txt', text, 'text/plain'); }); }
+  $('copyBtn').onclick = function () { copy(listText(), 'List'); };
+  $('mmBtn').onclick = function () { copy(mermaidText(), 'Mermaid'); };
+
+  /* ---------------- command palette */
+  var pal = $('pal'), palQ = $('palQ'), palList = $('palList'), kind = '', items = [], idx = 0;
+  function hl(text, q) {
+    q = q.toLowerCase(); var t = text.toLowerCase(), i = t.indexOf(q);
+    if (q && i >= 0) return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+    var out = '', qi = 0;
+    for (var c = 0; c < text.length; c++) { if (qi < q.length && t[c] === q[qi]) { out += '<mark>' + esc(text[c]) + '</mark>'; qi++; } else out += esc(text[c]); }
+    return out;
+  }
+  function palRender() {
+    var q = palQ.value;
+    if (!q.trim()) {
+      var rec = recent.filter(function (r) { return BY[r]; }).map(function (r) { return { node: BY[r], text: BY[r].label, recent: true }; });
+      var popular = G.nodes.filter(function (n) { return n.kind !== 'branch'; }).map(function (n) { return { node: n, text: n.label, n: VDQ.usedBy(G, n.id).length }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
+      items = rec.concat(popular.filter(function (p) { return recent.indexOf(p.node.id) < 0; }));
+    } else {
+      items = VDQ.search(G, q);
+    }
+    items = items.filter(function (r) { return !kind || (kind === 'prop' ? !!r.prop : (!r.prop && r.node.kind === kind)); });
+    idx = Math.min(idx, Math.max(0, items.length - 1));
+    if (!items.length) { palList.innerHTML = '<li class="none" role="presentation">No match for “' + esc(q) + '”' + (kind ? ' in this filter. <button class="btn" type="button" id="palAll">Search everything</button>' : '. Try part of a name, or a property such as <code>postcode</code>.') + '</li>'; var a = $('palAll'); if (a) a.onclick = function () { setKind(''); palQ.focus(); }; palQ.removeAttribute('aria-activedescendant'); return; }
+    var lastGroup = null, html = '';
+    items.forEach(function (r, i) {
+      var g = !palQ.value.trim() ? (r.recent ? 'Recent' : 'Most used') : null;
+      if (g && g !== lastGroup) { html += '<li class="grp" role="presentation">' + g + '</li>'; lastGroup = g; }
+      var n = r.node, uses = VDQ.usedBy(G, n.id).length;
+      html += '<li role="option" id="po' + i + '" aria-selected="' + (i === idx) + '" data-i="' + i + '">' + VDG.kindIcon(r.prop ? 'schema' : n.kind, 14) +
+        '<span class="t">' + hl(r.text, palQ.value.trim()) + (r.prop ? '<small>' + esc(r.prop.type || '') + '</small>' : n.summary ? '<small>' + esc(n.summary) + '</small>' : '') + '</span>' +
+        '<span class="m">' + esc(docOf(n)) + (r.prop ? '' : ' · ' + uses + ' use' + (uses === 1 ? '' : 's')) + '</span></li>';
+    });
+    palList.innerHTML = html;
+    palQ.setAttribute('aria-activedescendant', 'po' + idx);
+    var sel = $('po' + idx); if (sel) sel.scrollIntoView({ block: 'nearest' });
+  }
+  function setKind(k) { kind = k; pal.querySelectorAll('[data-k]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.k === k)); }); idx = 0; palRender(); }
+  pal.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { setKind(b.dataset.k); palQ.focus(); }; });
+  function openPal() { if (!pal.open) pal.showModal(); palQ.value = ''; idx = 0; palRender(); palQ.focus(); }
+  function choose(i, usagesToo) {
+    var r = items[i]; if (!r) return;
+    pal.close();
+    var id = r.node.id;
+    recent = [id].concat(recent.filter(function (x) { return x !== id; })).slice(0, 5);
+    if (usagesToo || r.prop) { setTarget(id); }
+    else { graph.select(id, { center: true, focus: true }); setTarget(id); }
+    VDA.push('Opened ' + r.text);
+  }
+  palQ.addEventListener('input', function () { idx = 0; palRender(); });
+  palQ.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(items.length - 1, idx + 1); palRender(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(0, idx - 1); palRender(); }
+    else if (e.key === 'Enter') { e.preventDefault(); choose(idx, e.shiftKey); }
+  });
+  palList.addEventListener('click', function (e) { var li = e.target.closest('[data-i]'); if (li) choose(+li.dataset.i, e.shiftKey); });
+  $('palClose').onclick = function () { pal.close(); };
+  pal.addEventListener('click', function (e) { if (e.target === pal) pal.close(); });
+  pal.addEventListener('close', function () { $('searchBtn').focus(); });
+  $('searchBtn').onclick = openPal;
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPal(); }
+    else if (e.key === 'F12' && e.shiftKey) { e.preventDefault(); var s = graph.state && graph.state().selected; if (s) setTarget(s); }
+    else if ((e.key === 'u' || e.key === 'U') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !e.metaKey && !e.ctrlKey) { $('onlyUses').click(); }
+  });
+
+  VDG.workspaceSwitcher($('wsHost'), wsId, function (id) { VDH.set({ sel: null }); load(id); });
+  load(wsId);
+  if (VDH.get('demo') === 'palette') { openPal(); palQ.value = 'ordaddr'; palRender(); }
+})();
+</script>
+</body>
+</html>

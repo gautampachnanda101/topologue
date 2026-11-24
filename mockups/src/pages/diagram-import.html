@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Diagram import: Topologue</title>
+<style>
+/*@@base@@*/
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: 52px auto 1fr; overflow: hidden; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 14px; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; text-decoration: none; }
+.spacer { flex: 1; }
+.tabsbar { display: flex; gap: 0; padding: 0 14px; background: var(--surface); border-bottom: 1px solid var(--rule); align-items: flex-end; }
+.tabsbar [role="tab"] { border: 0; background: none; padding: 12px 16px 10px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer; }
+.tabsbar [role="tab"][aria-selected="true"] { color: var(--vd-heading); border-bottom-color: var(--vd-accent); }
+.tabsbar .lede { margin-left: auto; font-size: 12.5px; color: var(--muted); padding-bottom: 12px; }
+.brand { white-space: nowrap; }
+@media (max-width: 1279px) { .tabsbar .lede, .topbar .opt { display: none; } }
+.panel { display: grid; grid-template-columns: minmax(300px, 30%) minmax(0, 1fr) minmax(340px, 34%); min-height: 0; }
+.panel[hidden] { display: none; }
+.col { min-height: 0; overflow: auto; border-right: 1px solid var(--rule); background: var(--surface); }
+.col:last-child { border-right: 0; background: var(--paper); }
+.col > section { padding: 12px 14px; border-bottom: 1px solid var(--rule); }
+.col h2 { font-size: 15px; margin: 2px 0 8px; letter-spacing: -.02em; }
+.col h3 { font-size: 13px; margin: 0 0 6px; }
+.stage { position: relative; min-height: 0; overflow: hidden; border-right: 1px solid var(--rule); }
+.stage > div { position: absolute; inset: 0; }
+.chg { list-style: none; margin: 0; padding: 0; }
+.chg li { display: grid; grid-template-columns: auto 2.2em 1fr; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--rule); align-items: start; }
+.chg .what { font-size: 13px; }
+.chg .map { grid-column: 3; font: 12px var(--mono); color: var(--muted); }
+.chg .tags { grid-column: 3; display: flex; gap: 4px; flex-wrap: wrap; }
+.conflict { border: 1px solid var(--bad); background: var(--bad-bg); padding: 10px 12px; }
+.conflict h3 { color: var(--bad); }
+.way3 { width: 100%; border-collapse: collapse; font: 12px var(--mono); margin: 6px 0 8px; background: var(--surface); }
+.way3 th, .way3 td { border: 1px solid var(--rule); padding: 4px 6px; text-align: left; vertical-align: top; }
+.way3 th { font: 600 11.5px var(--sans); }
+.choices { display: grid; gap: 4px; }
+.choices label { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border: 1px solid var(--rule); background: var(--surface); cursor: pointer; font-size: 13px; }
+.choices label:has(input:checked) { border-color: var(--vd-accent); background: var(--vd-selection); }
+.src-in { width: 100%; min-height: 300px; font: 12px/1.5 var(--mono); }
+.conf { font: 600 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border: 1px solid currentColor; }
+.conf.high { color: var(--ok); } .conf.medium { color: var(--vd-warning); } .conf.low { color: var(--bad); }
+.elist { list-style: none; margin: 0; padding: 0; }
+.elist li { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--rule); font-size: 13px; flex-wrap: wrap; }
+.elist .nm { font: 600 12.5px var(--mono); }
+.elist .why { flex-basis: 100%; font-size: 12px; color: var(--muted); padding-left: 2px; }
+.unres li { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 13px; }
+.unres .input { height: 28px; font-size: 12.5px; }
+.parse-err { color: var(--bad); font-size: 12.5px; }
+.out .term pre { max-height: none; }
+.fmtpick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.drawio-snip { font-size: 11px; }
+@media (max-width: 1100px) and (min-width: 861px) { .panel { grid-template-columns: minmax(260px, 34%) minmax(0, 1fr); } .panel > .col.out { grid-column: 1 / -1; max-height: 40vh; border-top: 1px solid var(--rule); } body { grid-template-rows: 52px auto 1fr; } }
+@media (max-width: 860px) { html, body { height: auto; } body { display: block; overflow: auto; } .tabsbar { overflow-x: auto; } .tabsbar [role="tab"] { white-space: nowrap; padding: 10px 10px; } .panel { grid-template-columns: 1fr; } .stage { height: calc(100vh - 160px); min-height: 420px; border-right: 0; } .col { border-right: 0; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar" id="top">
+  <a class="brand" href="index.html" title="Topologue feature gallery"><svg viewBox="0 0 26 26" width="26" height="26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>Topologue</a>
+  <span class="eyebrow opt">Diagram to spec</span>
+  <span class="spacer"></span>
+  <details class="more"><summary class="btn ghost">More</summary>
+    <div class="more-menu"><a href="visual-edit.html">Visual editor</a><a href="export.html">Export a diagram</a><span id="kitHost"></span></div>
+  </details>
+  <button class="btn ghost" type="button" id="themeBtn" title="Switch between light and dark theme"><span class="theme-label">Light</span></button>
+</header>
+<main id="main" style="display:contents">
+<h1 class="sr-only">Topologue diagram import</h1>
+<div class="tabsbar" role="tablist" aria-label="Import mode">
+  <button type="button" role="tab" id="tab-rt" aria-controls="p-rt" aria-selected="true" data-tab="rt">Round-trip a Topologue export</button>
+  <button type="button" role="tab" id="tab-any" aria-controls="p-any" aria-selected="false" data-tab="any" tabindex="-1">From any diagram</button>
+  <span class="lede">Diagrams never write to the spec directly. Every import becomes a reviewable change.</span>
+</div>
+
+<section class="panel" id="p-rt" role="tabpanel" aria-labelledby="tab-rt">
+  <div class="col" data-pane="source">
+    <section>
+      <div class="eyebrow">FR-17 lossless round-trip</div>
+      <h2>orders-overview.drawio, edited in draw.io</h2>
+      <p style="margin:0 0 8px;font-size:13px">Exported from <code>orders-api.yaml@1.3.0</code> on 14 Nov. Shapes are matched by their <code>vd_id</code> metadata, not by label, so renames are detected as renames.</p>
+      <label class="btn outline" for="rtFile" style="width:max-content">Choose another .drawio…</label><input type="file" id="rtFile" accept=".drawio,.xml" class="sr-only">
+      <p class="muted" id="rtFileMsg" style="font-size:12px;margin:6px 0 0" role="status"></p>
+    </section>
+    <section>
+      <h3>Detected changes</h3>
+      <ul class="chg" id="rtChanges"></ul>
+    </section>
+    <section>
+      <div class="conflict" id="rtConflict"></div>
+    </section>
+    <section>
+      <h3>Edited shape, as stored in the file</h3>
+      <pre class="term drawio-snip" tabindex="0" aria-label="draw.io XML of the renamed Money shape">&lt;object id="Money" label="&lt;b&gt;Amount&lt;/b&gt;"
+        vd_id="Money" vd_kind="schema"
+        vd_source="orders-api.yaml"
+        vd_pointer="#/components/schemas/Money"&gt;
+  &lt;mxCell style="rounded=0;…" vertex="1"&gt;
+    &lt;mxGeometry x="842" y="388" width="180" height="50"/&gt;
+  &lt;/mxCell&gt;
+&lt;/object&gt;</pre>
+    </section>
+  </div>
+  <div class="stage" data-pane="graph"><div id="rtGraph"></div></div>
+  <div class="col out" data-pane="output">
+    <section>
+      <div class="eyebrow">Resulting change</div>
+      <h2 id="rtSum"></h2>
+      <div class="files" id="rtDiff"></div>
+    </section>
+    <section style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn primary" href="visual-edit.html#demo=pr">Open in editor as a pull request</a>
+      <button class="btn outline" type="button" id="rtLayout">Keep my draw.io layout for next export</button>
+      <p class="muted" id="rtLayoutMsg" role="status" style="flex-basis:100%;margin:0;font-size:12px"></p>
+    </section>
+  </div>
+</section>
+
+<section class="panel" id="p-any" role="tabpanel" aria-labelledby="tab-any" hidden>
+  <div class="col" data-pane="source">
+    <section>
+      <div class="eyebrow">FR-18 best-effort import</div>
+      <h2>Paste a diagram</h2>
+      <div class="fmtpick" role="radiogroup" aria-label="Diagram format" id="fmtPick"></div>
+      <label class="sr-only" for="srcIn">Diagram source</label>
+      <textarea class="input src-in" id="srcIn" spellcheck="false"></textarea>
+      <p class="parse-err" id="parseErr" role="alert"></p>
+    </section>
+    <section>
+      <h3>Elements and confidence</h3>
+      <ul class="elist" id="elist"></ul>
+    </section>
+    <section>
+      <h3>Unresolved <span class="muted" style="font-weight:400" id="unresCount"></span></h3>
+      <ul class="unres" id="unres" style="list-style:none;margin:0;padding:0"></ul>
+    </section>
+  </div>
+  <div class="stage" data-pane="graph"><div id="anyGraph"></div></div>
+  <div class="col out" data-pane="output">
+    <section>
+      <div class="eyebrow">Draft spec</div>
+      <h2 id="outTitle">components.yaml</h2>
+      <div class="term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span id="outFile">draft</span></div><pre id="outYaml" tabindex="0" aria-label="Generated YAML"></pre></div>
+    </section>
+    <section style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn primary" type="button" id="anySave">Download draft</button>
+      <a class="btn outline" href="visual-edit.html">Merge into workspace in the editor</a>
+      <p class="muted" style="flex-basis:100%;margin:0;font-size:12px">Drafts are marked <code>x-topologue-draft: true</code> until someone confirms every low-confidence element.</p>
+    </section>
+  </div>
+</section>
+</main>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var D = window.VD_DATA, esc = VDG.esc;
+  VDG.initTheme(document.getElementById('themeBtn'));
+  VDG.a11yKit(document.getElementById('kitHost'));
+  VDG.mobilePanes(document.getElementById('top'), [['source', 'Source'], ['graph', 'Graph'], ['output', 'Spec']], 'source');
+  document.getElementById('top').after(document.querySelector('.mpanes'));
+
+  /* ---------------- tabs ---------------- */
+  var tabs = document.querySelectorAll('[data-tab]'), anyGraph = null, rtGraph = null;
+  function setTab(t) {
+    tabs.forEach(function (b) { var on = b.dataset.tab === t; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    document.getElementById('p-rt').hidden = t !== 'rt'; document.getElementById('p-any').hidden = t !== 'any';
+    VDH.set({ tab: t });
+    if (t === 'any' && !anyGraph) initAny(); if (t === 'rt' && !rtGraph) initRt();
+  }
+  tabs.forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.tab); }); b.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { var o = b.dataset.tab === 'rt' ? 'any' : 'rt'; setTab(o); document.querySelector('[data-tab="' + o + '"]').focus(); } }); });
+
+  function diffBlock(file, lines) {
+    var add = lines.filter(function (l) { return l[0] === '+'; }).length, del = lines.filter(function (l) { return l[0] === '-'; }).length;
+    return '<section class="file term" aria-label="Diff of ' + file + '"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="name" style="color:var(--vd-terminal-fg);margin-right:auto">' + file + '</span><span class="stat"><span style="color:#a9e6c2">+' + add + '</span> <span style="color:#ffb3ab">−' + del + '</span></span></div><div class="diff" tabindex="0">' +
+      lines.map(function (l) { return l[0] === '@' ? '<div class="hunk">' + esc(l.slice(1)) + '</div>' : '<div class="ln ' + (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '') + (/^\s*#/.test(l.slice(1)) ? ' cmt' : '') + '"><span></span><span></span><span>' + (l[0] === ' ' ? '' : l[0] === '-' ? '−' : '+') + '</span><span>' + esc(l.slice(1)) + '</span></div>'; }).join('') + '</div></section>';
+  }
+
+  /* ---------------- (a) round-trip ---------------- */
+  var RT = [
+    { id: 'r1', on: true, kind: 'rename', node: 'Money', text: 'Box Money renamed to Amount', map: 'rename schema Money → Amount (updates 3 $refs)', tag: 'SDK rename' },
+    { id: 'r2', on: true, kind: 'add', node: 'Customer', text: 'Row “phone: string” added to Customer', map: 'add field Customer.phone (string, optional)', tag: 'non-breaking' },
+    { id: 'r3', on: true, kind: 'ref', node: 'OrderLine', text: 'New arrow OrderLine → Address, labelled warehouseAddress', map: 'add field OrderLine.warehouseAddress: $ref Address', tag: 'non-breaking' },
+    { id: 'r4', on: true, kind: 'conflict', node: 'Address', text: 'Row “postcode” renamed to “postalCode” in Address', map: 'rename field Address.postcode → postalCode', tag: 'conflict' },
+    { id: 'r5', on: false, kind: 'layout', node: 'Order', text: '9 shapes moved, 2 resized', map: 'layout only: no spec change', tag: 'layout' }
+  ];
+  var choice = 'both';
+  function rtGraphData() {
+    var g = JSON.parse(JSON.stringify({ nodes: D.nodes.filter(function (n) { return ['Order', 'OrderLine', 'Customer', 'Address', 'Money', 'Category', 'op_create', 'OrderCreated'].indexOf(n.id) >= 0; }), edges: [] }));
+    var ids = new Set(g.nodes.map(function (n) { return n.id; }));
+    g.edges = D.edges.filter(function (e) { return ids.has(e.from) && ids.has(e.to); }).map(function (e) { return Object.assign({}, e); });
+    var by = {}; g.nodes.forEach(function (n) { by[n.id] = n; });
+    if (on('r1')) { by.Money.label = 'Amount'; g.nodes.forEach(function (n) { (n.props || []).forEach(function (p) { if (p.ref === 'Money') p.type = 'Amount'; }); }); }
+    if (on('r2')) by.Customer.props.push({ name: 'phone', type: 'string', mark: 'added' });
+    if (on('r3')) { by.OrderLine.props.push({ name: 'warehouseAddress', type: 'Address', ref: 'Address', mark: 'added' }); g.edges.push({ id: 'x1', from: 'OrderLine', to: 'Address', kind: 'references', label: 'warehouseAddress', prop: 'warehouseAddress' }); }
+    by.Address.props.forEach(function (p) { if (p.name === 'postcode') { if (on('r4') && choice !== 'spec') { p.name = 'postalCode'; } if (choice !== 'diagram') p.required = true; p.mark = 'changed'; p.note = 'Conflict: renamed in the diagram, made required in the spec'; } });
+    return g;
+  }
+  function on(id) { return RT.filter(function (c) { return c.id === id; })[0].on; }
+  function initRt() {
+    rtGraph = VDG.create(document.getElementById('rtGraph'), {
+      graph: rtGraphData(), label: 'Imported diagram with detected changes', minimap: true, selected: 'Address', expanded: ['Address', 'Customer', 'OrderLine'], hash: false,
+      decorate: function (n) {
+        if (n.id === 'Address') return { badge: { text: '!', tone: 'bad', title: 'Conflict with a spec change since export' } };
+        if ((n.id === 'Money' && on('r1')) || (n.id === 'Customer' && on('r2')) || (n.id === 'OrderLine' && on('r3'))) return { badge: { text: '±', tone: 'warn', title: 'Changed in the diagram' } };
+        return null;
+      }
+    });
+    renderRt();
+  }
+  function renderRt() {
+    document.getElementById('rtChanges').innerHTML = RT.map(function (c, i) {
+      return '<li><input type="checkbox" id="c-' + c.id + '" data-c="' + c.id + '"' + (c.on ? ' checked' : '') + (c.kind === 'layout' ? ' disabled' : '') + ' aria-describedby="m-' + c.id + '"><span class="num">' + String(i + 1).padStart(2, '0') + '</span><label class="what" for="c-' + c.id + '">' + esc(c.text) + '</label>' +
+        '<span class="map" id="m-' + c.id + '">→ ' + esc(c.map) + '</span><span class="tags"><span class="tag ' + (c.tag === 'conflict' ? 'bad' : c.tag === 'non-breaking' ? 'ok' : c.tag === 'layout' ? '' : 'warn') + '">' + c.tag + '</span><button type="button" class="linkish" data-show="' + c.node + '" style="font-size:12px">show</button></span></li>';
+    }).join('');
+    document.getElementById('rtConflict').innerHTML = '<h3>3-way conflict on Address.postcode</h3><p style="margin:0;font-size:13px">The spec changed after this diagram was exported. Both sides touched the same field.</p>' +
+      '<table class="way3"><thead><tr><th scope="col">Base (export, 1.3.0)</th><th scope="col">Spec now (main)</th><th scope="col">Diagram</th></tr></thead><tbody><tr><td>postcode: string<br>optional</td><td>postcode: string<br><strong>required</strong> (commit 4e1a9c2)</td><td><strong>postalCode</strong>: string<br>optional</td></tr></tbody></table>' +
+      '<div class="choices" role="radiogroup" aria-label="Resolve conflict">' + [['both', 'Keep both: rename to postalCode and keep it required'], ['spec', 'Keep the spec: ignore the diagram rename'], ['diagram', 'Take the diagram: rename and make it optional again (breaking revert)']].map(function (o) { return '<label><input type="radio" name="rc" value="' + o[0] + '"' + (choice === o[0] ? ' checked' : '') + '> ' + o[1] + '</label>'; }).join('') + '</div>';
+    var lines = ['@@ components.schemas (orders-api.yaml) @@'];
+    if (on('r1')) lines.push(' ', '-    Money:', '+    Amount:', '       type: object', '@@ $refs to Money @@', "-          $ref: '#/components/schemas/Money'", "+          $ref: '#/components/schemas/Amount'", "-          $ref: '#/components/schemas/Money'", "+          $ref: '#/components/schemas/Amount'");
+    if (on('r3')) lines.push('@@ OrderLine.properties @@', '         category:', "           $ref: '#/components/schemas/Category'", '+        warehouseAddress:', "+          $ref: '#/components/schemas/Address'");
+    if (on('r4') || choice === 'diagram') {
+      lines.push('@@ Address @@');
+      if (choice === 'both') lines.push('-      required: [line1, city, postcode, countryCode]', '+      required: [line1, city, postalCode, countryCode]', '       properties:', '         # Optional until the v2 cut-over (ADR-012). Do not make required here.', '-        postcode:', '+        postalCode:');
+      if (choice === 'diagram') lines.push('-      required: [line1, city, postcode, countryCode]', '+      required: [line1, city, countryCode]', '       properties:', '         # Optional until the v2 cut-over (ADR-012). Do not make required here.', '-        postcode:', '+        postalCode:');
+      if (choice === 'spec') lines.push('       (no change: spec kept)');
+    }
+    var html = diffBlock('orders-api.yaml', lines.map(function (l) { return l.charAt(0) === '@' || l.charAt(0) === '+' || l.charAt(0) === '-' ? l : ' ' + l.replace(/^ /, ''); }));
+    if (on('r2')) html += diffBlock('customer.schema.json', ['@@ properties @@', '     "name": { "type": "string" },', '+    "phone": { "type": "string" },', '     "addresses": {']);
+    document.getElementById('rtDiff').innerHTML = html;
+    var n = RT.filter(function (c) { return c.on && c.kind !== 'layout'; }).length;
+    document.getElementById('rtSum').textContent = n + ' spec edit' + (n === 1 ? '' : 's') + ', 1 conflict resolved as “' + { both: 'keep both', spec: 'keep the spec', diagram: 'take the diagram' }[choice] + '”';
+  }
+  document.getElementById('p-rt').addEventListener('change', function (ev) {
+    var c = ev.target.getAttribute('data-c'); if (c) { RT.filter(function (x) { return x.id === c; })[0].on = ev.target.checked; }
+    if (ev.target.name === 'rc') choice = ev.target.value;
+    if (c || ev.target.name === 'rc') { var sel = rtGraph.state().selected; rtGraph.setGraph(rtGraphData()); rtGraph.select(sel, { silent: true }); renderRt(); var f = document.querySelector(c ? '[data-c="' + c + '"]' : '[name="rc"][value="' + choice + '"]'); if (f) f.focus(); }
+  });
+  document.getElementById('p-rt').addEventListener('click', function (ev) { var b = ev.target.closest('[data-show]'); if (b) rtGraph.select(b.getAttribute('data-show'), { center: true, focus: true }); });
+  document.getElementById('rtLayout').onclick = function () { document.getElementById('rtLayoutMsg').textContent = 'Saved 9 positions to .topologue/layout/orders-overview.json. The next export keeps them and places only new nodes.'; };
+  document.getElementById('rtFile').addEventListener('change', function (ev) {
+    var f = ev.target.files[0]; if (!f) return; var r = new FileReader();
+    r.onload = function () { var t = String(r.result), ids = (t.match(/vd_id="[^"]+"/g) || []).length, cells = (t.match(/<mxCell/g) || []).length; document.getElementById('rtFileMsg').textContent = f.name + ': ' + cells + ' cells, ' + ids + ' carry Topologue metadata.' + (ids ? ' Matched by vd_id.' : ' None do, so use “From any diagram” for a best-effort import.'); };
+    r.readAsText(f);
+  });
+
+  /* ---------------- (b) from any diagram ---------------- */
+  var SAMPLES = {
+    mermaid: { label: 'Mermaid classDiagram', file: 'components.yaml', text: 'classDiagram\n  class Order {\n    +UUID id\n    +OrderStatus status\n    +List~OrderLine~ lines\n    +Decimal total\n    +DateTime createdAt\n  }\n  class OrderLine {\n    +String sku\n    +int quantity\n    +Decimal unitPrice\n  }\n  class Customer {\n    +String email\n    +String name\n  }\n  class OrderStatus {\n    <<enumeration>>\n    PENDING\n    PAID\n    SHIPPED\n  }\n  Customer "1" --> "*" Order : places\n  Order *-- OrderLine\n  Order --> Customer : buyer\n' },
+    plantuml: { label: 'PlantUML class', file: 'components.yaml', text: '@startuml\nclass Shipment {\n  id : UUID\n  carrier : String\n  trackingNo : String\n  weightKg : Decimal\n}\nclass Parcel {\n  barcode : String\n  items : int\n}\nclass Address {\n  line1 : String\n  postcode : String\n}\nShipment "1" *-- "many" Parcel : parcels\nShipment --> Address : destination\n@enduml\n' },
+    excalidraw: { label: 'Excalidraw JSON', file: 'components.yaml', text: JSON.stringify({ type: 'excalidraw', elements: [
+      { id: 'r1', type: 'rectangle', x: 0, y: 0, width: 200, height: 120 }, { id: 't1', type: 'text', containerId: 'r1', text: 'Voucher\ncode: string\nvalue: Money?\nexpires: date' },
+      { id: 'r2', type: 'rectangle', x: 320, y: 0, width: 200, height: 90 }, { id: 't2', type: 'text', containerId: 'r2', text: 'Campaign\nname: string\nactive: bool' },
+      { id: 'a1', type: 'arrow', startBinding: { elementId: 'r1' }, endBinding: { elementId: 'r2' } }, { id: 't3', type: 'text', containerId: 'a1', text: 'campaign' }] }, null, 2) },
+    sequence: { label: 'Mermaid sequenceDiagram', file: 'topologue.flows.yaml', text: 'sequenceDiagram\n  participant Web as Web App\n  participant Orders as Orders Service\n  participant Broker\n  participant Notify as Notification Service\n  Web->>Orders: POST /orders\n  Orders-->>Web: 201 Order\n  Orders-)Broker: order.created\n  Broker-)Notify: order.created\n  Notify->>Notify: send confirmation email\n  Web->>Orders: GET /orders/{id}/receipt\n' },
+    er: { label: 'Mermaid erDiagram', file: 'components.yaml', text: 'erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER ||--|{ ORDER_LINE : contains\n  ORDER_LINE }o--|| PRODUCT : references\n  CUSTOMER {\n    string id PK\n    string email\n  }\n  ORDER {\n    string id PK\n    string customerId FK\n    decimal total\n    datetime createdAt\n  }\n  ORDER_LINE {\n    int quantity\n    decimal unitPrice\n  }\n  PRODUCT {\n    string sku PK\n    string name\n  }\n' }
+  };
+  var fmt = VDH.get('fmt') || 'mermaid', mapping = {};
+  var PRIM = { string: ['string'], String: ['string'], int: ['integer'], integer: ['integer'], Integer: ['integer'], long: ['integer', 'int64'], Long: ['integer', 'int64'], float: ['number'], double: ['number'], number: ['number'], bool: ['boolean'], boolean: ['boolean'], Boolean: ['boolean'], date: ['string', 'date'], Date: ['string', 'date'], datetime: ['string', 'date-time'], DateTime: ['string', 'date-time'], UUID: ['string', 'uuid'], uuid: ['string', 'uuid'] };
+  function pascal(s) { return s.toLowerCase().split(/[_\s]+/).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(''); }
+  function lowerFirst(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
+
+  function parseMermaidClass(t) {
+    var M = { schemas: {}, rels: [], flows: [] }, cur = null;
+    t.split('\n').forEach(function (raw, ln) {
+      var l = raw.trim(); if (!l || /^classDiagram/.test(l) || /^%%/.test(l)) return;
+      var m;
+      if ((m = l.match(/^class\s+(\w+)\s*\{?\s*$/))) { cur = M.schemas[m[1]] || (M.schemas[m[1]] = { name: m[1], props: [], conf: 'high', line: ln + 1 }); if (!/\{$/.test(l)) cur = null; return; }
+      if (l === '}') { cur = null; return; }
+      if (cur) {
+        if (/<<enumeration>>/i.test(l)) { cur.isEnum = true; cur.values = []; return; }
+        if (cur.isEnum) { cur.values.push(l); return; }
+        m = l.match(/^[+\-#~]?\s*(?:(\S+)\s+(\w+)|(\w+)\s*:\s*(\S+))$/);
+        if (m) { var type = m[1] || m[4], name = m[2] || m[3]; cur.props.push({ name: name, rawType: type, line: ln + 1 }); }
+        return;
+      }
+      if ((m = l.match(/^(\w+)\s*(?:"([^"]*)")?\s*(<\|--|\*--|o--|-->|\.\.>|--)\s*(?:"([^"]*)")?\s*(\w+)\s*(?::\s*(.+))?$/))) M.rels.push({ a: m[1], ca: m[2], op: m[3], cb: m[4], b: m[5], label: m[6] && m[6].trim(), line: ln + 1 });
+    });
+    return M;
+  }
+  function parsePlantUml(t) {
+    var M = { schemas: {}, rels: [], flows: [] }, cur = null;
+    t.split('\n').forEach(function (raw, ln) {
+      var l = raw.trim(), m; if (!l || /^@/.test(l) || /^'/.test(l)) return;
+      if ((m = l.match(/^(?:class|entity)\s+"?(\w+)"?(?:\s+as\s+\w+)?\s*\{?$/))) { cur = M.schemas[m[1]] = { name: m[1], props: [], conf: 'high', line: ln + 1 }; if (!/\{$/.test(l)) cur = null; return; }
+      if (l === '}') { cur = null; return; }
+      if (cur) { m = l.match(/^[+\-#~]?\s*(\w+)\s*:\s*(\S+)$/) || l.match(/^[+\-#~]?\s*(\S+)\s+(\w+)$/); if (m) { var isColon = /:/.test(l); cur.props.push({ name: isColon ? m[1] : m[2], rawType: isColon ? m[2] : m[1], line: ln + 1 }); } return; }
+      if ((m = l.match(/^(\w+)\s*(?:"([^"]*)")?\s*(<\|--|\*--|o--|-->|\.\.>|--)\s*(?:"([^"]*)")?\s*(\w+)\s*(?::\s*(.+))?$/))) M.rels.push({ a: m[1], ca: m[2], op: m[3], cb: m[4], b: m[5], label: m[6] && m[6].trim(), line: ln + 1 });
+    });
+    return M;
+  }
+  function parseExcalidraw(t) {
+    var j = JSON.parse(t), M = { schemas: {}, rels: [], flows: [] }, boxes = {};
+    (j.elements || []).forEach(function (e) { if (e.type === 'rectangle' || e.type === 'ellipse' || e.type === 'diamond') boxes[e.id] = e; });
+    (j.elements || []).forEach(function (e) {
+      if (e.type === 'text' && boxes[e.containerId]) {
+        var lines = String(e.text).split('\n'), name = lines[0].trim().replace(/\W/g, '');
+        var s = M.schemas[name] = { name: name, props: [], conf: 'medium', why: 'Box label read as a schema name; free text, so not certain.', box: e.containerId };
+        lines.slice(1).forEach(function (l) { var m = l.match(/^\s*(\w+)\s*:\s*(\w+)(\??)\s*$/); if (m) s.props.push({ name: m[1], rawType: m[2], optional: !!m[3] }); });
+        boxes[e.containerId].schema = name;
+      }
+    });
+    (j.elements || []).forEach(function (e) {
+      if (e.type !== 'arrow') return; var a = e.startBinding && boxes[e.startBinding.elementId], b = e.endBinding && boxes[e.endBinding.elementId];
+      var lab = (j.elements.filter(function (x) { return x.type === 'text' && x.containerId === e.id; })[0] || {}).text;
+      if (a && b) M.rels.push({ a: a.schema, b: b.schema, op: '-->', label: lab });
+    });
+    return M;
+  }
+  function parseEr(t) {
+    var M = { schemas: {}, rels: [], flows: [] }, cur = null;
+    t.split('\n').forEach(function (raw, ln) {
+      var l = raw.trim(), m; if (!l || /^erDiagram/.test(l)) return;
+      if ((m = l.match(/^(\w+)\s*\{$/))) { cur = M.schemas[pascal(m[1])] || (M.schemas[pascal(m[1])] = { name: pascal(m[1]), props: [], conf: 'high', line: ln + 1 }); return; }
+      if (l === '}') { cur = null; return; }
+      if (cur) { m = l.match(/^(\w+)\s+(\w+)(?:\s+(PK|FK|UK))?/); if (m) cur.props.push({ name: m[2], rawType: m[1], key: m[3], line: ln + 1 }); return; }
+      if ((m = l.match(/^(\w+)\s+([|}o][|o])(--|\.\.)([|o][|{o])\s+(\w+)\s*:\s*(.+)$/))) {
+        [m[1], m[5]].forEach(function (x) { if (!M.schemas[pascal(x)]) M.schemas[pascal(x)] = { name: pascal(x), props: [], conf: 'medium', why: 'Only seen in a relationship.' }; });
+        M.rels.push({ a: pascal(m[1]), b: pascal(m[5]), op: '-->', many: /[{]/.test(m[4]), cb: /[{]/.test(m[4]) ? '*' : '1', label: m[6].trim().replace(/"/g, ''), line: ln + 1, er: true });
+      }
+    });
+    return M;
+  }
+  function parseSequence(t) {
+    var M = { schemas: {}, rels: [], flows: [], parts: {} };
+    t.split('\n').forEach(function (raw, ln) {
+      var l = raw.trim(), m; if (!l || /^sequenceDiagram/.test(l)) return;
+      if ((m = l.match(/^participant\s+(\w+)(?:\s+as\s+(.+))?$/))) { M.parts[m[1]] = m[2] || m[1]; return; }
+      if ((m = l.match(/^(\w+)\s*(-{1,2}>>|-{1,2}\)|-{1,2}>)\s*(\w+)\s*:\s*(.+)$/))) {
+        var async = /\)/.test(m[2]), reply = /^--/.test(m[2]), msg = m[4].trim(), http = msg.match(/^(GET|POST|PUT|PATCH|DELETE)\s+(\S+)/), ch = msg.match(/^[a-z]+(\.[a-z]+)+$/);
+        M.flows.push({ from: m[1], to: m[3], msg: msg, async: async, reply: reply, http: http, channel: ch ? msg : null, line: ln + 1, conf: http || ch ? 'high' : reply ? 'medium' : 'low' });
+      }
+    });
+    return M;
+  }
+
+  function resolve(M) {
+    var names = Object.keys(M.schemas), unresolved = [], out = { schemas: [], unresolved: unresolved };
+    names.forEach(function (n) {
+      var s = M.schemas[n], props = [];
+      if (s.isEnum) { out.schemas.push({ name: n, isEnum: true, values: s.values, conf: 'high', why: '<<enumeration>> stereotype' }); return; }
+      s.props.forEach(function (p) {
+        var t = p.rawType, arr = false, m = t.match(/^List~(\w+)~$|^(\w+)\[\]$/); if (m) { arr = true; t = m[1] || m[2]; }
+        var opt = /\?$/.test(t); t = t.replace(/\?$/, '');
+        var r = { name: p.name, array: arr, required: !opt && !!(p.key === 'PK' || (fmt !== 'excalidraw' && !p.optional)), conf: 'high' };
+        if (PRIM[t]) { r.type = PRIM[t][0]; if (PRIM[t][1]) r.format = PRIM[t][1]; }
+        else if (M.schemas[t]) { r.ref = t; }
+        else {
+          var key = n + '.' + p.name, mp = mapping[key] || mapping['type:' + t];
+          unresolved.push({ key: key, type: t, where: n + '.' + p.name });
+          if (mp) { r.conf = 'medium'; if (mp === 'number' || mp === 'integer') r.type = mp; else if (mp === 'decimal') { r.type = 'string'; r.format = 'decimal'; } else if (mp === 'stub') { r.ref = t; } else r.type = 'string'; r.mapped = mp; }
+          else { r.conf = 'low'; r.type = 'string'; r.todo = 'unknown type ' + t; }
+        }
+        if (p.key === 'FK') { r.conf = 'medium'; r.note = 'foreign key: consider a $ref'; }
+        if (fmt === 'excalidraw' && r.conf === 'high') r.conf = 'medium';
+        props.push(r);
+      });
+      out.schemas.push({ name: n, props: props, conf: s.conf, why: s.why });
+    });
+    M.rels.forEach(function (r) {
+      var A = out.schemas.filter(function (s) { return s.name === r.a; })[0]; if (!A || !M.schemas[r.b]) return;
+      if (r.op === '<|--') { var C = out.schemas.filter(function (s) { return s.name === r.b; })[0]; C.allOf = r.a; return; }
+      var many = r.many || /\*|many|n/.test(r.cb || ''), pname = r.label && !/\s/.test(r.label) && !r.er ? r.label : lowerFirst(r.b) + (many ? 's' : '');
+      if (A.props.some(function (p) { return p.ref === r.b; })) return;
+      A.props.push({ name: pname, ref: r.b, array: many, required: false, conf: r.label ? 'medium' : 'low', fromRel: true, why: 'From an arrow' + (r.label ? ' labelled “' + r.label + '”' : ' with no label, so the field name is a guess') });
+    });
+    unresolved.forEach(function (u) { if (!mapping['type:' + u.type] && !mapping[u.key]) {} });
+    return out;
+  }
+  function draftYaml(R) {
+    var o = ['# Draft generated by Topologue from a ' + SAMPLES[fmt].label + '. Review low-confidence items.', 'x-topologue-draft: true', 'components:', '  schemas:'];
+    R.schemas.forEach(function (s) {
+      o.push('    ' + s.name + ':');
+      if (s.isEnum) { o.push('      type: string', '      enum: [' + s.values.map(function (v) { return v.toLowerCase(); }).join(', ') + ']'); return; }
+      if (s.allOf) o.push('      allOf:', "        - $ref: '#/components/schemas/" + s.allOf + "'");
+      o.push('      type: object');
+      var req = s.props.filter(function (p) { return p.required; }).map(function (p) { return p.name; }); if (req.length) o.push('      required: [' + req.join(', ') + ']');
+      o.push('      properties:');
+      s.props.forEach(function (p) {
+        if (p.conf === 'low') o.push('        # TODO(' + (p.todo || 'confirm') + ')');
+        o.push('        ' + p.name + ':');
+        var I = '          ';
+        if (p.array) { o.push(I + 'type: array', I + 'items:'); I += '  '; }
+        if (p.ref) o.push(I + "$ref: '#/components/schemas/" + p.ref + "'"); else { o.push(I + 'type: ' + p.type); if (p.format) o.push(I + 'format: ' + p.format); }
+      });
+    });
+    return o.join('\n') + '\n';
+  }
+  function flowsYaml(M) {
+    var o = ['# topologue.flows.yaml: overrides for C4 dynamic views, drafted from a sequence diagram.', 'flows:', '  - name: Place order', '    steps:'], stubs = [], chans = [];
+    M.flows.forEach(function (f, i) {
+      o.push('      - { n: ' + (i + 1) + ', from: ' + f.from + ', to: ' + f.to + ', ' + (f.http ? 'operation: "' + f.msg + '"' : f.channel ? 'channel: ' + f.channel : 'note: "' + f.msg + '"') + (f.async ? ', async: true' : '') + ' }');
+      if (f.http && !f.reply && stubs.indexOf(f.msg) < 0) stubs.push(f.msg);
+      if (f.channel && chans.indexOf(f.channel) < 0) chans.push(f.channel);
+    });
+    o.push('', '# Spec stubs offered for elements not found in the workspace:');
+    stubs.forEach(function (s) { var known = /^POST \/orders$|^GET \/orders\/\{id\}$/.test(s); o.push('#   ' + s + (known ? '  (exists in orders-api.yaml, linked)' : '  → new OpenAPI operation stub')); });
+    chans.forEach(function (c) { o.push('#   channel ' + c + (c === 'order.created' ? '  (exists in order-events.yaml, linked)' : '  → new AsyncAPI channel stub')); });
+    return o.join('\n') + '\n';
+  }
+  function toGraph(R, M) {
+    var nodes = [], edges = [], e = 0;
+    if (fmt === 'sequence') {
+      Object.keys(M.parts).forEach(function (p) { nodes.push({ id: p, kind: 'c4', c4: /Broker/.test(p) ? 'broker' : 'container', label: M.parts[p], tech: /Broker/.test(p) ? 'Kafka' : 'service', doc: 'd', pointer: '' }); });
+      M.flows.forEach(function (f, i) { if (f.from !== f.to && !f.reply) edges.push({ id: 'f' + i, from: f.from, to: f.to, kind: f.async ? 'async' : 'uses', label: (i + 1) + '. ' + f.msg }); });
+      return { nodes: nodes, edges: edges };
+    }
+    R.schemas.forEach(function (s) { nodes.push({ id: s.name, kind: 'schema', label: s.name, doc: 'd', pointer: '#/components/schemas/' + s.name, conf: s.conf, props: s.isEnum ? s.values.map(function (v) { return { name: v.toLowerCase(), type: 'enum value' }; }) : s.props.map(function (p) { return { name: p.name, type: p.ref ? p.ref + (p.array ? '[]' : '') : p.type + (p.array ? '[]' : ''), ref: p.ref, required: p.required, mark: p.conf === 'low' ? 'changed' : p.fromRel ? 'added' : undefined }; }) }); });
+    R.schemas.forEach(function (s) { (s.props || []).forEach(function (p) { if (p.ref && R.schemas.some(function (x) { return x.name === p.ref; })) edges.push({ id: 'e' + (e++), from: s.name, to: p.ref, kind: p.ref === s.name ? 'cycle' : 'references', label: p.name, prop: p.name }); }); if (s.allOf) edges.push({ id: 'e' + (e++), from: s.name, to: s.allOf, kind: 'composesWith', label: 'allOf' }); });
+    return { nodes: nodes, edges: edges };
+  }
+  function confOfSchema(s) { var lows = (s.props || []).filter(function (p) { return p.conf === 'low'; }).length; return lows ? 'low' : s.conf === 'medium' || (s.props || []).some(function (p) { return p.conf === 'medium'; }) ? 'medium' : 'high'; }
+  var lastM = null, lastR = null;
+  function run() {
+    var t = document.getElementById('srcIn').value, err = document.getElementById('parseErr'), M;
+    try {
+      M = fmt === 'mermaid' ? parseMermaidClass(t) : fmt === 'plantuml' ? parsePlantUml(t) : fmt === 'excalidraw' ? parseExcalidraw(t) : fmt === 'er' ? parseEr(t) : parseSequence(t);
+      if (fmt !== 'sequence' && !Object.keys(M.schemas).length) throw new Error('No classes or entities found. Check the first line says ' + (fmt === 'er' ? 'erDiagram' : fmt === 'plantuml' ? '@startuml' : 'classDiagram') + '.');
+      err.textContent = '';
+    } catch (e) { err.textContent = 'Could not read this ' + SAMPLES[fmt].label + ': ' + e.message; return; }
+    var R = fmt === 'sequence' ? { schemas: [], unresolved: [] } : resolve(M); lastM = M; lastR = R;
+    var g = toGraph(R, M), byConf = {}; R.schemas.forEach(function (s) { byConf[s.name] = confOfSchema(s); });
+    if (!anyGraph) anyGraph = VDG.create(document.getElementById('anyGraph'), { graph: g, label: 'Draft graph from the pasted diagram', minimap: false, expanded: g.nodes.map(function (n) { return n.id; }), selected: g.nodes[0] && g.nodes[0].id, decorate: decorate });
+    else { anyGraph.setGraph(g); g.nodes.forEach(function (n) { if (!anyGraph.isExpanded(n.id) && n.props) anyGraph.setExpanded(n.id, true); }); }
+    function decorate(n) { var c = byConf[n.id]; if (!c) return null; return { badge: { text: c === 'high' ? 'H' : c === 'medium' ? 'M' : 'L', tone: c === 'high' ? 'ok' : c === 'medium' ? 'warn' : 'bad', title: 'Confidence: ' + c } }; }
+    anyGraph.__dec = byConf; anyGraph.redecorate && anyGraph.redecorate();
+    // element list
+    var el = '';
+    if (fmt === 'sequence') el = M.flows.map(function (f, i) { return '<li><span class="num">' + String(i + 1).padStart(2, '0') + '</span><span class="conf ' + f.conf + '">' + f.conf + '</span><span class="nm">' + esc(f.from + ' → ' + f.to) + '</span><span>' + esc(f.msg) + '</span><span class="why">' + (f.http ? 'HTTP call: maps to an OpenAPI operation' : f.channel ? 'Async message: maps to an AsyncAPI channel' : f.reply ? 'Reply: attached to the previous call' : 'Free text: kept as a note in the flow') + '</span></li>'; }).join('');
+    else R.schemas.forEach(function (s) {
+      var c = confOfSchema(s);
+      el += '<li><span class="conf ' + c + '">' + c + '</span><span class="nm">' + esc(s.name) + '</span><span class="muted">' + (s.isEnum ? 'enum, ' + s.values.length + ' values' : s.props.length + ' fields') + '</span>' + (s.why ? '<span class="why">' + esc(s.why) + '</span>' : '') + '</li>';
+      (s.props || []).filter(function (p) { return p.conf !== 'high'; }).forEach(function (p) { el += '<li style="padding-left:18px"><span class="conf ' + p.conf + '">' + p.conf + '</span><span class="nm">' + esc(s.name + '.' + p.name) + '</span><span class="why">' + esc(p.why || p.note || (p.mapped ? 'Mapped by you to ' + p.mapped : 'Type not recognised')) + '</span></li>'; });
+    });
+    document.getElementById('elist').innerHTML = el;
+    // unresolved
+    var seen = {}, ul = '';
+    R.unresolved.forEach(function (u) { if (seen[u.type]) return; seen[u.type] = 1; var cur = mapping['type:' + u.type] || '';
+      ul += '<li><span><code>' + esc(u.type) + '</code> <span class="muted">in ' + esc(R.unresolved.filter(function (x) { return x.type === u.type; }).map(function (x) { return x.where; }).join(', ')) + '</span></span><select class="input" data-map="' + esc(u.type) + '" aria-label="Map type ' + esc(u.type) + '"><option value="">Choose a mapping…</option><option value="decimal"' + (cur === 'decimal' ? ' selected' : '') + '>string, format decimal</option><option value="number"' + (cur === 'number' ? ' selected' : '') + '>number</option><option value="integer"' + (cur === 'integer' ? ' selected' : '') + '>integer (minor units)</option><option value="stub"' + (cur === 'stub' ? ' selected' : '') + '>new schema ' + esc(u.type) + '</option></select></li>'; });
+    if (fmt === 'sequence') { ul = M.flows.filter(function (f) { return f.conf === 'low'; }).map(function (f) { return '<li><span>“' + esc(f.msg) + '”</span><span class="muted">kept as a note; not an API call or event</span></li>'; }).join(''); }
+    document.getElementById('unres').innerHTML = ul || '<li><span class="muted">Nothing unresolved.</span></li>';
+    document.getElementById('unresCount').textContent = '(' + (fmt === 'sequence' ? M.flows.filter(function (f) { return f.conf === 'low'; }).length : Object.keys(seen).filter(function (k) { return !mapping['type:' + k]; }).length) + ' open)';
+    var y = fmt === 'sequence' ? flowsYaml(M) : draftYaml(R);
+    document.getElementById('outYaml').textContent = y; document.getElementById('outFile').textContent = SAMPLES[fmt].file; document.getElementById('outTitle').textContent = SAMPLES[fmt].file;
+  }
+  function initAny() {
+    document.getElementById('fmtPick').innerHTML = Object.keys(SAMPLES).map(function (k) { return '<button type="button" class="btn' + (k === fmt ? ' primary' : '') + '" role="radio" aria-checked="' + (k === fmt) + '" data-fmt="' + k + '">' + SAMPLES[k].label + '</button>'; }).join('');
+    document.getElementById('srcIn').value = SAMPLES[fmt].text;
+    run();
+  }
+  document.getElementById('fmtPick').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-fmt]'); if (!b) return; fmt = b.dataset.fmt; mapping = {}; VDH.set({ fmt: fmt });
+    document.querySelectorAll('[data-fmt]').forEach(function (x) { var on2 = x === b; x.setAttribute('aria-checked', String(on2)); x.classList.toggle('primary', on2); });
+    document.getElementById('srcIn').value = SAMPLES[fmt].text; if (anyGraph) { anyGraph.root.innerHTML = ''; anyGraph = null; } run();
+  });
+  var deb; document.getElementById('srcIn').addEventListener('input', function () { clearTimeout(deb); deb = setTimeout(run, 250); });
+  document.getElementById('unres').addEventListener('change', function (ev) { var t = ev.target.getAttribute('data-map'); if (t) { mapping['type:' + t] = ev.target.value; run(); var f = document.querySelector('[data-map="' + CSS.escape(t) + '"]'); if (f) f.focus(); } });
+  document.getElementById('anySave').onclick = function () { VDG.download(SAMPLES[fmt].file, document.getElementById('outYaml').textContent, 'application/yaml'); };
+
+  setTab(VDH.get('tab') === 'any' ? 'any' : 'rt');
+  window.__vd = { run: run };
+})();
+</script>
+</body>
+</html>

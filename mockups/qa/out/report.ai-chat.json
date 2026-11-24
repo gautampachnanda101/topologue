@@ -1,0 +1,74 @@
+[
+  {
+    "page": "ai-chat.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "ai-chat.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "ai-chat.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "ai-chat.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "ai-chat.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "ai-chat.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-term \"Terminal agent\""
+      },
+      {
+        "type": "label-wraps",
+        "detail": "button \"02Add a loyaltyTier enum (bronze, silver\""
+      }
+    ]
+  },
+  {
+    "page": "ai-chat.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "ai-chat.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "ai-chat.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "ai-chat.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "ai-chat.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "ai-chat.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-term \"Terminal agent\""
+      },
+      {
+        "type": "label-wraps",
+        "detail": "button \"02Add a loyaltyTier enum (bronze, silver\""
+      }
+    ]
+  }
+]

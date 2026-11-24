@@ -1,0 +1,134 @@
+[
+  {
+    "page": "diagram-style.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "diagram-style.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "diagram-style.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "diagram-style.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "diagram-style.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "diagram-style.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "diagram-style.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  }
+]

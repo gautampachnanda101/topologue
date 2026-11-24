@@ -1,0 +1,19 @@
+asyncapi: 3.0.0
+info:
+  title: Order events
+  version: 1.1.0
+channels:
+  orderCreated:
+    address: order.created
+    messages:
+      OrderCreated:
+        payload: { type: object }
+  orderShipped:
+    address: order.shipped
+    messages:
+      OrderShipped:
+        payload: { type: object }
+operations:
+  publishOrderCreated:
+    action: send
+    channel: { $ref: '#/channels/orderCreated' }

@@ -1,0 +1,8 @@
+// Acme Retail: architecture workspace (root). Imports the Payments org's workspace.
+workspace acme-retail "Acme Retail architecture" {
+  version "2026.11"
+  import "./org.topo"
+  import "./systems/*.topo"
+  import "./governance.topo"
+  import payments from "../acme-payments"
+}

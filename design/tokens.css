@@ -1,0 +1,187 @@
+/*
+ * Topologue — design tokens
+ * Matches the homebrew-tap site (https://gautampachnanda101.github.io/homebrew-tap/):
+ * Material for MkDocs "default" (light) and "slate" (dark) schemes with the tap's
+ * ink / warm-paper / gold palette, Space Grotesk + IBM Plex Mono.
+ *
+ * Adjusted from the site for WCAG 2.2 AA (NFR-2):
+ *   - muted text  #697178 → #5f676e (light, 4.40 → 5.10:1) and #8f989e (dark, 3.65 → 6.16:1)
+ *   - gold #c8a64b is only used on ink/dark surfaces (7.4:1); on paper it fails (2.07:1),
+ *     so light-mode accents and focus rings use deep gold #8b6915 (4.51:1) instead.
+ *
+ * Theme selection: follows prefers-color-scheme by default; a toggle sets
+ * [data-theme="light"|"dark"] on <html> and is persisted (localStorage).
+ */
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Brand */
+  --vd-ink: #101c24;            /* header, hero, primary surfaces in light mode */
+  --vd-ink-2: #1b2b35;          /* tabs / secondary bar on ink */
+  --vd-ink-3: #273f4e;
+  --vd-gold: #c8a64b;           /* accent on ink/dark only */
+  --vd-gold-deep: #8b6915;      /* accent on paper (text, focus, active) */
+
+  /* Surfaces */
+  --vd-bg: #f4f1ea;             /* warm paper */
+  --vd-surface: #fbf9f4;        /* panels, nodes */
+  --vd-surface-2: #eceae3;      /* hover, subtle fills */
+  --vd-border: rgba(16, 28, 36, 0.20);
+  --vd-border-strong: rgba(16, 28, 36, 0.45);
+
+  /* Text */
+  --vd-fg: #263238;
+  --vd-heading: #18313f;
+  --vd-muted: #5f676e;
+  --vd-on-ink: #f4f1ea;
+  --vd-on-ink-muted: #cbd0d1;
+  --vd-link: #1769aa;
+  --vd-link-hover: #8b6915;
+
+  /* Code / terminal (same in both themes, as on the site) */
+  --vd-code-inline-bg: #eceef2;
+  --vd-code-inline-fg: #1a3a52;
+  --vd-terminal-bg: #18252c;
+  --vd-terminal-bar: #22343d;
+  --vd-terminal-fg: #dce5e4;
+  --vd-terminal-muted: #8e9da1;
+  --vd-terminal-dot: #718086;
+
+  /* Interaction */
+  --vd-accent: var(--vd-gold-deep);
+  --vd-focus: #8b6915;          /* 2px outline + 2px offset */
+  --vd-selection: rgba(200, 166, 75, 0.28);
+
+  /* Status */
+  --vd-success: #2e7d4f;
+  --vd-warning: #8b6915;
+  --vd-danger: #b3261e;
+  --vd-added-bg: rgba(46, 125, 79, 0.12);
+  --vd-removed-bg: rgba(179, 38, 30, 0.10);
+
+  /* Graph: node kinds (fill = tint, stroke = full) — never colour alone; shapes differ too */
+  --vd-node-operation: #1769aa;   /* rounded rect + HTTP method badge */
+  --vd-node-channel: #6a4c93;     /* hexagon */
+  --vd-node-message: #2e7d4f;     /* envelope-notched rect */
+  --vd-node-schema: #18313f;      /* rect with property rows */
+  --vd-node-c4: #101c24;          /* C4 boxes, ink */
+  --vd-edge: #5f676e;
+  --vd-edge-ref: #1769aa;         /* solid */
+  --vd-edge-compose: #8b6915;     /* dashed, with branch/merge diamond */
+  --vd-edge-flow: #2e7d4f;        /* produces/consumes, dotted + arrow */
+  --vd-highlight: #8b6915;
+  --vd-impact: #b3261e;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --vd-ink: #0b1115;
+  --vd-ink-2: #19232a;
+  --vd-ink-3: #22343d;
+  --vd-gold: #d7ba68;
+  --vd-gold-deep: #e1c979;
+
+  --vd-bg: #10171c;
+  --vd-surface: #19232a;
+  --vd-surface-2: #22343d;
+  --vd-border: rgba(237, 242, 245, 0.20);
+  --vd-border-strong: rgba(237, 242, 245, 0.45);
+
+  --vd-fg: #edf2f5;
+  --vd-heading: #edf2f5;
+  --vd-muted: #8f989e;
+  --vd-on-ink: #f4f1ea;
+  --vd-on-ink-muted: #cbd0d1;
+  --vd-link: #9ed0ed;
+  --vd-link-hover: #e1c979;
+
+  --vd-code-inline-bg: rgba(237, 242, 245, 0.12);
+  --vd-code-inline-fg: #e6edf2;
+
+  --vd-accent: #d7ba68;
+  --vd-focus: #e1c979;
+  --vd-selection: rgba(215, 186, 104, 0.30);
+
+  --vd-success: #7fd1a1;
+  --vd-warning: #e1c979;
+  --vd-danger: #ff8a80;
+  --vd-added-bg: rgba(127, 209, 161, 0.14);
+  --vd-removed-bg: rgba(255, 138, 128, 0.14);
+
+  --vd-node-operation: #9ed0ed;
+  --vd-node-channel: #c3a6f0;
+  --vd-node-message: #7fd1a1;
+  --vd-node-schema: #edf2f5;
+  --vd-node-c4: #d7ba68;
+  --vd-edge: #8f989e;
+  --vd-edge-ref: #9ed0ed;
+  --vd-edge-compose: #e1c979;
+  --vd-edge-flow: #7fd1a1;
+  --vd-highlight: #e1c979;
+  --vd-impact: #ff8a80;
+}
+
+/* Follow the OS unless the user has chosen explicitly */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --vd-ink: #0b1115; --vd-ink-2: #19232a; --vd-ink-3: #22343d;
+    --vd-gold: #d7ba68; --vd-gold-deep: #e1c979;
+    --vd-bg: #10171c; --vd-surface: #19232a; --vd-surface-2: #22343d;
+    --vd-border: rgba(237, 242, 245, 0.20); --vd-border-strong: rgba(237, 242, 245, 0.45);
+    --vd-fg: #edf2f5; --vd-heading: #edf2f5; --vd-muted: #8f989e;
+    --vd-link: #9ed0ed; --vd-link-hover: #e1c979;
+    --vd-code-inline-bg: rgba(237, 242, 245, 0.12); --vd-code-inline-fg: #e6edf2;
+    --vd-accent: #d7ba68; --vd-focus: #e1c979; --vd-selection: rgba(215, 186, 104, 0.30);
+    --vd-success: #7fd1a1; --vd-warning: #e1c979; --vd-danger: #ff8a80;
+    --vd-added-bg: rgba(127, 209, 161, 0.14); --vd-removed-bg: rgba(255, 138, 128, 0.14);
+    --vd-node-operation: #9ed0ed; --vd-node-channel: #c3a6f0; --vd-node-message: #7fd1a1;
+    --vd-node-schema: #edf2f5; --vd-node-c4: #d7ba68;
+    --vd-edge: #8f989e; --vd-edge-ref: #9ed0ed; --vd-edge-compose: #e1c979; --vd-edge-flow: #7fd1a1;
+    --vd-highlight: #e1c979; --vd-impact: #ff8a80;
+  }
+}
+
+:root {
+  /* Typography — fonts are bundled locally in the product (both OFL-licensed); no CDN */
+  --vd-font-text: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --vd-font-code: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --vd-text-xs: 0.72rem;        /* eyebrows, numbers: mono, uppercase, letter-spacing 0.08em */
+  --vd-text-sm: 0.85rem;
+  --vd-text-md: 1rem;
+  --vd-text-lg: 1.25rem;
+  --vd-text-xl: clamp(1.9rem, 4vw, 3rem);    /* page titles, letter-spacing -0.03em */
+  --vd-text-hero: clamp(2.2rem, 5.5vw, 4rem);/* hero, line-height 1.03, letter-spacing -0.04em */
+  --vd-leading: 1.55;
+
+  /* Shape: square, editorial — hairline borders, no rounded cards */
+  --vd-radius: 0;
+  --vd-radius-pill: 999px;      /* only for status dots / terminal dots */
+  --vd-hairline: 1px solid var(--vd-border);
+  --vd-rule-accent: 2px solid var(--vd-gold);
+
+  /* Spacing (rem) */
+  --vd-space-1: 0.35rem;
+  --vd-space-2: 0.75rem;
+  --vd-space-3: 1rem;
+  --vd-space-4: 1.5rem;
+  --vd-space-5: 2rem;
+  --vd-space-6: 3rem;
+
+  --vd-shadow: 0 1rem 2.5rem rgba(16, 28, 36, 0.15);   /* terminal / floating panels only */
+  --vd-content-max: 61rem;
+}
+
+/* Signature components (reference implementations) */
+.vd-eyebrow { font-family: var(--vd-font-code); font-size: var(--vd-text-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--vd-gold-deep); }
+.vd-number  { font-family: var(--vd-font-code); font-size: .75rem; color: var(--vd-muted); }   /* "01", "02" */
+.vd-button  { border: 1px solid var(--vd-accent); border-radius: 0; padding: .7rem 1rem; font-weight: 700; font-family: var(--vd-font-text); background: transparent; color: var(--vd-fg); cursor: pointer; }
+.vd-button--primary { background: var(--vd-gold); border-color: var(--vd-gold); color: #101c24; }
+.vd-header  { background: var(--vd-ink); color: var(--vd-on-ink); box-shadow: 0 1px 0 rgba(16, 28, 36, .18); }
+.vd-terminal { background: var(--vd-terminal-bg); color: var(--vd-terminal-fg); box-shadow: var(--vd-shadow); font-family: var(--vd-font-code); }
+.vd-terminal__bar { background: var(--vd-terminal-bar); color: var(--vd-terminal-muted); display: flex; gap: .35rem; align-items: center; padding: .65rem .8rem; }
+.vd-terminal__bar span { width: .55rem; height: .55rem; border-radius: 50%; background: var(--vd-terminal-dot); }
+:focus-visible { outline: 2px solid var(--vd-focus); outline-offset: 2px; }

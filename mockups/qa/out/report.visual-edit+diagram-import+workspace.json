@@ -1,0 +1,66 @@
+[
+  {
+    "page": "visual-edit.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "visual-edit.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "visual-edit.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "visual-edit.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "diagram-import.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "diagram-import.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "svg-label-collision",
+        "detail": "text \"±\" ⟷ text \"warehouseAddress\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-import.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "diagram-import.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "svg-label-collision",
+        "detail": "text \"±\" ⟷ text \"warehouseAddress\""
+      }
+    ]
+  },
+  {
+    "page": "workspace.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "workspace.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "workspace.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "workspace.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  }
+]

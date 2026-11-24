@@ -1,0 +1,162 @@
+import { CONTRACT_KINDS, type Element, type Model, type Relationship } from './model.js';
+import { elementAttrs, evaluate, parseCondition } from './rules.js';
+
+export type ViewType = 'landscape' | 'context' | 'container' | 'component' | 'dynamic' | 'deployment';
+
+export interface ViewEdge {
+  source: string;
+  target: string;
+  label?: string;
+  async: boolean;
+  technology?: string;
+  /** Underlying relationships merged into this edge. */
+  relationships: string[];
+  step?: number;
+}
+
+export interface ComputedView {
+  id: string;
+  title: string;
+  type: ViewType;
+  scope?: string;
+  elements: Element[];
+  edges: ViewEdge[];
+  /** Deployment views: node → elements placed on it. */
+  placements?: { node: string; element: string; replicas?: number }[];
+}
+
+const PEOPLE = new Set(['person']);
+const TOPLEVEL = new Set(['system', 'external']);
+const CONTAINERS = new Set(['container', 'datastore', 'queue', 'website', 'library']);
+
+/**
+ * Computes the elements and (lifted) edges for a C4-style view.
+ * Relationships between hidden descendants are lifted to the nearest visible ancestor;
+ * relationships to a contract are drawn to the element that provides it.
+ */
+export function computeView(model: Model, spec: { id?: string; title?: string; type: ViewType; scope?: string; include?: string[]; exclude?: string[] }): ComputedView {
+  const els = model.elements;
+  const scopeEl = spec.scope ? els.get(spec.scope) : undefined;
+  const visible = new Set<string>();
+  const add = (p: string | undefined) => p && els.has(p) && visible.add(p);
+  const all = [...els.values()];
+
+  switch (spec.type) {
+    case 'landscape':
+      for (const e of all) if (PEOPLE.has(e.kind) || TOPLEVEL.has(e.kind)) add(e.path);
+      break;
+    case 'context':
+    case 'container':
+    case 'component': {
+      if (!scopeEl) break;
+      if (spec.type === 'context') add(scopeEl.path);
+      else for (const c of scopeEl.children) {
+        const k = els.get(c)!.kind;
+        if (spec.type === 'container' ? CONTAINERS.has(k) : k === 'component') add(c);
+      }
+      break;
+    }
+    case 'dynamic':
+      break;
+    case 'deployment':
+      break;
+  }
+
+  // Representative of any element within the view: itself, or nearest visible ancestor,
+  // or (for neighbours outside the scope) its top-level system / person.
+  const insideScope = (p: string) => scopeEl && (p === scopeEl.path || p.startsWith(scopeEl.path + '.'));
+  const outsideRep = (p: string): string | undefined => {
+    const e = els.get(p);
+    if (!e) return undefined;
+    if (PEOPLE.has(e.kind)) return p;
+    if (spec.type === 'landscape') return e.system ?? (TOPLEVEL.has(e.kind) ? p : undefined);
+    return e.system ?? (TOPLEVEL.has(e.kind) ? p : undefined);
+  };
+  const rep = (p: string): string | undefined => {
+    let cur: string | undefined = p;
+    const e = els.get(p);
+    if (e && CONTRACT_KINDS.has(e.kind) && e.parent) cur = e.parent;
+    for (let x: string | undefined = cur; x; x = els.get(x)?.parent) if (visible.has(x)) return x;
+    if (spec.type === 'landscape' || !insideScope(p)) return outsideRep(cur ?? p);
+    return undefined;
+  };
+
+  const edges = new Map<string, ViewEdge>();
+  const rels: Relationship[] = spec.type === 'dynamic'
+    ? model.relationships.filter((r) => r.flow === spec.scope).sort((a, b) => (a.step ?? 0) - (b.step ?? 0))
+    : model.relationships.filter((r) => !r.flow);
+  for (const r of rels) {
+    if (!r.source || !r.target) continue;
+    if (spec.type === 'dynamic') {
+      const s = repDynamic(model, r.source);
+      const t = repDynamic(model, r.target);
+      visible.add(s);
+      visible.add(t);
+      edges.set(r.id, { source: s, target: t, label: r.label ?? r.member, async: r.async, relationships: [r.id], step: r.step });
+      continue;
+    }
+    const s = rep(r.source);
+    const t = rep(r.target);
+    if (!s || !t || s === t) continue;
+    // In context/container/component views only show edges touching the scope.
+    if (spec.type !== 'landscape' && scopeEl && !insideScope(r.source) && !insideScope(r.target)) continue;
+    visible.add(s);
+    visible.add(t);
+    const key = `${s}|${t}|${r.async}`;
+    const existing = edges.get(key);
+    if (existing) {
+      existing.relationships.push(r.id);
+      if (r.label && existing.label !== r.label && existing.relationships.length > 1) existing.label = existing.label ?? r.label;
+    } else edges.set(key, { source: s, target: t, label: r.label ?? r.member, async: r.async, technology: r.properties.protocol as string | undefined, relationships: [r.id] });
+  }
+
+  let elements = [...visible].map((p) => els.get(p)!).filter(Boolean);
+  const filter = (conds: string[] | undefined, keep: boolean) => {
+    for (const c of conds ?? []) {
+      if (c.trim() === '*') continue;
+      const expr = parseCondition(c);
+      elements = elements.filter((e) => evaluate(expr, elementAttrs(e)) === keep);
+    }
+  };
+  filter(spec.include, true);
+  filter(spec.exclude, false);
+  const kept = new Set(elements.map((e) => e.path));
+  const view: ComputedView = {
+    id: spec.id ?? `${spec.type}${spec.scope ? '-' + spec.scope : ''}`,
+    title: spec.title ?? `${spec.type[0]!.toUpperCase()}${spec.type.slice(1)}${scopeEl ? ': ' + (scopeEl.title ?? scopeEl.id) : ''}`,
+    type: spec.type, scope: spec.scope,
+    elements: elements.sort((a, b) => a.path.localeCompare(b.path)),
+    edges: [...edges.values()].filter((e) => kept.has(e.source) && kept.has(e.target)),
+  };
+  if (spec.type === 'deployment') {
+    const root = spec.scope;
+    view.placements = model.placements.filter((p) => !root || p.node === root || p.node.startsWith(root + '.'));
+    view.elements = all.filter((e) => e.group === 'deployment' && (!root || e.path === root || e.path.startsWith(root + '.')));
+  }
+  return view;
+}
+
+/** In dynamic views event contracts stay visible as channels; APIs collapse into their provider. */
+function repDynamic(model: Model, p: string): string {
+  const e = model.elements.get(p);
+  return e && e.kind === 'api' && e.parent ? e.parent : p;
+}
+
+/** All views: the saved `view` elements plus sensible defaults (landscape, one container view per system, one per flow). */
+export function allViews(model: Model): ComputedView[] {
+  const out: ComputedView[] = [];
+  const saved = [...model.elements.values()].filter((e) => e.kind === 'view' && e.view);
+  for (const v of saved) {
+    out.push(computeView(model, { id: v.id, title: v.title, type: (v.view!.type as ViewType) || 'container', scope: v.view!.scope, include: v.view!.include, exclude: v.view!.exclude }));
+  }
+  if (!saved.length) {
+    out.push(computeView(model, { type: 'landscape', id: 'landscape', title: 'System landscape' }));
+    for (const s of model.elements.values()) if (s.kind === 'system' && !s.readOnly) {
+      out.push(computeView(model, { type: 'context', scope: s.path }));
+      out.push(computeView(model, { type: 'container', scope: s.path }));
+    }
+    for (const f of model.elements.values()) if (f.kind === 'flow') out.push(computeView(model, { type: 'dynamic', scope: f.path, id: f.id, title: f.title }));
+    for (const d of model.elements.values()) if (d.kind === 'deployment') out.push(computeView(model, { type: 'deployment', scope: d.path, id: d.id, title: d.title }));
+  }
+  return out;
+}

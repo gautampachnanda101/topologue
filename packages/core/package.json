@@ -1,0 +1,11 @@
+{
+  "name": "@topologue/core",
+  "version": "0.1.0",
+  "description": "Topo language: lexer, parser, formatter, model, resolver, rules and format-preserving edits",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": { ".": "./dist/index.js" },
+  "license": "Apache-2.0",
+  "dependencies": { "yaml": "^2.9.1" }
+}

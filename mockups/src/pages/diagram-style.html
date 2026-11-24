@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Diagram colours and icons (proposal): Topologue</title>
+<style>
+/*@@base@@*/
+/* ------------------------------------------------------------------
+   PROPOSED diagram palette. Three category hues (validated all-pairs
+   for colour-blind separation and 3:1 contrast in both themes), a
+   neutral for compute, dashed grey for external/boundaries. Red, amber
+   and green stay reserved for status and never colour a kind.
+   ------------------------------------------------------------------ */
+.pal-new {
+  --cat-interface: #2a78d6; --cat-event: #c2410c; --cat-data: #00967f; --cat-compute: #263238; --cat-ext: #6b737a;
+}
+[data-theme="dark"] .pal-new { --cat-interface: #4f94ec; --cat-event: #e06a2e; --cat-data: #14a88f; --cat-compute: #c9d3d8; --cat-ext: #8f989e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pal-new { --cat-interface: #4f94ec; --cat-event: #e06a2e; --cat-data: #14a88f; --cat-compute: #c9d3d8; --cat-ext: #8f989e; } }
+.pal-new {
+  --k-op: var(--cat-interface); --k-op-bg: color-mix(in srgb, var(--cat-interface) 10%, var(--surface));
+  --k-channel: var(--cat-event); --k-channel-bg: color-mix(in srgb, var(--cat-event) 10%, var(--surface));
+  --k-message: var(--cat-event); --k-message-bg: color-mix(in srgb, var(--cat-event) 7%, var(--surface));
+  --k-schema: var(--cat-data); --k-schema-bg: var(--surface);
+  --k-branch: var(--cat-data); --k-branch-bg: color-mix(in srgb, var(--cat-data) 12%, var(--surface));
+  --e-references: color-mix(in srgb, var(--cat-data) 70%, var(--muted)); --e-composesWith: var(--cat-data);
+  --e-produces: var(--cat-event); --e-consumes: var(--cat-event); --e-cycle: var(--muted);
+  --m-get: var(--cat-interface); --m-post: color-mix(in srgb, var(--cat-interface) 70%, var(--cat-compute));
+}
+/* Status overlay on: every kind goes neutral so only red / amber / green carry meaning */
+.pal-new.overlay.overlay.overlay { --cat-interface: var(--muted); --cat-event: var(--muted); --cat-data: var(--muted); }
+.pal-new.overlay .vdg-node.is-hit .vdg-shape { stroke: var(--bad); stroke-width: 2.5; fill: var(--bad-bg); }
+.pal-new.overlay .vdg-node.is-near .vdg-shape { stroke: var(--warn); stroke-width: 2; }
+.pal-new.overlay .vdg-node:not(.is-hit):not(.is-near) { opacity: .55; }
+
+body { background: var(--paper); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
+.lede h1 { font-size: clamp(26px, 3.4vw, 38px); letter-spacing: -.02em; line-height: 1.1; margin: 6px 0 8px; }
+.lede p { max-width: 72ch; color: var(--ink-2); margin: 0; }
+section.blk { margin-top: 34px; padding-top: 18px; border-top: 2px solid var(--ink); }
+section.blk > h2 { font-size: 20px; margin: 0 0 4px; display: flex; gap: 10px; align-items: baseline; }
+section.blk > h2 .num { font: 600 12px var(--mono); color: var(--vd-gold-deep); }
+section.blk > p.sub { margin: 0 0 14px; color: var(--muted); max-width: 80ch; font-size: 13.5px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; font-size: 13px; }
+.bar .seg button { height: 30px; font-size: 12.5px; }
+.cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pane { border: 1px solid var(--rule-strong); background: var(--surface); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; }
+.pane header { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.pane header b { font-size: 14px; }
+.pane .svgbox { padding: 10px; overflow: auto; background: var(--paper); }
+.pane .svgbox svg { display: block; width: 100%; height: auto; min-width: 520px; }
+.pane footer { padding: 8px 12px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--ink-2); display: grid; gap: 3px; }
+.pane footer .bad { color: var(--bad); } .pane footer .ok { color: var(--ok); }
+.sim-protan .svgbox svg, .sim-protan .c4box svg, .sim-protan .igrid { filter: url(#f-protan); }
+.sim-deutan .svgbox svg, .sim-deutan .c4box svg, .sim-deutan .igrid { filter: url(#f-deutan); }
+.sim-tritan .svgbox svg, .sim-tritan .c4box svg, .sim-tritan .igrid { filter: url(#f-tritan); }
+.sim-grey .svgbox svg, .sim-grey .c4box svg, .sim-grey .igrid { filter: grayscale(1); }
+/* palette table */
+table.pt { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); border: 1px solid var(--rule-strong); }
+table.pt th, table.pt td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.pt th { font: 600 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); }
+table.pt code { font-size: 12px; }
+.sw { display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
+.sw i { width: 22px; height: 22px; display: inline-block; border: 1px solid var(--rule-strong); }
+.sw i.dash { background: none !important; border: 2px dashed var(--muted); }
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+.checks div { border: 1px solid var(--rule); background: var(--surface); padding: 10px 12px; font-size: 12.5px; }
+.checks b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+.checks .pass::before { content: "✓ "; color: var(--ok); font-weight: 700; }
+.rules { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; display: grid; gap: 4px; max-width: 90ch; }
+/* icon library */
+.ibar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 12px; }
+.ibar .input { width: min(300px, 100%); height: 32px; }
+.igroup h3 { font: 600 11.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin: 16px 0 6px; display: flex; gap: 8px; align-items: center; }
+.igroup h3 i { width: 10px; height: 10px; display: inline-block; }
+.tscroll { overflow-x: auto; }
+.tscroll table { min-width: 640px; }
+.bar .seg { flex-wrap: wrap; max-width: 100%; }
+input[type="checkbox"] { width: 18px; height: 18px; margin: 3px; }
+.igrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; list-style: none; padding: 0; margin: 0; }
+.ic { display: grid; justify-items: center; gap: 6px; padding: 12px 6px 8px; border: 1px solid var(--rule); background: var(--surface); cursor: pointer; width: 100%; color: var(--ink); min-height: 92px; }
+.ic:hover { border-color: var(--ink); }
+.ic:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ic svg { width: var(--isz, 32px); height: var(--isz, 32px); fill: none; stroke: var(--ic, var(--ink)); stroke-width: 1.6; stroke-linecap: square; stroke-linejoin: miter; }
+.ic svg .fill { fill: color-mix(in srgb, var(--ic, var(--ink)) 14%, transparent); }
+.ic svg .dash { stroke-dasharray: 3 2.5; }
+.ic span { font-size: 11.5px; line-height: 1.25; text-align: center; color: var(--ink-2); }
+.ic code { white-space: nowrap; font-size: 10.5px; color: var(--muted); background: none; padding: 0; }
+.copied { font-size: 12.5px; color: var(--ok); min-height: 1.2em; }
+/* C4 */
+.c4box { border: 1px solid var(--rule-strong); background: var(--paper); padding: 10px; overflow: auto; }
+.c4box svg { display: block; width: 100%; height: auto; min-width: 760px; }
+.c4 .box { stroke-width: 1.6; }
+.c4 .t1 { font: 700 13px var(--sans); fill: var(--ink); }
+.c4 .t2 { font: 11px var(--mono); fill: var(--muted); }
+.c4 .t3 { font: 11.5px var(--sans); fill: var(--ink-2); }
+.c4 .lbl { font: 11px var(--sans); fill: var(--ink-2); }
+.c4 .lblbg { fill: var(--paper); }
+.c4 .ico { fill: none; stroke-width: 1.6; stroke-linecap: square; }
+.c4 .ico .fill { fill: color-mix(in srgb, currentColor 14%, transparent); }
+.c4 .bnd { fill: none; stroke: var(--cat-ext); stroke-dasharray: 6 4; stroke-width: 1.4; }
+.c4 .bndt { font: 600 11px var(--mono); fill: var(--muted); letter-spacing: .06em; }
+.legend2 { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; margin-top: 10px; color: var(--ink-2); }
+.legend2 span { display: inline-flex; gap: 6px; align-items: center; }
+.legend2 svg { width: 34px; height: 12px; }
+.decide { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 18px; padding: 14px; border: 1px solid var(--rule-strong); background: var(--surface); }
+@media (max-width: 900px) { .cmp { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="index.html" title="Topologue prototype gallery">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <span class="ws-name">Diagram colours and icons · proposal</span>
+  <span class="spacer"></span>
+  <span id="kitHost"></span>
+  <button class="btn ghost" type="button" id="themeBtn" aria-pressed="false" title="Toggle light or dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span></button>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <!-- Colour-vision simulation matrices (Machado et al. 2009, severity 1.0) -->
+  <filter id="f-protan"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-deutan"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-tritan"><feColorMatrix type="matrix" values="1.256 -0.077 -0.179 0 0  -0.078 0.931 0.148 0 0  0.005 0.691 0.304 0 0  0 0 0 1 0"/></filter>
+</svg>
+
+<main class="wrap pal-new" id="main">
+  <div class="lede">
+    <div class="eyebrow">Proposal · Section 13.5 and 15.1 · for approval</div>
+    <h1>Colours that mean something, icons people recognise.</h1>
+    <p>Diagram colour now says what a thing <em>is</em>: interfaces are blue, events are orange, data is teal and compute is ink. Shape and icon tell the finer kinds apart, so the picture still reads in greyscale, in print and for colour-blind readers. Red, amber and green only ever mean status.</p>
+  </div>
+
+  <section class="blk" aria-labelledby="h1">
+    <h2 id="h1"><span class="num">01</span>Before and after, same spec</h2>
+    <p class="sub">The Shop workspace drawn with today's palette and the proposed one. Try the colour-vision simulations and the impact overlay.</p>
+    <div class="bar">
+      <span>Simulate</span>
+      <div class="seg" role="group" aria-label="Colour vision simulation" id="simSeg">
+        <button type="button" data-sim="" aria-pressed="true">Normal</button>
+        <button type="button" data-sim="protan" aria-pressed="false">Protanopia</button>
+        <button type="button" data-sim="deutan" aria-pressed="false">Deuteranopia</button>
+        <button type="button" data-sim="tritan" aria-pressed="false">Tritanopia</button>
+        <button type="button" data-sim="grey" aria-pressed="false">Greyscale / print</button>
+      </div>
+      <label style="display:inline-flex;gap:6px;align-items:center;min-height:30px"><input type="checkbox" id="overlayChk"> Impact overlay (v1.3 → v2.0)</label>
+    </div>
+    <div class="cmp" id="cmp">
+      <div class="pane" id="paneOld"></div>
+      <div class="pane" id="paneNew"></div>
+    </div>
+  </section>
+
+  <section class="blk" aria-labelledby="h2">
+    <h2 id="h2"><span class="num">02</span>The palette</h2>
+    <p class="sub">Colour by category, not by kind. Five roles in each theme, checked with a colour-vision validator against the node surface. Kinds inside a category differ by shape and icon.</p>
+    <div class="tscroll" tabindex="0" role="region" aria-label="Palette table"><table class="pt">
+      <thead><tr><th scope="col">Role</th><th scope="col">Light</th><th scope="col">Dark</th><th scope="col">Used for</th><th scope="col">Line style</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Interface</th><td><span class="sw"><i style="background:#2a78d6"></i><code>#2a78d6</code></span></td><td><span class="sw"><i style="background:#4f94ec"></i><code>#4f94ec</code></span></td><td>Operations, clients, people, gateways, load balancers, CDN, DNS</td><td>Sync calls: solid</td></tr>
+        <tr><th scope="row">Event</th><td><span class="sw"><i style="background:#c2410c"></i><code>#c2410c</code></span></td><td><span class="sw"><i style="background:#e06a2e"></i><code>#e06a2e</code></span></td><td>Channels, messages, queues, topics, event buses, webhooks</td><td>Async: dotted, open arrow</td></tr>
+        <tr><th scope="row">Data</th><td><span class="sw"><i style="background:#00967f"></i><code>#00967f</code></span></td><td><span class="sw"><i style="background:#14a88f"></i><code>#14a88f</code></span></td><td>Schemas, compositions, databases, caches, storage, search</td><td><code>$ref</code>: solid · <code>oneOf</code>: dashed</td></tr>
+        <tr><th scope="row">Compute</th><td><span class="sw"><i style="background:#263238"></i><code>#263238</code></span></td><td><span class="sw"><i style="background:#c9d3d8"></i><code>#c9d3d8</code></span></td><td>Systems, containers, services, functions, jobs, security and operations tools</td><td>—</td></tr>
+        <tr><th scope="row">External</th><td><span class="sw"><i class="dash"></i><code>#6b737a</code></span></td><td><span class="sw"><i class="dash"></i><code>#8f989e</code></span></td><td>Third parties, imported workspaces, boundaries (account, VPC, cluster, trust)</td><td>Dashed outline</td></tr>
+        <tr><th scope="row">Status (reserved)</th><td colspan="2"><span class="sw"><i style="background:var(--vd-danger)"></i>breaking</span> <span class="sw"><i style="background:var(--vd-warning)"></i>affected</span> <span class="sw"><i style="background:var(--vd-success)"></i>OK</span></td><td colspan="2">Diff, impact and rule violations only. Turning an overlay on sets every category to neutral, so status never sits next to a category colour. Always with an icon and a label.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="checks" aria-label="Validation results">
+      <div><b class="pass">Colour-blind separation</b>Worst pair, all pairs compared: ΔE 12.4 light, 12.7 dark (deuteranopia). Target ≥ 8.</div>
+      <div><b class="pass">Normal vision</b>Worst pair: ΔE 17.4 light, 17.2 dark (blue ↔ teal). Floor 15.</div>
+      <div><b class="pass">Contrast</b>Every stroke ≥ 3:1 against the node surface in both themes (WCAG 1.4.11).</div>
+      <div><b class="pass">Same hue, both themes</b>Dark steps are the same three hues re-stepped for the slate surface, not a different palette.</div>
+    </div>
+    <ul class="rules">
+      <li><b>What was wrong before:</b> messages used the same green as "OK", compositions the same gold as "warning", schemas and C4 boxes had no hue at all, and C4 changed from ink to gold between themes.</li>
+      <li><b>Three hues, never more.</b> A diagram shows every category at once, so all pairs must stay apart. A fourth hue fails that test; new kinds get a shape and an icon instead.</li>
+      <li><b>Text never takes the category colour.</b> Names and labels stay in ink; the outline and icon carry the category.</li>
+      <li><b>Exports use the same values</b> (draw.io, Excalidraw, SVG, Visio), so a diagram looks the same in every tool.</li>
+    </ul>
+  </section>
+
+  <section class="blk" aria-labelledby="h3">
+    <h2 id="h3"><span class="num">03</span>Shape and icon library</h2>
+    <p class="sub">Every shape from Section 13.5, drawn as one family: 24-pixel grid, 1.6 stroke, square corners to match the editorial theme. Each one has a text name. Choose one to copy the Topo property it writes.</p>
+    <div class="ibar">
+      <label class="sr-only" for="iq">Filter icons</label>
+      <input class="input" id="iq" type="search" placeholder="Filter: queue, database, k8s…" autocomplete="off">
+      <div class="seg" role="group" aria-label="Icon size">
+        <button type="button" data-sz="20px" aria-pressed="false">Small</button>
+        <button type="button" data-sz="32px" aria-pressed="true">Medium</button>
+        <button type="button" data-sz="48px" aria-pressed="false">Large</button>
+      </div>
+      <label style="display:inline-flex;gap:6px;align-items:center;min-height:30px"><input type="checkbox" id="monoChk"> Single colour</label>
+      <span class="copied" id="copied" aria-live="polite"></span>
+    </div>
+    <div id="icons"></div>
+  </section>
+
+  <section class="blk" aria-labelledby="h4">
+    <h2 id="h4"><span class="num">04</span>In use: a C4 container diagram</h2>
+    <p class="sub">The Shop system with the new shapes. Icons sit top-left in each box; the technology line tells you what the icon means in words.</p>
+    <div class="c4box"><svg id="c4" class="c4" viewBox="0 0 1190 560" role="img" aria-labelledby="c4t c4d"><title id="c4t">Shop: container diagram</title><desc id="c4d">Customer uses the Web app and Mobile app through the API gateway to the Orders service, which stores orders in Postgres, caches in Redis and publishes order.created to Kafka. Fulfilment, an external system, consumes it and sends order.shipped. Payments provider is external.</desc></svg></div>
+    <div class="legend2" id="lg2"></div>
+  </section>
+
+  <div class="decide">
+    <b>Decision needed:</b> approve this palette and icon family to roll out to every prototype, export and the Backstage plugin, or note changes in <code>REVIEW.md</code>.
+  </div>
+</main>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); }, esc = VDG.esc;
+  VDG.initTheme($('themeBtn'));
+  VDG.a11yKit($('kitHost'));
+
+  /* ---------------- icon library: 24x24, stroke-only, square caps */
+  var I = {
+    person: '<circle cx="12" cy="7.5" r="3.5"/><path d="M4.5 20.5c0-4.2 3.4-6.8 7.5-6.8s7.5 2.6 7.5 6.8z" class="fill"/>',
+    team: '<circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3 20c0-3.6 2.7-5.6 6-5.6s6 2 6 5.6z" class="fill"/><path d="M15.5 14.6c3 0 5.5 1.8 5.5 5.4"/>',
+    browser: '<rect x="2.5" y="4" width="19" height="16"/><path d="M2.5 8.5h19M5 6.3h1M7.5 6.3h1"/>',
+    mobile: '<rect x="7" y="2.5" width="10" height="19"/><path d="M10.5 18.5h3"/>',
+    desktop: '<rect x="3" y="4" width="18" height="12"/><path d="M9 20h6M12 16v4"/>',
+    cli: '<rect x="2.5" y="4" width="19" height="16"/><path d="M6 10l3 2.5L6 15M11 15.5h6"/>',
+    iot: '<rect x="7" y="7" width="10" height="10" class="fill"/><path d="M9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3"/>',
+    'ai-agent': '<rect x="5" y="8" width="14" height="11"/><path d="M12 8V5.5M9.5 12.5v1.5M14.5 12.5v1.5M9.5 16.5h5M5 12.5H3M21 12.5h-2"/><circle cx="12" cy="4" r="1.5"/>',
+    service: '<rect x="3.5" y="3.5" width="17" height="17"/><circle cx="12" cy="12" r="3.5" class="fill"/><path d="M12 3.5v5M12 15.5v5M3.5 12h5M15.5 12h5"/>',
+    container: '<path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M3.5 7.25L12 12l8.5-4.75M12 12v9.5"/>',
+    function: '<rect x="3.5" y="3.5" width="17" height="17"/><path d="M8 7h2.5L16 17.5M12.2 11L8.5 17.5"/>',
+    'batch-job': '<path d="M6.5 6V3h14v11h-3.5"/><rect x="3.5" y="6" width="13" height="11" class="fill"/><path d="M6.5 10h7M6.5 13h4"/>',
+    scheduler: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4.5l3 2M9 2.5h6"/>',
+    worker: '<circle cx="12" cy="12" r="3" class="fill"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+    vm: '<rect x="3" y="3.5" width="18" height="13"/><path d="M3 13h18M8 20.5h8M12 16.5v4"/>',
+    database: '<path d="M4.5 6c0-1.7 3.4-3 7.5-3s7.5 1.3 7.5 3v12c0 1.7-3.4 3-7.5 3s-7.5-1.3-7.5-3z" class="fill"/><path d="M4.5 6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
+    cache: '<path d="M4.5 6c0-1.7 3.4-3 7.5-3s7.5 1.3 7.5 3v12c0 1.7-3.4 3-7.5 3s-7.5-1.3-7.5-3z"/><path d="M4.5 6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3M13 10.5l-3 4h4l-3 4"/>',
+    warehouse: '<path d="M3 9.5L12 4l9 5.5V20H3z" class="fill"/><path d="M7 20v-6h10v6M7 17h10"/>',
+    'data-lake': '<path d="M2.5 8c2-1.5 3.5-1.5 5 0s3.5 1.5 5 0 3.5-1.5 5 0 3 1.5 4 .6M2.5 12.5c2-1.5 3.5-1.5 5 0s3.5 1.5 5 0 3.5-1.5 5 0 3 1.5 4 .6M2.5 17c2-1.5 3.5-1.5 5 0s3.5 1.5 5 0 3.5-1.5 5 0 3 1.5 4 .6"/>',
+    bucket: '<path d="M4 6.5h16l-2 14H6z" class="fill"/><path d="M4 6.5c0-1.4 3.6-2.5 8-2.5s8 1.1 8 2.5"/>',
+    file: '<path d="M6 2.5h8l4.5 4.5v14.5H6z"/><path d="M14 2.5V7h4.5M8.5 12h7M8.5 15.5h7"/>',
+    'search-index': '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.2 15.2l5.3 5.3M7.5 9h6M7.5 12h4"/>',
+    'ml-model': '<circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="12" cy="12" r="2.5" class="fill"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.7 7l3.4 3.4M6.7 17l3.4-3.4M17.3 7l-3.4 3.4M17.3 17l-3.4-3.4"/>',
+    'vector-store': '<path d="M4 3.5V20h16.5M4 20l10.5-10.5M9.5 9.5h5v5"/>',
+    queue: '<rect x="2.5" y="7" width="19" height="10"/><path d="M7.5 7v10M12 7v10M16.5 7v10"/><path d="M2.5 7h5v10h-5z" class="fill"/>',
+    topic: '<path d="M3 7h13M3 12h17M3 17h13M17.5 9.5l3 2.5-3 2.5"/>',
+    'event-bus': '<path d="M2.5 12h19" stroke-width="2.4"/><path d="M6 12V6M12 12V6M18 12V6M9 12v6M15 12v6"/>',
+    webhook: '<circle cx="12" cy="7" r="3"/><circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M10.6 9.6L7.2 14.8M8.5 17h7M13.4 9.6l3.4 5.2"/>',
+    email: '<rect x="2.5" y="5" width="19" height="14"/><path d="M2.5 6l9.5 7 9.5-7"/>',
+    'sms-push': '<path d="M4 4h16v12H10l-5 4v-4H4z" class="fill"/><path d="M8 9h8M8 12h5"/>',
+    'load-balancer': '<circle cx="12" cy="5" r="2.5" class="fill"/><path d="M12 7.5v4M12 11.5L5 16.5M12 11.5l7 5M12 11.5v5"/><rect x="3" y="16.5" width="4" height="4"/><rect x="10" y="16.5" width="4" height="4"/><rect x="17" y="16.5" width="4" height="4"/>',
+    'api-gateway': '<path d="M4 21V10a8 8 0 0 1 16 0v11z" class="fill"/><path d="M4 21h16M9 21v-6h6v6"/>',
+    cdn: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    dns: '<rect x="3" y="4" width="18" height="6"/><rect x="3" y="14" width="18" height="6"/><path d="M6 7h2M6 17h2M13 7h5M13 17h5"/>',
+    firewall: '<rect x="3" y="5" width="18" height="14" class="fill"/><path d="M3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M12 9.7v4.6M6 14.3V19M18 14.3V19"/>',
+    vpn: '<rect x="7" y="10.5" width="10" height="8" class="fill"/><path d="M9.5 10.5V8a2.5 2.5 0 0 1 5 0v2.5M2.5 14.5H7M17 14.5h4.5"/>',
+    'service-mesh': '<circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h10M7 19h10M5 7v10M19 7v10M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    'identity-provider': '<rect x="2.5" y="5" width="19" height="14"/><circle cx="8.5" cy="10.5" r="2.2"/><path d="M5 16.5c.6-1.8 2-2.6 3.5-2.6s2.9.8 3.5 2.6M14.5 10h5M14.5 13.5h4"/>',
+    'secrets-vault': '<rect x="3" y="3.5" width="18" height="15" class="fill"/><circle cx="12" cy="11" r="3.5"/><path d="M12 7.5v1M12 13.5v1M8.5 11h1M14.5 11h1M6 18.5v2M18 18.5v2"/>',
+    'key-management': '<circle cx="7.5" cy="15.5" r="4" class="fill"/><path d="M10.4 12.6L20 3M16.5 6.5L19 9M14 9l2 2"/>',
+    monitoring: '<rect x="2.5" y="4" width="19" height="13"/><path d="M5.5 13l3-4 3 3 3-5 3 3M8 21h8M12 17v4"/>',
+    logging: '<rect x="4" y="3" width="16" height="18"/><path d="M7.5 7.5h9M7.5 11h9M7.5 14.5h9M7.5 18h5"/>',
+    tracing: '<rect x="3" y="4" width="12" height="3" class="fill"/><rect x="6" y="10.5" width="10" height="3"/><rect x="9" y="17" width="11" height="3" class="fill"/><path d="M3 2.5v19"/>',
+    'ci-cd': '<circle cx="4.5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2" class="fill"/><circle cx="19.5" cy="12" r="2.2"/><path d="M6.7 12h3.1M14.2 12h3.1M12 9.8V5h7.5v4.8"/>',
+    'system-boundary': '<rect x="3" y="3" width="18" height="18" class="dash"/>',
+    'cloud-account': '<path d="M7 18.5h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.5-1.5A4.5 4.5 0 0 0 7 18.5z" class="dash"/>',
+    region: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    'availability-zone': '<rect x="3" y="3" width="18" height="18" class="dash"/><rect x="7" y="7" width="10" height="10"/>',
+    vpc: '<rect x="3" y="3" width="18" height="18" class="dash"/><rect x="13" y="13" width="5" height="4" class="fill"/><path d="M14 13v-1.5a1.5 1.5 0 0 1 3 0V13"/>',
+    subnet: '<rect x="3" y="3" width="18" height="18" class="dash"/><path d="M3 12h18M12 3v18" class="dash"/>',
+    'k8s-cluster': '<path d="M12 2.8l7.2 3.5 1.8 7.8-5 6.3H8l-5-6.3 1.8-7.8z"/><circle cx="12" cy="12" r="2" class="fill"/><path d="M12 6.5V10M12 14v3.5M7.3 9.5l3 1.5M13.7 13l3 1.5M16.7 9.5l-3 1.5M10.3 13l-3 1.5"/>',
+    'trust-boundary': '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z" class="dash"/><path d="M9 12l2 2 4-4"/>',
+    'org-pod': '<rect x="9" y="3" width="6" height="4" class="fill"/><rect x="3" y="16" width="6" height="4"/><rect x="15" y="16" width="6" height="4"/><path d="M12 7v4.5M6 16v-4.5h12V16"/>',
+    'c4-system': '<rect x="3" y="5" width="18" height="14" class="fill"/>',
+    'c4-container': '<rect x="3" y="5" width="18" height="14"/><path d="M3 9h18"/>',
+    'c4-component': '<rect x="6.5" y="4" width="14.5" height="16"/><rect x="3" y="7" width="6" height="3" class="fill"/><rect x="3" y="14" width="6" height="3" class="fill"/>',
+    'c4-external': '<rect x="3" y="5" width="18" height="14" class="dash"/>',
+    operation: '<rect x="2.5" y="7" width="19" height="10" rx="5" class="fill"/><path d="M6.5 12h3M14 10.5l2 1.5-2 1.5"/>',
+    channel: '<path d="M7 4.5h10l4.5 7.5-4.5 7.5H7L2.5 12z" class="fill"/>',
+    message: '<path d="M2.5 5.5h14l5 5v8h-19z" class="fill"/><path d="M16.5 5.5v5h5"/>',
+    schema: '<rect x="3" y="3" width="18" height="18"/><path d="M3 8h18M9 8v13" /><path d="M3 3h18v5H3z" class="fill"/>',
+    composition: '<path d="M12 2.5l9.5 9.5-9.5 9.5L2.5 12z" class="fill"/><path d="M8.5 12h7"/>'
+  };
+  var CAT = { interface: 'var(--cat-interface)', event: 'var(--cat-event)', data: 'var(--cat-data)', compute: 'var(--cat-compute)', ext: 'var(--cat-ext)' };
+  var GROUPS = [
+    ['API and event kinds', [['operation', 'Operation', 'interface'], ['channel', 'Channel', 'event'], ['message', 'Message', 'event'], ['schema', 'Schema', 'data'], ['composition', 'Composition (oneOf/allOf)', 'data']]],
+    ['People and clients', [['person', 'Person', 'interface'], ['team', 'Team', 'interface'], ['browser', 'Browser / web app', 'interface'], ['mobile', 'Mobile app', 'interface'], ['desktop', 'Desktop app', 'interface'], ['cli', 'CLI', 'interface'], ['iot', 'IoT device', 'interface'], ['ai-agent', 'AI agent', 'interface']]],
+    ['Compute', [['service', 'Service', 'compute'], ['container', 'Container', 'compute'], ['function', 'Function (serverless)', 'compute'], ['batch-job', 'Batch job', 'compute'], ['scheduler', 'Scheduler / cron', 'compute'], ['worker', 'Worker', 'compute'], ['vm', 'VM', 'compute']]],
+    ['Data', [['database', 'Database', 'data'], ['cache', 'Cache', 'data'], ['warehouse', 'Data warehouse', 'data'], ['data-lake', 'Data lake', 'data'], ['bucket', 'Object storage', 'data'], ['file', 'File', 'data'], ['search-index', 'Search index', 'data'], ['ml-model', 'ML model', 'data'], ['vector-store', 'Vector store', 'data']]],
+    ['Messaging', [['queue', 'Queue', 'event'], ['topic', 'Topic / stream', 'event'], ['event-bus', 'Event bus', 'event'], ['webhook', 'Webhook', 'event'], ['email', 'Email', 'event'], ['sms-push', 'SMS / push', 'event']]],
+    ['Networking and edge', [['load-balancer', 'Load balancer', 'interface'], ['api-gateway', 'API gateway', 'interface'], ['cdn', 'CDN', 'interface'], ['dns', 'DNS', 'interface'], ['firewall', 'Firewall / WAF', 'interface'], ['vpn', 'VPN', 'interface'], ['service-mesh', 'Service mesh', 'interface']]],
+    ['Security and operations', [['identity-provider', 'Identity provider', 'compute'], ['secrets-vault', 'Secrets vault', 'compute'], ['key-management', 'Key management', 'compute'], ['monitoring', 'Monitoring', 'compute'], ['logging', 'Logging', 'compute'], ['tracing', 'Tracing', 'compute'], ['ci-cd', 'CI/CD pipeline', 'compute']]],
+    ['Boundaries', [['system-boundary', 'System boundary', 'ext'], ['cloud-account', 'Cloud account', 'ext'], ['region', 'Region', 'ext'], ['availability-zone', 'Availability zone', 'ext'], ['vpc', 'VPC / VNet', 'ext'], ['subnet', 'Subnet', 'ext'], ['k8s-cluster', 'Kubernetes cluster', 'ext'], ['trust-boundary', 'Trust boundary', 'ext'], ['org-pod', 'Org / domain / pod', 'ext']]],
+    ['C4', [['c4-system', 'Software system', 'compute'], ['c4-container', 'Container', 'compute'], ['c4-component', 'Component', 'compute'], ['c4-external', 'External system', 'ext']]]
+  ];
+  function icon(name, extra) { return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"' + (extra || '') + '>' + I[name] + '</svg>'; }
+
+  var iq = '', mono = false;
+  function renderIcons() {
+    var h = '', n = 0;
+    GROUPS.forEach(function (g) {
+      var items = g[1].filter(function (it) { return !iq || (it[0] + ' ' + it[1] + ' ' + g[0]).toLowerCase().indexOf(iq) >= 0; });
+      if (!items.length) return;
+      n += items.length;
+      var cat = g[1][0][2];
+      h += '<div class="igroup"><h3><i style="background:' + CAT[cat] + '" aria-hidden="true"></i>' + esc(g[0]) + '</h3><ul class="igrid">' + items.map(function (it) {
+        return '<li><button type="button" class="ic" data-shape="' + it[0] + '" style="--ic:' + (mono ? 'var(--ink)' : CAT[it[2]]) + '">' + icon(it[0]) + '<span>' + esc(it[1]) + '<br><code>' + esc(it[0]) + '</code></span></button></li>';
+      }).join('') + '</ul></div>';
+    });
+    $('icons').innerHTML = h || '<p class="muted">No shape matches “' + esc(iq) + '”.</p>';
+    VDA.push(n + ' shapes shown');
+  }
+  $('iq').addEventListener('input', function (e) { iq = e.target.value.trim().toLowerCase(); renderIcons(); });
+  $('monoChk').addEventListener('change', function (e) { mono = e.target.checked; renderIcons(); });
+  document.querySelectorAll('[data-sz]').forEach(function (b) { b.onclick = function () { $('icons').style.setProperty('--isz', b.dataset.sz); document.querySelectorAll('[data-sz]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }; });
+  $('icons').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-shape]'); if (!b) return;
+    var t = 'shape ' + b.dataset.shape;
+    var done = function () { $('copied').textContent = 'Copied “' + t + '”.'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { $('copied').textContent = 'Topo property: ' + t; }); else $('copied').textContent = 'Topo property: ' + t;
+  });
+  renderIcons();
+
+  /* ---------------- before / after on the real graph renderer */
+  var S = VD_DATA, G = { docs: S.docs, nodes: S.nodes, edges: S.edges };
+  var hit = new Set(S.diff.changes.filter(function (c) { return c.breaking; }).map(function (c) { return c.node; }));
+  var imp = VDQ.impact(G, Array.from(hit));
+  function pane(el, title, sub, cls) {
+    var r = VDG.renderStatic(G, { prefix: cls, decorate: function (n) { return { cls: hit.has(n.id) ? 'is-hit' : (imp.has(n.id) ? 'is-near' : '') }; } });
+    var b = r.bounds, pad = 16;
+    el.className = 'pane ' + cls;
+    el.innerHTML = '<header><b>' + title + '</b><span class="muted">' + sub + '</span></header><div class="svgbox"><svg viewBox="' + (b.x - pad) + ' ' + (b.y - pad) + ' ' + (b.w + 2 * pad) + ' ' + (b.h + 2 * pad) + '" role="img" aria-label="' + title + ': Shop workspace graph"><defs>' + r.defs + '</defs>' + r.svg + '</svg></div><footer></footer>';
+  }
+  pane($('paneOld'), 'Current', 'kind colours reuse status colours', 'p-old');
+  pane($('paneNew'), 'Proposed', 'category colour + shape + icon', 'p-new pal-new');
+  $('paneOld').querySelector('footer').innerHTML = '<span class="bad">✗ Messages use the same green as “OK”.</span><span class="bad">✗ Compositions use the same gold as “warning”.</span><span class="bad">✗ Schemas, the most common kind, have no colour.</span>';
+  $('paneNew').querySelector('footer').innerHTML = '<span class="ok">✓ Three hues: interface, event, data.</span><span class="ok">✓ Status colours never appear on a kind.</span><span class="ok">✓ Still readable in greyscale: shapes and line styles differ.</span>';
+  // the old pane must not inherit the proposal's variables
+  var old = $('paneOld');
+  ['--k-op', '--k-op-bg', '--k-channel', '--k-channel-bg', '--k-message', '--k-message-bg', '--k-schema', '--k-schema-bg', '--k-branch', '--k-branch-bg', '--e-references', '--e-composesWith', '--e-produces', '--e-consumes', '--e-cycle', '--m-get'].forEach(function (v) {
+    old.style.setProperty(v, getComputedStyle(document.documentElement).getPropertyValue(v));
+  });
+  function refreshOld() { setTimeout(function () { ['--k-op', '--k-op-bg', '--k-channel', '--k-channel-bg', '--k-message', '--k-message-bg', '--k-schema', '--k-schema-bg', '--k-branch', '--k-branch-bg', '--e-references', '--e-composesWith', '--e-produces', '--e-consumes', '--e-cycle', '--m-get'].forEach(function (v) { old.style.removeProperty(v); old.style.setProperty(v, getComputedStyle(document.documentElement).getPropertyValue(v)); }); }, 0); }
+  $('themeBtn').addEventListener('click', refreshOld);
+
+  document.querySelectorAll('[data-sim]').forEach(function (b) {
+    b.onclick = function () {
+      var main = $('main'); ['protan', 'deutan', 'tritan', 'grey'].forEach(function (s) { main.classList.remove('sim-' + s); });
+      if (b.dataset.sim) main.classList.add('sim-' + b.dataset.sim);
+      document.querySelectorAll('[data-sim]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      VDA.push('Simulating ' + b.textContent);
+    };
+  });
+  $('overlayChk').addEventListener('change', function (e) {
+    $('paneNew').classList.toggle('overlay', e.target.checked);
+    VDA.push(e.target.checked ? 'Impact overlay on: ' + hit.size + ' breaking, ' + (imp.size - hit.size) + ' affected. Categories shown in neutral.' : 'Impact overlay off');
+  });
+
+  /* ---------------- C4 container diagram */
+  function box(x, y, w, h, ic, cat, name, tech, desc, dashed) {
+    return '<g transform="translate(' + x + ',' + y + ')" style="color:' + CAT[cat] + '"><rect class="box" width="' + w + '" height="' + h + '" fill="color-mix(in srgb, currentColor 7%, var(--surface))" stroke="currentColor"' + (dashed ? ' stroke-dasharray="6 4"' : '') + '/>' +
+      '<g class="ico" stroke="currentColor" transform="translate(10,10)">' + I[ic] + '</g>' +
+      '<text class="t1" x="42" y="22">' + esc(name) + '</text><text class="t2" x="42" y="38">[' + esc(tech) + ']</text>' +
+      '<text class="t3" x="12" y="' + (h - 14) + '">' + esc(desc) + '</text></g>';
+  }
+  function edge(d, kind, label, lx, ly) {
+    var col = kind === 'async' ? 'var(--cat-event)' : kind === 'data' ? 'var(--cat-data)' : 'var(--cat-interface)';
+    var dash = kind === 'async' ? ' stroke-dasharray="2 4" stroke-linecap="round"' : '';
+    var w = label.length * 6.1 + 10;
+    return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="1.8"' + dash + ' marker-end="url(#c4m-' + kind + ')"/>' +
+      '<rect class="lblbg" x="' + (lx - w / 2) + '" y="' + (ly - 11) + '" width="' + w + '" height="16"/><text class="lbl" x="' + lx + '" y="' + ly + '" text-anchor="middle">' + esc(label) + '</text>';
+  }
+  var c4 = '<defs>' +
+    '<marker id="c4m-sync" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--cat-interface)"/></marker>' +
+    '<marker id="c4m-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="var(--cat-event)" stroke-width="1.6"/></marker>' +
+    '<marker id="c4m-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--cat-data)"/></marker></defs>' +
+    '<rect class="bnd" x="180" y="20" width="780" height="520"/><text class="bndt" x="192" y="40">SHOP · SOFTWARE SYSTEM</text>' +
+    box(10, 230, 140, 84, 'person', 'interface', 'Customer', 'Person', 'Buys things online') +
+    box(200, 60, 170, 84, 'browser', 'interface', 'Web app', 'Next.js', 'Storefront') +
+    box(200, 400, 170, 84, 'mobile', 'interface', 'Mobile app', 'Kotlin / Swift', 'iOS and Android') +
+    box(420, 230, 130, 84, 'api-gateway', 'interface', 'Gateway', 'Envoy', 'Auth, rate limits') +
+    box(610, 230, 160, 84, 'service', 'compute', 'Orders service', 'Go', 'Accepts orders') +
+    box(610, 60, 160, 84, 'cache', 'data', 'Cache', 'Redis', 'Hot orders') +
+    box(610, 400, 160, 84, 'database', 'data', 'Orders DB', 'PostgreSQL', 'Orders and lines') +
+    box(810, 400, 130, 84, 'topic', 'event', 'Events', 'Kafka', 'order.*') +
+    box(1000, 60, 180, 84, 'c4-external', 'ext', 'Payments', 'External system', 'Card payments', true) +
+    box(1000, 400, 180, 84, 'c4-external', 'ext', 'Fulfilment', 'External system', 'Picks and ships', true) +
+    edge('M150,262 C178,262 176,102 198,102', 'sync', 'uses', 168, 172) +
+    edge('M150,282 C178,282 176,442 198,442', 'sync', 'uses', 168, 380) +
+    edge('M370,102 C402,102 398,262 418,262', 'sync', 'HTTPS', 396, 186) +
+    edge('M370,442 C402,442 398,292 418,292', 'sync', 'HTTPS', 396, 372) +
+    edge('M550,272 L608,272', 'sync', 'gRPC', 579, 258) +
+    edge('M690,230 L690,146', 'data', 'reads', 690, 192) +
+    edge('M690,314 L690,398', 'data', 'SQL', 690, 360) +
+    edge('M770,298 C830,298 875,330 875,398', 'async', 'order.created', 862, 344) +
+    edge('M940,442 L998,442', 'async', 'consumes', 969, 428) +
+    edge('M770,250 C890,250 900,102 998,102', 'sync', 'charges', 905, 160);
+  $('c4').innerHTML = $('c4').innerHTML + c4;
+  $('lg2').innerHTML =
+    '<span><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M2 6H28" stroke="var(--cat-interface)" stroke-width="1.8"/><path d="M26 2L32 6 26 10z" fill="var(--cat-interface)"/></svg>Sync call (solid)</span>' +
+    '<span><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M2 6H28" stroke="var(--cat-event)" stroke-width="1.8" stroke-dasharray="2 4" stroke-linecap="round"/><path d="M26 2L32 6 26 10" fill="none" stroke="var(--cat-event)" stroke-width="1.6"/></svg>Async event (dotted, open arrow)</span>' +
+    '<span><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M2 6H28" stroke="var(--cat-data)" stroke-width="1.8"/><path d="M26 2L32 6 26 10z" fill="var(--cat-data)"/></svg>Reads / writes data</span>' +
+    '<span><svg viewBox="0 0 34 12" aria-hidden="true"><rect x="2" y="1" width="30" height="10" fill="none" stroke="var(--cat-ext)" stroke-dasharray="4 3"/></svg>External / boundary (dashed)</span>';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+// Organisation structure for Acme Retail.
+enterprise acme "Acme Group" {
+  org retail "Acme Retail" {
+    domain commerce "Commerce" {
+      pod checkout "Checkout pod" {
+        lead "@alice"
+        members ["@alice", "@bob", "@chen"]
+        channel "#checkout"
+      }
+      pod catalogue "Catalogue pod" {
+        lead "@dana"
+        channel "#catalogue"
+      }
+    }
+
+    domain engagement "Customer engagement" {
+      pod messaging "Messaging pod" {
+        lead "@eve"
+        channel "#messaging"
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.vdl-cache/
+.DS_Store
+qa/node_modules/
+qa/out/

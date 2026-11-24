@@ -1,0 +1,15 @@
+// Acme Payments: a separate org's workspace, imported by Acme Retail as `payments`.
+workspace acme-payments "Acme Payments architecture" {
+  import "./ledger.topo"
+}
+
+enterprise acme "Acme Group" {
+  org payments "Acme Payments" {
+    domain ledger "Ledger" {
+      pod core-ledger "Core ledger pod" {
+        lead "@farah"
+        channel "#core-ledger"
+      }
+    }
+  }
+}

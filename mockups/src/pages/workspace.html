@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Workspace: Topologue</title>
+<style>
+/*@@base@@*/
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: 52px 1fr; overflow: hidden; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 14px; background: var(--surface); border-bottom: 1px solid var(--rule); min-width: 0; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -.01em; font-size: 15px; color: var(--ink); text-decoration: none; }
+.brand svg { width: 26px; height: 26px; }
+.ws-name { color: var(--muted); font-size: 13px; padding-left: 14px; border-left: 1px solid var(--rule); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .spacer { flex: 1; }
+.searchbtn { min-width: 190px; justify-content: space-between; }
+.brand { white-space: nowrap; }
+#themeBtn svg { width: 16px; height: 16px; }
+.app { display: grid; grid-template-columns: 264px minmax(0, 1fr) 340px; min-height: 0; }
+.app.no-insp { grid-template-columns: 264px minmax(0, 1fr); }
+/* nav */
+.nav { background: var(--surface-2); border-right: 1px solid var(--rule); display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+.nav-search { padding: 12px; border-bottom: 1px solid var(--rule); }
+.nav-search .input { padding-left: 30px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.5' fill='none' stroke='%23778' stroke-width='1.6'/%3E%3Cpath d='M10.5 10.5 14 14' stroke='%23778' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") 9px 50% no-repeat; }
+.nav-count { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 18px; }
+.tree { overflow: auto; padding: 6px 6px 24px; }
+.doc { margin-bottom: 4px; }
+.doc > summary { list-style: none; display: grid; grid-template-columns: 14px 1fr; gap: 6px; align-items: start; cursor: pointer; padding: 6px 8px; border-radius: var(--r-s); }
+.doc > summary::-webkit-details-marker { display: none; }
+.doc > summary:hover { background: var(--sunk); }
+.doc > summary .chev { width: 14px; height: 14px; margin-top: 3px; transition: transform .15s; fill: none; stroke: var(--muted); stroke-width: 1.8; }
+.doc[open] > summary .chev { transform: rotate(90deg); }
+.doc-title { font-weight: 600; line-height: 1.3; }
+.doc-meta { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.grp { margin: 6px 0 2px 28px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.items { list-style: none; margin: 0; padding: 0 0 0 18px; }
+.item { width: 100%; display: flex; align-items: center; gap: 7px; border: 0; background: none; text-align: left; padding: 4px 8px; border-radius: var(--r-s); cursor: pointer; font: 12.5px var(--mono); color: var(--ink); min-height: 28px; }
+.item:hover { background: var(--sunk); }
+.item[aria-current="true"] { background: var(--vd-ink); color: var(--vd-on-ink); box-shadow: inset 2px 0 0 var(--vd-gold); }
+.item[aria-current="true"] .method { outline: 1px solid var(--surface); }
+.item .x { margin-left: auto; font: 10.5px var(--sans); color: var(--muted); }
+.item[aria-current="true"] .x { color: inherit; opacity: .8; }
+.item mark { background: color-mix(in srgb, var(--match) 35%, transparent); color: inherit; border-radius: 2px; }
+.empty { padding: 16px; color: var(--muted); }
+/* center */
+.center { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; }
+.toolbar { display: flex; flex-wrap: nowrap; overflow-x: auto; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--rule); }
+.toolbar .sep { width: 1px; align-self: stretch; background: var(--rule); }
+.iso { display: inline-flex; align-items: center; gap: 6px; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--rule-strong); border-radius: var(--r-s); height: 32px; background: var(--surface); }
+.stepper button { width: 28px; height: 30px; border: 0; background: none; cursor: pointer; font-size: 16px; line-height: 1; }
+.stepper input { width: 34px; text-align: center; border: 0; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); height: 30px; background: transparent; font: 600 13px var(--mono); }
+.stepper input:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.iso-note { font-size: 12.5px; color: var(--muted); }
+.stage { position: relative; min-height: 0; overflow: hidden; }
+#graph { position: absolute; inset: 0; }
+.legend-pop { position: absolute; left: 12px; top: 12px; z-index: 6; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-m); padding: 12px 14px; box-shadow: var(--shadow-pop); }
+.legend-pop[hidden] { display: none; }
+.legend-pop .legend { flex-direction: column; gap: 12px; }
+/* inspector */
+.inspector { position: relative; background: var(--surface); border-left: 1px solid var(--rule); display: grid; grid-template-rows: auto 1fr; overflow: hidden; min-height: 0; }
+.inspector[hidden] { display: none; }
+.insp-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--rule); display: grid; gap: 6px; }
+.insp-kind { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.insp-title { margin: 0; font: 600 17px/1.25 var(--mono); word-break: break-word; display: flex; gap: 8px; align-items: center; }
+.insp-close { position: absolute; top: 10px; right: 10px; }
+.insp-body > * { min-width: 0; }
+.insp-body { overflow-x: hidden; overflow-y: auto; padding: 12px 16px 20px; display: grid; gap: 16px; align-content: start; }
+.insp-body h3 { font-size: 12.5px; margin: 0 0 6px; color: var(--ink-2); }
+.insp-body p { margin: 0; }
+.src { font: 12px/1.5 var(--mono); color: var(--ink-2); background: var(--sunk); padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fields { list-style: none; margin: 0; padding: 0; }
+.fields li { padding: 6px 0; border-top: 1px solid var(--rule); display: grid; gap: 2px; }
+.fields .fname { font: 600 13px var(--mono); }
+.fields .fmeta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font: 12.5px var(--mono); color: var(--muted); }
+.fields .fdesc { font-size: 12.5px; color: var(--muted); }
+.props { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.props th { text-align: left; font-weight: 600; color: var(--muted); font-size: 11.5px; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.props td { padding: 5px 6px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.props td:first-child { font-family: var(--mono); }
+.props .req { color: var(--bad); font-size: 11px; margin-left: 4px; }
+.props .enum { display: block; color: var(--muted); font-size: 11.5px; }
+.rel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.rel-list button { width: 100%; display: flex; gap: 8px; align-items: center; text-align: left; background: none; border: 1px solid transparent; border-radius: var(--r-s); padding: 5px 6px; cursor: pointer; font-size: 12.5px; }
+.rel-list button:hover { background: var(--sunk); border-color: var(--rule); }
+.rel-list .nm { font-family: var(--mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rel-list .how { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.rel-list .how { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.rel-list .depth { color: var(--muted); font-size: 11px; font-family: var(--mono); }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.docs-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+/* tree view (Redoc-style) */
+.treeview, .listview { position: absolute; inset: 0; overflow: auto; padding: 22px 28px 60px; background: var(--surface); }
+.treeview[hidden], .listview[hidden] { display: none; }
+.tv-wrap { max-width: 760px; }
+.tv-head h2 { font: 600 22px/1.2 var(--mono); margin: 0 0 4px; }
+.tv-head p { margin: 0 0 14px; color: var(--ink-2); }
+.tv { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--rule-strong); }
+.tv .tv { margin-left: 14px; }
+.tv li { position: relative; padding: 7px 0 7px 16px; }
+.tv li::before { content: ""; position: absolute; left: 0; top: 18px; width: 11px; border-top: 1px solid var(--rule-strong); }
+.tv-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tv-name { font: 600 13px var(--mono); }
+.tv-type { font: 12.5px var(--mono); color: var(--link); }
+.tv-type.prim { color: var(--muted); }
+.tv-req { font-size: 11px; color: var(--bad); font-weight: 600; }
+.tv-desc { font-size: 12.5px; color: var(--ink-2); width: 100%; }
+.tv-enum { font-size: 12px; color: var(--muted); width: 100%; }
+.tv-enum code { background: var(--sunk); padding: 0 4px; border-radius: 3px; margin-right: 3px; }
+.tv-toggle { border: 1px solid var(--rule-strong); background: var(--surface); border-radius: 4px; font: 12px var(--mono); padding: 0 6px; cursor: pointer; color: var(--link); }
+.tv-cycle { font-size: 12.5px; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule); margin: 6px 0 4px; }
+.tabs [role="tab"] { border: 1px solid transparent; border-bottom: 0; background: none; padding: 5px 10px; font: 12.5px var(--mono); cursor: pointer; border-radius: 4px 4px 0 0; color: var(--muted); }
+.tabs [role="tab"][aria-selected="true"] { border-color: var(--rule); background: var(--surface); color: var(--ink); margin-bottom: -1px; font-weight: 600; }
+.op-block { margin-bottom: 18px; }
+.op-block h3 { font-size: 13px; margin: 14px 0 6px; }
+.note { font-size: 12px; color: var(--muted); }
+.problems { position: absolute; left: 0; right: 0; bottom: 0; max-height: 46%; overflow: auto; z-index: 9; background: var(--surface); border-top: 2px solid var(--bad); }
+.problems h2 { font-size: 14px; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--rule); display: flex; gap: 8px; align-items: center; }
+.problems ul { list-style: none; margin: 0; padding: 0; }
+.problems button.pb { width: 100%; text-align: left; display: grid; grid-template-columns: 5.5em 1fr; gap: 2px 10px; padding: 8px 14px; background: none; border: 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.problems button.pb:hover { background: var(--sunk); }
+.problems .lvl { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--bad); }
+.problems .lvl.warning { color: var(--vd-warning); }
+.problems .loc { grid-column: 2; font: 11.5px var(--mono); color: var(--muted); }
+.dlg { border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); padding: 0; width: min(560px, calc(100vw - 32px)); box-shadow: var(--vd-shadow); }
+.dlg.wide { width: min(820px, calc(100vw - 32px)); }
+.dlg::backdrop { background: rgba(16, 28, 36, .5); }
+.dlg header { background: var(--vd-ink); color: var(--vd-on-ink); padding: 12px 16px; } .dlg header .eyebrow { color: var(--vd-gold); }
+.dlg h2 { margin: 2px 0 0; font-size: 18px; letter-spacing: -.02em; }
+.dlg .dbody { padding: 14px 16px; display: grid; gap: 10px; max-height: 70vh; overflow: auto; }
+.dlg .dfoot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px 14px; border-top: 1px solid var(--rule); }
+.drop { display: grid; gap: 4px; place-items: center; text-align: center; padding: 26px; border: 1px dashed var(--vd-border-strong); cursor: pointer; }
+.drop.is-over { border-color: var(--vd-accent); background: var(--vd-selection); }
+.drop span { color: var(--muted); font-size: 13px; }
+.samples { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.samples label { display: flex; gap: 8px; padding: 8px; border: 1px solid var(--rule); cursor: pointer; align-items: baseline; }
+.samples label:has(input:checked) { border-color: var(--vd-accent); background: var(--vd-selection); }
+.load-msg { margin: 0; font-size: 13px; }
+.cmp { width: 100%; border-collapse: collapse; font: 12.5px var(--mono); }
+.cmp th, .cmp td { border: 1px solid var(--rule); padding: 5px 8px; text-align: left; }
+.cmp th { font: 600 12px var(--sans); background: var(--surface-2); }
+.cmp .d-diff { background: var(--warn-bg); } .cmp .d-only { background: var(--bad-bg); }
+.choices { display: grid; gap: 6px; }
+.choices label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 8px 10px; border: 1px solid var(--rule); cursor: pointer; }
+.choices label:has(input:checked) { border-color: var(--vd-accent); background: var(--vd-selection); }
+.choices small { grid-column: 2; color: var(--muted); }
+.raw { margin: 0; }
+@media (max-width: 1180px) { .app { grid-template-columns: 230px minmax(0, 1fr) 300px; } .app.no-insp { grid-template-columns: 230px minmax(0, 1fr); } }
+@media (max-width: 1279px) { .topbar .opt { display: none; } }
+@media (max-width: 860px) {
+  html, body { height: auto; }
+  body { display: block; overflow: auto; }
+  .topbar { flex-wrap: wrap; height: auto; padding: 6px 10px; gap: 6px 8px; }
+  .topbar .viewseg { order: 10; width: 100%; } .topbar .viewseg button { flex: 1; }
+  .ws-switch .input { max-width: 150px; }
+  .app, .app.no-insp { grid-template-columns: 1fr; }
+  .nav { min-height: calc(100vh - 150px); border-right: 0; }
+  .center { height: calc(100vh - 150px); min-height: 420px; }
+  .toolbar { flex-wrap: wrap; overflow-x: visible; }
+  .inspector { border-left: 0; min-height: calc(100vh - 150px); }
+  .inspector[hidden] { display: grid !important; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#stage">Skip to graph</a>
+<header class="topbar" id="top">
+  <a class="brand" href="index.html" title="Topologue feature gallery">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <span id="wsHost"></span>
+  <button class="btn opt" type="button" id="loadBtn">Load specs</button>
+  <span class="spacer"></span>
+  <button class="btn searchbtn opt" type="button" id="searchBtn" aria-keyshortcuts="Meta+K Control+K"><span>Search names</span><kbd aria-hidden="true">⌘K</kbd></button>
+  <div class="seg viewseg" role="group" aria-label="Center view">
+    <button type="button" data-view="graph" aria-pressed="true" title="Schema graph">Graph</button>
+    <button type="button" data-view="tree" aria-pressed="false" title="Classic tree view (FR-6)">Tree</button>
+    <button type="button" data-view="list" aria-pressed="false" title="List view for screen readers (NFR-2)">List</button>
+  </div>
+  <details class="more"><summary class="btn ghost">More</summary>
+    <div class="more-menu">
+      <button type="button" id="loadBtn2">Load specs…</button>
+      <a href="export.html" id="exportLink">Export diagram</a>
+      <a href="visual-edit.html" id="editLink">Edit visually</a>
+      <a href="search-usages.html">Search and usages</a>
+      <span id="kitHost"></span>
+    </div>
+  </details>
+  <button class="btn ghost" type="button" id="themeBtn" title="Switch between light and dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span></button>
+</header>
+
+<div class="app" id="app">
+  <nav class="nav" aria-label="Documents" data-pane="browse">
+    <div class="nav-search">
+      <label class="sr-only" for="q">Filter operations, channels and schemas</label>
+      <input id="q" class="input" type="search" placeholder="Filter, e.g. order or postcode" autocomplete="off">
+      <div class="nav-count" id="navCount" aria-live="polite"></div>
+    </div>
+    <div class="tree" id="tree"></div>
+  </nav>
+
+  <main class="center" id="main" data-pane="graph">
+    <h1 class="sr-only" id="pageH1">Topologue workspace</h1>
+    <div class="toolbar" role="toolbar" aria-label="Graph tools">
+      <div class="iso">
+        <button class="btn" type="button" id="isoBtn" aria-pressed="false">Isolate</button>
+        <div class="stepper" role="group" aria-label="Hops">
+          <button type="button" id="nMinus" aria-label="Fewer hops">−</button>
+          <label class="sr-only" for="nHops">Number of hops</label>
+          <input id="nHops" type="text" inputmode="numeric" value="1" aria-describedby="isoNote">
+          <button type="button" id="nPlus" aria-label="More hops">+</button>
+        </div>
+        <span class="iso-note" id="isoNote">hops</span>
+        <button class="btn ghost" type="button" id="isoRecentre" hidden>Re-centre on selection</button>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="btn ghost" type="button" id="expandAll" title="Expand every node">Expand all</button>
+      <button class="btn ghost" type="button" id="collapseAll">Collapse all</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="btn ghost" type="button" id="legendBtn" aria-expanded="false" aria-controls="legendPop">Legend</button>
+      <button class="btn ghost" type="button" id="usagesBtn">Usages</button>
+      <button class="btn danger" type="button" id="problemsBtn" aria-expanded="false" aria-controls="problems" hidden></button>
+      <button class="btn outline" type="button" id="dupBtn" hidden>Duplicate? (1)</button>
+    </div>
+    <div class="stage" id="stage" tabindex="-1">
+      <div id="graph"></div>
+      <div class="legend-pop" id="legendPop"></div>
+      <section class="problems" id="problems" hidden aria-label="Problems"></section>
+      <section class="treeview" id="treeview" hidden aria-label="Classic tree view"></section>
+      <section class="listview" id="listview" hidden aria-label="List view of the graph"></section>
+    </div>
+  </main>
+  <aside class="inspector" id="inspector" aria-label="Node details" data-pane="details" hidden>
+    <div class="insp-head" id="inspHead"></div>
+    <div class="insp-body" id="inspBody"></div>
+  </aside>
+
+</div>
+
+<dialog id="dLoad" class="dlg" aria-labelledby="dLoadH"><form method="dialog">
+  <header><div class="eyebrow">FR-1</div><h2 id="dLoadH">Load specs into a workspace</h2></header>
+  <div class="dbody">
+    <div class="seg" role="tablist" aria-label="Source">
+      <button type="button" role="tab" aria-selected="true" data-ltab="file">Files</button><button type="button" role="tab" aria-selected="false" data-ltab="paste">Paste</button><button type="button" role="tab" aria-selected="false" data-ltab="url">URL</button><button type="button" role="tab" aria-selected="false" data-ltab="git">Git ref</button><button type="button" role="tab" aria-selected="false" data-ltab="sample">Samples</button>
+    </div>
+    <div data-lpanel="file"><label class="drop" id="drop" for="fileIn"><strong>Drop OpenAPI, AsyncAPI or JSON Schema files here</strong><span>or choose files. JSON and simple YAML are parsed in this mockup.</span><input type="file" id="fileIn" multiple accept=".json,.yaml,.yml"></label></div>
+    <div data-lpanel="paste" hidden><div class="field"><label for="pasteIn">Paste a spec</label><textarea class="input" id="pasteIn" rows="12" spellcheck="false"></textarea></div></div>
+    <div data-lpanel="url" hidden><div class="field"><label for="urlIn">Spec URL</label><input class="input mono" id="urlIn" value="https://api.example-shop.test/openapi.yaml"><span class="hint">Mockup: no network request is made. The product fetches from your browser.</span></div></div>
+    <div data-lpanel="git" hidden><div style="display:grid;grid-template-columns:2fr 1fr;gap:8px"><div class="field"><label for="gitRepo">Repository</label><input class="input mono" id="gitRepo" value="git@example.test:shop/contracts.git"></div><div class="field"><label for="gitRef">Ref</label><input class="input mono" id="gitRef" value="v1.3.0"></div></div><div class="field"><label for="gitGlob">Files</label><input class="input mono" id="gitGlob" value="specs/**/*.{yaml,json}"></div></div>
+    <div data-lpanel="sample" hidden><ul class="samples" id="sampleList"></ul></div>
+    <p class="load-msg" id="loadMsg" role="status"></p>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel">Cancel</button><button class="btn primary" type="button" id="loadGo">Load</button></div>
+</form></dialog>
+
+<dialog id="dDup" class="dlg wide" aria-labelledby="dDupH"><form method="dialog">
+  <header><div class="eyebrow">FR-5 cross-document identity</div><h2 id="dDupH">Same schema?</h2></header>
+  <div class="dbody" id="dupBody"></div>
+  <div class="dfoot"><button class="btn" value="cancel">Close</button><button class="btn primary" type="button" id="dupApply">Record decision</button></div>
+</form></dialog>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  if (VDH.get('ws') === 'loaded') { try { var lw = JSON.parse(sessionStorage.getItem('vd-loaded')); if (lw) VD_WORKSPACES.loaded = lw; } catch (e) { /* none */ } }
+  var WSID = VDH.get('ws') || 'shop', D = VD_WORKSPACES[WSID] || VD_WORKSPACES.shop, esc = VDG.esc, nm = VDG.nodeName;
+  var G = { nodes: D.nodes.slice(), edges: D.edges.slice() };
+  if (D.id === 'shop') {
+    // FR-5 demo: customer.schema.json also declares its own Address that is almost the same as orders-api.yaml's.
+    G.nodes.push({ id: 'Address_c', kind: 'schema', label: 'Address', doc: 'customer', dupOf: 'Address', pointer: '#/$defs/Address', desc: 'Declared inside customer.schema.json. Structurally close to Address in orders-api.yaml.',
+      props: [{ name: 'line1', type: 'string', required: true }, { name: 'line2', type: 'string' }, { name: 'city', type: 'string', required: true }, { name: 'postcode', type: 'string', required: true }, { name: 'country', type: 'string', required: true, desc: 'ISO 3166-1 alpha-2' }] });
+    G.edges.push({ id: 'dup1', from: 'Customer', to: 'Address_c', kind: 'references', label: 'billingAddress', prop: 'billingAddress' });
+  }
+  var by = VDQ.byId(G);
+  VDG.initTheme(document.getElementById('themeBtn'));
+  VDG.a11yKit(document.getElementById('kitHost'));
+  VDG.workspaceSwitcher(document.getElementById('wsHost'), D.id, function () { location.reload(); });
+  document.getElementById('pageH1').textContent = 'Topologue workspace: ' + D.title;
+  var mp = VDG.mobilePanes(document.getElementById('top'), [['browse', 'Browse'], ['graph', 'Graph'], ['details', 'Details']], 'graph', function () { if (window.__vdGraph) setTimeout(function () { window.__vdGraph.fit(false); }, 30); });
+  document.getElementById('top').after(document.querySelector('.mpanes'));
+  var params = new URLSearchParams(location.search);
+  var firstSel = { shop: 'Order', large: 'CheckoutItem', payments: 'PaymentAuthorized', broken: 'StockLevel' }[D.id] || G.nodes[0].id;
+  var initial = params.get('focus') || VDH.get('sel') || firstSel;
+  if (!by[initial]) initial = firstSel;
+  var errByNode = {}; (D.errors || []).forEach(function (er) { if (er.level === 'error' || !errByNode[er.node]) errByNode[er.node] = er.level; });
+  var state = { view: 'graph', selected: initial, iso: false, isoAnchor: null, hops: 1, usages: null };
+
+  /* ---------------- graph ---------------- */
+  var graph = VDG.create(document.getElementById('graph'), {
+    graph: G, label: 'Schema graph of the ' + D.title + ' workspace', minimap: true, selected: initial, storageKey: 'workspace-' + D.id, hash: true,
+    expanded: D.id === 'shop' ? ['Order'] : D.id === 'broken' ? ['StockLevel'] : D.id === 'payments' ? ['AuthorizedRecord'] : [],
+    clusterName: function (k) { return D.docs[k] ? D.docs[k].title : k; },
+    decorate: function (n) {
+      if (errByNode[n.id]) return { cls: errByNode[n.id] === 'error' ? 'is-invalid' : '', badge: { text: '!', tone: errByNode[n.id] === 'error' ? 'bad' : 'warn', title: (D.errors || []).filter(function (x) { return x.node === n.id; }).map(function (x) { return x.msg; }).join(' ') } };
+      if (n.avro) return { badge: { text: 'A', tone: 'info', title: 'Avro record, converted to graph fields' } };
+      if (n.opaque) return { badge: { text: '?', tone: 'warn', title: 'Opaque payload: no converter for this schemaFormat' } };
+      if (n.dupOf) return { badge: { text: '=', tone: 'warn', title: 'Possible duplicate of ' + n.label + ' in another document' } };
+      return null;
+    },
+    onSelect: function (id) { onSelect(id, 'graph'); },
+    menuItems: function (n) {
+      var items = [
+        { label: 'Find all usages', hint: 'U', action: function (n) { showUsages(n.id); } },
+        { label: 'Isolate ' + state.hops + '-hop neighbourhood', action: function (n) { setIso(true, n.id); } },
+        { label: 'Show in classic tree view', action: function () { setView('tree'); } },
+        { label: 'Copy JSON pointer', action: function (n) { copy(D.docs[n.doc].file + n.pointer); } }
+      ];
+      if (n.props && n.props.length) items.splice(1, 0, { label: graph.isExpanded(n.id) ? 'Collapse fields' : 'Expand fields', hint: 'Enter', action: function (n) { graph.toggleExpand(n.id); } });
+      return items;
+    },
+    onEscape: function () { setInsp(false); }
+  });
+  document.getElementById('legendPop').innerHTML = VDG.legendHTML();
+
+  function onSelect(id, from) {
+    state.selected = id; state.usages = null;
+    renderNav(); renderInspector();
+    if (state.view === 'tree') renderTreeView();
+    if (state.view === 'list') renderList();
+    VDH.set({ sel: id || null });
+  }
+  function selectEverywhere(id, o) {
+    o = o || {};
+    if (state.iso && !graph.visibleIds().includes(id)) setIso(true, id);
+    graph.select(id, { center: true, focus: state.view === 'graph' && o.focus !== false, silent: true });
+    onSelect(id);
+  }
+
+  /* ---------------- nav tree ---------------- */
+  var KG = [['op', 'Operations'], ['channel', 'Channels'], ['message', 'Messages'], ['schema', 'Schemas']];
+  function inDoc(n, d) { return n.doc === d || (n.alsoIn && n.alsoIn.indexOf(d) >= 0 && n.kind === 'schema' && d === 'events' ? false : n.doc === d); }
+  function hilite(text, q) {
+    if (!q) return esc(text); var i = text.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return esc(text); return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+  }
+  var openDocs = {};
+  function renderNav() {
+    var q = document.getElementById('q').value.trim(), ql = q.toLowerCase(), h = '', total = 0, matches = new Set();
+    Object.keys(D.docs).forEach(function (did) {
+      var d = D.docs[did], inner = '', cnt = 0, big = G.nodes.length > 120;
+      KG.forEach(function (g) {
+        var items = G.nodes.filter(function (n) { return n.kind === g[0] && (n.doc === did || (n.alsoIn && n.alsoIn.indexOf(did) >= 0 && did !== 'events')); });
+        var shown = items.filter(function (n) { var t = nm(n).toLowerCase(); return !ql || t.indexOf(ql) >= 0 || (n.props || []).some(function (p) { return (n.label + '.' + p.name).toLowerCase().indexOf(ql) >= 0; }); });
+        if (!shown.length) return;
+        cnt += shown.length;
+        inner += '<div class="grp" id="g-' + did + g[0] + '">' + g[1] + '</div><ul class="items" aria-labelledby="g-' + did + g[0] + '">';
+        var more = big && !ql && shown.length > 12 ? shown.length - 12 : 0; if (more) shown = shown.slice(0, 12);
+        shown.forEach(function (n) {
+          matches.add(n.id);
+          var label = n.kind === 'op' ? '<span class="method m-' + n.method.toLowerCase() + '">' + n.method + '</span> ' + hilite(n.path, q) : VDG.kindIcon(n.kind) + ' ' + hilite(n.label, q);
+          var x = n.doc !== did ? '<span class="x" title="Defined in ' + esc(D.docs[n.doc].file) + '">' + esc(D.docs[n.doc].file) + '</span>' : (n.alsoIn ? '<span class="x">shared</span>' : '');
+          var pm = ql && nm(n).toLowerCase().indexOf(ql) < 0 ? '<span class="x">' + esc((n.props || []).filter(function (p) { return (n.label + '.' + p.name).toLowerCase().indexOf(ql) >= 0; }).map(function (p) { return '.' + p.name; }).join(' ')) + '</span>' : '';
+          inner += '<li><button type="button" class="item" data-id="' + n.id + '"' + (n.id === state.selected ? ' aria-current="true"' : '') + '>' + label + (pm || x) + '</button></li>';
+        });
+        if (more) inner += '<li style="padding:2px 8px 4px 26px;font-size:12px;color:var(--muted)">' + more + ' more. Type to filter.</li>';
+        inner += '</ul>';
+      });
+      total += cnt;
+      if (!inner) return;
+      h += '<details class="doc" data-doc="' + did + '"' + (openDocs[did] !== false || q ? ' open' : '') + '><summary><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3 L9 7 L5 11"/></svg><span class="doc-title">' + esc(d.title) + '<span class="doc-meta">' + esc(d.format) + ', ' + esc(d.file) + '</span></span></summary>' + inner + '</details>';
+    });
+    var tree = document.getElementById('tree');
+    tree.innerHTML = h || '<p class="empty">No names match “' + esc(q) + '”. Try a shorter word, or clear the filter.</p>';
+    document.getElementById('navCount').textContent = q ? total + (total === 1 ? ' match' : ' matches') + ' across ' + Object.keys(D.docs).length + ' documents' : '';
+    graph.setHighlight(q ? matches : null);
+    return matches;
+  }
+  document.getElementById('tree').addEventListener('click', function (ev) { var b = ev.target.closest('.item'); if (b) { if (window.innerWidth <= 860) mp.set('graph'); selectEverywhere(b.getAttribute('data-id')); } });
+  document.getElementById('tree').addEventListener('toggle', function (ev) { var d = ev.target; if (d.dataset && d.dataset.doc) openDocs[d.dataset.doc] = d.open; }, true);
+  var qEl = document.getElementById('q');
+  qEl.addEventListener('input', renderNav);
+  qEl.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { var f = document.querySelector('#tree .item'); if (f) selectEverywhere(f.getAttribute('data-id')); }
+    if (ev.key === 'Escape') { qEl.value = ''; renderNav(); }
+    if (ev.key === 'ArrowDown') { var f2 = document.querySelector('#tree .item'); if (f2) { ev.preventDefault(); f2.focus(); } }
+  });
+  document.getElementById('tree').addEventListener('keydown', function (ev) {
+    var items = Array.prototype.slice.call(document.querySelectorAll('#tree .item')), i = items.indexOf(document.activeElement);
+    if (i < 0) return;
+    if (ev.key === 'ArrowDown' && items[i + 1]) { ev.preventDefault(); items[i + 1].focus(); }
+    if (ev.key === 'ArrowUp') { ev.preventDefault(); (items[i - 1] || qEl).focus(); }
+  });
+  document.getElementById('searchBtn').addEventListener('click', function () { qEl.focus(); qEl.select(); });
+  document.addEventListener('keydown', function (ev) { if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); qEl.focus(); qEl.select(); } });
+
+  /* ---------------- inspector ---------------- */
+  function relRow(id, how, depth) {
+    var n = by[id];
+    return '<li><button type="button" data-go="' + id + '">' + VDG.kindIcon(n.kind) + '<span class="nm">' + esc(nm(n)) + '</span>' + (depth ? '<span class="depth">' + depth + ' hop' + (depth > 1 ? 's' : '') + '</span>' : '') + '<span class="how">' + esc(how) + '</span></button></li>';
+  }
+  function setInsp(on) { var el = document.getElementById('inspector'); if (el.hidden === !on) return; el.hidden = !on; document.getElementById('app').classList.toggle('no-insp', !on); setTimeout(function () { graph.fit(false); }, 20); }
+  function renderInspector() {
+    var el = document.getElementById('inspector'), id = state.selected;
+    if (!id) { setInsp(false); return; }
+    var n = by[id], d = D.docs[n.doc]; setInsp(true);
+    var docs = [n.doc].concat(n.alsoIn || []);
+    document.getElementById('inspHead').innerHTML =
+      '<div class="insp-kind">' + VDG.kindIcon(n.kind) + VDG.KIND_NAME[n.kind] + (n.compose ? ' (' + n.compose + ')' : '') + '</div>' +
+      '<h2 class="insp-title">' + (n.kind === 'op' ? '<span class="method m-' + n.method.toLowerCase() + '">' + n.method + '</span>' + esc(n.path) : esc(n.label)) + '</h2>' +
+      '<div class="docs-chips">' + docs.map(function (x, i) { return '<span class="tag" title="' + esc(D.docs[x].format) + '">' + esc(D.docs[x].file) + (i === 0 ? '' : ' (ref)') + '</span>'; }).join('') + '</div>' +
+      '<button class="btn ghost insp-close" type="button" id="inspClose" aria-label="Close details"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12"/></svg></button>';
+    var h = '';
+    h += '<div><p>' + esc(n.desc || n.summary || '') + '</p></div>';
+    h += '<div><h3>Source</h3><div class="src" title="' + esc(d.file + n.pointer) + '">' + esc(d.file) + esc(n.pointer) + '</div>' + (n.refPointer ? '<div class="src" title="' + esc(n.refPointer) + '">also ' + esc(n.refPointer) + '</div>' : '') + '</div>';
+    var errs = (D.errors || []).filter(function (x) { return x.node === id; });
+    if (errs.length) h += '<div><h3>Problems</h3>' + errs.map(function (x) { return '<p class="tag ' + (x.level === 'error' ? 'bad' : 'warn') + '" style="display:block;white-space:normal;padding:6px 8px;margin-bottom:4px">' + esc(x.msg) + '<br><span class="mono">' + esc(x.file) + ':' + x.line + ' ' + esc(x.pointer) + '</span></p>'; }).join('') + '</div>';
+    if (n.opaque) h += '<div><h3>Raw source (opaque payload)</h3><pre class="term raw" tabindex="0">syntax = "proto3";\npackage bank.settlement.v1;\n\nmessage SettlementBatch {\n  string batch_id = 1;\n  repeated Line lines = 2;\n  int64 total_minor = 3;\n}</pre><p class="muted" style="font-size:12px;margin-top:6px">Install a Protobuf converter to see fields as nodes.</p></div>';
+    if (n.avro) h += '<div><span class="tag">Converted from Avro</span></div>';
+    if (n.dupOf || (n.id === 'Address' && by.Address_c)) h += '<div><p class="tag warn" style="display:block;white-space:normal;padding:6px 8px">Possible duplicate: another <strong>Address</strong> in ' + (n.dupOf ? 'orders-api.yaml' : 'customer.schema.json') + ' has nearly the same fields.</p><button class="btn outline" type="button" data-act="dup" style="margin-top:6px">Compare and decide</button></div>';
+    if (n.props && n.props.length) {
+      h += '<div><h3>Fields</h3><ul class="fields">';
+      n.props.forEach(function (p) {
+        h += '<li><span class="fname">' + esc(p.name) + '</span><span class="fmeta">' +
+          (p.ref ? '<button type="button" class="linkish mono" data-go="' + p.ref + '">' + esc(p.type) + '</button>' : '<span>' + esc(p.type) + (p.format ? ' (' + esc(p.format) + ')' : '') + '</span>') +
+          (p.required ? '<span class="tag">required</span>' : '') + '</span>' +
+          (p.enum ? '<span class="fdesc">One of ' + p.enum.map(esc).join(', ') + '</span>' : '') + (p.desc ? '<span class="fdesc">' + esc(p.desc) + '</span>' : '') + '</li>';
+      });
+      h += '</ul></div>';
+    }
+    if (n.oneOf) h += '<div><h3>Variants (oneOf)</h3><ul class="rel-list">' + n.oneOf.map(function (v) { return relRow(v, 'type = ' + (v === 'Card' ? 'card' : 'bank_transfer')); }).join('') + '</ul></div>';
+    if (n.kind === 'op') {
+      h += '<div><h3>Responses</h3><ul class="rel-list">' + n.responses.map(function (r) { return relRow(r.schema, r.status + ' ' + r.desc); }).join('') + (n.body ? relRow(n.body, 'request body') : '') + '</ul></div>';
+    }
+    var uses = VDQ.uses(G, id).filter(function (e) { return e.to !== id; }), usedBy = VDQ.usedBy(G, id);
+    if (uses.length) h += '<div><h3>Uses (' + uses.length + ')</h3><ul class="rel-list">' + uses.map(function (e) { return relRow(e.to, e.kind + (e.label ? ', ' + e.label : '')); }).join('') + '</ul></div>';
+    h += '<div><h3>Used by (' + usedBy.length + ')</h3>' + (usedBy.length ? '<ul class="rel-list">' + usedBy.map(function (e) { return relRow(e.from, e.kind + (e.label ? ', ' + e.label : '')); }).join('') + '</ul>' : '<p class="muted">Nothing references this ' + VDG.KIND_NAME[n.kind].toLowerCase() + '.</p>') + '</div>';
+    if (state.usages === id) {
+      var all = VDQ.usages(G, id);
+      h += '<div id="allUsages" tabindex="-1"><h3>All usages, direct and transitive (' + all.length + ')</h3><ul class="rel-list">' + all.map(function (u) { return relRow(u.id, u.depth === 1 ? 'direct' : 'via ' + nm(by[u.path[1].from === u.id ? u.path[1].to : u.path[0].to]), u.depth); }).join('') + '</ul></div>';
+    }
+    h += '<div class="actions">' +
+      (state.usages !== id ? '<button class="btn" type="button" data-act="usages">Find all usages</button>' : '') +
+      '<button class="btn" type="button" data-act="iso">Isolate ' + state.hops + '-hop</button>' +
+      (n.props && n.props.length ? '<button class="btn" type="button" data-act="expand">' + (graph.isExpanded(id) ? 'Collapse fields' : 'Expand fields') + '</button>' : '') +
+      '<a class="btn primary" href="visual-edit.html#sel=' + encodeURIComponent(id) + '">Edit visually</a></div>';
+    document.getElementById('inspBody').innerHTML = h;
+  }
+  document.getElementById('inspector').addEventListener('click', function (ev) {
+    var go = ev.target.closest('[data-go]'); if (go) { selectEverywhere(go.getAttribute('data-go'), { focus: false }); return; }
+    if (ev.target.closest('#inspClose')) { setInsp(false); graph.focusNode(); return; }
+    var a = ev.target.closest('[data-act]'); if (!a) return; var act = a.getAttribute('data-act');
+    if (act === 'usages') showUsages(state.selected);
+    if (act === 'iso') setIso(true, state.selected);
+    if (act === 'expand') { graph.toggleExpand(state.selected); renderInspector(); }
+    if (act === 'dup') openDup();
+  });
+  function showUsages(id) {
+    state.usages = id; renderInspector();
+    var u = document.getElementById('allUsages'); if (u) { u.scrollIntoView({ block: 'nearest' }); u.focus(); }
+    graph.setHighlight(new Set(VDQ.usages(G, id).map(function (x) { return x.id; })));
+  }
+  document.getElementById('usagesBtn').addEventListener('click', function () { if (state.selected) showUsages(state.selected); });
+
+  /* ---------------- isolate N-hop ---------------- */
+  var nEl = document.getElementById('nHops');
+  function setHops(v) { v = Math.max(1, Math.min(5, parseInt(v, 10) || 1)); state.hops = v; nEl.value = v; document.getElementById('isoNote').textContent = v === 1 ? 'hop' : 'hops'; if (state.iso) setIso(true, state.isoAnchor); renderInspector(); }
+  document.getElementById('nMinus').onclick = function () { setHops(state.hops - 1); };
+  document.getElementById('nPlus').onclick = function () { setHops(state.hops + 1); };
+  nEl.addEventListener('change', function () { setHops(nEl.value); });
+  nEl.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowUp') { ev.preventDefault(); setHops(state.hops + 1); } if (ev.key === 'ArrowDown') { ev.preventDefault(); setHops(state.hops - 1); } });
+  function setIso(on, anchor) {
+    state.iso = on; state.isoAnchor = on ? (anchor || state.selected) : null;
+    var b = document.getElementById('isoBtn'); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.textContent = on ? 'Isolated: ' + nm(by[state.isoAnchor]) : 'Isolate';
+    graph.setVisible(on ? Array.from(VDQ.neighbourhood(G, state.isoAnchor, state.hops)) : null);
+    document.getElementById('isoRecentre').hidden = !on;
+    if (on && state.selected !== state.isoAnchor) { graph.select(state.isoAnchor, { silent: true }); onSelect(state.isoAnchor); }
+    if (state.view === 'list') renderList();
+  }
+  document.getElementById('isoBtn').addEventListener('click', function () { setIso(!state.iso, state.selected); });
+  document.getElementById('isoRecentre').addEventListener('click', function () { setIso(true, state.selected); });
+  document.getElementById('expandAll').onclick = function () { graph.expandAll(true); renderInspector(); };
+  document.getElementById('collapseAll').onclick = function () { graph.expandAll(false); renderInspector(); };
+  var legendBtn = document.getElementById('legendBtn'), legendPop = document.getElementById('legendPop');
+  legendPop.hidden = true; legendBtn.setAttribute('aria-expanded', 'false');
+  legendBtn.onclick = function () { var open = legendPop.hidden; legendPop.hidden = !open; legendBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+
+  /* ---------------- view toggle (FR-13) ---------------- */
+  function setView(v) {
+    state.view = v;
+    document.querySelectorAll('[data-view]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-view') === v ? 'true' : 'false'); });
+    document.getElementById('treeview').hidden = v !== 'tree';
+    document.getElementById('listview').hidden = v !== 'list';
+    document.getElementById('graph').style.visibility = v === 'graph' ? '' : 'hidden';
+    legendPop.style.display = v === 'graph' ? '' : 'none';
+    if (v === 'tree') renderTreeView();
+    if (v === 'list') renderList();
+    if (v === 'graph') { graph.select(state.selected, { center: true, focus: true, silent: true }); }
+  }
+  document.querySelectorAll('[data-view]').forEach(function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-view')); }); });
+
+  /* classic tree: expandable, oneOf as tabs (FR-8), cycles truncated (FR-9) */
+  var treeOpen = new Set(), oneOfTab = {};
+  function propsTree(schemaId, path, ancestors) {
+    var n = by[schemaId], h = '<ul class="tv">';
+    if (n.oneOf) {
+      var cur = oneOfTab[path] || n.oneOf[0];
+      h += '<li><div class="tv-row"><span class="tv-name">oneOf</span><span class="tv-desc">Exactly one of these. Discriminator: <code>type</code>.</span></div>' +
+        '<div class="tabs" role="tablist" aria-label="Variants of ' + esc(n.label) + '">' + n.oneOf.map(function (v) { return '<button type="button" role="tab" aria-selected="' + (v === cur) + '" data-oneof="' + esc(path) + '" data-v="' + v + '" tabindex="' + (v === cur ? 0 : -1) + '">' + esc(v) + '</button>'; }).join('') + '</div>' +
+        '<div role="tabpanel" aria-label="' + esc(cur) + '">' + propsTree(cur, path + '/' + cur, ancestors.concat([cur])) + '</div></li>';
+    }
+    (n.props || []).forEach(function (p) {
+      var pp = path + '.' + p.name;
+      h += '<li><div class="tv-row"><span class="tv-name">' + esc(p.name) + '</span>';
+      if (p.ref) {
+        var isCycle = ancestors.indexOf(p.ref) >= 0, open = treeOpen.has(pp);
+        h += '<span class="tv-type">' + esc(p.type) + '</span>' + (p.required ? '<span class="tv-req">required</span>' : '');
+        if (isCycle) h += '<span class="tv-cycle">⟲ see <button type="button" class="linkish" data-go="' + p.ref + '">' + esc(p.ref) + '</button> (recursive)</span>';
+        else h += '<button type="button" class="tv-toggle" data-tv="' + esc(pp) + '" aria-expanded="' + open + '">' + (open ? '− hide fields' : '+ show fields') + '</button> <button type="button" class="linkish" data-go="' + p.ref + '">open ' + esc(p.ref) + '</button>';
+        h += '</div>';
+        if (open && !isCycle) h += propsTree(p.ref, pp, ancestors.concat([p.ref]));
+      } else {
+        h += '<span class="tv-type prim">' + esc(p.type) + (p.format ? ' &lt;' + esc(p.format) + '&gt;' : '') + '</span>' + (p.required ? '<span class="tv-req">required</span>' : '');
+        if (p.desc) h += '<span class="tv-desc">' + esc(p.desc) + '</span>';
+        if (p.enum) h += '<span class="tv-enum">Allowed: ' + p.enum.map(function (e) { return '<code>' + esc(e) + '</code>'; }).join('') + '</span>';
+        h += '</div>';
+      }
+      h += '</li>';
+    });
+    return h + '</ul>';
+  }
+  function renderTreeView() {
+    var id = state.selected, n = by[id], h = '<div class="tv-wrap">';
+    h += '<div class="tv-head"><div class="insp-kind">' + VDG.kindIcon(n.kind) + VDG.KIND_NAME[n.kind] + ' in ' + esc(D.docs[n.doc].file) + '</div><h2>' + esc(nm(n)) + '</h2><p>' + esc(n.desc || '') + '</p></div>';
+    if (n.kind === 'op') {
+      if (n.params) h += '<div class="op-block"><h3>Parameters</h3><ul class="tv">' + n.params.map(function (p) { return '<li><div class="tv-row"><span class="tv-name">' + esc(p.name) + '</span><span class="tv-type prim">' + esc(p.type) + ' in ' + p.in + '</span>' + (p.required ? '<span class="tv-req">required</span>' : '') + '<span class="tv-desc">' + esc(p.desc || '') + '</span></div></li>'; }).join('') + '</ul></div>';
+      if (n.body) h += '<div class="op-block"><h3>Request body: <button type="button" class="linkish mono" data-go="' + n.body + '">' + n.body + '</button></h3>' + propsTree(n.body, id + '/body', [n.body]) + '</div>';
+      n.responses.forEach(function (r) { h += '<div class="op-block"><h3>' + r.status + ' ' + esc(r.desc) + ': <button type="button" class="linkish mono" data-go="' + r.schema + '">' + r.schema + (r.array ? '[]' : '') + '</button></h3>' + propsTree(r.schema, id + '/' + r.status, [r.schema]) + '</div>'; });
+    } else if (n.kind === 'channel') {
+      var m = VDQ.uses(G, id)[0];
+      h += '<div class="op-block"><h3>Message: <button type="button" class="linkish mono" data-go="' + m.to + '">' + m.to + '</button></h3>' + propsTree(m.to, id + '/m', [m.to]) + '</div>';
+    } else if (n.kind === 'branch') {
+      var parent = VDQ.usedBy(G, id)[0].from;
+      h += propsTree(parent, id, [parent]);
+    } else {
+      h += propsTree(id, id, [id]);
+    }
+    h += '</div>';
+    var el = document.getElementById('treeview'); el.innerHTML = h;
+  }
+  document.getElementById('treeview').addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-tv]');
+    if (t) { var k = t.getAttribute('data-tv'); if (treeOpen.has(k)) treeOpen.delete(k); else treeOpen.add(k); renderTreeView(); var again = document.querySelector('[data-tv="' + CSS.escape(k) + '"]'); if (again) again.focus(); return; }
+    var o = ev.target.closest('[data-oneof]');
+    if (o) { oneOfTab[o.getAttribute('data-oneof')] = o.getAttribute('data-v'); renderTreeView(); var f = document.querySelector('[data-oneof="' + CSS.escape(o.getAttribute('data-oneof')) + '"][aria-selected="true"]'); if (f) f.focus(); return; }
+    var g = ev.target.closest('[data-go]'); if (g) { selectEverywhere(g.getAttribute('data-go'), { focus: false }); document.getElementById('treeview').scrollTop = 0; }
+  });
+  document.getElementById('treeview').addEventListener('keydown', function (ev) {
+    var o = ev.target.closest('[data-oneof]'); if (!o || (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft')) return;
+    var tabs = Array.prototype.slice.call(o.parentNode.children), i = tabs.indexOf(o), nx = tabs[(i + (ev.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    nx.click();
+  });
+  function renderList() {
+    VDG.listView(document.getElementById('listview'), G, { selected: state.selected, visible: graph.state().visible, onSelect: function (id) { selectEverywhere(id, { focus: false }); var b = document.querySelector('#listview [aria-current="true"]'); if (b) b.focus(); } });
+  }
+
+  function copy(text, btn) {
+    function done() { if (btn) { var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1400); } }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() { var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) { /* ignore */ } ta.remove(); done(); }
+  }
+
+  /* ---------------- FR-8 problems ---------------- */
+  var pb = document.getElementById('problemsBtn'), pr = document.getElementById('problems');
+  if (D.errors && D.errors.length) {
+    var ne = D.errors.filter(function (x) { return x.level === 'error'; }).length;
+    pb.hidden = false; pb.textContent = ne + ' errors, ' + (D.errors.length - ne) + ' warning' + (D.errors.length - ne === 1 ? '' : 's');
+    pr.innerHTML = '<h2>Problems <span class="muted" style="font-weight:400">' + esc(Object.keys(D.docs).map(function (k) { return D.docs[k].file; }).join(', ')) + '</span><span style="flex:1"></span><button class="btn ghost" type="button" id="pbClose">Close</button></h2><ul>' +
+      D.errors.map(function (x) { return '<li><button type="button" class="pb" data-go="' + x.node + '"><span class="lvl ' + x.level + '">' + x.level + '</span><span>' + esc(x.msg) + '</span><span class="loc">' + esc(x.file) + ':' + x.line + '  ' + esc(x.pointer) + '</span></button></li>'; }).join('') + '</ul>';
+    pb.onclick = function () { var open = pr.hidden; pr.hidden = !open; pb.setAttribute('aria-expanded', String(open)); if (open) pr.querySelector('.pb').focus(); };
+    pr.addEventListener('click', function (ev) { if (ev.target.id === 'pbClose') { pr.hidden = true; pb.setAttribute('aria-expanded', 'false'); pb.focus(); return; } var b = ev.target.closest('[data-go]'); if (b) selectEverywhere(b.getAttribute('data-go'), { focus: false }); });
+  }
+
+  /* ---------------- FR-5 same schema? ---------------- */
+  var dupChoice = 'alias';
+  if (by.Address_c) { var db = document.getElementById('dupBtn'); db.hidden = false; db.onclick = openDup; }
+  function openDup() {
+    var a = by.Address, b = by.Address_c, names = [];
+    a.props.concat(b.props).forEach(function (p) { if (names.indexOf(p.name) < 0) names.push(p.name); });
+    var rows = names.map(function (nme) {
+      var pa = a.props.filter(function (p) { return p.name === nme; })[0], pb2 = b.props.filter(function (p) { return p.name === nme; })[0];
+      var cls = !pa || !pb2 ? 'd-only' : (!!pa.required !== !!pb2.required || pa.type !== pb2.type) ? 'd-diff' : '';
+      function cell(p) { return p ? esc(p.type) + (p.required ? ' <strong>required</strong>' : '') : '<span class="muted">absent</span>'; }
+      return '<tr class="' + cls + '"><th scope="row">' + esc(nme) + '</th><td>' + cell(pa) + '</td><td>' + cell(pb2) + '</td></tr>';
+    }).join('');
+    var same = names.filter(function (n2) { var pa = a.props.filter(function (p) { return p.name === n2; })[0], pb2 = b.props.filter(function (p) { return p.name === n2; })[0]; return pa && pb2 && pa.type === pb2.type && !!pa.required === !!pb2.required; }).length;
+    document.getElementById('dupBody').innerHTML = '<p style="margin:0">Two schemas called <strong>Address</strong> match on ' + same + ' of ' + names.length + ' fields (' + Math.round(same / names.length * 100) + '% structural match). They are not linked by <code>$ref</code> or <code>$id</code>, so Topologue keeps them as separate nodes until you decide.</p>' +
+      '<table class="cmp"><caption class="sr-only">Field comparison</caption><thead><tr><th scope="col">Field</th><th scope="col">orders-api.yaml#/components/schemas/Address</th><th scope="col">customer.schema.json#/$defs/Address</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<p class="muted" style="margin:0;font-size:12.5px">Highlighted rows differ. Red: field exists on one side only. Amber: same field, different type or required.</p>' +
+      '<fieldset class="choices" style="border:0;padding:0;margin:0"><legend class="sr-only">Decision</legend>' +
+      [['merge', 'Merge into one node', 'Replace customer.schema.json#/$defs/Address with a $ref to orders-api.yaml. Breaking for Customer: country becomes countryCode and postcode becomes optional.'],
+       ['alias', 'Alias as the same schema', 'Record in topologue.yaml that both are one logical schema. No spec file changes; find-all-usages and impact treat them as one.'],
+       ['separate', 'Keep separate', 'Record that they are intentionally different, so this suggestion stops appearing.']].map(function (c) { return '<label><input type="radio" name="dupc" value="' + c[0] + '"' + (c[0] === dupChoice ? ' checked' : '') + '><strong>' + c[1] + '</strong><small>' + c[2] + '</small></label>'; }).join('') + '</fieldset>' +
+      '<div class="term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span id="dupFile"></span></div><div class="diff" id="dupDiff"></div></div>';
+    function prev() {
+      dupChoice = (document.querySelector('[name="dupc"]:checked') || {}).value || 'alias';
+      var f, lines;
+      if (dupChoice === 'merge') { f = 'customer.schema.json'; lines = [[' ', '  "$defs": {'], ['-', '    "Address": {'], ['-', '      "type": "object",'], ['-', '      "required": ["line1", "city", "postcode", "country"],'], ['-', '      "properties": { … 5 fields … }'], ['-', '    }'], ['+', '    "Address": { "$ref": "./orders-api.yaml#/components/schemas/Address" }'], [' ', '  },']]; }
+      else if (dupChoice === 'alias') { f = 'topologue.yaml'; lines = [[' ', 'identity:'], [' ', '  aliases:'], ['+', '    - [orders-api.yaml#/components/schemas/Address, customer.schema.json#/$defs/Address]']]; }
+      else { f = 'topologue.yaml'; lines = [[' ', 'identity:'], [' ', '  distinct:'], ['+', '    - [orders-api.yaml#/components/schemas/Address, customer.schema.json#/$defs/Address]  # billing vs shipping']]; }
+      document.getElementById('dupFile').textContent = f;
+      document.getElementById('dupDiff').innerHTML = lines.map(function (l) { return '<div class="ln ' + (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '') + '"><span></span><span></span><span>' + (l[0] === ' ' ? '' : l[0] === '-' ? '−' : '+') + '</span><span>' + esc(l[1]) + '</span></div>'; }).join('');
+    }
+    document.getElementById('dupBody').onchange = prev; prev();
+    var d = document.getElementById('dDup'); d.showModal();
+    document.getElementById('dupApply').onclick = function () { d.close(); VDA.push('Recorded decision: ' + dupChoice + ' for the two Address schemas.'); var t = document.getElementById('navCount'); t.textContent = 'Recorded: ' + (dupChoice === 'merge' ? 'merge (opens in the editor as a change)' : dupChoice === 'alias' ? 'treated as one schema' : 'kept separate') + '.'; };
+  }
+
+  /* ---------------- FR-1 loader ---------------- */
+  var SAMPLE_PASTE = 'openapi: 3.1.0\ninfo:\n  title: Pets API\n  version: 1.0.0\npaths:\n  /pets:\n    get:\n      summary: List pets\n      responses:\n        \'200\':\n          description: OK\n          content:\n            application/json:\n              schema:\n                $ref: \'#/components/schemas/Pet\'\ncomponents:\n  schemas:\n    Pet:\n      type: object\n      required: [id, name]\n      properties:\n        id:\n          type: string\n        name:\n          type: string\n        owner:\n          $ref: \'#/components/schemas/Owner\'\n    Owner:\n      type: object\n      properties:\n        email:\n          type: string\n          format: email\n';
+  document.getElementById('pasteIn').value = SAMPLE_PASTE;
+  var ltab = 'file', pending = null;
+  document.getElementById('sampleList').innerHTML = Object.keys(VD_WORKSPACES).map(function (k) { var w = VD_WORKSPACES[k]; return '<li><label><input type="radio" name="smp" value="' + k + '"' + (k === D.id ? ' checked' : '') + '><strong>' + esc(w.title) + '</strong><span class="muted">' + w.nodes.length + ' nodes, ' + Object.keys(w.docs).length + ' documents</span></label></li>'; }).join('');
+  document.getElementById('loadBtn').onclick = document.getElementById('loadBtn2').onclick = function () { document.querySelector('.more').open = false; document.getElementById('dLoad').showModal(); };
+  document.querySelector('#dLoad .seg').addEventListener('click', function (ev) { var b = ev.target.closest('[data-ltab]'); if (!b) return; ltab = b.dataset.ltab; document.querySelectorAll('[data-ltab]').forEach(function (x) { x.setAttribute('aria-selected', String(x === b)); }); document.querySelectorAll('[data-lpanel]').forEach(function (p) { p.hidden = p.dataset.lpanel !== ltab; }); document.getElementById('loadMsg').textContent = ''; });
+  var drop = document.getElementById('drop');
+  ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (ev) { ev.preventDefault(); drop.classList.add('is-over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function () { drop.classList.remove('is-over'); }); });
+  drop.addEventListener('drop', function (ev) { ev.preventDefault(); readFiles(ev.dataTransfer.files); });
+  document.getElementById('fileIn').addEventListener('change', function (ev) { readFiles(ev.target.files); });
+  function readFiles(fl) {
+    var out = [], left = fl.length; if (!left) return;
+    Array.prototype.forEach.call(fl, function (f) { var r = new FileReader(); r.onload = function () { out.push({ name: f.name, text: String(r.result) }); if (!--left) parseAll(out); }; r.readAsText(f); });
+  }
+  function parseAll(files) {
+    var msg = document.getElementById('loadMsg');
+    try { pending = buildFromSpecs(files); msg.innerHTML = '<span class="tag ok">Parsed</span> ' + files.map(function (f) { return esc(f.name); }).join(', ') + ': ' + pending.nodes.length + ' nodes, ' + pending.edges.length + ' relationships. Choose Load to view.'; }
+    catch (e) { pending = null; msg.innerHTML = '<span class="tag bad">Could not parse</span> ' + esc(e.message); }
+  }
+  document.getElementById('loadGo').onclick = function () {
+    var msg = document.getElementById('loadMsg');
+    if (ltab === 'paste') { parseAll([{ name: 'pasted.yaml', text: document.getElementById('pasteIn').value }]); }
+    if (ltab === 'url' || ltab === 'git') { msg.innerHTML = '<span class="tag warn">Mockup</span> No network access here. The product would ' + (ltab === 'url' ? 'fetch ' + esc(document.getElementById('urlIn').value) : 'check out ' + esc(document.getElementById('gitRef').value) + ' of ' + esc(document.getElementById('gitRepo').value)) + '. Loading the Shop sample instead.'; setTimeout(function () { VDH.set({ ws: 'shop', sel: null, z: null }); location.reload(); }, 1400); return; }
+    if (ltab === 'sample') { var v = document.querySelector('[name="smp"]:checked').value; VDH.set({ ws: v, sel: null, z: null, cx: null, cy: null }); location.reload(); return; }
+    if (pending) { try { sessionStorage.setItem('vd-loaded', JSON.stringify(pending)); } catch (e) { /* ignore */ } VDH.set({ ws: 'loaded', sel: null, z: null, cx: null, cy: null }); location.reload(); }
+    else if (ltab === 'file') msg.textContent = 'Choose or drop at least one file first.';
+  };
+  /* Minimal YAML subset parser: maps, "- " lists, flow lists [a, b], quoted scalars, comments. Enough for typical specs. */
+  function parseYaml(text) {
+    var lines = text.replace(/\t/g, '  ').split('\n').map(function (l) { return l.replace(/\s+#.*$/, '').replace(/^\s*#.*$/, ''); }).filter(function (l) { return l.trim(); });
+    var i = 0;
+    function scalar(v) {
+      v = v.trim(); if (v === '') return null;
+      if (/^\[.*\]$/.test(v)) return v.slice(1, -1).split(',').map(function (x) { return scalar(x); }).filter(function (x) { return x !== null; });
+      if (/^\{.*\}$/.test(v)) { var o = {}; v.slice(1, -1).split(',').forEach(function (kv) { var m = kv.split(':'); if (m.length > 1) o[m[0].trim()] = scalar(m.slice(1).join(':')); }); return o; }
+      if (/^['"].*['"]$/.test(v)) return v.slice(1, -1);
+      if (v === 'true') return true; if (v === 'false') return false; if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v); return v;
+    }
+    function ind(l) { return l.match(/^ */)[0].length; }
+    function block(level) {
+      var first = lines[i], isList = first.trim().indexOf('- ') === 0 || first.trim() === '-', out = isList ? [] : {};
+      while (i < lines.length && ind(lines[i]) === level) {
+        var l = lines[i].trim();
+        if (isList) {
+          var rest = l.replace(/^-\s?/, ''); i++;
+          if (!rest) { out.push(block(ind(lines[i]))); continue; }
+          var mm = rest.match(/^([^:]+):\s*(.*)$/);
+          if (mm && !/^['"]/.test(rest)) { var o = {}; o[mm[1].trim()] = mm[2] ? scalar(mm[2]) : (i < lines.length && ind(lines[i]) > level ? block(ind(lines[i])) : null); while (i < lines.length && ind(lines[i]) === level + 2) { var mk = lines[i].trim().match(/^([^:]+):\s*(.*)$/); i++; o[mk[1].trim()] = mk[2] ? scalar(mk[2]) : block(ind(lines[i])); } out.push(o); }
+          else out.push(scalar(rest));
+        } else {
+          var m = l.match(/^(['"]?[^'":]+['"]?)\s*:\s*(.*)$/); if (!m) throw new Error('Line ' + (i + 1) + ': expected "key: value", found "' + l + '"');
+          var key = m[1].replace(/^['"]|['"]$/g, ''); i++;
+          if (m[2]) out[key] = scalar(m[2]); else out[key] = i < lines.length && ind(lines[i]) > level ? block(ind(lines[i])) : null;
+        }
+      }
+      return out;
+    }
+    return block(0);
+  }
+  function buildFromSpecs(files) {
+    var docs = {}, nodes = [], edges = [], e = 0;
+    files.forEach(function (f, fi) {
+      var obj = /^\s*[{\[]/.test(f.text) ? JSON.parse(f.text) : parseYaml(f.text), did = 'd' + fi;
+      var fmt = obj.openapi ? 'OpenAPI ' + obj.openapi : obj.asyncapi ? 'AsyncAPI ' + obj.asyncapi : obj.$schema ? 'JSON Schema' : null;
+      if (!fmt) throw new Error(f.name + ' is not OpenAPI, AsyncAPI or JSON Schema (no openapi, asyncapi or $schema key).');
+      docs[did] = { id: did, title: (obj.info && obj.info.title) || obj.title || f.name, format: fmt, file: f.name, version: (obj.info && obj.info.version) || '' };
+      var schemas = (obj.components && obj.components.schemas) || obj.$defs || {};
+      if (obj.$schema && obj.properties) schemas[obj.title || 'Root'] = obj;
+      function refName(r) { return String(r).split('/').pop(); }
+      Object.keys(schemas).forEach(function (k) {
+        var sc = schemas[k] || {}, props = [], req = sc.required || [];
+        Object.keys(sc.properties || {}).forEach(function (pn) {
+          var p = sc.properties[pn] || {}, ref = p.$ref || (p.items && p.items.$ref);
+          props.push({ name: pn, type: ref ? refName(ref) + (p.items ? '[]' : '') : (p.type || 'any') + (p.items && p.items.type ? '[]' : ''), ref: ref ? refName(ref) : undefined, array: !!p.items, required: req.indexOf(pn) >= 0, format: p.format, enum: p.enum });
+          if (ref) edges.push({ id: 'u' + (e++), from: k, to: refName(ref), kind: refName(ref) === k ? 'cycle' : 'references', label: pn, prop: pn });
+        });
+        nodes.push({ id: k, kind: 'schema', label: k, doc: did, pointer: '#/components/schemas/' + k, desc: sc.description || '', props: props });
+      });
+      Object.keys(obj.paths || {}).forEach(function (pth) {
+        Object.keys(obj.paths[pth] || {}).forEach(function (m) {
+          var op = obj.paths[pth][m] || {}, id = m.toUpperCase() + ' ' + pth;
+          nodes.push({ id: id, kind: 'op', method: m.toUpperCase(), path: pth, label: id, doc: did, pointer: '#/paths/' + pth, summary: op.summary || '', responses: [] });
+          JSON.stringify(op).replace(/"\$ref":"([^"]+)"/g, function (_, r) { edges.push({ id: 'u' + (e++), from: id, to: refName(r), kind: 'produces', label: 'response' }); return _; });
+        });
+      });
+    });
+    var ids = new Set(nodes.map(function (n) { return n.id; }));
+    edges.forEach(function (x) { if (!ids.has(x.to)) { ids.add(x.to); nodes.push({ id: x.to, kind: 'schema', label: x.to, doc: Object.keys(docs)[0], missing: true, pointer: '?', desc: 'Unresolved $ref', props: [] }); x.kind = 'error'; } });
+    return { id: 'loaded', title: 'Loaded files', docs: docs, nodes: nodes, edges: edges, errors: nodes.filter(function (n) { return n.missing; }).map(function (n) { return { level: 'error', node: n.id, file: docs[n.doc].file, line: 0, pointer: '$ref ' + n.id, msg: 'Unresolved $ref to ' + n.id + '.' }; }) };
+  }
+
+  /* ---------------- deep-link demos ---------------- */
+  var demo = VDH.get('demo');
+  setTimeout(function () {
+    if (demo === 'same-schema' && by.Address_c) openDup();
+    if (demo === 'problems' && D.errors) pb.click();
+    if (demo === 'load') document.getElementById('loadBtn').click();
+    if (demo === 'tree') setView('tree');
+    if (demo === 'list') setView('list');
+    if (demo === 'usages') showUsages(state.selected);
+    if (demo === 'isolate') setIso(true, state.selected);
+  }, 60);
+
+  /* ---------------- init ---------------- */
+  renderNav(); renderInspector();
+  graph.select(initial, { center: initial !== 'Order', silent: true });
+  window.__vd = { graph: graph, state: state }; window.__vdGraph = graph;
+})();
+</script>
+</body>
+</html>

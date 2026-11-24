@@ -1,0 +1,79 @@
+person customer "Customer" "Buys things online"
+
+system shop "Shop" "Customer-facing web shop" {
+  owner acme.retail.commerce.checkout
+  lifecycle production
+  tags [customer-facing, pci]
+
+  website web "Web app" {
+    technology "Next.js"
+    icon tech:nextjs
+  }
+
+  container orders "Orders service" {
+    technology "Go"
+    icon aws:ecs
+    provides api orders-api "Orders API" {
+      openapi "../specs/orders.openapi.yaml"
+      visibility internal
+    }
+    provides events order-events "Order events" {
+      asyncapi "../specs/order-events.asyncapi.yaml"
+      visibility partner
+    }
+    component pricing "Pricing engine"
+  }
+
+  container notifications "Notification service" {
+    owner acme.retail.engagement.messaging
+    technology "Kotlin"
+  }
+
+  datastore orders-db "Orders DB" {
+    technology "PostgreSQL"
+    icon aws:rds
+  }
+}
+
+customer -> shop.web "places orders" {
+  protocol https
+}
+shop.web -> shop.orders.orders-api "creates orders" {
+  criticality high
+}
+shop.orders -> shop.orders-db "reads and writes"
+shop.notifications ~> shop.orders.order-events "sends confirmations"
+shop.orders -> payments.ledger.payments-service.payments-api "authorises payments" {
+  agreement "PAY-SLA-7"
+}
+shop.web -> catalogue.catalogue-api "browses products"
+
+schema Money "An amount in a currency" {
+  amount: decimal required
+  currency: string required pattern="^[A-Z]{3}$"
+}
+
+deployment production "Production" {
+  region eu-west-2 {
+    cluster main "EKS main" {
+      run shop.web replicas=2
+      run shop.orders replicas=3
+      run shop.notifications
+    }
+    database rds-orders "RDS" {
+      run shop.orders-db
+    }
+  }
+}
+
+flow order-placed "Order placed" {
+  customer -> shop.web "submits the basket"
+  shop.web -> shop.orders.orders-api."POST /orders" "creates the order"
+  shop.orders -> payments.ledger.payments-service.payments-api "authorise"
+  shop.orders ~> shop.orders.order-events."order.created" "publishes order.created"
+  shop.notifications ~> shop.orders.order-events "consumes order.created"
+}
+
+decision "../docs/adr/0004-use-kafka-for-order-events.md" {
+  affects [shop.orders, shop.orders.order-events]
+}

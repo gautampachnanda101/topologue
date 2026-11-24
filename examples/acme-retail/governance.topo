@@ -1,0 +1,24 @@
+rule datastores-stay-in-domain "Datastores are only used inside their own domain" {
+  deny relationship where target.kind == datastore and source.domain != target.domain
+  severity error
+}
+
+rule production-needs-owner "Production software must have an owner" {
+  require element when lifecycle == production where owner exists
+  severity error
+}
+
+view shop-containers "Shop: containers" {
+  type container
+  scope shop
+  preset event-driven
+}
+
+view landscape "Acme Retail landscape" {
+  type landscape
+}
+
+view order-placed-dynamic "Order placed" {
+  type dynamic
+  scope order-placed
+}

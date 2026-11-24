@@ -1,0 +1,47 @@
+[
+  {
+    "page": "visual-edit.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "visual-edit.light.desktop.png",
+    "errors": [],
+    "axe": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          "g[data-id=\"Order\"]"
+        ],
+        "summary": "Fix any of the following:   Text inside the element is not included in the accessible name"
+      }
+    ],
+    "layout": [
+      {
+        "type": "focus-not-visible",
+        "detail": "g \"Customer 4 fields, in 2 docs id string email string name string addresses Address[]. Required: id, email. Schema. 4 fields, expanded. Uses 1, used by 2. Selected.\""
+      }
+    ]
+  },
+  {
+    "page": "visual-edit.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "visual-edit.dark.desktop.png",
+    "errors": [],
+    "axe": [
+      {
+        "id": "label-content-name-mismatch",
+        "impact": "serious",
+        "help": "Elements must have their visible text as part of their accessible name",
+        "nodes": 1,
+        "targets": [
+          "g[data-id=\"Order\"]"
+        ],
+        "summary": "Fix any of the following:   Text inside the element is not included in the accessible name"
+      }
+    ],
+    "layout": []
+  }
+]

@@ -1,0 +1,1334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>Decisions: Topologue</title>
+<style>
+/*@@base@@*/
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: 52px 1fr; overflow: hidden; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 14px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; text-decoration: none; }
+.brand svg { width: 26px; height: 26px; }
+.ws-name { font-size: 13px; padding-left: 14px; border-left: 1px solid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spacer { flex: 1; }
+.app { display: grid; grid-template-columns: 250px minmax(0, 1fr) 400px; min-height: 0; }
+/* nav: ADR files */
+.app > * { min-width: 0; }
+.nav { min-height: 0; overflow: hidden; background: var(--surface); border-right: 1px solid var(--rule); display: grid; grid-template-rows: auto 1fr auto; min-height: 0; }
+.nav-head { padding: 12px 14px 8px; border-bottom: 1px solid var(--rule); }
+.nav-head h1 { font-size: 15px; margin: 2px 0 0; letter-spacing: -.01em; }
+.nav-head p { margin: 2px 0 0; font: 11.5px var(--mono); color: var(--muted); }
+.files { list-style: none; margin: 0; padding: 6px; overflow: auto; min-height: 0; }
+.files button { width: 100%; display: grid; grid-template-columns: 18px 1fr; gap: 2px 8px; text-align: left; border: 0; background: none; padding: 6px 8px; cursor: pointer; color: var(--ink); }
+.files button:hover { background: var(--sunk); }
+.files button[aria-current="true"] { background: var(--vd-ink); color: var(--vd-on-ink); box-shadow: inset 2px 0 0 var(--vd-gold); }
+.files button[aria-current="true"] .fmeta { color: var(--vd-on-ink-muted); }
+.files .fnum { font: 600 12px var(--mono); }
+.files .ftitle { grid-column: 2; font-size: 13px; line-height: 1.3; }
+.files .fmeta { grid-column: 2; font: 11px var(--mono); color: var(--muted); }
+.files svg.st { grid-row: 1 / span 3; margin-top: 2px; }
+.nav-foot { background: var(--surface); position: relative; z-index: 1; padding: 10px 14px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted); }
+/* status vocabulary: colour + shape + word */
+.st { width: 14px; height: 14px; flex: none; overflow: visible; }
+.st * { vector-effect: non-scaling-stroke; }
+.s-accepted { --sc: var(--vd-success); } .s-proposed { --sc: var(--vd-link); } .s-superseded { --sc: var(--vd-muted); }
+.s-deprecated { --sc: var(--vd-warning); } .s-rejected { --sc: var(--vd-danger); } .s-unknown { --sc: var(--vd-danger); } .s-draft { --sc: var(--vd-gold-deep); }
+.st .f { fill: var(--sc); stroke: var(--sc); stroke-width: 1.6; } .st .o { fill: var(--surface); stroke: var(--sc); stroke-width: 1.8; }
+.files button[aria-current="true"] .st .o { fill: var(--vd-ink); }
+.stag { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--sc) 78%, var(--ink)); border: 1px solid var(--sc); padding: 1px 6px; white-space: nowrap; background: color-mix(in srgb, var(--sc) 9%, transparent); }
+.stag .st { width: 11px; height: 11px; }
+/* centre */
+.center { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0; background: var(--surface); border-bottom: 1px solid var(--rule); }
+.tabs [role="tab"] { border: 0; border-right: 1px solid var(--rule); background: none; padding: 10px 14px 9px; cursor: pointer; color: var(--muted); display: flex; gap: 7px; align-items: baseline; white-space: nowrap; font-weight: 500; }
+.tabs [role="tab"] .num { font-size: 11px; }
+.tabs [role="tab"][aria-selected="true"] { color: var(--ink); background: var(--paper); box-shadow: inset 0 -2px 0 var(--vd-gold-deep); }
+.tabs [role="tab"]:focus-visible { outline-offset: -3px; }
+.tabs .count { font: 600 11px var(--mono); color: var(--bad); }
+.panel { position: relative; min-height: 0; overflow: hidden; display: grid; grid-template-rows: auto 1fr; }
+.panel[hidden] { display: none; }
+.ptool { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--rule); font-size: 13px; }
+.ptool .sep { width: 1px; align-self: stretch; background: var(--rule); }
+.ptool .hint { color: var(--muted); font-size: 12.5px; }
+.ptool label.chk { position: relative; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; min-height: 28px; padding: 0 9px; border: 1px solid var(--rule-strong); background: var(--surface); }
+.ptool label.chk input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ptool label.chk::before { content: ''; width: 12px; height: 12px; border: 1.5px solid var(--ink-2); flex: none; }
+.ptool label.chk:has(input:checked) { border-color: var(--ink-2); background: var(--surface-2); }
+.ptool label.chk:has(input:checked)::before { background: var(--ink-2); box-shadow: inset 0 0 0 2px var(--surface-2); }
+.ptool label.chk:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.stage { position: relative; min-height: 0; overflow: hidden; }
+.stage > .vdg { position: absolute; inset: 0; }
+.scroll { overflow: auto; padding: 18px 22px 40px; }
+.scroll h2 { font-size: 20px; letter-spacing: -.02em; margin: 0 0 4px; }
+.scroll > p.lead { margin: 0 0 16px; color: var(--ink-2); max-width: 70ch; }
+.listalt { position: absolute; inset: 0; overflow: auto; background: var(--surface); padding: 16px 20px 40px; z-index: 6; }
+/* timeline svg */
+.tl-lane rect { fill: var(--surface); stroke: var(--rule); }
+.tl-lane:nth-child(even) rect { fill: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }
+.tl-lane text { font: 600 12px var(--mono); letter-spacing: .04em; text-transform: uppercase; fill: var(--sc); }
+.tl-axis line { stroke: var(--rule-strong); } .tl-axis text { font: 11px var(--mono); fill: var(--muted); } .tl-axis .yr { font-weight: 700; fill: var(--ink-2); }
+.tl-today line { stroke: var(--vd-gold-deep); stroke-dasharray: 3 3; } .tl-today text { font: 600 11px var(--mono); fill: var(--vd-gold-deep); }
+.tl-dot { cursor: pointer; outline: none; }
+.tl-dot .mk-f { fill: var(--sc); stroke: var(--sc); stroke-width: 2; } .tl-dot .mk-o { fill: var(--surface); stroke: var(--sc); stroke-width: 2.2; }
+.tl-dot .t1 { font: 600 12px var(--mono); fill: var(--ink); } .tl-dot .t2 { font: 12px var(--sans); fill: var(--ink-2); } .tl-dot .t3 { font: 11px var(--mono); fill: var(--sc); display: none; }
+.tl-dot .hit { fill: transparent; }
+.tl-dot:hover .hit { fill: var(--sunk); }
+.tl-dot.is-sel .hit { fill: var(--focus-halo); stroke: var(--focus); stroke-width: 1.5; }
+.tl-dot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tl-dot:focus-visible .hit { stroke: var(--focus); stroke-width: 2.5; }
+.tl-dot.is-dim { opacity: .25; }
+.tl-link path { fill: none; stroke: var(--vd-muted); stroke-width: 1.5; stroke-dasharray: 5 3; }
+.tl-link text { font: 11px var(--mono); fill: var(--muted); }
+.vdg[data-zoom="far"] .tl-dot .t2 { display: none; }
+.vdg[data-zoom="close"] .tl-dot .t3 { display: inline; }
+.undated { margin: 0; padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--rule); font-size: 12.5px; }
+/* decision graph & model graph decorations */
+.vdg-node.k-c4 .vdg-shape.c4-adr { fill: var(--surface); stroke: var(--sc, var(--vd-node-c4)); stroke-width: 2; }
+.vdg-node.st-superseded .vdg-shape.c4-adr { stroke-dasharray: 7 4; }
+.vdg-node.st-rejected .vdg-shape.c4-adr { stroke-dasharray: 2 3; }
+.vdg-node.st-proposed .vdg-shape.c4-adr { stroke-dasharray: 10 2 2 2; }
+.vdg-node.st-unknown .vdg-shape.c4-adr { stroke-dasharray: 4 3; }
+.vdg-node.k-c4 .c4-adr ~ .vdg-meta:not(.c4-desc) { fill: var(--sc); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-family: var(--mono); }
+.vdg-node.is-current .vdg-ring { stroke: var(--vd-success); stroke-width: 2; fill: none; }
+.vdg-node.no-dec .vdg-shape { stroke: var(--vd-danger) !important; stroke-width: 2.6; stroke-dasharray: 5 3; }
+.vdg-node.no-dec .vdg-ring { fill: color-mix(in srgb, var(--vd-danger) 10%, transparent); }
+.lens-on .vdg-node.has-dec { opacity: .55; }
+.vdg-badge.tone-info circle { fill: var(--vd-gold-deep); } .vdg-badge.tone-info text { fill: var(--vd-bg); }
+.linkmode .vdg-node { cursor: crosshair; }
+.linkmode .vdg-node.link-src .vdg-ring { stroke: var(--vd-gold-deep); stroke-width: 3; stroke-dasharray: 4 3; fill: none; }
+.glegend { position: absolute; left: 12px; top: 12px; z-index: 6; background: var(--surface); border: 1px solid var(--rule); padding: 10px 12px; font-size: 12px; display: grid; gap: 4px; max-width: 240px; }
+.glegend .row { display: flex; gap: 8px; align-items: center; }
+/* matrix */
+.mx-pick { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+table.mx { border-collapse: collapse; font-size: 13px; min-width: 640px; }
+.mx th { white-space: nowrap; }
+.mx th, .mx td { border: 1px solid var(--rule); padding: 8px 10px; vertical-align: top; text-align: left; }
+.mx thead th { background: var(--surface); font-weight: 600; }
+.mx thead th.chosen { background: color-mix(in srgb, var(--vd-success) 12%, var(--surface)); box-shadow: inset 0 3px 0 var(--vd-success); }
+.mx tbody th { font: 600 12.5px var(--sans); background: var(--surface-2); width: 170px; }
+.mx td.chosen { background: color-mix(in srgb, var(--vd-success) 6%, transparent); }
+.cell { display: grid; gap: 4px; }
+.pc { display: grid; grid-template-columns: 18px 1fr; gap: 6px; font-size: 12.5px; line-height: 1.4; }
+.pc b { font: 700 13px var(--mono); text-align: center; }
+.pc.good b { color: var(--ok); } .pc.bad b { color: var(--bad); } .pc.neutral b { color: var(--muted); }
+.pc .k { font: 600 10.5px var(--mono); letter-spacing: .05em; text-transform: uppercase; display: block; }
+.pc.good .k { color: var(--ok); } .pc.bad .k { color: var(--bad); } .pc.neutral .k { color: var(--muted); }
+.empty-cell { color: var(--muted); font-size: 12px; }
+/* lists */
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 880px; }
+.card { background: var(--surface); border: 1px solid var(--rule); padding: 12px 14px; display: grid; gap: 6px; }
+.card h3 { margin: 0; font-size: 14px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.card .meta { font: 11.5px var(--mono); color: var(--muted); }
+.card .acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.snip { font-size: 13px; color: var(--ink-2); border-left: 2px solid var(--rule-strong); padding-left: 10px; }
+.snip mark { background: color-mix(in srgb, var(--vd-gold) 40%, transparent); color: inherit; padding: 0 1px; }
+.reasons { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; }
+.reasons li { display: grid; grid-template-columns: 70px 1fr; gap: 8px; font-size: 13px; }
+.reasons .lvl { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .05em; padding-top: 2px; }
+.reasons .lvl.error { color: var(--bad); } .reasons .lvl.warning { color: var(--vd-warning); }
+.reasons .ln { font: 11.5px var(--mono); color: var(--muted); }
+table.plain { border-collapse: collapse; font-size: 13px; width: 100%; max-width: 900px; }
+.plain th, .plain td { border-bottom: 1px solid var(--rule); padding: 6px 8px; text-align: left; vertical-align: top; }
+.plain th { font-size: 12px; color: var(--muted); font-weight: 600; }
+/* right panel */
+.side { background: var(--surface); border-left: 1px solid var(--rule); display: grid; grid-template-rows: 1fr; min-height: 0; }
+.side-body { overflow: auto; }
+.blk { padding: 12px 16px; border-bottom: 1px solid var(--rule); display: grid; gap: 8px; }
+.blk h3 { margin: 0; font-size: 13px; }
+.blk p { margin: 0; }
+.side-title { margin: 2px 0 0; font-size: 19px; letter-spacing: -.02em; line-height: 1.2; }
+.kv { display: grid; grid-template-columns: 88px 1fr; gap: 4px 10px; font-size: 13px; margin: 0; }
+.kv dd { min-width: 0; }
+.kv dt { color: var(--muted); font-size: 12px; padding-top: 1px; } .kv dd { margin: 0; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip.unres { border-style: dashed; color: var(--bad); cursor: help; }
+.pending { background: color-mix(in srgb, var(--vd-gold) 10%, var(--surface)); border-bottom: 2px solid var(--vd-gold-deep); }
+.pending .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.dfile .term-bar { justify-content: space-between; }
+.dfile .term-bar .name { color: var(--vd-terminal-fg); margin-right: auto; }
+.dfile .stat .a { color: #a9e6c2; } .dfile .stat .d { color: #ffb3ab; }
+.dfile .diff { max-height: 300px; }
+pre.src { margin: 0; max-height: 320px; overflow: auto; }
+pre.src .l { display: block; } pre.src .l.bad { background: rgba(255, 138, 128, .2); box-shadow: inset 3px 0 0 #ff8a80; }
+pre.src .n { display: inline-block; width: 2.6em; color: var(--vd-terminal-muted); user-select: none; }
+.why-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.why-list li { border: 1px solid var(--rule); padding: 8px 10px; display: grid; gap: 4px; background: var(--paper); }
+.why-list .h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.why-list .via { font: 11px var(--mono); color: var(--muted); }
+.conflict { border-left: 3px solid var(--vd-danger); padding: 6px 10px; background: var(--bad-bg); font-size: 12.5px; }
+.note { font-size: 12.5px; color: var(--muted); }
+/* draft */
+.draft-grid > *, .box, .in > *, .blk > *, .cards > li > * { min-width: 0; }
+.in code { white-space: nowrap; }
+.draft-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; max-width: 1200px; }
+.box { background: var(--surface); border: 1px solid var(--rule); }
+.box > header { padding: 8px 12px; border-bottom: 1px solid var(--rule); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.box > header h3 { margin: 0; font-size: 13.5px; }
+.box .in { padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; }
+.impact-sum { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--rule); }
+.impact-sum div { padding: 8px 10px; } .impact-sum div + div { border-left: 1px solid var(--rule); }
+.impact-sum b { display: block; font: 600 22px/1.1 var(--sans); letter-spacing: -.03em; } .impact-sum span { font-size: 12px; color: var(--muted); }
+.impact-sum .is-bad b { color: var(--bad); }
+textarea.mdedit { width: 100%; min-height: 440px; font: 12px/1.55 var(--mono); background: var(--vd-terminal-bg); color: var(--vd-terminal-fg); border: 0; padding: 10px 12px; resize: vertical; tab-size: 2; }
+textarea.mdedit:focus-visible { outline: 2px solid var(--vd-gold); outline-offset: -2px; }
+.foot-acts { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-top: 1px solid var(--rule); align-items: center; }
+dialog { border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); padding: 0; width: min(560px, calc(100vw - 32px)); box-shadow: var(--vd-shadow); }
+dialog::backdrop { background: rgba(16, 28, 36, .5); }
+dialog form > header { background: var(--vd-ink); color: var(--vd-on-ink); padding: 12px 16px; }
+dialog form > header .eyebrow { color: var(--vd-gold); }
+dialog form > header h2 { margin: 2px 0 0; font-size: 18px; }
+dialog .dbody { padding: 14px 16px; display: grid; gap: 6px; }
+dialog .dfoot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px 14px; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; background: var(--vd-ink); color: var(--vd-on-ink); padding: 9px 14px; border-left: 2px solid var(--vd-gold); font-size: 13px; display: flex; gap: 12px; align-items: center; max-width: calc(100vw - 32px); }
+.toast .linkish { color: var(--vd-gold); }
+.chip { min-height: 24px; }
+.vdg-node:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.tag.ok, .tag.warn, .tag.bad { color: color-mix(in srgb, currentColor 72%, var(--ink)); }
+.pc .k { filter: none; }
+.pc.good .k { color: color-mix(in srgb, var(--ok) 72%, var(--ink)); } .pc.bad .k { color: color-mix(in srgb, var(--bad) 80%, var(--ink)); }
+.lg-h { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+button.linkish { min-height: 24px; }
+.fileline { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+@media (max-width: 1240px) { .app { grid-template-columns: 220px minmax(0, 1fr) 340px; } .draft-grid > *, .box, .in > *, .blk > *, .cards > li > * { min-width: 0; }
+.in code { white-space: nowrap; }
+.draft-grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+  body { overflow: auto; height: auto; grid-template-rows: auto auto; }
+  .topbar { flex-wrap: wrap; padding: 8px 12px; } .ws-name { display: none; }
+  .app { grid-template-columns: 1fr; }
+  .nav { overflow: visible; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .files { overflow: visible; }
+  .center { height: 80vh; }
+  .side { border-left: 0; border-top: 1px solid var(--rule); }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to decisions</a>
+<header class="topbar">
+  <a class="brand" href="index.html" aria-label="Topologue, back to mockup index">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <span class="ws-name">Shop workspace · decisions from <code>docs/adr/</code></span>
+  <span class="spacer"></span>
+  <span id="kitHost"></span>
+  <button class="btn ghost" type="button" id="themeBtn" aria-pressed="false" title="Toggle light or dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span></button>
+</header>
+
+<div class="app">
+  <nav class="nav" aria-labelledby="navH">
+    <div class="nav-head">
+      <div class="eyebrow">Architecture decisions</div>
+      <h1 id="navH">docs/adr</h1>
+      <p id="navSum"></p>
+    </div>
+    <ul class="files" id="files"></ul>
+    <div class="nav-foot" id="navFoot"></div>
+  </nav>
+
+  <main class="center" id="main" tabindex="-1">
+    <div class="tabs" role="tablist" aria-label="Decision views" id="tabs">
+      <button role="tab" id="t-timeline" aria-controls="p-timeline" aria-selected="true"><span class="num">01</span>Timeline</button>
+      <button role="tab" id="t-graph" aria-controls="p-graph" aria-selected="false" tabindex="-1"><span class="num">02</span>Decision graph</button>
+      <button role="tab" id="t-matrix" aria-controls="p-matrix" aria-selected="false" tabindex="-1"><span class="num">03</span>Options</button>
+      <button role="tab" id="t-model" aria-controls="p-model" aria-selected="false" tabindex="-1"><span class="num">04</span>Model &amp; coverage</button>
+      <button role="tab" id="t-suggest" aria-controls="p-suggest" aria-selected="false" tabindex="-1"><span class="num">05</span>Suggested links <span class="count" id="sugCount"></span></button>
+      <button role="tab" id="t-problems" aria-controls="p-problems" aria-selected="false" tabindex="-1"><span class="num">06</span>Problems <span class="count" id="probCount"></span></button>
+      <button role="tab" id="t-draft" aria-controls="p-draft" aria-selected="false" tabindex="-1"><span class="num">07</span>Draft from change</button>
+    </div>
+
+    <section class="panel" role="tabpanel" id="p-timeline" aria-labelledby="t-timeline">
+      <div class="ptool" role="group" aria-label="Timeline filters">
+        <span class="hint">Show</span><!-- dashed arrows on the timeline: supersedes / amends; names are in each arrow's tooltip and in the list view -->
+        <span id="stFilters" style="display:contents"></span>
+        <span class="sep" aria-hidden="true"></span>
+        <label for="areaSel" class="hint">Affecting</label>
+        <select id="areaSel" class="input" style="width:auto;height:30px"></select>
+        <span class="hint">Dashed arrows: supersedes or amends</span>
+        <span class="spacer"></span>
+        <button class="btn ghost" type="button" id="tlList" aria-pressed="false">List view</button>
+      </div>
+      <div class="stage">
+        <div id="timeline"></div>
+        <div class="listalt" id="tlListView" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-graph" aria-labelledby="t-graph" hidden>
+      <div class="ptool" role="toolbar" aria-label="Decision graph tools">
+        <button class="btn" type="button" id="linkBtn" aria-pressed="false">Draw link…</button>
+        <label for="linkKind" class="sr-only">Link type</label>
+        <select id="linkKind" class="input" style="width:auto;height:30px"><option value="supersedes">supersedes</option><option value="amends">amends</option><option value="relates">relates to</option></select>
+        <button class="btn ghost" type="button" id="linkForm">Link with a form…</button>
+        <span class="hint" id="linkHint" aria-live="polite">Choose Draw link, then click (or press Enter on) the newer ADR, then the one it supersedes.</span>
+        <span class="spacer"></span>
+        <button class="btn ghost" type="button" id="dgLegendBtn" aria-expanded="false" aria-controls="dgLegend">Legend</button>
+        <button class="btn ghost" type="button" id="dgList" aria-pressed="false">List view</button>
+      </div>
+      <div class="stage" id="dgStage">
+        <div id="dgraph"></div>
+        <div class="glegend" id="dgLegend" hidden></div>
+        <div class="listalt" id="dgListView" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-matrix" aria-labelledby="t-matrix" hidden>
+      <div class="scroll" style="grid-row: 1 / span 2">
+        <h2>Option comparison</h2>
+        <p class="lead">For MADR records, each option against the decision drivers. Pros and cons are matched to a driver when they name it; anything else is listed under “Other”.</p>
+        <div class="mx-pick seg" role="group" aria-label="Choose a decision" id="mxPick"></div>
+        <div id="matrix"></div>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-model" aria-labelledby="t-model" hidden>
+      <div class="ptool" role="toolbar" aria-label="Model tools">
+        <label class="chk"><input type="checkbox" id="lens"> Decision coverage lens</label>
+        <span class="hint" id="lensNote" aria-live="polite">Badges count the decisions that affect each element. Select one to see why it is like this.</span>
+        <span class="spacer"></span>
+        <button class="btn ghost" type="button" id="mdList" aria-pressed="false">List view</button>
+      </div>
+      <div class="stage" id="mdStage">
+        <div id="mgraph"></div>
+        <div class="listalt" id="mdListView" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-suggest" aria-labelledby="t-suggest" hidden>
+      <div class="scroll" style="grid-row: 1 / span 2">
+        <h2>Suggested links</h2>
+        <p class="lead">These ADRs mention names from the model but don’t list them in <code>affects:</code>. Confirming writes the name into the ADR’s front matter. Nothing is linked until you confirm.</p>
+        <ul class="cards" id="suggest"></ul>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-problems" aria-labelledby="t-problems" hidden>
+      <div class="scroll" style="grid-row: 1 / span 2">
+        <h2>Problems</h2>
+        <p class="lead">Files that couldn’t be read completely. They stay in the list and graph with what could be parsed; nothing is dropped.</p>
+        <ul class="cards" id="problems"></ul>
+      </div>
+    </section>
+
+    <section class="panel" role="tabpanel" id="p-draft" aria-labelledby="t-draft" hidden>
+      <div class="scroll" style="grid-row: 1 / span 2">
+        <h2>Draft an ADR from a proposed change</h2>
+        <p class="lead">Orders API <code>1.3.0 → 2.0.0</code>, change <code>c1</code>. The draft uses the repository’s most common format and the next free number. Context comes from the diff, consequences from the impact analysis, and <code>affects:</code> from the changed nodes.</p>
+        <div class="draft-grid">
+          <div style="display:grid;gap:16px">
+            <section class="box" aria-labelledby="chgH"><header><h3 id="chgH">Proposed change</h3><span class="tag bad">breaking</span></header><div class="in" id="chgBody"></div></section>
+            <section class="box" aria-labelledby="impH"><header><h3 id="impH">Impact</h3></header><div class="in" id="impBody"></div></section>
+          </div>
+          <section class="box" aria-labelledby="draftH"><header><h3 id="draftH">New ADR</h3><span class="note" id="draftName"></span></header>
+            <div class="in" id="draftIntro"><p>Nothing drafted yet.</p><p><button class="btn primary" type="button" id="draftBtn">Draft ADR from this change</button></p></div>
+            <div id="draftEdit" hidden>
+              <label class="sr-only" for="draftText">Draft ADR Markdown</label>
+              <textarea id="draftText" class="mdedit" spellcheck="false"></textarea>
+              <div class="foot-acts"><button class="btn ghost" type="button" id="draftReset">Regenerate</button><span class="spacer"></span><button class="btn outline" type="button" id="draftSave">Save to docs/adr</button><button class="btn primary" type="button" id="draftPR">Open as pull request</button><span class="note" id="draftNote" aria-live="polite" style="flex-basis:100%"></span></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="side" aria-label="Decision details">
+    <div class="side-body" id="side"></div>
+  </aside>
+</div>
+
+<dialog id="dLink" aria-labelledby="dLinkH"><form method="dialog">
+  <header><div class="eyebrow">Keyboard alternative to drawing</div><h2 id="dLinkH">Link two decisions</h2></header>
+  <div class="dbody">
+    <div class="field"><label for="lkFrom">Newer decision</label><select id="lkFrom" class="input"></select></div>
+    <div class="field"><label for="lkKind">Relationship</label><select id="lkKind" class="input"><option value="supersedes">supersedes</option><option value="amends">amends</option><option value="relates">relates to</option></select></div>
+    <div class="field"><label for="lkTo">Older decision</label><select id="lkTo" class="input"></select></div>
+    <p class="note">You’ll see the Markdown changes before anything is written.</p>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="ok" id="lkOk">Preview change</button></div>
+</form></dialog>
+
+<dialog id="dPR" aria-labelledby="dPRH"><form method="dialog">
+  <header><div class="eyebrow">Open as pull request</div><h2 id="dPRH">Propose this decision</h2></header>
+  <div class="dbody">
+    <div class="field"><label for="prBranch">Branch</label><input id="prBranch" class="input"></div>
+    <div class="field"><label for="prTitle">Title</label><input id="prTitle" class="input"></div>
+    <div class="field"><span class="lab">Files</span><div id="prFiles" class="note"></div></div>
+    <p class="note">Uses your own git credentials. In this mockup nothing leaves the page.</p>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel">Cancel</button><button class="btn primary" value="ok">Open pull request</button></div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  const esc = VDG.esc, D = window.VD_DATA;
+  if (!VDG.KIND_NAME.c4) VDG.KIND_NAME.c4 = 'Element';
+  VDG.initTheme(document.getElementById('themeBtn'));
+  VDG.a11yKit(document.getElementById('kitHost'), [['Tab arrows', 'In the view tabs, Left and Right switch views'], ['← → on a timeline marker', 'Previous or next decision by date']]);
+  const $ = (id) => document.getElementById(id);
+  const TODAY = '2026-11-23';
+
+  /* ================================================================== sample ADR files (docs/adr) */
+  const FILES = [
+{ name: '0001-record-architecture-decisions.md', gitDate: '2024-01-08', text:
+`# 1. Record architecture decisions
+
+Date: 2024-01-08
+
+## Status
+
+Accepted
+
+## Context
+
+We need to record the architectural decisions made on the Shop system, so that new people can see why things are the way they are.
+
+## Decision
+
+We will use Architecture Decision Records, as described by Michael Nygard, kept in docs/adr and managed with adr-tools.
+
+## Consequences
+
+Each decision gets a numbered Markdown file. Decisions are never deleted; they are superseded.
+` },
+{ name: '0002-use-kafka-for-order-events.md', gitDate: '2024-03-12', text:
+`---
+status: superseded by ADR-0006
+date: 2024-03-12
+deciders: [Priya Shah, Tom Okafor]
+affects: [orders-service, message-broker, order.created]
+---
+# Use Kafka for order events
+
+## Context and Problem Statement
+
+The Orders service must publish order.created so that Fulfilment and Billing can react. We need a broker that keeps events in order per order and lets new consumers replay history.
+
+## Decision Drivers
+
+* Ordering per order
+* Replay for new consumers
+* Operational cost
+* Team familiarity
+
+## Considered Options
+
+* Kafka
+* RabbitMQ
+* Managed queue (SNS + SQS)
+
+## Decision Outcome
+
+Chosen option: "Kafka", because it is the only option that gives ordering per order and replay without extra tooling.
+
+### Consequences
+
+* Good, because consumers can rebuild state from the topic.
+* Bad, because we must run a Kafka cluster.
+
+## Pros and Cons of the Options
+
+### Kafka
+
+* Good, because ordering per order is guaranteed with the order ID as the partition key.
+* Good, because replay is built in through retention.
+* Bad, because operational cost is high: three brokers plus ZooKeeper.
+* Bad, because team familiarity is low; nobody has run Kafka in production.
+
+### RabbitMQ
+
+* Good, because team familiarity is high; Billing already runs it.
+* Good, because operational cost is low on the existing cluster.
+* Bad, because replay for new consumers needs streams or an outbox.
+* Neutral, because ordering per order holds only with one consumer per queue.
+
+### Managed queue (SNS + SQS)
+
+* Good, because operational cost is close to zero.
+* Bad, because ordering per order needs FIFO queues with low throughput.
+* Bad, because replay is not supported.
+` },
+{ name: '0003-version-apis-in-the-url-path.md', gitDate: '2024-02-02', text:
+`# Version APIs in the URL path
+
+## Status
+
+Accepted
+
+## Context
+
+The Orders API is public to partner shops. We need a way to ship breaking changes, such as making Address.postcode required, without breaking existing integrations. The options were a header, a media type, or the URL path.
+
+## Decision
+
+We will put the major version in the URL path, for example /v1/orders. Minor versions stay backwards compatible and are not in the path.
+
+## Consequences
+
+Gateways can route by prefix. A v2 path must run beside v1 for six months.
+` },
+{ name: '0004-adopt-cqrs-for-the-order-read-model.md', gitDate: '2024-05-20', text:
+`---
+status: accepted
+date: 2024-05-20
+deciders: [Priya Shah, Lena Novak]
+affects: [orders-service, orders-read-db, GET /orders]
+relates-to: [0002]
+---
+# Adopt CQRS for the order read model
+
+## Context and Problem Statement
+
+GET /orders is slow at peak: it joins orders, lines and customers on every page. Writes are rare compared with reads.
+
+## Decision Drivers
+
+* Read latency
+* Write consistency
+* Operational cost
+
+## Considered Options
+
+* CQRS with a separate read model
+* Single model with more indexes
+* Materialised views in Postgres
+
+## Decision Outcome
+
+Chosen option: "CQRS with a separate read model", because read latency drops to one key lookup and the event stream already exists.
+
+### Consequences
+
+* Good, because the read model can be rebuilt from order events.
+* Bad, because reads are eventually consistent, usually within a second.
+
+## Pros and Cons of the Options
+
+### CQRS with a separate read model
+
+* Good, because read latency is one lookup per page.
+* Bad, because write consistency becomes eventual for readers.
+* Bad, because operational cost adds a projector and a second database.
+
+### Single model with more indexes
+
+* Good, because write consistency is unchanged.
+* Bad, because read latency still grows with every join.
+
+### Materialised views in Postgres
+
+* Good, because operational cost stays at one database.
+* Neutral, because read latency is good but each refresh locks the view.
+* Bad, because write consistency depends on refresh timing.
+` },
+{ name: '0005-make-address-postcode-required.md', gitDate: '2024-07-02', text:
+`---
+status: rejected
+date: 2024-07-02
+affects: [Address]
+---
+# Make Address.postcode required
+
+In the context of the Address schema shared by the Orders API and the order.shipped event, facing customers in countries that have no postcodes, we decided for keeping postcode optional and neglected making it required, to achieve checkout for every country we ship to, accepting that UK carriers need a postcode lookup fallback in the Fulfilment service.
+` },
+{ name: '0006-use-rabbitmq-instead-of-kafka.md', gitDate: '2025-02-18', text:
+`---
+status: accepted
+date: 2025-02-18
+deciders: [Tom Okafor, Lena Novak]
+supersedes: [0002]
+affects: [orders-service, message-broker, order.created, order.shipped]
+---
+# Use RabbitMQ instead of Kafka for order events
+
+## Context and Problem Statement
+
+A year on, Kafka costs more to run than the rest of the Shop together, and only two consumers use replay. Billing already runs RabbitMQ.
+
+## Decision Drivers
+
+* Operational cost
+* Team familiarity
+* Replay for new consumers
+
+## Considered Options
+
+* RabbitMQ with streams
+* Keep Kafka
+
+## Decision Outcome
+
+Chosen option: "RabbitMQ with streams", because operational cost falls by about 70% and streams cover the two replay consumers.
+
+### Consequences
+
+* Good, because the whole Shop runs one broker.
+* Bad, because order.created needs a new AsyncAPI server binding.
+
+## Pros and Cons of the Options
+
+### RabbitMQ with streams
+
+* Good, because operational cost is lower on the shared cluster.
+* Good, because team familiarity is high.
+* Neutral, because replay works through streams with 7 days of retention.
+
+### Keep Kafka
+
+* Good, because replay for new consumers keeps working unchanged.
+* Bad, because operational cost stays high.
+` },
+{ name: '0007-use-opaque-cursors-for-order-lists.md', gitDate: '2025-04-03', text:
+`# 7. Use opaque cursors for order lists
+
+Date: 2025-04-03
+
+## Status
+
+Accepted
+
+Relates to [3. Version APIs in the URL path](0003-version-apis-in-the-url-path.md)
+
+## Context
+
+GET /orders used page numbers. With the CQRS read model, pages shift while people scroll, so the same Order can appear twice.
+
+## Decision
+
+GET /orders returns an opaque cursor. Clients pass it back to get the next page.
+
+## Consequences
+
+Clients can't jump to page 10. Partner shops must update before v2.
+` },
+{ name: '0008-publish-order-shipped-from-fulfilment.md', gitDate: '2025-06-10', text:
+`# Publish order.shipped from the Fulfilment service
+
+* Status: accepted
+* Deciders: Lena Novak, Sam Reid
+* Date: 2025-06-10
+* Amends: [ADR-0006](0006-use-rabbitmq-instead-of-kafka.md)
+
+Technical Story: Fulfilment needs to announce shipments on the shared broker.
+
+## Context and Problem Statement
+
+ADR-0006 moved order events to RabbitMQ but only covered events that the Orders service publishes. The Fulfilment service also needs to publish order.shipped with the shipping Address.
+
+## Considered Options
+
+* Fulfilment publishes order.shipped directly
+* Orders service relays shipments
+
+## Decision Outcome
+
+Chosen option: "Fulfilment publishes order.shipped directly", because it removes a hop and Fulfilment owns the shipment data.
+` },
+{ name: '0009-split-payments.md', gitDate: '2026-09-30', text:
+`---
+status: Accpeted
+date: next tuesday
+affects: [payments-service, PaymentMethod
+supersedes: [0012]
+---
+Split payments
+
+We should let customers pay with two cards. PaymentMethod would become an array.
+` }
+  ];
+  FILES.forEach((f) => { f.orig = f.text; });
+
+  /* ================================================================== model (C4 + contract nodes), names ADRs can refer to */
+  const pick = (id) => JSON.parse(JSON.stringify(D.nodes.find((n) => n.id === id)));
+  const C4 = [
+    { id: 'web-shop', kind: 'c4', c4: 'container', label: 'Web shop', tech: 'TypeScript SPA', desc: 'Where customers browse and pay.', group: 'containers', doc: 'orders' },
+    { id: 'orders-service', kind: 'c4', c4: 'container', label: 'Orders service', tech: 'Node.js', desc: 'Takes orders and publishes order events.', group: 'containers', doc: 'orders' },
+    { id: 'orders-db', kind: 'c4', c4: 'db', label: 'Orders DB', tech: 'Postgres', desc: 'Write model for orders.', group: 'containers', doc: 'orders' },
+    { id: 'orders-read-db', kind: 'c4', c4: 'db', label: 'Orders read DB', tech: 'Redis', desc: 'Read model behind GET /orders.', group: 'containers', doc: 'orders' },
+    { id: 'message-broker', kind: 'c4', c4: 'broker', label: 'Message broker', tech: 'RabbitMQ', desc: 'Carries order events.', group: 'containers', doc: 'events' },
+    { id: 'customer-service', kind: 'c4', c4: 'container', label: 'Customer service', tech: 'Kotlin', desc: 'Owns customer accounts.', group: 'containers', doc: 'customer' },
+    { id: 'fulfilment-service', kind: 'c4', c4: 'container', label: 'Fulfilment service', tech: 'Go', desc: 'Picks, packs and ships.', group: 'containers', doc: 'events' },
+    { id: 'billing-service', kind: 'c4', c4: 'container', label: 'Billing service', tech: 'Java', desc: 'Takes payment for orders.', group: 'containers', doc: 'events' }
+  ];
+  const CONTRACT = ['op_list', 'op_create', 'op_cust', 'ch_created', 'ch_shipped', 'OrderCreated', 'OrderShipped', 'Order', 'Customer', 'Address', 'Money', 'PaymentMethod'].map(pick);
+  CONTRACT.forEach((n) => { n.group = n.doc; (n.props || []).forEach((p) => { if (p.ref && !CONTRACT.some((m) => m.id === p.ref)) delete p.ref; }); });
+  const MODEL = { nodes: C4.concat(CONTRACT), edges: [] };
+  const ids = new Set(MODEL.nodes.map((n) => n.id));
+  [['web-shop', 'orders-service', 'uses', 'HTTPS'], ['web-shop', 'customer-service', 'uses', 'HTTPS'], ['orders-service', 'orders-db', 'uses', 'SQL'], ['orders-service', 'orders-read-db', 'uses', 'reads'],
+   ['orders-service', 'op_list', 'uses', 'exposes'], ['orders-service', 'op_create', 'uses', 'exposes'], ['customer-service', 'op_cust', 'uses', 'exposes'],
+   ['orders-service', 'ch_created', 'async', 'publishes'], ['fulfilment-service', 'ch_shipped', 'async', 'publishes'], ['message-broker', 'ch_created', 'uses', 'carries'], ['message-broker', 'ch_shipped', 'uses', 'carries'], ['billing-service', 'message-broker', 'async', 'subscribes']
+  ].forEach((e, i) => MODEL.edges.push({ id: 'm' + i, from: e[0], to: e[1], kind: e[2], label: e[3] }));
+  D.edges.forEach((e) => { if (ids.has(e.from) && ids.has(e.to)) MODEL.edges.push(Object.assign({}, e)); });
+  const MBY = {}; MODEL.nodes.forEach((n) => { MBY[n.id] = n; });
+  const nodeName = (n) => n.kind === 'op' ? n.method + ' ' + n.path : n.label;
+  // name → node ids. Canonical name is what gets written to affects:
+  const NAMES = [];
+  MODEL.nodes.forEach((n) => {
+    if (n.kind === 'c4') { NAMES.push({ name: n.id, ids: [n.id], canon: n.id, ident: true }); NAMES.push({ name: n.label, ids: [n.id], canon: n.id, ident: false }); }
+    else NAMES.push({ name: nodeName(n), ids: [n.id], canon: nodeName(n), ident: true });
+  });
+  NAMES.push({ name: 'Orders API', ids: ['op_list', 'op_create'], canon: 'Orders API', ident: false });
+  NAMES.push({ name: 'Fulfilment', ids: ['fulfilment-service'], canon: 'fulfilment-service', ident: false });
+  NAMES.push({ name: 'Billing', ids: ['billing-service'], canon: 'billing-service', ident: false });
+  function resolveName(s) {
+    const t = String(s).trim(); const hit = NAMES.find((x) => x.name === t) || NAMES.find((x) => x.name.toLowerCase() === t.toLowerCase());
+    return hit ? hit.ids : null;
+  }
+
+  /* ================================================================== parser */
+  const STATUSES = ['proposed', 'accepted', 'deprecated', 'superseded', 'rejected'];
+  function lev(a, b) { const d = []; for (let i = 0; i <= a.length; i++) { d[i] = [i]; } for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+  function numsIn(s) { const out = []; String(s).replace(/ADR[- ]?(\d{1,4})|\((\d{4})-[^)]*\.md\)|\[(\d+)\.\s|\b(\d{4})\b/g, (m, a, b, c, d) => { out.push(String(a || b || c || d).padStart(4, '0')); return m; }); return out; }
+  const yq = (v) => /[{}\[\],:#]/.test(v) ? "'" + v + "'" : v;
+  function parseList(raw) { return raw.replace(/^\[|\]$/g, '').split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean); }
+  function parseADR(f) {
+    const lines = f.text.split('\n');
+    const r = { file: f.name, f: f, num: (f.name.match(/^(\d{4})-/) || [])[1] || null, title: null, status: null, statusRaw: null, date: null, dateSrc: null,
+      deciders: [], affects: [], links: [], ctx: '', decision: '', consequences: [], drivers: [], options: [], chosen: null, ystmt: null,
+      fm: null, fmEnd: -1, lineOf: {}, issues: [], format: '' };
+    const issue = (lvl, msg, line) => r.issues.push({ lvl: lvl, msg: msg, line: line });
+    let i = 0;
+    if (lines[0] === '---') {
+      r.fm = {}; let j = 1;
+      for (; j < lines.length && lines[j] !== '---'; j++) {
+        const m = lines[j].match(/^([\w-]+):\s*(.*)$/); if (!m) continue;
+        let v = m[2].trim(); r.lineOf['fm:' + m[1]] = j;
+        if (v.charAt(0) === '[') { if (!/\]\s*$/.test(v)) issue('error', `Front matter: the list for “${m[1]}” is not closed. Add “]” at the end of the line.`, j + 1); v = parseList(v.replace(/\]\s*$/, '')); }
+        else v = v.replace(/^['"]|['"]$/g, '');
+        r.fm[m[1]] = v;
+      }
+      if (j >= lines.length) { issue('error', 'Front matter starts with “---” but never closes.', 1); r.fmEnd = 0; i = 1; } else { r.fmEnd = j; i = j + 1; }
+    }
+    // headings, sections
+    let sec = null, sub = null; const sections = {}, subs = {}, headerBullets = {};
+    for (let k = i; k < lines.length; k++) {
+      const L = lines[k];
+      let m;
+      if (!r.title && (m = L.match(/^#\s+(.+)$/))) {
+        let t = m[1].trim(); const nm = t.match(/^(\d+)\.\s+(.*)$/); if (nm) { r.adrToolsNum = nm[1]; t = nm[2]; }
+        r.title = t.replace(/^ADR[- ]?\d+:?\s*/i, ''); r.lineOf.title = k; continue;
+      }
+      if ((m = L.match(/^##\s+(.+)$/))) { sec = m[1].trim().toLowerCase(); sub = null; sections[sec] = []; r.lineOf['sec:' + sec] = k; continue; }
+      if ((m = L.match(/^###\s+(.+)$/))) { sub = m[1].trim(); (subs[sec] = subs[sec] || {})[sub] = []; continue; }
+      if (!sec && (m = L.match(/^\*\s+(Status|Deciders|Date|Supersedes|Superseded by|Amends|Relates to):\s*(.*)$/i))) { headerBullets[m[1].toLowerCase()] = { v: m[2].trim(), line: k }; continue; }
+      if (!sec && (m = L.match(/^(Status|Date):\s*(.*)$/i))) { headerBullets[m[1].toLowerCase()] = { v: m[2].trim(), line: k, plain: true }; continue; }
+      if (sub && subs[sec]) subs[sec][sub].push(L); else if (sec) sections[sec].push(L); else (sections._pre = sections._pre || []).push(L);
+    }
+    const text = (arr) => (arr || []).join('\n').trim();
+    const bullets = (arr) => (arr || []).filter((l) => /^\s*[*-]\s+/.test(l)).map((l) => l.replace(/^\s*[*-]\s+/, '').trim());
+    if (!r.title) issue('error', 'No title. Add a “# Title” heading as the first line after the front matter.', i + 1);
+    // status
+    let st = null, stLine = -1;
+    if (r.fm && r.fm.status != null) { st = r.fm.status; stLine = r.lineOf['fm:status']; r.statusWhere = 'fm'; }
+    else if (sections.status) { const s0 = sections.status.find((l) => l.trim()); st = s0 ? s0.trim() : ''; stLine = r.lineOf['sec:status'] + 1 + sections.status.indexOf(s0); r.statusWhere = 'section';
+      sections.status.forEach((l, q) => { if (l !== s0 && l.trim()) { const mm = l.match(/^(Supersedes|Superseded by|Amends|Amended by|Relates to)\s+(.*)$/i); if (mm) addLink(mm[1], mm[2]); } }); }
+    else if (headerBullets.status) { st = headerBullets.status.v; stLine = headerBullets.status.line; r.statusWhere = headerBullets.status.plain ? 'plain' : 'bullet'; }
+    r.statusLine = stLine; r.statusRaw = st;
+    function addLink(kind, val) {
+      kind = kind.toLowerCase();
+      numsIn(val).forEach((n) => {
+        if (kind === 'supersedes') r.links.push({ type: 'supersedes', to: n });
+        else if (kind === 'superseded by' || kind === 'superseded-by') r.links.push({ type: 'supersededBy', to: n });
+        else if (kind === 'amends') r.links.push({ type: 'amends', to: n });
+        else if (kind === 'relates to' || kind === 'relates-to') r.links.push({ type: 'relates', to: n });
+      });
+    }
+    if (st == null) { issue('error', 'No status. Add “status:” to the front matter or a “## Status” section.', i + 1); r.status = 'unknown'; }
+    else {
+      const sm = st.match(/^\s*([A-Za-z]+)\s*(.*)$/), w = sm ? sm[1].toLowerCase() : '';
+      if (STATUSES.indexOf(w) >= 0) { r.status = w; if (w === 'superseded' && sm[2]) addLink('superseded by', sm[2].replace(/^by\s+/i, '')); }
+      else { r.status = 'unknown'; let best = STATUSES.map((s) => [s, lev(w, s)]).sort((a, b) => a[1] - b[1])[0]; issue('error', `Unknown status “${st}”.` + (best[1] <= 3 ? ` Did you mean “${best[0]}”?` : ' Use proposed, accepted, deprecated, superseded or rejected.'), stLine + 1); }
+    }
+    // date
+    let dt = (r.fm && r.fm.date) || (headerBullets.date && headerBullets.date.v) || null;
+    if (dt) { if (/^\d{4}-\d{2}-\d{2}$/.test(dt)) { r.date = dt; r.dateSrc = 'file'; } else issue('error', `Date “${dt}” isn’t a date. Use YYYY-MM-DD.`, (r.lineOf['fm:date'] != null ? r.lineOf['fm:date'] : (headerBullets.date || {}).line || 0) + 1); }
+    else if (f.gitDate) { r.date = f.gitDate; r.dateSrc = 'git'; issue('warning', `No date in the file. Using the first commit date, ${f.gitDate}.`, null); }
+    // deciders, affects, fm links
+    if (r.fm) {
+      if (r.fm.deciders) r.deciders = [].concat(r.fm.deciders);
+      if (r.fm.affects) r.affects = [].concat(r.fm.affects);
+      ['supersedes', 'amends', 'relates-to', 'superseded-by'].forEach((k) => { if (r.fm[k]) [].concat(r.fm[k]).forEach((v) => addLink(k, /^\d+$/.test(v) ? 'ADR-' + v : v)); });
+    }
+    if (headerBullets.deciders) r.deciders = headerBullets.deciders.v.split(',').map((s) => s.trim());
+    ['supersedes', 'superseded by', 'amends', 'relates to'].forEach((k) => { if (headerBullets[k]) addLink(k, headerBullets[k].v); });
+    // body
+    r.ctx = text(sections['context and problem statement'] || sections.context);
+    r.decision = text(sections['decision outcome'] || sections.decision);
+    r.consequences = bullets((subs['decision outcome'] || {}).Consequences).concat(sections.consequences ? [text(sections.consequences)] : []);
+    r.drivers = bullets(sections['decision drivers']);
+    r.options = bullets(sections['considered options']).map((name) => ({ name: name, pros: [] }));
+    const pc = subs['pros and cons of the options'] || {};
+    r.options.forEach((o) => { (pc[o.name] ? bullets(pc[o.name]) : []).forEach((b) => { const mm = b.match(/^(Good|Bad|Neutral),?\s*(?:because\s+)?(.*)$/i); if (mm) o.pros.push({ kind: mm[1].toLowerCase(), text: mm[2] }); }); });
+    const ch = r.decision.match(/Chosen option:\s*"([^"]+)"/); if (ch) r.chosen = ch[1];
+    // Y-statement
+    const all = lines.slice(i).join(' ').replace(/\s+/g, ' ');
+    const y = all.match(/In the context of (.+?), facing (.+?), we decided for (.+?),? and neglected (.+?), to achieve (.+?), accepting(?: that)? (.+?)\./i);
+    if (y) { r.ystmt = { context: y[1], facing: y[2], decided: y[3], neglected: y[4], achieve: y[5], accepting: y[6] }; r.ctx = r.ctx || 'In the context of ' + y[1] + ', facing ' + y[2] + '.'; r.decision = r.decision || 'We decided for ' + y[3] + ' and neglected ' + y[4] + '.'; r.consequences = [y[6]]; }
+    if (!r.title && !y && !r.ctx && !r.decision) issue('error', 'No recognised sections. Expected “## Context” and “## Decision” (Nygard) or MADR headings.', i + 1);
+    // format
+    r.format = r.ystmt ? 'Y-statement' : headerBullets.status && !headerBullets.status.plain ? 'MADR 2' : r.fm && (sections['context and problem statement'] || sections['considered options']) ? 'MADR 3' : sections.status && r.adrToolsNum ? 'adr-tools' : sections.status ? 'Nygard' : 'Unrecognised';
+    if (r.fm && r.format !== 'MADR 3') r.format += ' + front matter';
+    // affects resolution
+    r.resolved = []; r.unresolved = [];
+    r.affects.forEach((a) => { const hit = resolveName(a); if (hit) r.resolved.push.apply(r.resolved, hit); else { r.unresolved.push(a); issue('warning', `affects: “${a}” doesn’t match any service, API, channel or schema in the workspace.`, (r.lineOf['fm:affects'] || 0) + 1); } });
+    return r;
+  }
+
+  let ADRS = [], BYNUM = {}, EDGES = [];
+  function parseAll() {
+    ADRS = FILES.map(parseADR); BYNUM = {}; ADRS.forEach((a) => { if (a.num) BYNUM[a.num] = a; });
+    EDGES = []; const seen = new Set();
+    const add = (from, to, type) => { const k = from + type + to; if (seen.has(k)) return; seen.add(k); EDGES.push({ from: from, to: to, type: type }); };
+    ADRS.forEach((a) => a.links.forEach((l) => {
+      if (!BYNUM[l.to]) { a.issues.push({ lvl: 'error', msg: `Links to ADR-${l.to}, which doesn’t exist in docs/adr.`, line: null }); return; }
+      if (l.type === 'supersededBy') add(l.to, a.num, 'supersedes'); else add(a.num, l.to, l.type);
+    }));
+    // consistency: superseded with no superseder
+    ADRS.forEach((a) => { if (a.status === 'superseded' && !EDGES.some((e) => e.type === 'supersedes' && e.to === a.num)) a.issues.push({ lvl: 'warning', msg: 'Marked superseded, but no ADR says which one replaces it.', line: a.statusLine + 1 }); });
+    ADRS.forEach((a) => { a.malformed = a.issues.some((x) => x.lvl === 'error'); });
+  }
+
+  /* ================================================================== status glyphs */
+  function stIcon(s, size) {
+    size = size || 14; const k = STATUSES.indexOf(s) >= 0 || s === 'draft' ? s : 'unknown';
+    const g = { accepted: '<circle class="f" cx="7" cy="7" r="5.5"/>', proposed: '<circle class="o" cx="7" cy="7" r="5"/><circle class="f" cx="7" cy="7" r="1.6"/>', superseded: '<rect class="o" x="1.8" y="1.8" width="10.4" height="10.4"/><path class="f" d="M2.5 11.5 L11.5 2.5"/>',
+      deprecated: '<path class="o" d="M7 1.5 L12.8 12 H1.2 Z"/>', rejected: '<path class="f" d="M2.5 2.5 L11.5 11.5 M11.5 2.5 L2.5 11.5" style="stroke-width:2.4"/>', unknown: '<path class="o" d="M7 1 L13 7 L7 13 L1 7 Z"/><path class="f" d="M7 4.5 V7.8 M7 9.6 V10"/>', draft: '<rect class="o" x="2" y="2" width="10" height="10" style="stroke-dasharray:2 2"/>' }[k];
+    return `<svg class="st s-${k}" width="${size}" height="${size}" viewBox="0 0 14 14" aria-hidden="true" focusable="false">${g}</svg>`;
+  }
+  const stWord = (s) => s === 'unknown' ? 'unreadable status' : s;
+  const stTag = (s) => `<span class="stag s-${STATUSES.indexOf(s) >= 0 || s === 'draft' ? s : 'unknown'}">${stIcon(s, 11)}${esc(stWord(s))}</span>`;
+  const adrLabel = (a) => 'ADR-' + (a.num || '????');
+  const fmtDate = (d) => { if (!d) return 'no date'; const [y, m, dd] = d.split('-').map(Number); return dd + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1] + ' ' + y; };
+
+  /* ================================================================== diff helpers */
+  function diffLines(a, b) {
+    const n = a.length, m = b.length, W = m + 1, dp = new Int32Array((n + 1) * W); let i, j;
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) dp[i * W + j] = a[i] === b[j] ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+    const ops = []; i = 0; j = 0;
+    while (i < n && j < m) { if (a[i] === b[j]) { ops.push({ t: ' ', a: i + 1, b: j + 1, s: a[i] }); i++; j++; } else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) { ops.push({ t: '-', a: i + 1, s: a[i] }); i++; } else { ops.push({ t: '+', b: j + 1, s: b[j] }); j++; } }
+    while (i < n) { ops.push({ t: '-', a: i + 1, s: a[i] }); i++; } while (j < m) { ops.push({ t: '+', b: j + 1, s: b[j] }); j++; }
+    return ops;
+  }
+  function hunks(ops, ctx) {
+    const out = []; let cur = null;
+    ops.forEach((op, k) => { if (op.t === ' ') return; const s = Math.max(0, k - ctx), e = Math.min(ops.length - 1, k + ctx); if (cur && s <= cur.e + 1) cur.e = e; else { if (cur) out.push(cur); cur = { s: s, e: e }; } });
+    if (cur) out.push(cur); return out.map((h) => ops.slice(h.s, h.e + 1));
+  }
+  function diffHTML(name, before, after, isNew) {
+    const ops = diffLines(before ? before.split('\n') : [], after.split('\n')), hs = hunks(ops, 2);
+    const add = ops.filter((o) => o.t === '+').length, del = ops.filter((o) => o.t === '-').length;
+    let h = `<div class="dfile term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="name">${esc(name)}${isNew ? ' (new file)' : ''}</span><span class="stat"><span class="a">+${add}</span> <span class="d">−${del}</span></span></div><div class="diff" role="region" tabindex="0" aria-label="Changes to ${esc(name)}: ${add} lines added, ${del} removed">`;
+    hs.forEach((hk) => {
+      const a0 = (hk.find((x) => x.a) || {}).a || 0, b0 = (hk.find((x) => x.b) || {}).b || 0;
+      h += `<div class="hunk">@@ -${a0},${hk.filter((x) => x.t !== '+').length} +${b0},${hk.filter((x) => x.t !== '-').length} @@</div>`;
+      hk.forEach((x) => { h += `<div class="ln ${x.t === '+' ? 'add' : x.t === '-' ? 'del' : ''}"><span>${x.a || ''}</span><span>${x.b || ''}</span><span>${x.t === ' ' ? '' : x.t === '+' ? '+' : '−'}</span><span>${esc(x.s)}</span></div>`; });
+    });
+    return h + '</div></div>';
+  }
+
+  /* ================================================================== format-preserving edits (FR-34) */
+  function fileOf(a) { return FILES.find((f) => f.name === a.file); }
+  function lines(f) { return f.text.split('\n'); }
+  function linkText(target, style) {
+    if (style === 'adr-tools') return `[${parseInt(target.num, 10)}. ${target.title}](${target.file})`;
+    return `[ADR-${target.num}](${target.file})`;
+  }
+  // set the status value, keeping the line's shape
+  function editStatus(a, ls, value) {
+    if (a.statusWhere === 'fm') ls[a.statusLine] = ls[a.statusLine].replace(/^(status:\s*).*$/, '$1' + value);
+    else if (a.statusWhere === 'section') ls[a.statusLine] = value.charAt(0).toUpperCase() + value.slice(1);
+    else if (a.statusWhere === 'bullet') ls[a.statusLine] = ls[a.statusLine].replace(/^(\*\s+Status:\s*).*$/i, '$1' + value);
+    else if (a.statusWhere === 'plain') ls[a.statusLine] = ls[a.statusLine].replace(/^(Status:\s*).*$/i, '$1' + value);
+    else if (a.fm) ls.splice(a.fmEnd, 0, 'status: ' + value);
+  }
+  function supersededValue(a, by) {
+    if (a.statusWhere === 'fm') return 'superseded by ADR-' + by.num;
+    if (a.statusWhere === 'section') return 'Superseded by ' + linkText(by, a.format.indexOf('adr-tools') === 0 ? 'adr-tools' : 'plain');
+    return 'superseded by ' + linkText(by);
+  }
+  // add an outgoing link line to file a
+  function addLinkLine(a, ls, type, target) {
+    const key = type === 'relates' ? 'relates-to' : type, word = type === 'supersedes' ? 'Supersedes' : type === 'amends' ? 'Amends' : 'Relates to';
+    if (a.fm) {
+      const li = a.lineOf['fm:' + key];
+      if (li != null) { ls[li] = /\]\s*$/.test(ls[li]) ? ls[li].replace(/\]\s*$/, ', ' + target.num + ']') : ls[li] + ', ' + target.num; }
+      else ls.splice(a.statusWhere === 'fm' ? a.statusLine + 1 : a.fmEnd, 0, key + ': [' + target.num + ']');
+    } else if (a.statusWhere === 'section') { ls.splice(a.statusLine + 1, 0, '', word + ' ' + linkText(target, a.format.indexOf('adr-tools') === 0 ? 'adr-tools' : 'plain')); }
+    else if (a.statusWhere === 'bullet') { let last = a.statusLine; for (let k = a.statusLine + 1; k < ls.length && /^\*\s+\w[\w ]*:/.test(ls[k]); k++) last = k; ls.splice(last + 1, 0, '* ' + word + ': ' + linkText(target)); }
+    else { ls.splice((a.statusLine >= 0 ? a.statusLine : 1) + 1, 0, word + ': ' + linkText(target)); }
+  }
+
+  /* pending change: { title, why, files:[{f, after, isNew}], apply() } */
+  let pending = null, lastWrite = null;
+  function proposeStatus(a, value, byNum) {
+    const changes = [];
+    const fa = fileOf(a), la = lines(fa);
+    if (value === 'superseded') {
+      const by = BYNUM[byNum]; if (!by) return;
+      editStatus(a, la, supersededValue(a, by)); changes.push({ f: fa, after: la.join('\n') });
+      const fb = fileOf(by), lb = lines(fb); if (!by.links.some((l) => l.type === 'supersedes' && l.to === a.num)) { addLinkLine(by, lb, 'supersedes', a); changes.push({ f: fb, after: lb.join('\n') }); }
+      pending = { title: `${adrLabel(by)} supersedes ${adrLabel(a)}`, why: `${adrLabel(a)} becomes superseded; ${adrLabel(by)} records the link. Only these lines change.`, files: changes };
+    } else {
+      editStatus(a, la, a.statusWhere === 'section' ? value : value); changes.push({ f: fa, after: la.join('\n') });
+      pending = { title: `Set ${adrLabel(a)} to ${value}`, why: 'One line changes. Formatting, front matter order and everything else stay as they are.', files: changes };
+    }
+    renderNav(); renderSide(); announce('Preview ready: ' + pending.title + '. ' + changes.length + ' file' + (changes.length > 1 ? 's' : '') + ' would change.');
+  }
+  function proposeLink(fromNum, type, toNum) {
+    const a = BYNUM[fromNum], b = BYNUM[toNum]; if (!a || !b || a === b) { toast('Choose two different decisions.'); return; }
+    if (EDGES.some((e) => e.from === fromNum && e.to === toNum && e.type === type)) { toast(`${adrLabel(a)} already ${type} ${adrLabel(b)}.`); return; }
+    if (type === 'supersedes') { selected = b.num; proposeStatus(b, 'superseded', a.num); return; }
+    const fa = fileOf(a), la = lines(fa); addLinkLine(a, la, type, b);
+    pending = { title: `${adrLabel(a)} ${type === 'relates' ? 'relates to' : type} ${adrLabel(b)}`, why: 'Only the ADR that makes the link changes.', files: [{ f: fa, after: la.join('\n') }] };
+    selected = a.num; renderAll(); announce('Preview ready: ' + pending.title + '.');
+  }
+  function applyPending() {
+    if (!pending) return; const p = pending;
+    lastWrite = { title: p.title, files: p.files.map((c) => ({ f: c.f, before: c.isNew ? '' : c.f.text, after: c.after, isNew: c.isNew })) };
+    p.files.forEach((c) => { if (c.isNew && FILES.indexOf(c.f) < 0) FILES.push(c.f); c.f.text = c.after; });
+    pending = null; parseAll(); renderAll(); toast(`Wrote ${p.files.length} file${p.files.length > 1 ? 's' : ''}: ${p.title}.`, true);
+  }
+  function undoWrite() {
+    if (!lastWrite) return; lastWrite.files.forEach((c) => { if (c.isNew) FILES.splice(FILES.indexOf(c.f), 1); else c.f.text = c.before; });
+    const t = lastWrite.title; lastWrite = null; parseAll(); renderAll(); toast('Undone: ' + t + '.');
+  }
+
+  /* ================================================================== suggestions (FR-33) */
+  let dismissed = new Set();
+  function suggestions() {
+    const out = [];
+    ADRS.forEach((a) => {
+      const body = a.f.text.split('\n').slice(a.fm ? a.fmEnd + 1 : 0).join('\n');
+      const have = new Set(a.resolved);
+      const taken = [];
+      NAMES.slice().sort((x, y) => y.name.length - x.name.length).forEach((nm) => {
+        if (nm.ids.every((id) => have.has(id))) return;
+        const re = new RegExp('(^|[^\\w./{-])' + nm.name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '(?![\\w{-])', nm.ident ? '' : '');
+        const m = body.match(re); if (!m) return;
+        const at = m.index + m[1].length;
+        if (taken.some((t) => at >= t[0] && at < t[1])) return;
+        taken.push([at, at + nm.name.length]);
+        const key = a.num + '|' + nm.canon; if (dismissed.has(key) || out.some((o) => o.key === key)) return;
+        const s0 = Math.max(0, body.lastIndexOf('\n', at) + 1), s1 = body.indexOf('\n', at) < 0 ? body.length : body.indexOf('\n', at);
+        let snip = body.slice(s0, s1); let off = at - s0;
+        if (snip.length > 170) { const st = Math.max(0, off - 70); snip = (st ? '…' : '') + snip.slice(st, st + 160) + '…'; off = off - st + (st ? 1 : 0); }
+        out.push({ key: key, adr: a, name: nm, snipHTML: esc(snip.slice(0, off)) + '<mark>' + esc(snip.substr(off, nm.name.length)) + '</mark>' + esc(snip.slice(off + nm.name.length)), conf: nm.ident ? 'high' : 'medium' });
+      });
+    });
+    return out;
+  }
+  function confirmSuggestion(s) {
+    const a = s.adr, f = fileOf(a), ls = lines(f), v = yq(s.name.canon);
+    if (a.fm) {
+      const li = a.lineOf['fm:affects'];
+      if (li != null) ls[li] = /\]\s*$/.test(ls[li]) ? ls[li].replace(/\]\s*$/, ', ' + v + ']') : ls[li].replace(/\s*$/, '') + ', ' + v + ']';
+      else ls.splice(a.fmEnd, 0, 'affects: [' + v + ']');
+    } else ls.splice(0, 0, '---', 'affects: [' + v + ']', '---');
+    pending = { title: `${adrLabel(a)} affects ${v}`, files: [{ f: f, after: ls.join('\n') }] };
+    selected = a.num; applyPending();
+    announce(`Confirmed. ${adrLabel(a)} now lists ${v} in affects. The diff is shown in the side panel.`);
+  }
+
+  /* ================================================================== decisions per model node */
+  function decisionsFor(id) { return ADRS.filter((a) => a.resolved.indexOf(id) >= 0); }
+  function mentionsFor(id) { return suggestions().filter((s) => s.name.ids.indexOf(id) >= 0); }
+  function sharedSchema(n) { return n.kind === 'schema' && MODEL.edges.filter((e) => e.to === n.id && e.from !== n.id).length > 1; }
+  function coverageTarget(n) { return (n.kind === 'c4' && n.c4 !== 'person') || sharedSchema(n); }
+
+  /* ================================================================== state + rendering */
+  let selected = '0006', selNode = null, tab = 'timeline', lensOn = false, linkMode = false, linkSrc = null;
+  const stOn = new Set(STATUSES.concat(['unknown'])); let areaF = '';
+  function announce(t) { VDA.push(t); const lv = $('live') || (() => { const d = document.createElement('div'); d.id = 'live'; d.className = 'sr-only'; d.setAttribute('aria-live', 'polite'); document.body.appendChild(d); return d; })(); lv.textContent = ''; setTimeout(() => { lv.textContent = t; }, 30); }
+  let toastT;
+  function toast(t, undo) {
+    const el = $('toast'); el.innerHTML = '<span>' + esc(t) + '</span>' + (undo ? '<button type="button" class="linkish" id="toastUndo">Undo</button>' : '');
+    el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 6000);
+    if (undo) $('toastUndo').onclick = () => { el.hidden = true; undoWrite(); };
+    announce(t);
+  }
+
+  function renderNav() {
+    const prob = ADRS.filter((a) => a.malformed).length;
+    $('navSum').textContent = ADRS.length + ' files · ' + new Set(ADRS.map((a) => a.format.replace(/ \+ front matter/, ''))).size + ' formats';
+    $('files').innerHTML = ADRS.map((a) => `<li><button type="button" data-adr="${a.num}" ${a.num === selected && !selNode ? 'aria-current="true"' : ''}>${stIcon(a.status)}<span class="fnum">${adrLabel(a)}${a.malformed ? ' <span class="tag bad" style="font-size:10.5px;padding:0 4px">malformed</span>' : ''}</span><span class="ftitle">${esc(a.title || a.file)}</span><span class="fmeta">${esc(stWord(a.status))} · ${esc(a.format)}</span></button></li>`).join('');
+    $('navFoot').innerHTML = `Next number: <code>${nextNum()}</code><br>${prob ? prob + ' file' + (prob > 1 ? 's' : '') + ' with problems' : 'No problems'}`;
+    const sc = suggestions().length; $('sugCount').textContent = sc ? sc : ''; $('probCount').textContent = prob ? prob : '';
+  }
+  function nextNum() { return String(Math.max.apply(null, ADRS.map((a) => parseInt(a.num || '0', 10))) + 1).padStart(4, '0'); }
+
+  /* ---------- side panel ---------- */
+  function renderSide() {
+    let h = '';
+    if (pending) {
+      h += `<section class="blk pending" aria-labelledby="pendH"><div class="eyebrow">Preview · nothing written yet</div><h3 id="pendH">${esc(pending.title)}</h3>${pending.why ? '<p class="note">' + esc(pending.why) + '</p>' : ''}${pending.files.map((c) => diffHTML('docs/adr/' + c.f.name, c.isNew ? '' : c.f.text, c.after, c.isNew)).join('')}<div class="acts"><button class="btn primary" type="button" data-act="apply">Write ${pending.files.length} file${pending.files.length > 1 ? 's' : ''}</button><button class="btn" type="button" data-act="discard">Discard</button></div></section>`;
+    } else if (lastWrite) {
+      h += `<section class="blk" aria-labelledby="lwH"><div class="eyebrow">Written</div><h3 id="lwH">${esc(lastWrite.title)}</h3>${lastWrite.files.map((c) => diffHTML('docs/adr/' + c.f.name, c.before, c.after, c.isNew)).join('')}<div class="acts" style="display:flex;gap:6px"><button class="btn" type="button" data-act="undo">Undo</button><button class="btn ghost" type="button" data-act="clearw">Hide diff</button></div></section>`;
+    }
+    if (selNode) h += whyPanel(MBY[selNode]); else { const a = BYNUM[selected] || ADRS[0]; if (a) h += adrPanel(a); }
+    $('side').innerHTML = h;
+  }
+  function adrPanel(a) {
+    const out = EDGES.filter((e) => e.from === a.num), inc = EDGES.filter((e) => e.to === a.num);
+    const lk = (e, dir) => { const o = BYNUM[dir === 'out' ? e.to : e.from]; const verb = dir === 'out' ? (e.type === 'relates' ? 'relates to' : e.type) : (e.type === 'supersedes' ? 'superseded by' : e.type === 'amends' ? 'amended by' : 'related to'); return `<li>${esc(verb)} <button type="button" class="chip" data-adr="${o.num}">${adrLabel(o)}</button> <span class="muted">${esc(o.title || '')}</span></li>`; };
+    let h = `<section class="blk" aria-labelledby="adrH"><div class="eyebrow">${adrLabel(a)} · ${esc(a.format)}</div><h2 class="side-title" id="adrH">${esc(a.title || '(no title)')}</h2><div>${stTag(a.status)}</div>
+      <dl class="kv"><dt>Date</dt><dd>${esc(fmtDate(a.date))}${a.dateSrc === 'git' ? ' <span class="muted">(from git)</span>' : ''}</dd>
+      <dt>Deciders</dt><dd>${a.deciders.length ? esc(a.deciders.join(', ')) : '<span class="muted">not recorded</span>'}</dd>
+      <dt>Affects</dt><dd class="chips">${a.affects.length ? a.affects.map((x) => { const r = resolveName(x); return r ? `<button type="button" class="chip" data-node="${r[0]}">${esc(x)}</button>` : `<span class="chip unres" title="Not found in the workspace">${esc(x)}</span>`; }).join('') : '<span class="muted">nothing linked</span>'}</dd>
+      <dt>File</dt><dd><code class="fileline" title="docs/adr/${esc(a.file)}">docs/adr/${esc(a.file)}</code></dd></dl>
+      ${out.length || inc.length ? '<ul class="note" style="margin:0;padding-left:16px;color:var(--ink)">' + out.map((e) => lk(e, 'out')).join('') + inc.map((e) => lk(e, 'in')).join('') + '</ul>' : ''}
+      ${a.malformed ? `<p class="conflict">${a.issues.filter((x) => x.lvl === 'error').length} problem(s). <button class="linkish" type="button" data-tab="problems">See problems</button></p>` : ''}</section>`;
+    // status editor (FR-34)
+    const others = ADRS.filter((o) => o !== a && o.num);
+    h += `<section class="blk" aria-labelledby="stH"><h3 id="stH">Change status</h3><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end">
+      <div class="field" style="margin:0"><label for="stSel">Status</label><select id="stSel" class="input" style="width:auto">${STATUSES.map((s) => `<option ${s === a.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0" id="byWrap" ${a.status === 'superseded' ? '' : 'hidden'}><label for="bySel">Superseded by</label><select id="bySel" class="input" style="width:auto">${others.map((o) => `<option value="${o.num}">${adrLabel(o)} ${esc((o.title || '').slice(0, 28))}</option>`).join('')}</select></div>
+      <button class="btn" type="button" data-act="prevstatus">Preview change</button></div><p class="note">Edits only the status line${a.statusWhere === 'fm' ? ' in the front matter' : a.statusWhere === 'section' ? ' under “## Status”' : ''}. Superseding also updates the newer ADR.</p></section>`;
+    if (a.ystmt) h += `<section class="blk"><h3>Y-statement</h3><dl class="kv"><dt>Context</dt><dd>${esc(a.ystmt.context)}</dd><dt>Facing</dt><dd>${esc(a.ystmt.facing)}</dd><dt>Decided for</dt><dd>${esc(a.ystmt.decided)}</dd><dt>Neglected</dt><dd>${esc(a.ystmt.neglected)}</dd><dt>To achieve</dt><dd>${esc(a.ystmt.achieve)}</dd><dt>Accepting</dt><dd>${esc(a.ystmt.accepting)}</dd></dl></section>`;
+    else {
+      if (a.ctx) h += `<section class="blk"><h3>Context</h3><p>${esc(a.ctx)}</p></section>`;
+      if (a.decision) h += `<section class="blk"><h3>Decision</h3><p>${esc(a.decision.split('\n### ')[0])}</p>${a.options.length ? `<p><button class="linkish" type="button" data-matrix="${a.num}">Compare the ${a.options.length} options</button></p>` : ''}</section>`;
+      if (a.consequences.length) h += `<section class="blk"><h3>Consequences</h3><ul style="margin:0;padding-left:18px">${a.consequences.map((c) => '<li>' + esc(c) + '</li>').join('')}</ul></section>`;
+    }
+    const bad = new Set(a.issues.map((x) => x.line).filter(Boolean));
+    h += `<section class="blk"><details><summary><b>Markdown source</b></summary><pre class="term src" tabindex="0" aria-label="Source of ${esc(a.file)}">${a.f.text.split('\n').map((l, i) => `<span class="l${bad.has(i + 1) ? ' bad' : ''}"><span class="n">${i + 1}</span>${esc(l)}</span>`).join('')}</pre></details></section>`;
+    return h;
+  }
+  function whyPanel(n) {
+    const ds = decisionsFor(n.id), ms = mentionsFor(n.id);
+    let h = `<section class="blk" aria-labelledby="whyH"><div class="eyebrow">${esc(n.kind === 'c4' ? ({ db: 'Database', broker: 'Message broker' })[n.c4] || 'Container' : VDG.KIND_NAME[n.kind])}${n.tech ? ' · ' + esc(n.tech) : ''}</div><h2 class="side-title" id="whyH">Why is ${esc(nodeName(n))} like this?</h2>
+      <p class="note">${ds.length ? ds.length + ' recorded decision' + (ds.length > 1 ? 's' : '') + ' affect' + (ds.length > 1 ? '' : 's') + ' it.' : 'No recorded decisions affect it.'}${coverageTarget(n) && !ds.length ? ' It’s a ' + (n.kind === 'c4' ? 'container' : 'shared schema') + ', so the coverage lens flags it.' : ''}</p></section>`;
+    if (ds.length) {
+      const cur = ds.filter((a) => a.status === 'accepted');
+      h += '<section class="blk"><ul class="why-list">' + ds.slice().sort((x, y) => (y.date || '').localeCompare(x.date || '')).map((a) => {
+        const sup = EDGES.find((e) => e.type === 'supersedes' && e.to === a.num);
+        return `<li><div class="h">${stTag(a.status)}<b>${adrLabel(a)}</b></div><div>${esc(a.title)}</div><div class="note">${esc((a.ystmt ? 'Decided for ' + a.ystmt.decided : (a.chosen ? 'Chose “' + a.chosen + '”' : a.decision.split('\n')[0])).slice(0, 180))}</div>${sup ? `<div class="via">replaced by ${adrLabel(BYNUM[sup.from])}</div>` : ''}<div><button type="button" class="linkish" data-adr="${a.num}">Open ${adrLabel(a)}</button></div></li>`;
+      }).join('') + '</ul>' + (cur.length ? `<p class="note">Current: ${cur.map(adrLabel).join(', ')}.</p>` : '') + '</section>';
+    }
+    if (n.id === 'ch_created' && ds.some((a) => a.num === '0006' && a.status === 'accepted')) h += `<section class="blk"><p class="conflict"><b>Spec may contradict ADR-0006.</b> order-events.yaml still declares <code>protocol: kafka</code> for order.created, but ADR-0006 moved order events to RabbitMQ.</p></section>`;
+    if (ms.length) h += `<section class="blk"><h3>Mentioned but not linked</h3><ul class="why-list">${ms.map((s) => `<li><div class="h"><b>${adrLabel(s.adr)}</b> ${esc(s.adr.title || s.adr.file)}</div><div class="snip">${s.snipHTML}</div><div><button class="btn" type="button" data-confirm="${esc(s.key)}">Confirm link</button></div></li>`).join('')}</ul></section>`;
+    h += `<section class="blk"><button class="btn ghost" type="button" data-act="backadr">Back to ${adrLabel(BYNUM[selected] || ADRS[0])}</button></section>`;
+    return h;
+  }
+  $('side').addEventListener('change', (ev) => { if (ev.target.id === 'stSel') $('byWrap').hidden = ev.target.value !== 'superseded'; });
+
+  /* ---------- 01 timeline ---------- */
+  let tl = null, tlDots = [];
+  const LANES = ['proposed', 'accepted', 'superseded', 'deprecated', 'rejected'];
+  function monthsBetween(a, b) { return (b.y - a.y) * 12 + (b.m - a.m); }
+  function ym(d) { const p = d.split('-').map(Number); return { y: p[0], m: p[1] - 1, d: p[2] }; }
+  function buildTimeline() {
+    const start = { y: 2024, m: 0 }, end = { y: 2027, m: 0 }, MW = 58, X0 = 150, LH = 34, PAD = 18;
+    const xOf = (d) => { const q = ym(d); return X0 + (monthsBetween(start, q) + (q.d - 1) / 31) * MW; };
+    const placed = ADRS.filter((a) => a.date), lanes = {};
+    LANES.concat(['unknown']).forEach((s) => { lanes[s] = { rows: [] }; });
+    placed.sort((a, b) => a.date.localeCompare(b.date)).forEach((a) => {
+      const lane = lanes[LANES.indexOf(a.status) >= 0 ? a.status : 'unknown'], x = xOf(a.date), w = 80 + (a.title || a.file).length * 7.2;
+      let r = 0; while (lane.rows[r] != null && lane.rows[r] > x - 6) r++; lane.rows[r] = x + w; a._tl = { x: x, row: r, lane: lane };
+    });
+    let y = 40; const laneY = {};
+    LANES.concat(['unknown']).forEach((s) => { const L = lanes[s]; if (s === 'unknown' && !L.rows.length) return; L.y = y; L.h = Math.max(1, L.rows.length) * LH + PAD * 2; laneY[s] = L; y += L.h; });
+    const W = X0 + monthsBetween(start, end) * MW + 40;
+    let h = '<g class="tl-lanes">';
+    LANES.concat(['unknown']).forEach((s) => { const L = laneY[s]; if (!L) return; h += `<g class="tl-lane s-${s}"><rect x="0" y="${L.y}" width="${W}" height="${L.h}"/><g transform="translate(14,${L.y + L.h / 2})">${stIcon(s, 14).replace('<svg ', '<svg x="0" y="-7" ')}<text x="22" y="4">${esc(stWord(s))}</text></g></g>`; });
+    h += '</g><g class="tl-axis">';
+    for (let mo = 0; mo <= monthsBetween(start, end); mo++) { const x = X0 + mo * MW, yr = start.y + Math.floor(mo / 12), m = mo % 12; h += `<line x1="${x}" x2="${x}" y1="30" y2="${y}" style="opacity:${m === 0 ? 1 : .25}"/>`; if (mo < monthsBetween(start, end)) h += `<text x="${x + 4}" y="24" class="${m === 0 ? 'yr' : ''}">${m === 0 ? yr : ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'][m]}</text>`; }
+    const tx = xOf(TODAY); h += `</g><g class="tl-today"><line x1="${tx}" x2="${tx}" y1="30" y2="${y}"/><text x="${tx + 4}" y="${y + 14}">today</text></g>`;
+    const pos = (a) => ({ x: a._tl.x, y: a._tl.lane.y + PAD + a._tl.row * LH + LH / 2 });
+    // supersede/amend links
+    h += '<g class="tl-links">';
+    EDGES.forEach((e) => { const A = BYNUM[e.from], B = BYNUM[e.to]; if (!A || !B || !A._tl || !B._tl || e.type === 'relates') return; const p = pos(A), q = pos(B); h += `<g class="tl-link"><path d="M${p.x},${p.y} C${p.x - 60},${p.y} ${q.x + 60},${q.y} ${q.x + 9},${q.y}" marker-end="url(#${tl.uid}-m-uses)"><title>${adrLabel(A)} ${e.type} ${adrLabel(B)}</title></path></g>`; });
+    h += '</g><g class="tl-dots">';
+    tlDots = placed.slice();
+    placed.forEach((a) => {
+      const p = pos(a), s = LANES.indexOf(a.status) >= 0 ? a.status : 'unknown', w = 40 + (a.title || a.file).length * 7.2;
+      const mk = { accepted: `<circle class="mk-f" r="7"/>`, proposed: `<circle class="mk-o" r="6.5"/><circle class="mk-f" r="2"/>`, superseded: `<rect class="mk-o" x="-6.5" y="-6.5" width="13" height="13"/><path class="mk-f" d="M-6 6 L6 -6"/>`, deprecated: `<path class="mk-o" d="M0 -7.5 L7.5 6 H-7.5 Z"/>`, rejected: `<path class="mk-f" d="M-6 -6 L6 6 M6 -6 L-6 6" style="stroke-width:3"/>`, unknown: `<path class="mk-o" d="M0 -8 L8 0 L0 8 L-8 0 Z"/>` }[s];
+      const t = (a.title || a.file), tt = t;
+      h += `<g class="tl-dot s-${s}" data-adr="${a.num}" tabindex="-1" role="button" aria-label="${esc(a.num + ' ' + t + ', ' + adrLabel(a) + ', ' + stWord(a.status) + ', ' + fmtDate(a.date))}" transform="translate(${p.x},${p.y})"><rect class="hit" x="-12" y="-14" width="${w + 70}" height="28"/>${mk}<text class="t1" x="14" y="4">${a.num}<tspan class="t2" x="48"> ${esc(tt)}</tspan></text><text class="t3" x="52" y="17">${esc(stWord(a.status) + ' · ' + a.date + (a.dateSrc === 'git' ? ' (git)' : ''))}</text></g>`;
+    });
+    h += '</g>';
+    tl.set(h, { x: 0, y: 0, w: W, h: y + 24 });
+    const und = ADRS.filter((a) => !a.date);
+    let u = $('tlUndated'); if (!u) { u = document.createElement('p'); u.id = 'tlUndated'; u.className = 'undated'; $('p-timeline').appendChild(u); }
+    u.innerHTML = und.length ? 'Not on the timeline: ' + und.map((a) => `<button class="linkish" type="button" data-adr="${a.num}">${adrLabel(a)}</button> (no valid date)`).join(', ') : '';
+    u.hidden = !und.length;
+    filterTimeline();
+  }
+  function tlMatches(a) { return stOn.has(LANES.indexOf(a.status) >= 0 ? a.status : 'unknown') && (!areaF || a.resolved.indexOf(areaF) >= 0); }
+  function filterTimeline() {
+    if (!tl) return;
+    tl.viewport.querySelectorAll('.tl-dot').forEach((g) => { const a = BYNUM[g.getAttribute('data-adr')]; g.classList.toggle('is-dim', !tlMatches(a)); g.classList.toggle('is-sel', a.num === selected && !selNode); g.setAttribute('tabindex', a.num === selected ? '0' : '-1'); });
+    if (!tl.viewport.querySelector('.tl-dot[tabindex="0"]')) { const f = tl.viewport.querySelector('.tl-dot'); if (f) f.setAttribute('tabindex', '0'); }
+    const vis = ADRS.filter(tlMatches);
+    $('tlListView').innerHTML = `<table class="plain"><caption class="sr-only">Decisions by date</caption><thead><tr><th>Date</th><th>ADR</th><th>Title</th><th>Status</th><th>Links</th></tr></thead><tbody>${vis.slice().sort((a, b) => (a.date || '9').localeCompare(b.date || '9')).map((a) => `<tr><td class="mono">${esc(a.date || '—')}</td><td><button class="linkish" type="button" data-adr="${a.num}">${adrLabel(a)}</button></td><td>${esc(a.title || a.file)}</td><td>${stTag(a.status)}</td><td>${EDGES.filter((e) => e.from === a.num).map((e) => esc(e.type + ' ' + adrLabel(BYNUM[e.to]))).join(', ')}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function initTimeline() {
+    $('stFilters').innerHTML = LANES.concat(['unknown']).map((s) => `<label class="chk s-${s}"><input type="checkbox" data-st="${s}" checked>${stIcon(s, 12)} ${esc(stWord(s))}</label>`).join('');
+    $('stFilters').addEventListener('change', (ev) => { const s = ev.target.getAttribute('data-st'); if (ev.target.checked) stOn.add(s); else stOn.delete(s); filterTimeline(); announce(ADRS.filter(tlMatches).length + ' decisions shown.'); });
+    $('areaSel').innerHTML = '<option value="">anything</option>' + MODEL.nodes.filter((n) => n.kind === 'c4' || n.kind === 'schema' || n.kind === 'channel').map((n) => `<option value="${n.id}">${esc(nodeName(n))}</option>`).join('');
+    $('areaSel').addEventListener('change', (ev) => { areaF = ev.target.value; filterTimeline(); announce(ADRS.filter(tlMatches).length + ' decisions shown.'); });
+    tl = VDG.surface($('timeline'), { label: 'Decision timeline, lanes by status', minimap: true, ownKeys: '.tl-dot', noPanOn: '.tl-dot', maxFit: 1,
+      levelOf: (k) => k < 0.6 ? 'far' : k < 1.5 ? 'working' : 'close', levelNames: { far: 'Overview', working: 'Working', close: 'Close' },
+      levelText: { far: 'showing numbers only', working: 'showing titles', close: 'showing status and date' },
+      miniContent: () => tlDots.map((a) => `<circle cx="${a._tl.x}" cy="${a._tl.lane.y + 18 + a._tl.row * 34 + 17}" r="9" class="mm-node"/>`).join('') });
+    buildTimeline();
+    tl.viewport.parentNode.parentNode.addEventListener('click', (ev) => { const g = ev.target.closest('.tl-dot'); if (g) selectADR(g.getAttribute('data-adr'), { from: 'timeline' }); });
+    $('timeline').addEventListener('keydown', (ev) => {
+      const g = ev.target.closest && ev.target.closest('.tl-dot');
+      if (!g) { if (ev.key === 'Enter' && ev.target.classList.contains('vdg-canvas')) { ev.preventDefault(); const f = tl.viewport.querySelector('.tl-dot[tabindex="0"]'); if (f) f.focus(); } return; }
+      const list = tlDots.filter(tlMatches).sort((a, b) => a.date.localeCompare(b.date)), i = list.findIndex((a) => a.num === g.getAttribute('data-adr'));
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const nx = list[(i + (ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length]; if (nx) { selectADR(nx.num, { from: 'timeline', quiet: true }); focusDot(nx.num); } }
+      else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectADR(g.getAttribute('data-adr'), { from: 'timeline' }); focusDot(g.getAttribute('data-adr')); }
+      else if (ev.key === '+' || ev.key === '=' ) { ev.preventDefault(); tl.zoomAt(1.25); } else if (ev.key === '-') { ev.preventDefault(); tl.zoomAt(0.8); } else if (ev.key === 'f' || ev.key === 'F' || ev.key === '0') { ev.preventDefault(); tl.fit(true); }
+      else if (ev.key === 'Escape') { tl.root.querySelector('.vdg-canvas').focus(); }
+    });
+  }
+  function focusDot(num) { const g = tl.viewport.querySelector(`.tl-dot[data-adr="${num}"]`); if (g) g.focus({ preventScroll: true }); }
+
+  /* ---------- 02 decision graph ---------- */
+  let dg = null;
+  const EK = { supersedes: 'references', amends: 'composesWith', relates: 'async' };
+  // one line only: the engine wraps C4 descriptions without a space between lines, which breaks name-from-content matching
+  function shortTitle(t) { let o = ''; for (const w of t.split(' ')) { if ((o + ' ' + w).trim().length > 22) break; o = (o + ' ' + w).trim(); } return o || t.slice(0, 22); }
+  function dgGraph() {
+    return { nodes: ADRS.map((a) => ({ id: a.num, kind: 'c4', c4: 'adr', label: adrLabel(a), tech: stWord(a.status), desc: shortTitle(a.title || a.file), doc: 'adr', group: 'adr', status: a.status })),
+      edges: EDGES.map((e, i) => ({ id: 'd' + i, from: e.from, to: e.to, kind: EK[e.type], label: e.type === 'relates' ? 'relates to' : e.type })) };
+  }
+  function isCurrent(num) { const a = BYNUM[num]; return a && a.status === 'accepted' && EDGES.some((e) => e.from === num && e.type === 'supersedes'); }
+  function initDG() {
+    $('dgLegend').innerHTML = '<p class="lg-h">Status (outline + word)</p>' + LANES.map((s) => `<div class="row s-${s}">${stIcon(s, 12)}<span>${s}</span></div>`).join('') + '<p class="lg-h" style="margin-top:6px">Links</p>' +
+      `<div class="row">${VDG.edgeSwatch('references')}<span>supersedes</span></div><div class="row">${VDG.edgeSwatch('composesWith')}<span>amends</span></div><div class="row">${VDG.edgeSwatch('async')}<span>relates to</span></div><div class="row"><svg width="14" height="14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" fill="none" stroke="var(--vd-success)" stroke-width="2"/></svg><span>current decision on its topic</span></div>`;
+    dg = VDG.create($('dgraph'), { graph: dgGraph(), label: 'Decision graph: supersedes, amends and relates-to links between ADRs', minimap: true, selected: selected, minFit: 1,
+      decorate: (n) => ({ cls: 'st-' + n.status + ' s-' + (STATUSES.indexOf(n.status) >= 0 ? n.status : 'unknown') + (isCurrent(n.id) ? ' is-current' : '') + (linkSrc === n.id ? ' link-src' : ''), badge: BYNUM[n.id] && BYNUM[n.id].malformed ? { text: '!', tone: 'bad', title: 'Malformed' } : null }),
+      decorateEdge: () => 'always-label',
+      onLevel: (lv) => clearClusters('dgraph', lv),
+      clusterBy: () => 'adr', clusterName: () => 'docs/adr',
+      onSelect: (id) => {
+        if (!id) return;
+        if (linkMode) {
+          if (!linkSrc) { linkSrc = id; $('linkHint').textContent = `From ${adrLabel(BYNUM[id])}. Now choose the decision it ${$('linkKind').value === 'relates' ? 'relates to' : $('linkKind').value}. Escape cancels.`; dg.redecorate(); return; }
+          const from = linkSrc; endLinkMode(); proposeLink(from, $('linkKind').value, id); return;
+        }
+        selectADR(id, { from: 'graph' });
+      },
+      onEscape: () => { if (linkMode) { endLinkMode(); $('linkHint').textContent = 'Link drawing cancelled.'; announce('Link drawing cancelled.'); } }
+    });
+    // Engine names C4-style nodes "<kind> <label>", which leaves out the visible status and title (WCAG 2.5.3).
+    // Rewrite the name so it starts with the visible text; re-applied whenever the engine refreshes it.
+    const nameDG = (g) => { const a = BYNUM[g.getAttribute('data-id')]; if (!a) return; const want = `${adrLabel(a)} [${stWord(a.status)}] ${(a.title || a.file).slice(0, 60)}. Decision, ${EDGES.filter((e) => e.from === a.num || e.to === a.num).length} links${g.classList.contains('is-selected') ? '. Selected' : ''}.`; if (g.getAttribute('aria-label') !== want) g.setAttribute('aria-label', want); };
+    new MutationObserver((ms) => ms.forEach((m) => { const g = m.target.closest && m.target.closest('.vdg-node'); if (g) nameDG(g); })).observe($('dgraph'), { subtree: true, attributes: true, attributeFilter: ['aria-label', 'class'] });
+    $('dgraph').querySelectorAll('.vdg-node').forEach(nameDG);
+    $('linkBtn').addEventListener('click', () => { if (linkMode) { endLinkMode(); return; } linkMode = true; linkSrc = null; $('linkBtn').setAttribute('aria-pressed', 'true'); $('dgStage').classList.add('linkmode'); $('linkHint').textContent = 'Choose the newer decision (click it, or focus it and press Space).'; announce('Link drawing on. Choose the newer decision.'); dg.focusNode(); });
+    $('linkForm').addEventListener('click', () => openLinkDialog());
+    renderDGList();
+  }
+  $('dgLegendBtn').addEventListener('click', () => { const on = $('dgLegend').hidden; $('dgLegend').hidden = !on; $('dgLegendBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); });
+  function endLinkMode() { linkMode = false; linkSrc = null; $('linkBtn').setAttribute('aria-pressed', 'false'); $('dgStage').classList.remove('linkmode'); if (dg) dg.redecorate(); }
+  function renderDGList() {
+    $('dgListView').innerHTML = '<p class="list-intro">Every link between decisions.</p><table class="plain"><thead><tr><th>Decision</th><th>Link</th><th>Target</th></tr></thead><tbody>' + EDGES.map((e) => `<tr><td><button class="linkish" type="button" data-adr="${e.from}">${adrLabel(BYNUM[e.from])}</button> ${stTag(BYNUM[e.from].status)}</td><td>${e.type === 'relates' ? 'relates to' : e.type}</td><td><button class="linkish" type="button" data-adr="${e.to}">${adrLabel(BYNUM[e.to])}</button> ${esc(BYNUM[e.to].title || '')}</td></tr>`).join('') + '</tbody></table>' +
+      '<h3 class="list-h">Not linked</h3><ul>' + ADRS.filter((a) => !EDGES.some((e) => e.from === a.num || e.to === a.num)).map((a) => `<li><button class="linkish" type="button" data-adr="${a.num}">${adrLabel(a)}</button> ${esc(a.title || a.file)}</li>`).join('') + '</ul>';
+  }
+  function openLinkDialog() {
+    const opts = ADRS.map((a) => `<option value="${a.num}">${adrLabel(a)} ${esc((a.title || a.file).slice(0, 40))}</option>`).join('');
+    $('lkFrom').innerHTML = opts; $('lkTo').innerHTML = opts; $('lkFrom').value = selected; $('lkKind').value = $('linkKind').value;
+    const other = ADRS.find((a) => a.num !== selected); if (other) $('lkTo').value = other.num;
+    $('dLink').showModal();
+  }
+  $('dLink').addEventListener('close', () => { if ($('dLink').returnValue === 'ok') proposeLink($('lkFrom').value, $('lkKind').value, $('lkTo').value); });
+
+  /* ---------- 03 option matrix ---------- */
+  let mxNum = '0002';
+  function driverMatch(driver, text) { const t = text.toLowerCase(), d = driver.toLowerCase(), w = d.split(/\s+/)[0]; return t.indexOf(d) >= 0 || (w.length >= 5 && t.indexOf(w) >= 0); }
+  function renderMatrix() {
+    const madr = ADRS.filter((a) => a.options.length);
+    if (!madr.some((a) => a.num === mxNum)) mxNum = madr[0] && madr[0].num;
+    $('mxPick').innerHTML = madr.map((a) => `<button type="button" aria-pressed="${a.num === mxNum}" data-mx="${a.num}">${adrLabel(a)}</button>`).join('');
+    const a = BYNUM[mxNum]; if (!a) { $('matrix').innerHTML = '<p>No MADR decisions with options.</p>'; return; }
+    const rows = a.drivers.slice(); const other = [];
+    let h = `<p style="margin:0 0 10px">${stTag(a.status)} <b>${esc(a.title)}</b>. ${a.chosen ? 'Chosen: <b>' + esc(a.chosen) + '</b>.' : ''} ${a.drivers.length ? '' : '<span class="muted">This ADR records options but no decision drivers, so only the option list is shown.</span>'}</p>`;
+    h += `<div style="overflow:auto"><table class="mx"><caption class="sr-only">Options for ${esc(adrLabel(a))} against decision drivers</caption><thead><tr><th scope="col">Driver</th>${a.options.map((o) => `<th scope="col" class="${o.name === a.chosen ? 'chosen' : ''}">${esc(o.name)}${o.name === a.chosen ? '<br><span class="tag ok" style="margin-top:4px">chosen</span>' : ''}</th>`).join('')}</tr></thead><tbody>`;
+    const cellOf = (pros) => pros.length ? '<div class="cell">' + pros.map((p) => `<div class="pc ${p.kind}"><b aria-hidden="true">${p.kind === 'good' ? '+' : p.kind === 'bad' ? '−' : '±'}</b><span><span class="k">${p.kind === 'good' ? 'Pro' : p.kind === 'bad' ? 'Con' : 'Neutral'}</span>${esc(p.text)}</span></div>`).join('') + '</div>' : '<span class="empty-cell">not discussed</span>';
+    rows.forEach((d) => { h += `<tr><th scope="row">${esc(d)}</th>${a.options.map((o) => `<td class="${o.name === a.chosen ? 'chosen' : ''}">${cellOf(o.pros.filter((p) => driverMatch(d, p.text)))}</td>`).join('')}</tr>`; });
+    const left = a.options.map((o) => o.pros.filter((p) => !rows.some((d) => driverMatch(d, p.text))));
+    if (left.some((l) => l.length) || !rows.length) h += `<tr><th scope="row">Other</th>${a.options.map((o, i) => `<td class="${o.name === a.chosen ? 'chosen' : ''}">${cellOf(left[i])}</td>`).join('')}</tr>`;
+    h += `<tr><th scope="row">Score</th>${a.options.map((o) => { const g = o.pros.filter((p) => p.kind === 'good').length, b = o.pros.filter((p) => p.kind === 'bad').length; return `<td class="${o.name === a.chosen ? 'chosen' : ''} mono" style="font-size:12px">${g} pro${g === 1 ? '' : 's'}, ${b} con${b === 1 ? '' : 's'}</td>`; }).join('')}</tr>`;
+    h += '</tbody></table></div>';
+    $('matrix').innerHTML = h; void other;
+  }
+  $('mxPick').addEventListener('click', (ev) => { const b = ev.target.closest('[data-mx]'); if (b) { mxNum = b.getAttribute('data-mx'); renderMatrix(); } });
+
+  /* ---------- 04 model + badges + coverage ---------- */
+  let mg = null;
+  // hidden cluster labels from the Far level stay in the DOM at opacity 0; drop them when zoomed in so they can't be read or hit-tested
+  function clearClusters(id, lv) { if (lv !== 'far') setTimeout(() => { const c = $(id).querySelector('.vdg-clusters'); if (c) c.innerHTML = ''; }, 300); }
+  function initModel() {
+    mg = VDG.create($('mgraph'), { graph: MODEL, label: 'Shop containers, APIs, channels and schemas with decision badges', minimap: true, minFit: 1,
+      clusterBy: (n) => n.kind === 'c4' ? 'containers' : 'contracts', clusterName: (k) => k === 'containers' ? 'Containers' : 'APIs, events and schemas',
+      decorate: (n) => {
+        const c = decisionsFor(n.id).length, gap = lensOn && coverageTarget(n) && !c;
+        return { cls: gap ? 'no-dec' : (lensOn ? 'has-dec' : ''), badge: c ? { text: String(c), tone: 'info', title: c + ' decision' + (c > 1 ? 's' : '') } : gap ? { text: '0', tone: 'bad', title: 'No recorded decisions' } : null, tag: gap ? 'no decisions' : null };
+      },
+      onLevel: (lv) => clearClusters('mgraph', lv),
+      onSelect: (id) => { if (id) { selNode = id; renderNav(); renderSide(); } }
+    });
+    setTimeout(() => { if (mg.level() === 'far') mg.zoomTo(0.6); }, 60);
+    $('lens').addEventListener('change', () => { lensOn = $('lens').checked; $('mdStage').classList.toggle('lens-on', lensOn); mg.redecorate(); updateLensNote(); renderModelList(); });
+    renderModelList();
+  }
+  function updateLensNote() {
+    const gaps = MODEL.nodes.filter((n) => coverageTarget(n) && !decisionsFor(n.id).length);
+    $('lensNote').textContent = lensOn ? gaps.length + ' containers and shared schemas have no recorded decisions: ' + gaps.map(nodeName).join(', ') + '.' : 'Badges count the decisions that affect each element. Select one to see why it is like this.';
+  }
+  function renderModelList() {
+    $('mdListView').innerHTML = '<p class="list-intro">Every element in the model with the decisions that affect it.</p><table class="plain"><thead><tr><th>Element</th><th>Kind</th><th>Decisions</th></tr></thead><tbody>' + MODEL.nodes.map((n) => { const ds = decisionsFor(n.id); return `<tr><td><button class="linkish" type="button" data-node="${n.id}">${esc(nodeName(n))}</button></td><td>${esc(n.kind === 'c4' ? (n.c4 === 'db' ? 'database' : n.c4 === 'broker' ? 'message broker' : 'container') : VDG.KIND_NAME[n.kind])}${sharedSchema(n) ? ', shared' : ''}</td><td>${ds.length ? ds.map((a) => adrLabel(a) + ' (' + stWord(a.status) + ')').join(', ') : (coverageTarget(n) ? '<span class="tag bad">none recorded</span>' : '<span class="muted">none</span>')}</td></tr>`; }).join('') + '</tbody></table>';
+  }
+
+  /* ---------- 05 suggestions ---------- */
+  function renderSuggest() {
+    const s = suggestions();
+    $('suggest').innerHTML = s.length ? s.map((x) => `<li class="card"><h3><button class="linkish" type="button" data-adr="${x.adr.num}">${adrLabel(x.adr)}</button> mentions <code>${esc(x.name.name)}</code></h3>
+      <div class="meta">→ ${esc(x.name.ids.map((id) => nodeName(MBY[id])).join(', '))} · ${x.conf === 'high' ? 'exact identifier' : 'plain-language name'} · will write <code>affects: […, ${esc(x.name.canon)}]</code>${x.adr.fm ? '' : ' (adds front matter)'}</div>
+      <div class="snip">${x.snipHTML}</div><div class="acts"><button class="btn primary" type="button" data-confirm="${esc(x.key)}">Confirm link</button><button class="btn ghost" type="button" data-dismiss="${esc(x.key)}">Not related</button></div></li>`).join('') : '<li class="card"><p>No suggestions left. Every mention of a known name is linked or dismissed.</p></li>';
+  }
+
+  /* ---------- 06 problems ---------- */
+  function renderProblems() {
+    const list = ADRS.filter((a) => a.issues.length).sort((a, b) => b.malformed - a.malformed);
+    $('problems').innerHTML = list.map((a) => `<li class="card"><h3>${a.malformed ? '<span class="tag bad">malformed</span>' : '<span class="tag warn">warnings</span>'} <button class="linkish" type="button" data-adr="${a.num}">${adrLabel(a)}</button> <code style="font-size:12px">${esc(a.file)}</code></h3>
+      <ul class="reasons">${a.issues.map((x) => `<li><span class="lvl ${x.lvl}">${x.lvl}</span><span>${esc(x.msg)} ${x.line ? `<span class="ln">line ${x.line}</span>` : ''}</span></li>`).join('')}</ul>
+      <p class="note">${a.malformed ? 'Still shown with what could be read: ' + [a.title ? 'title' : null, a.status !== 'unknown' ? 'status' : null, a.date ? 'date' : null, a.affects.length ? a.affects.length + ' affects entries' : null].filter(Boolean).join(', ') + (a.title || a.status !== 'unknown' || a.date || a.affects.length ? '.' : 'nothing usable.') : 'Readable; these are worth fixing.'}</p></li>`).join('');
+  }
+
+  /* ---------- 07 draft from change ---------- */
+  const CHANGE = D.diff.changes.find((c) => c.id === 'c1');
+  const YAML_BEFORE = `    Address:
+      type: object
+      description: A postal address.
+      required: [line1, city, countryCode]
+      properties:
+        line1: { type: string, example: 10 Downing Lane }
+        line2: { type: string }
+        city: { type: string, example: Leeds }
+        postcode: { type: string, example: LS1 4AP }
+        countryCode:
+          type: string
+          description: ISO 3166-1 alpha-2`;
+  const YAML_AFTER = YAML_BEFORE.replace('required: [line1, city, countryCode]', 'required: [line1, city, postcode, countryCode]');
+  const FULLG = { nodes: D.nodes, edges: D.edges };
+  function impactOf() {
+    const by = VDQ.byId(FULLG), u = VDQ.usages(FULLG, CHANGE.node).map((x) => by[x.id]);
+    return { ops: u.filter((n) => n.kind === 'op'), ch: u.filter((n) => n.kind === 'channel'), schemas: u.filter((n) => n.kind === 'schema' || n.kind === 'message'), by: by };
+  }
+  function relatedADRs(imp) { const touched = new Set([CHANGE.node].concat(imp.ops.map((n) => n.id), imp.ch.map((n) => n.id))); return ADRS.filter((a) => a.resolved.some((id) => touched.has(id)) || (a.f.text.indexOf('postcode') >= 0)); }
+  function renderChange() {
+    const imp = impactOf();
+    $('chgBody').innerHTML = `<p><b>${esc(CHANGE.title)}</b>. ${esc(CHANGE.detail)}</p><code class="fileline" title="${esc(D.docs.orders.file + CHANGE.pointer)}">${esc(D.docs.orders.file + CHANGE.pointer)}</code>${diffHTML('specs/orders-api.yaml', YAML_BEFORE, YAML_AFTER)}`;
+    const rel = relatedADRs(imp);
+    $('impBody').innerHTML = `<div class="impact-sum"><div class="is-bad"><b>${imp.ops.length}</b><span>operations</span></div><div class="is-bad"><b>${imp.ch.length}</b><span>channels</span></div><div><b>${imp.schemas.length}</b><span>schemas and messages</span></div></div>
+      <p>${imp.ops.concat(imp.ch).map((n) => '<code>' + esc(nodeName(n)) + '</code>').join(', ')}</p>
+      <h4 style="margin:6px 0 0;font-size:13px">Decisions this change touches</h4>
+      <ul class="why-list">${rel.map((a) => `<li><div class="h">${stTag(a.status)}<button class="linkish" type="button" data-adr="${a.num}">${adrLabel(a)}</button> ${esc(a.title)}</div>${a.num === '0005' ? '<div class="conflict">This change does what ADR-0005 rejected. The draft records why that decision is being revisited.</div>' : a.num === '0003' ? '<div class="note">Breaking change: per ADR-0003 it ships under a new major version path.</div>' : ''}</li>`).join('')}</ul>`;
+  }
+  function draftText() {
+    const imp = impactOf(), rel = relatedADRs(imp), num = nextNum();
+    const fmCount = ADRS.filter((a) => a.format === 'MADR 3').length;
+    const affects = [CHANGE.node].concat(imp.ops.map(nodeName), imp.ch.map(nodeName));
+    const title = 'Make Address.postcode required in Orders API v2';
+    const lines = ['---', 'status: proposed', 'date: ' + TODAY, 'deciders: []', 'affects: [' + affects.map(yq).join(', ') + ']', rel.length ? 'relates-to: [' + rel.map((a) => a.num).join(', ') + ']' : null, '---', '# ' + title, '',
+      '## Context and Problem Statement', '',
+      `Orders API ${D.diff.from} → ${D.diff.to} changes \`${CHANGE.node}\` in \`${D.docs.orders.file}\`:`, '',
+      `* \`${CHANGE.pointer}\`: adds \`${CHANGE.prop}\` (${CHANGE.title}).`, '',
+      CHANGE.detail + (rel.some((a) => a.num === '0005') ? ' This revisits ADR-0005 (rejected), which kept postcode optional for countries without postcodes.' : ''), '',
+      '## Decision Drivers', '', '* <!-- What forces this change? For example: carrier label requirements. -->', '',
+      '## Considered Options', '', '* Make postcode required in v2', '* Keep postcode optional' + (rel.some((a) => a.num === '0005') ? ' (ADR-0005)' : ''), '',
+      '## Decision Outcome', '', 'Chosen option: "Make postcode required in v2", because <!-- reason -->.', '',
+      '### Consequences', '',
+      `* Bad, because it is a breaking change for ${imp.ops.length} operations and ${imp.ch.length} channels: ${imp.ops.concat(imp.ch).map(nodeName).join(', ')}.`,
+      '* Bad, because requests and events that omit postcode will fail validation.',
+      rel.some((a) => a.num === '0003') ? '* Neutral, because ADR-0003 requires v1 to keep running beside v2 for six months.' : null,
+      '* Good, because <!-- benefit -->.', ''].filter((l) => l !== null);
+    return { num: num, name: num + '-make-address-postcode-required-in-orders-api-v2.md', text: lines.join('\n'), format: fmCount ? 'MADR 3 with front matter (used by ' + fmCount + ' of ' + ADRS.length + ' files)' : 'Nygard' };
+  }
+  let draft = null;
+  function makeDraft() { draft = draftText(); $('draftText').value = draft.text; $('draftName').textContent = 'docs/adr/' + draft.name + ' · ' + draft.format; $('draftIntro').hidden = true; $('draftEdit').hidden = false; $('draftNote').textContent = 'Drafted. Nothing is written until you save or open a pull request.'; announce('ADR ' + draft.num + ' drafted. Review the Markdown, then save or open as pull request.'); $('draftText').focus(); }
+  $('draftBtn').addEventListener('click', makeDraft);
+  $('draftReset').addEventListener('click', makeDraft);
+  $('draftSave').addEventListener('click', () => {
+    if (!draft) return; if (BYNUM[draft.num]) { $('draftNote').textContent = 'Already saved as ' + 'ADR-' + draft.num + '.'; return; }
+    const f = { name: draft.name, gitDate: TODAY, text: $('draftText').value }; f.orig = '';
+    pending = { title: 'New ADR-' + draft.num, files: [{ f: f, after: f.text, isNew: true }] }; selected = draft.num; selNode = null; applyPending();
+    $('draftNote').textContent = 'Saved docs/adr/' + draft.name + '. It now appears on the timeline, graph and badges.';
+  });
+  $('draftPR').addEventListener('click', () => { if (!draft) return; $('prBranch').value = 'adr/' + draft.name.replace(/\.md$/, ''); $('prTitle').value = 'ADR-' + draft.num + ': Make Address.postcode required in Orders API v2'; $('prFiles').innerHTML = '<code>docs/adr/' + esc(draft.name) + '</code> (new, ' + $('draftText').value.split('\n').length + ' lines)'; $('dPR').showModal(); });
+  $('dPR').addEventListener('close', () => { if ($('dPR').returnValue === 'ok') { $('draftNote').textContent = 'Pull request opened from ' + $('prBranch').value + '. Mockup: nothing left this page.'; toast('Pull request opened: ' + $('prTitle').value); } });
+
+  /* ================================================================== selection, tabs, global clicks */
+  function selectADR(num, o) {
+    o = o || {}; if (!BYNUM[num]) return; selected = num; selNode = null;
+    renderNav(); renderSide(); filterTimeline();
+    if (dg && o.from !== 'graph') dg.select(num, { silent: true });
+    if (o.from === 'nav' && tab === 'graph' && dg) dg.select(num, { silent: true, center: true });
+    if (!o.quiet) announce(adrLabel(BYNUM[num]) + ', ' + (BYNUM[num].title || '') + ', ' + stWord(BYNUM[num].status) + '.');
+  }
+  const TABS = ['timeline', 'graph', 'matrix', 'model', 'suggest', 'problems', 'draft'];
+  function showTab(t, focus) {
+    tab = t;
+    TABS.forEach((x) => { const b = $('t-' + x), p = $('p-' + x); b.setAttribute('aria-selected', x === t ? 'true' : 'false'); b.tabIndex = x === t ? 0 : -1; p.hidden = x !== t; });
+    if (focus) $('t-' + t).focus();
+    if (t === 'graph' && !dg) initDG(); else if (t === 'graph') setTimeout(() => dg.fit(false), 0);
+    if (t === 'model' && !mg) { initModel(); updateLensNote(); } else if (t === 'model') setTimeout(() => { mg.fit(false); if (mg.level() === 'far') mg.zoomTo(0.6); }, 0);
+    if (t === 'timeline') setTimeout(() => tl.fit(false), 0);
+    if (t !== 'model' && selNode) { selNode = null; renderSide(); renderNav(); }
+    VDH.set({ tab: t });
+  }
+  $('tabs').addEventListener('click', (ev) => { const b = ev.target.closest('[role="tab"]'); if (b) showTab(b.id.slice(2)); });
+  $('tabs').addEventListener('keydown', (ev) => {
+    const i = TABS.indexOf(tab); let n = null;
+    if (ev.key === 'ArrowRight') n = TABS[(i + 1) % TABS.length]; else if (ev.key === 'ArrowLeft') n = TABS[(i - 1 + TABS.length) % TABS.length]; else if (ev.key === 'Home') n = TABS[0]; else if (ev.key === 'End') n = TABS[TABS.length - 1];
+    if (n) { ev.preventDefault(); showTab(n, true); }
+  });
+  function toggleList(btnId, viewId) { $(btnId).addEventListener('click', () => { const on = $(btnId).getAttribute('aria-pressed') !== 'true'; $(btnId).setAttribute('aria-pressed', on ? 'true' : 'false'); $(viewId).hidden = !on; }); }
+  toggleList('tlList', 'tlListView'); toggleList('dgList', 'dgListView'); toggleList('mdList', 'mdListView');
+
+  document.addEventListener('click', (ev) => {
+    const t = ev.target.closest('button, [data-adr]'); if (!t) return;
+    if (t.closest('#timeline')) return;
+    if (t.hasAttribute('data-adr') && !t.closest('#dgraph')) { selectADR(t.getAttribute('data-adr'), { from: t.closest('#files') ? 'nav' : 'other' }); if (t.closest('#files') && tab === 'model') showTab('timeline'); return; }
+    if (t.hasAttribute('data-node')) { if (tab !== 'model') showTab('model'); setTimeout(() => mg.select(t.getAttribute('data-node'), { center: true }), 30); return; }
+    if (t.hasAttribute('data-confirm')) { const s = suggestions().find((x) => x.key === t.getAttribute('data-confirm')); if (s) confirmSuggestion(s); return; }
+    if (t.hasAttribute('data-dismiss')) { dismissed.add(t.getAttribute('data-dismiss')); renderAll(); announce('Suggestion dismissed.'); return; }
+    if (t.hasAttribute('data-matrix')) { mxNum = t.getAttribute('data-matrix'); showTab('matrix'); renderMatrix(); return; }
+    if (t.hasAttribute('data-tab')) { showTab(t.getAttribute('data-tab'), true); return; }
+    const act = t.getAttribute('data-act');
+    if (act === 'apply') applyPending();
+    else if (act === 'discard') { pending = null; renderSide(); announce('Change discarded. Nothing was written.'); }
+    else if (act === 'undo') undoWrite();
+    else if (act === 'clearw') { lastWrite = null; renderSide(); }
+    else if (act === 'backadr') { selNode = null; renderSide(); renderNav(); }
+    else if (act === 'prevstatus') { const a = BYNUM[selected], v = $('stSel').value; if (v === a.status && v !== 'superseded') { toast('Status is already ' + v + '.'); return; } proposeStatus(a, v, v === 'superseded' ? $('bySel').value : null); }
+  });
+
+  function renderAll() {
+    renderNav(); renderSide(); buildTimeline(); renderMatrix(); renderSuggest(); renderProblems(); renderChange();
+    if (dg) { dg.setGraph(dgGraph()); if (selected) dg.select(selected, { silent: true }); renderDGList(); }
+    if (mg) { mg.redecorate(); updateLensNote(); renderModelList(); }
+  }
+
+  parseAll();
+  initTimeline();
+  renderAll();
+  const ht = VDH.get('tab'); if (ht && TABS.indexOf(ht) >= 0) showTab(ht);
+})();
+</script>
+</body>
+</html>

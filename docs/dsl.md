@@ -1,0 +1,335 @@
+# Topo — the Topologue language
+
+**Status:** Draft v0.1
+**File extension:** `.topo`
+**Canonical model:** JSON (`topo.model.json`), described by a JSON Schema shipped with the tools.
+
+Topo is a small, generic, text-based language for authoring the *architecture around* API contracts:
+- who owns what, across organisations, domains and pods;
+- which systems, containers and components exist, and the contracts they provide and consume;
+- how they're deployed, and how requests and events flow between them;
+- which decisions shaped them, and which rules they must follow.
+
+It is built for two jobs:
+
+1. **Authoring.** People and AI assistants write and edit it directly. It's diffable in git and readable in a pull request.
+2. **Interoperability.** It's the hub format. Every other format Topologue supports (OpenAPI, AsyncAPI, JSON Schema, Backstage catalog, Structurizr, LikeC4, Mermaid, ADRs, diagram files) maps to and from the same canonical model.
+
+Topo **does not replace** OpenAPI, AsyncAPI or JSON Schema. Contracts stay in their standard formats and Topo references them. Small shared data types can be declared natively in Topo and compile to JSON Schema.
+
+## 1. Design principles
+
+- **Generic grammar, extensible vocabulary.** The grammar has five statement shapes (Section 3). Element kinds and property keys come from a *vocabulary*, so new kinds (for example `queue`, `ml-model`) are added by configuration, not by changing the parser.
+- **One model, many syntaxes.** The text form and the JSON form are equivalent, and either can be generated from the other. Tools that don't want to parse Topo can read and write the JSON model.
+- **Federated by design.** Large organisations never have one repository. Workspaces import other workspaces with pinned versions, and references cross workspace boundaries through aliases.
+- **Ownership is mandatory, at scale.** Every element resolves to an owning pod or team, directly or by inheritance, and therefore to a domain and an organisation.
+- **Format-preserving edits.** The tools edit Topo with minimal text patches that keep comments and formatting (the same rule as for specs).
+- **Readable diffs.** One statement per line, stable ordering, and a canonical formatter (`topo fmt`).
+
+## 2. Example
+
+```topo
+// workspace.topo: the root of a workspace
+workspace acme-retail "Acme Retail architecture" {
+  version "2026.11"
+  import "./org.topo"
+  import "./systems/*.topo"
+  import payments from "../acme-payments"          // another workspace (local path)
+  // import payments from "git+https://git.example.com/acme-pay/architecture@v2.3.0"
+}
+```
+
+```topo
+// org.topo: organisation structure
+enterprise acme "Acme Group" {
+  org retail "Acme Retail" {
+    domain commerce "Commerce" {
+      pod checkout "Checkout pod" {
+        lead "@alice"
+        members ["@alice", "@bob", "@chen"]
+        channel "#checkout"
+      }
+      pod catalogue "Catalogue pod"
+    }
+    domain engagement "Customer engagement" {
+      pod messaging "Messaging pod"
+    }
+  }
+}
+```
+
+```topo
+// systems/shop.topo
+person customer "Customer" "Buys things online"
+
+system shop "Shop" {
+  owner acme.retail.commerce.checkout
+  lifecycle production
+  tags [customer-facing, pci]
+
+  container web "Web app" {
+    technology "Next.js"
+  }
+
+  container orders "Orders service" {
+    technology "Go"
+    provides api orders-api "Orders API" {
+      openapi "../specs/orders.openapi.yaml"
+      visibility internal
+    }
+    provides events order-events "Order events" {
+      asyncapi "../specs/order-events.asyncapi.yaml"
+      visibility partner
+    }
+    component pricing "Pricing engine"
+  }
+
+  container notifications "Notification service" {
+    owner acme.retail.engagement.messaging
+  }
+
+  datastore orders-db "Orders DB" {
+    technology "PostgreSQL"
+  }
+}
+
+customer -> shop.web "places orders" { protocol https }
+shop.web -> shop.orders.orders-api "creates orders" { criticality high }
+shop.orders -> shop.orders-db "reads and writes"
+shop.notifications ~> shop.orders.order-events "sends confirmations"
+shop.orders -> payments.ledger.payments-api "authorises payments" {
+  agreement "PAY-SLA-7"
+}
+
+schema Money "An amount in a currency" {
+  amount: decimal required
+  currency: string required pattern="^[A-Z]{3}$"
+}
+
+deployment production "Production" {
+  region eu-west-2 {
+    cluster main "EKS main" {
+      run shop.web replicas=2
+      run shop.orders replicas=3
+    }
+    database rds-orders "RDS" {
+      run shop.orders-db
+    }
+  }
+}
+
+flow order-placed "Order placed" {
+  customer -> shop.web "submits the basket"
+  shop.web -> shop.orders.orders-api "POST /orders"
+  shop.orders -> payments.ledger.payments-api "authorise"
+  shop.orders ~> shop.orders.order-events "order.created"
+  shop.notifications ~> shop.orders.order-events "consumes order.created"
+}
+
+decision "../docs/adr/0004-use-kafka-for-order-events.md" {
+  affects [shop.orders, shop.orders.order-events]
+}
+
+rule datastores-stay-in-domain "Datastores are only used inside their own domain" {
+  deny relationship where target.kind == datastore and source.domain != target.domain
+  severity error
+}
+
+view shop-containers "Shop: containers" {
+  type container
+  scope shop
+  preset event-driven
+}
+```
+
+## 3. Grammar
+
+### 3.1 Lexical
+
+- **Comments:** `// to end of line` and `/* block */`. They're preserved by the formatter and by edits.
+- **Identifiers:** `[A-Za-z_][A-Za-z0-9_-]*`. Hyphens are allowed (`orders-api`).
+- **References:** identifiers joined by `.` (`shop.orders.orders-api`).
+- **Strings:** `"…"` with `\"`, `\\`, `\n` escapes.
+- **Numbers:** `3`, `0.5`, `-2`.
+- **Booleans:** `true`, `false`.
+- **Lists:** `[a, "b", 3]`.
+- **Named arguments:** `key=value`.
+- **Arrows:** `->` (synchronous: uses or calls) and `~>` (asynchronous: publishes, subscribes or emits).
+- **Newlines end statements.** A `{` opens a block, and a statement may continue on the next line inside `[ ]`.
+
+### 3.2 Statement shapes
+
+Every line is exactly one of these five shapes:
+
+| Shape | Form | Example |
+|---|---|---|
+| **Element** | `KIND [IDENT] [STRING [STRING]] [{ … }]` where KIND is in the vocabulary | `container orders "Orders service" { … }` |
+| **Relationship** | `REF ARROW REF [STRING] [{ … }]` | `shop.web -> shop.orders "calls"` |
+| **Field** | `IDENT : TYPE {MODIFIER \| NAMED-ARG}` (only inside `schema`) | `amount: decimal required` |
+| **Property** | `KEY {VALUE \| NAMED-ARG}` where KEY isn't an element kind | `owner acme.retail.commerce.checkout` |
+| **Import** | `import STRING` or `import IDENT from STRING` | `import payments from "../acme-payments"` |
+
+The first title string is the element's display name. The optional second string is its description. Anything else goes in the block as properties.
+
+```ebnf
+file        = { statement } ;
+statement   = ( import | element | relationship | field | property ) NEWLINE ;
+import      = "import" ( STRING | IDENT "from" STRING ) ;
+element     = KIND [ IDENT ] [ STRING [ STRING ] ] { value | named } [ block ] ;
+relationship= ref ( "->" | "~>" ) ref [ STRING ] { named } [ block ] ;
+field       = IDENT ":" type { IDENT | named } ;
+property    = KEY { value | named } [ block ] ;
+block       = "{" NEWLINE { statement } "}" ;
+value       = STRING | NUMBER | BOOL | ref | list ;
+list        = "[" [ value { "," value } [ "," ] ] "]" ;
+named       = IDENT "=" value ;
+ref         = IDENT { "." IDENT } ;
+type        = IDENT [ "[]" ] | ref ;
+```
+
+### 3.3 Vocabulary (v0.1)
+
+| Group | Element kinds | Notes |
+|---|---|---|
+| Workspace | `workspace` | One per workspace root |
+| Organisation | `enterprise`, `org`, `domain`, `pod`, `team`, `role` | `pod` and `team` are both owning units; `team` is for orgs that use that word |
+| Actors | `person`, `external` | `external` is a system outside every org in scope |
+| Software | `system`, `container`, `component`, `datastore`, `queue`, `library`, `website` | `datastore` and `queue` export as Backstage `Resource`s |
+| Contracts | `api`, `events`, `schema` | Declared with `provides`; `api` and `events` reference OpenAPI/AsyncAPI files; `schema` compiles to JSON Schema |
+| Deployment | `deployment`, `region`, `zone`, `cluster`, `node`, `database`, `function` | Infrastructure nesting; `run` places software on it |
+| Behaviour | `flow`, `state` | `flow` holds relationship statements as numbered steps |
+| Governance | `decision`, `rule`, `view` | ADR links, architecture rules, saved views |
+
+**Common properties:**
+- `owner`, `technology`, `lifecycle` (`experimental`, `production`, `deprecated`, `retired`), `tags`, `visibility` (`public`, `partner`, `internal`, `private`), `url`, `docs`, `since`, `sunset`;
+- `x-*` for extensions;
+- `provides` (a contract), `run` (a deployment placement), `affects` (decision links).
+
+**Relationship properties:** `protocol`, `criticality` (`low`, `medium`, `high`), `agreement`, `async` (implied by `~>`), `data` (data classification), `x-*`.
+
+Unknown element kinds are errors. Unknown properties are warnings, except `x-*`. Vocabularies can be extended in the workspace:
+
+```topo
+workspace acme-retail {
+  vocabulary {
+    element ml-model group=software exports=backstage:Resource:ml-model
+  }
+}
+```
+
+### 3.4 Shapes and icons
+
+Any element can have a `shape` and an `icon`:
+
+```topo
+container orders "Orders service" {
+  technology "Go"
+  icon aws:ecs                 // pack:name
+}
+datastore orders-db "Orders DB" {
+  technology "PostgreSQL"
+  shape database                // built-in shape; defaults from the kind
+  icon aws:rds
+}
+queue order-queue "Order queue" {
+  icon aws:sqs
+}
+```
+
+- `shape` takes a built-in shape name (see the spec, Section 13.5): `person`, `browser`, `mobile`, `service`, `function`, `database`, `cache`, `queue`, `topic`, `event-bus`, `bucket`, `load-balancer`, `api-gateway`, `cdn`, `firewall`, `identity`, `vault`, `ml-model`, `ai-agent` and so on. Each kind has a default (`datastore` → `database`, `queue` → `queue`, `person` → `person`).
+- `icon` takes `pack:name`, where the pack is `aws`, `azure`, `gcp`, `k8s`, `tech` or a custom pack declared in the workspace:
+
+```topo
+workspace acme-retail {
+  icons acme from "./icons"     // a folder of SVGs plus icons.json (names, licence)
+}
+```
+
+- Unknown icons are warnings (`unknown-icon`) listing the closest matches. Missing packs are warnings suggesting `topo icons add <pack>`.
+
+## 4. Scoping and references
+
+- Elements create **namespaces**. `shop.orders.orders-api` is the `orders-api` contract inside `orders` inside `shop`.
+- Organisation units (`enterprise > org > domain > pod`) form their own namespace, starting from the enterprise.
+- A reference is resolved by looking in the current scope first, then each enclosing scope, then the root. Workspace import aliases (`payments.…`) are checked at the root.
+- IDs must be unique within their parent. The tools report duplicates with both locations.
+
+## 5. Multi-org, multi-pod modelling
+
+### 5.1 Ownership and inheritance
+
+- `owner` points at a `pod` or `team`. Without one, an element inherits its parent's owner.
+- Every software element therefore resolves to **pod → domain → org → enterprise**. The tools expose these as derived attributes (`element.pod`, `element.domain`, `element.org`), usable in views, rules and exports.
+- An element with no resolvable owner is a warning (`missing-owner`), which can be raised to an error by a rule.
+
+### 5.2 Visibility across organisations
+
+`visibility` controls who may depend on a contract or element:
+
+| Value | Who may depend on it |
+|---|---|
+| `public` | Anyone, including outside the enterprise |
+| `partner` | Any org in the enterprise, **if** the relationship names an `agreement` |
+| `internal` | Elements in the same org |
+| `private` | Elements in the same domain |
+
+The default is `internal`. Relationships that break visibility are errors (`visibility-violation`), with both orgs named in the message.
+
+### 5.3 Federation (multi-repository, multi-org)
+
+- Each repository holds a workspace. `import alias from "<location>"` brings another workspace in under an alias. Its elements are referenced as `alias.<path>`.
+- Supported locations: a local path (v0.1), and `git+<url>@<ref>` (planned).
+- Remote imports are pinned in `topo.lock` (resolved commit and content hash), so builds are reproducible. `topo update` refreshes the pins.
+- An imported workspace is **read-only** to the importer. Edits to it become proposed changes against its own repository.
+- Only elements with `visibility` `public` or `partner` are visible through a cross-org import. `internal` and `private` elements stay hidden, so organisations can share a contract without exposing their internals.
+
+### 5.4 Scale
+
+- Views select by query rather than listing elements one by one: `include domain == commerce`, `include tags contains pci`.
+- Rules (Section 7) run across every federated workspace in CI.
+- The canonical JSON model is streamable and split per workspace, so a 10,000-element enterprise stays fast to load and diff.
+
+## 6. Contracts
+
+- `provides api <id> { openapi "<path>" }` and `provides events <id> { asyncapi "<path>" }` link a container or component to its contract files. The tools read those files to list operations, channels and schemas. Flows and relationships can then target `orders-api."POST /orders"` or `order-events."order.created"` (quoted member names), and those targets are checked against the spec.
+- Relationships that target a contract mean "consumes". Relationships between elements mean "uses".
+- `schema` blocks declare small shared types natively and compile to JSON Schema 2020-12. Field types: `string`, `integer`, `number`, `decimal`, `boolean`, `date`, `datetime`, `uuid`, `object`, a schema name, or `T[]` for arrays. Modifiers and named arguments: `required`, `nullable`, `deprecated`, `pattern=`, `format=`, `min=`, `max=`, `enum=[…]`, `description=`.
+
+## 7. Rules (architecture fitness functions)
+
+```topo
+rule <id> "<description>" {
+  deny relationship where <condition>     // or: require element where <condition>
+  severity error | warning | info
+}
+```
+
+- **Subjects:** `relationship` (fields `source.*`, `target.*`, `async`, `protocol`, `criticality`, `agreement`), and `element` (`kind`, `owner`, `pod`, `domain`, `org`, `lifecycle`, `visibility`, `tags`, `technology`).
+- **Operators:** `==`, `!=`, `in [...]`, `contains`, `exists`, `and`, `or`, `not`, and parentheses.
+- **Built-in rules** (always on, configurable severity): `unresolved-reference`, `duplicate-id`, `missing-owner`, `visibility-violation`, `missing-contract-file`, `unknown-contract-member`, `sync-cycle` (warning).
+
+`topo check` runs every rule and exits non-zero on errors, for use in CI.
+
+## 8. Interoperability
+
+| Format | Import → Topo | Export ← Topo | Mapping |
+|---|---|---|---|
+| **Backstage catalog** (`catalog-info.yaml`) | ✅ | ✅ | org → `Group` (type `organization`); domain → `Domain` plus a `Group`; pod/team → `Group` (type `team`); system → `System`; container, component, website, library → `Component` (`subcomponentOf` for components); datastore, queue → `Resource`; `provides api/events` → `API` (`type: openapi/asyncapi`, `definition: $text`) plus `providesApi`; relationships to contracts → `consumesApi`; other relationships → `dependsOn` |
+| **Structurizr DSL** | ✅ (planned) | ✅ | person, softwareSystem, container, component; org units → `group`; deployment → `deploymentEnvironment`/`deploymentNode`/`containerInstance`; views → `systemContext`, `container`, `component`, `dynamic`, `deployment` |
+| **LikeC4** | ✅ (planned) | ✅ | `specification` from the vocabulary; `model` from elements and relationships; `views` |
+| **Mermaid** | ◐ (sequence, C4) | ✅ | C4Context/C4Container, flowchart, `sequenceDiagram` from flows |
+| **OpenAPI / AsyncAPI** | ✅ (contract members) | ◐ (stubs) | Contracts are referenced, not copied. New contracts can be stubbed from Topo |
+| **JSON Schema** | ✅ | ✅ | Topo `schema` ↔ JSON Schema 2020-12 |
+| **ADR Markdown** | ✅ | ✅ (front matter `affects:`) | `decision` elements link ADR files to elements |
+| **Canonical JSON** | ✅ | ✅ | Lossless; the integration format for everything else |
+
+## 9. Tooling contract
+
+- `topo validate <workspace>`: parse, resolve and run built-in rules.
+- `topo check <workspace>`: validate plus custom rules; non-zero exit on errors (for CI).
+- `topo fmt <files>`: canonical formatting, preserving comments; `--check` for CI.
+- `topo export <workspace> --format backstage|structurizr|likec4|mermaid|json|jsonschema [--view <id>] [--out <dir>]`.
+- `topo import --from backstage <catalog files> [--out <file>]`.
+- `topo query <workspace> <expression>`: the rule condition language, used as a query.
+- `topo edit <workspace> --ops <ops.json> [--write]`: apply typed edit operations as minimal text patches. Prints a unified diff; writes files only with `--write`.
+- `topo mcp`: run the MCP server (stdio) exposing the same capabilities to AI assistants.

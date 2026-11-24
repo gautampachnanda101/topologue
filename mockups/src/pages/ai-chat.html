@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.css">
+<title>AI assistants: Topologue</title>
+<style>
+/*@@base@@*/
+html, body { height: 100%; }
+body { display: grid; grid-template-rows: 52px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+body > main { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.app > *, .hostwrap > * { min-width: 0; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 0 14px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; text-decoration: none; }
+.brand svg { width: 26px; height: 26px; }
+.ws-name { font-size: 13px; padding-left: 14px; border-left: 1px solid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spacer { flex: 1; }
+/* demo controls */
+.ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 14px; background: var(--surface); border-bottom: 1px solid var(--rule); }
+.ctl h1 { font-size: 15px; margin: 0; letter-spacing: -.01em; }
+.ctl .grp { min-width: 0; max-width: 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ctl .lab { font: 500 var(--vd-text-xs) var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--vd-gold-deep); }
+[role="tablist"].hosts { display: inline-flex; max-width: 100%; overflow-x: auto; border: 1px solid var(--rule-strong); }
+.hosts [role="tab"] { white-space: nowrap; border: 0; background: var(--surface); padding: 0 12px; min-height: 32px; cursor: pointer; color: var(--ink-2); font-weight: 500; display: inline-flex; gap: 7px; align-items: center; }
+.hosts [role="tab"] + [role="tab"] { border-left: 1px solid var(--rule); }
+.hosts [role="tab"][aria-selected="true"] { background: var(--vd-ink); color: var(--vd-on-ink); box-shadow: inset 0 -2px 0 var(--vd-gold); }
+.hosts [role="tab"]:focus-visible { outline-offset: -3px; }
+.hosts svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.toggle { position: relative; display: inline-flex; gap: 8px; align-items: center; min-height: 32px; padding: 0 10px; border: 1px solid var(--rule-strong); cursor: pointer; font-size: 13px; background: var(--surface); }
+.toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.toggle .sw { width: 28px; height: 16px; border: 1.5px solid var(--ink-2); position: relative; flex: none; }
+.toggle .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 9px; height: 9px; background: var(--ink-2); transition: left .15s; }
+.toggle:has(input:checked) .sw { background: var(--vd-ink); border-color: var(--vd-ink); }
+.toggle:has(input:checked) .sw::after { left: 14px; background: var(--vd-gold); }
+.toggle:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.toggle:has(input:disabled) { opacity: .7; cursor: not-allowed; }
+.ctl .note { font-size: 12.5px; color: var(--muted); }
+/* host frame */
+.hostwrap { min-height: 0; padding: 14px; display: grid; background: var(--paper); overflow: hidden; }
+.frame { border: 1px solid var(--rule-strong); min-height: 0; display: grid; background: var(--surface); overflow: hidden; }
+.frame[hidden] { display: none; }
+/* ---------- generic message parts (chat + IDE) ---------- */
+.log { overflow: auto; min-height: 0; }
+.msg { display: grid; gap: 8px; }
+.msg + .msg { margin-top: 18px; }
+.who { font: 600 12px var(--sans); color: var(--muted); display: flex; gap: 7px; align-items: center; }
+.av { width: 22px; height: 22px; display: grid; place-items: center; font: 700 11px var(--sans); flex: none; }
+.av.u { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--rule-strong); }
+.av.a { background: var(--ink-2); color: var(--surface); }
+.bubble { background: var(--surface-2); padding: 9px 12px; justify-self: end; max-width: 85%; }
+.att { justify-self: end; max-width: 85%; border: 1px solid var(--rule); background: var(--surface); padding: 6px; display: grid; gap: 4px; }
+.att img { display: block; width: 100%; max-width: 420px; height: auto; }
+.att figcaption { font-size: 12px; color: var(--muted); }
+.prose p { margin: 0 0 8px; } .prose p:last-child { margin: 0; }
+.prose ul { margin: 0 0 8px; padding-left: 20px; } .prose li { margin: 2px 0; }
+.prose code { background: var(--vd-code-inline-bg); color: var(--vd-code-inline-fg); padding: 0 4px; }
+sup.cite a { font: 600 11px var(--mono); text-decoration: none; padding: 0 2px; }
+.cites { border-top: 1px solid var(--rule); padding-top: 8px; display: grid; gap: 4px; font-size: 12.5px; }
+.cites ol { margin: 0; padding-left: 22px; display: grid; gap: 3px; }
+.cites code { font-size: 11.5px; word-break: normal; overflow-wrap: anywhere; }
+details.tool { border: 1px solid var(--rule); background: var(--surface); }
+details.tool > summary { list-style: none; cursor: pointer; display: flex; gap: 8px; align-items: center; padding: 4px 10px; min-height: 30px; font: 12.5px var(--mono); color: var(--ink-2); }
+details.tool > summary::-webkit-details-marker { display: none; }
+details.tool > summary::before { content: '▸'; color: var(--muted); }
+details.tool[open] > summary::before { content: '▾'; }
+details.tool .srv { color: var(--muted); }
+details.tool .res { margin-left: auto; color: var(--muted); font-family: var(--sans); font-size: 12px; text-align: right; }
+details.tool.run .res::after { content: ' …'; }
+details.tool pre { margin: 0; max-height: 260px; }
+.tool-io { display: grid; gap: 0; } .tool-io .h { font: 600 11px var(--mono); color: var(--vd-terminal-muted); background: var(--vd-terminal-bar); padding: 3px 12px; }
+.card { border: 1px solid var(--rule-strong); background: var(--surface); }
+.card > header { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--rule); background: var(--surface-2); }
+.card > header .eyebrow { margin-right: auto; }
+.card .body { padding: 10px; display: grid; gap: 10px; }
+.card .body > * { min-width: 0; }
+.mcpapp { border-color: var(--vd-gold-deep); }
+.mcpapp > header { background: var(--vd-ink); color: var(--vd-on-ink); border-bottom: 0; }
+.mcpapp > header .eyebrow { color: var(--vd-gold); }
+.mcpapp > header .btn { color: var(--vd-on-ink); border-color: rgba(244, 241, 234, .3); background: transparent; height: 28px; }
+.gbox { position: relative; height: 330px; border: 1px solid var(--rule); }
+.gbox > .vdg { position: absolute; inset: 0; }
+.glist { max-height: 330px; overflow: auto; border: 1px solid var(--rule); padding: 10px; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.checks li { display: grid; grid-template-columns: 20px 1fr; gap: 6px; }
+.checks .i { font: 700 13px var(--mono); text-align: center; }
+.checks .ok .i { color: var(--ok); } .checks .warn .i { color: var(--vd-warning); } .checks .bad .i { color: var(--bad); }
+.imp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--rule); }
+.imp div { padding: 7px 9px; } .imp div + div { border-left: 1px solid var(--rule); }
+.imp b { display: block; font: 600 20px/1.1 var(--sans); } .imp span { font-size: 12px; color: var(--muted); }
+.ops { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ops th, .ops td { text-align: left; border-bottom: 1px solid var(--rule); padding: 5px 6px; vertical-align: top; }
+.ops th { font-size: 11.5px; color: var(--muted); }
+.ops td:first-child { font-family: var(--mono); white-space: nowrap; }
+.conf { font: 600 11px var(--mono); padding: 0 5px; border: 1px solid currentColor; white-space: nowrap; }
+.conf.high { color: color-mix(in srgb, var(--ok) 75%, var(--ink)); } .conf.medium { color: color-mix(in srgb, var(--vd-warning) 75%, var(--ink)); }
+.unres { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.unres li { border-left: 3px solid var(--vd-warning); padding: 6px 10px; background: var(--warn-bg); display: grid; gap: 6px; font-size: 13px; }
+.unres li.done { border-left-color: var(--ok); background: var(--ok-bg); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.done-note { font-size: 13px; display: flex; gap: 8px; align-items: center; }
+.done-note.ok { color: color-mix(in srgb, var(--ok) 80%, var(--ink)); } .done-note.no { color: var(--muted); }
+.dfile .term-bar { justify-content: space-between; flex-wrap: wrap; }
+.dfile .term-bar .name { color: var(--vd-terminal-fg); margin-right: auto; overflow-wrap: anywhere; }
+.dfile .stat .a { color: #a9e6c2; } .dfile .stat .d { color: #ffb3ab; }
+.dfile .diff { max-height: 260px; }
+.dfile .term-bar .btn { height: 26px; color: var(--vd-terminal-fg); border-color: rgba(220, 229, 228, .3); background: transparent; }
+pre.md { margin: 0; max-height: 320px; }
+.fallback pre { margin: 0; max-height: 220px; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; }
+.quick button { border: 1px solid var(--rule-strong); background: var(--surface); min-height: 28px; padding: 0 10px; cursor: pointer; font: 12.5px var(--mono); color: var(--ink); }
+.quick button:hover { border-color: var(--focus); }
+/* composer */
+.composer { border-top: 1px solid var(--rule); padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
+.sugg { display: flex; gap: 6px; flex-wrap: wrap; }
+.sugg button { border: 1px solid var(--rule); background: var(--paper); min-height: 28px; padding: 2px 10px; cursor: pointer; font-size: 12.5px; color: var(--ink); text-align: left; }
+.sugg button:hover { border-color: var(--focus); }
+.sugg button .n { font: 11px var(--mono); color: var(--muted); margin-right: 5px; }
+.cbox { display: flex; gap: 8px; align-items: flex-end; }
+.cbox textarea { flex: 1; min-height: 40px; max-height: 120px; resize: vertical; border: 1px solid var(--rule-strong); background: var(--paper); padding: 8px 10px; font: 13.5px/1.4 var(--sans); }
+.cbox .btn { height: 40px; }
+/* ---------- host 1: chat app ---------- */
+.f-chat { grid-template-columns: 220px minmax(0, 1fr); }
+.f-chat .side { border-right: 1px solid var(--rule); background: var(--surface-2); padding: 12px 10px; display: grid; align-content: start; gap: 6px; overflow: auto; }
+.f-chat .side h2 { font-size: 12px; color: var(--muted); margin: 6px 6px 2px; font-weight: 600; }
+.f-chat .side button { text-align: left; border: 0; background: none; padding: 6px 8px; cursor: pointer; font-size: 13px; color: var(--ink); min-height: 30px; }
+.f-chat .side button[aria-current="true"] { background: var(--surface); box-shadow: inset 2px 0 0 var(--ink-2); font-weight: 600; }
+.f-chat .side .conn { margin-top: 10px; border-top: 1px solid var(--rule); padding: 10px 6px 0; font-size: 12px; color: var(--muted); display: grid; gap: 4px; }
+.f-chat .side .conn code { color: var(--ink-2); }
+.f-chat .main { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; min-width: 0; }
+.f-chat .mhead { padding: 10px 16px; border-bottom: 1px solid var(--rule); display: flex; gap: 10px; align-items: center; font-weight: 600; }
+.f-chat .mhead .muted { font-weight: 400; font-size: 12.5px; }
+.f-chat .log { padding: 18px 16px 24px; }
+.f-chat .log > .inner { max-width: 760px; margin: 0 auto; }
+.f-chat .composer > * { max-width: 760px; width: 100%; margin: 0 auto; }
+/* ---------- host 2: IDE agent panel ---------- */
+.f-ide { grid-template-columns: 170px minmax(0, 1fr) minmax(340px, 430px); grid-template-rows: 30px minmax(0, 1fr) 24px; font-size: 13px; }
+.f-ide .ttl { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: var(--surface-2); border-bottom: 1px solid var(--rule); font: 12px var(--mono); color: var(--ink-2); }
+.f-ide .exp { border-right: 1px solid var(--rule); background: var(--surface-2); padding: 6px 0; overflow: auto; }
+.f-ide .exp h2 { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 4px 10px 6px; }
+.f-ide .exp button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 10px 3px 18px; min-height: 26px; cursor: pointer; font: 12.5px var(--mono); color: var(--ink); }
+.f-ide .exp button[aria-current="true"] { background: var(--surface); box-shadow: inset 2px 0 0 var(--vd-gold-deep); }
+.f-ide .exp .dir { padding-left: 10px; color: var(--muted); font: 12.5px var(--mono); margin: 4px 0 2px; }
+.f-ide .ed { display: grid; grid-template-rows: 30px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.f-ide .etabs { display: flex; border-bottom: 1px solid var(--rule); background: var(--surface-2); }
+.f-ide .etabs span { padding: 0 12px; display: flex; align-items: center; font: 12.5px var(--mono); background: var(--surface); border-right: 1px solid var(--rule); box-shadow: inset 0 2px 0 var(--vd-gold-deep); }
+.f-ide .code { margin: 0; overflow: auto; padding: 8px 0; font: 12.5px/1.6 var(--mono); background: var(--surface); }
+.f-ide .code .l { display: block; padding-right: 12px; white-space: pre; }
+.f-ide .code .l.chg { background: var(--ok-bg); box-shadow: inset 3px 0 0 var(--ok); }
+.f-ide .code .n { display: inline-block; width: 3.4em; padding-right: 1em; text-align: right; color: var(--muted); user-select: none; }
+.f-ide .code .k { color: var(--vd-link); } .f-ide .code .c { color: var(--muted); font-style: italic; } .f-ide .code .s { color: color-mix(in srgb, var(--ok) 80%, var(--ink)); }
+.f-ide .panel { border-left: 1px solid var(--rule); display: grid; grid-template-rows: 34px minmax(0, 1fr) auto; min-height: 0; background: var(--surface); }
+.f-ide .phead { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--rule); font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.f-ide .log { padding: 12px; font-size: 13px; }
+.f-ide .bubble { max-width: 100%; justify-self: stretch; }
+.f-ide .sbar { grid-column: 1 / -1; display: flex; gap: 14px; align-items: center; padding: 0 10px; background: var(--vd-ink); color: var(--vd-on-ink-muted); font: 11.5px var(--mono); }
+/* ---------- host 3: terminal ---------- */
+.f-term { grid-template-rows: auto minmax(0, 1fr) auto; background: var(--vd-terminal-bg); border-color: var(--vd-terminal-bar); }
+.f-term .log { padding: 12px 16px 18px; color: var(--vd-terminal-fg); font: 13px/1.6 var(--vd-font-code); }
+.f-term .tl { white-space: pre-wrap; overflow-wrap: anywhere; }
+.f-term .tl + .tl, .f-term .tblock + .tl, .f-term .tl + .tblock, .f-term .tblock + .tblock { margin-top: 6px; }
+.f-term .tm { color: var(--vd-terminal-muted); }
+.f-term .tu { color: #f4f1ea; font-weight: 600; } .f-term .tu::before { content: '> '; color: var(--vd-gold); }
+.f-term .tt { color: #9ed0ed; }
+.f-term .tok { color: #a9e6c2; } .f-term .twarn { color: #e1c979; } .f-term .tbad { color: #ffb3ab; }
+.f-term a { color: #9ed0ed; }
+.f-term code { color: #e1c979; }
+.f-term details.tool { border: 0; background: transparent; }
+.f-term details.tool > summary { color: #9ed0ed; padding: 0; min-height: 24px; }
+.f-term details.tool > summary::before { color: var(--vd-terminal-muted); }
+.f-term details.tool .res, .f-term details.tool .srv { color: var(--vd-terminal-muted); }
+.f-term pre { margin: 4px 0 0; background: rgba(0, 0, 0, .18); padding: 8px 10px; overflow: auto; max-height: 240px; font: 12px/1.5 var(--vd-font-code); color: var(--vd-terminal-fg); }
+.f-term .tbtn { border: 1px solid rgba(220, 229, 228, .4); background: transparent; color: var(--vd-terminal-fg); font: 13px var(--vd-font-code); min-height: 26px; padding: 0 8px; cursor: pointer; }
+.f-term .tbtn:hover { border-color: var(--vd-gold); }
+.f-term .tbtn kbd { color: var(--vd-gold); background: none; border: 0; padding: 0; font-size: 13px; }
+.f-term :focus-visible { outline-color: var(--vd-gold); }
+.f-term .tbox { border: 1px dashed rgba(220, 229, 228, .35); padding: 6px 10px; }
+.f-term .tin { display: flex; gap: 8px; align-items: center; padding: 8px 16px 10px; border-top: 1px solid var(--vd-terminal-bar); }
+.f-term .tin label { color: var(--vd-gold); font: 600 13px var(--vd-font-code); }
+.f-term .tin input { flex: 1; min-height: 30px; background: transparent; border: 0; color: var(--vd-terminal-fg); font: 13px var(--vd-font-code); }
+.f-term .tin input:focus-visible { outline: 1px solid var(--vd-gold); }
+.f-term .thint { padding: 0 16px 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+.f-term .thint button { border: 1px solid rgba(220, 229, 228, .3); background: transparent; color: var(--vd-terminal-fg); font: 12px var(--vd-font-code); min-height: 26px; padding: 0 8px; cursor: pointer; }
+.f-term .thint .n { color: var(--vd-terminal-muted); margin-right: 5px; }
+.f-term img { max-width: 320px; width: 100%; display: block; margin-top: 4px; }
+dialog { border: 1px solid var(--rule-strong); background: var(--surface); color: var(--ink); padding: 0; width: min(480px, calc(100vw - 32px)); box-shadow: var(--vd-shadow); }
+dialog::backdrop { background: rgba(16, 28, 36, .5); }
+dialog .dh { padding: 14px 16px 4px; }
+dialog h2 { margin: 0; font-size: 17px; }
+dialog .dbody { padding: 6px 16px 10px; display: grid; gap: 8px; font-size: 13.5px; }
+dialog .dbody ul { margin: 0; padding-left: 18px; font: 12.5px var(--mono); }
+dialog .dfoot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px 14px; }
+@media (max-width: 1100px) { .f-ide { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); } .f-ide .exp { display: none; } }
+@media (max-width: 860px) {
+  body { overflow: auto; height: auto; grid-template-rows: auto auto; }
+  body > main { grid-template-rows: auto auto; }
+  .topbar { flex-wrap: wrap; padding: 8px 12px; } .ws-name { display: none; }
+  .hostwrap { padding: 8px; overflow: visible; }
+  .frame { min-height: 80vh; }
+  .f-chat { grid-template-columns: 1fr; }
+  .f-chat .side { display: none; }
+  .f-ide { grid-template-columns: 1fr; grid-template-rows: 30px auto 240px 24px; }
+  .f-ide .panel { grid-row: 2; border-left: 0; border-bottom: 1px solid var(--rule); min-height: 70vh; }
+  .f-ide .ed { grid-row: 3; }
+  .f-ide .sbar { overflow: hidden; }
+  .bubble, .att { max-width: 100%; }
+  .gbox { height: 300px; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#hosts">Skip to the assistant</a>
+<header class="topbar">
+  <a class="brand" href="index.html" aria-label="Topologue, back to mockup index">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <span class="ws-name">In AI assistants through <code>@topologue/mcp</code></span>
+  <span class="spacer"></span>
+  <span id="kitHost"></span>
+  <button class="btn ghost" type="button" id="themeBtn" aria-pressed="false" title="Toggle light or dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span></button>
+</header>
+
+<main id="main">
+<div class="ctl">
+  <h1>Same tools, three hosts</h1>
+  <div class="grp">
+    <span class="lab" id="hostLab">Host</span>
+    <div class="hosts" role="tablist" aria-labelledby="hostLab" id="hosts">
+      <button role="tab" id="tab-chat" aria-controls="frame-chat" aria-selected="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v8H7l-3 3v-3H2z"/></svg>Chat app</button>
+      <button role="tab" id="tab-ide" aria-controls="frame-ide" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v11h-13zM10 2.5v11M4 6l2 2-2 2"/></svg>IDE agent panel</button>
+      <button role="tab" id="tab-term" aria-controls="frame-term" aria-selected="false" tabindex="-1"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 2.5h13v11h-13zM4 6l2.5 2L4 10M8 10.5h4"/></svg>Terminal agent</button>
+    </div>
+  </div>
+  <div class="grp">
+    <label class="toggle" id="appsToggle"><input type="checkbox" id="apps" checked><span class="sw" aria-hidden="true"></span><span>Host shows interactive views (MCP Apps)</span></label>
+    <span class="note" id="appsNote" aria-live="polite"></span>
+  </div>
+</div>
+
+<div class="hostwrap" id="hostwrap">
+  <!-- 1. generic chat app (unbranded) -->
+  <section class="frame f-chat" id="frame-chat" role="tabpanel" aria-labelledby="tab-chat">
+    <nav class="side" aria-label="Conversations">
+      <h2>Conversations</h2>
+      <div id="convList" style="display:grid;gap:2px"></div>
+      <div class="conn"><span>Connected tools</span><span><code>topologue</code> · local MCP server, offline</span></div>
+    </nav>
+    <div class="main">
+      <div class="mhead"><span>Assistant</span><span class="muted">workspace: shop</span></div>
+      <div class="log" role="log" aria-live="polite" aria-label="Conversation"><div class="inner" data-log></div></div>
+      <div class="composer" data-composer></div>
+    </div>
+  </section>
+
+  <!-- 2. IDE with an agent side panel (unbranded) -->
+  <section class="frame f-ide" id="frame-ide" role="tabpanel" aria-labelledby="tab-ide" hidden>
+    <div class="ttl"><span>shop</span><span class="muted">editor</span></div>
+    <nav class="exp" aria-label="Explorer"><h2>Explorer</h2><div class="dir">specs/</div><div id="ideFiles"></div><div class="dir">docs/adr/</div><div id="ideAdr"></div></nav>
+    <div class="ed"><div class="etabs"><span id="ideTab">customer.schema.json</span></div><pre class="code" id="ideCode" tabindex="0" aria-label="Editor"></pre></div>
+    <aside class="panel" aria-label="Agent">
+      <div class="phead">Agent <span class="spacer"></span><span style="text-transform:none;letter-spacing:0;font-weight:400">tools: topologue</span></div>
+      <div class="log" role="log" aria-live="polite" aria-label="Agent conversation" data-log></div>
+      <div class="composer" data-composer></div>
+    </aside>
+    <div class="sbar"><span>main</span><span id="ideStatus">topologue: 3 specs loaded</span></div>
+  </section>
+
+  <!-- 3. terminal CLI agent (unbranded) -->
+  <section class="frame f-term term" id="frame-term" role="tabpanel" aria-labelledby="tab-term" hidden>
+    <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>~/shop · agent</span></div>
+    <div class="log" role="log" aria-live="polite" aria-label="Terminal transcript" data-log></div>
+    <div data-composer></div>
+  </section>
+</div>
+</main>
+
+<dialog id="dAllow" aria-labelledby="dAllowH" aria-describedby="dAllowB"><form method="dialog">
+  <div class="dh"><div class="eyebrow">Host confirmation</div><h2 id="dAllowH">Allow topologue to change files?</h2></div>
+  <div class="dbody" id="dAllowB"></div>
+  <div class="dfoot"><button class="btn" value="deny">Deny</button><button class="btn primary" value="allow">Allow once</button></div>
+</form></dialog>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+(function () {
+  'use strict';
+  const esc = VDG.esc, D = window.VD_DATA, $ = (id) => document.getElementById(id);
+  VDG.initTheme($('themeBtn'));
+  VDG.a11yKit($('kitHost'), [['Left / Right on host tabs', 'Switch host'], ['Enter in the message box', 'Send (Shift+Enter for a new line)']]);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const G = { nodes: D.nodes, edges: D.edges }, BY = VDQ.byId(G);
+  const nm = (n) => VDG.nodeName(n);
+  const VIEWER = 'workspace.html';
+
+  /* ================================================================ files the tools read and write */
+  const FILES = {
+    'specs/customer.schema.json': `{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example-shop.test/customer.schema.json",
+  "title": "Customer",
+  "description": "A shopper account.",
+  "type": "object",
+  "required": ["id", "email"],
+  "properties": {
+    "id": { "type": "string", "examples": ["cus_8Hq2LmP0"] },
+    "email": { "type": "string", "format": "email" },
+    "name": { "type": "string" },
+    "addresses": {
+      "type": "array",
+      "items": { "$ref": "orders-api.yaml#/components/schemas/Address" }
+    }
+  }
+}`,
+    'specs/order-events.yaml': `asyncapi: 3.0.0
+info:
+  title: Order Events
+  version: 1.4.0
+channels:
+  orderCreated:
+    address: order.created
+    messages:
+      OrderCreated:
+        $ref: '#/components/messages/OrderCreated'
+components:
+  messages:
+    OrderCreated:
+      # Published once an order is accepted. Payload is the full Order.
+      headers:
+        type: object
+        required: [correlationId]
+        properties:
+          correlationId:
+            type: string # trace ID from the HTTP request
+      payload:
+        $ref: './orders-api.yaml#/components/schemas/Order'`,
+    'specs/orders-api.yaml': `openapi: 3.1.0
+info:
+  title: Orders API
+  version: 1.3.0
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, status, customer, lines, total, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [pending, paid, shipped, cancelled]
+        customer:
+          $ref: './customer.schema.json'
+        total:
+          $ref: '#/components/schemas/Money'
+        shippingAddress:
+          $ref: '#/components/schemas/Address'
+        createdAt: { type: string, format: date-time }
+    # Amounts in minor units from v2
+    Money:
+      type: object
+      required: [amount, currency]`
+  };
+  const ORIG = Object.assign({}, FILES);
+  const ADR_FILES = ['0004-adopt-cqrs-for-the-order-read-model.md', '0006-use-rabbitmq-instead-of-kafka.md', '0008-publish-order-shipped-from-fulfilment.md', '0009-split-payments.md'];
+
+  /* ---------- edits as text patches (minimal, comment-preserving) ---------- */
+  function loyaltyAfter(name) {
+    const t = FILES[name];
+    if (name === 'specs/customer.schema.json') return t.replace(`      "items": { "$ref": "orders-api.yaml#/components/schemas/Address" }\n    }\n  }\n}`,
+      `      "items": { "$ref": "orders-api.yaml#/components/schemas/Address" }\n    },\n    "loyaltyTier": { "$ref": "#/$defs/LoyaltyTier" }\n  },\n  "$defs": {\n    "LoyaltyTier": {\n      "type": "string",\n      "enum": ["bronze", "silver", "gold"],\n      "description": "Loyalty programme tier."\n    }\n  }\n}`);
+    if (name === 'specs/order-events.yaml') return t.replace(`            type: string # trace ID from the HTTP request\n`, `            type: string # trace ID from the HTTP request\n          loyaltyTier:\n            $ref: './customer.schema.json#/$defs/LoyaltyTier'\n`);
+    return t;
+  }
+  function giftAfter(name, fl) {
+    const t = FILES[name];
+    if (name === 'specs/orders-api.yaml') {
+      let gift = `    GiftOptions:\n      type: object\n      required: [wrap]\n      properties:\n        message:\n          type: string\n          maxLength: 200\n        wrap: { type: boolean }\n`;
+      if (fl.price === 'add') gift += `        wrapPrice:\n          $ref: '#/components/schemas/Money'\n`;
+      return t.replace(`          $ref: '#/components/schemas/Address'\n        createdAt: { type: string, format: date-time }\n`, `          $ref: '#/components/schemas/Address'\n        gift:\n          $ref: '#/components/schemas/GiftOptions'\n        createdAt: { type: string, format: date-time }\n`)
+        .replace('    # Amounts in minor units from v2\n', gift + '    # Amounts in minor units from v2\n');
+    }
+    if (name === 'specs/order-events.yaml' && fl.notify === 'add') return t.replace(`components:\n`, `  giftAdded:\n    address: gift.added\n    messages:\n      GiftAdded:\n        payload:\n          $ref: './orders-api.yaml#/components/schemas/GiftOptions'\ncomponents:\n`);
+    return t;
+  }
+
+  /* ---------- diff ---------- */
+  function diffLines(a, b) {
+    const n = a.length, m = b.length, W = m + 1, dp = new Int32Array((n + 1) * W); let i, j;
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) dp[i * W + j] = a[i] === b[j] ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+    const ops = []; i = 0; j = 0;
+    while (i < n && j < m) { if (a[i] === b[j]) { ops.push({ t: ' ', a: i + 1, b: j + 1, s: a[i] }); i++; j++; } else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) { ops.push({ t: '-', a: i + 1, s: a[i] }); i++; } else { ops.push({ t: '+', b: j + 1, s: b[j] }); j++; } }
+    while (i < n) { ops.push({ t: '-', a: i + 1, s: a[i] }); i++; } while (j < m) { ops.push({ t: '+', b: j + 1, s: b[j] }); j++; }
+    return ops;
+  }
+  function hunks(ops, ctx) { const out = []; let cur = null; ops.forEach((op, k) => { if (op.t === ' ') return; const s = Math.max(0, k - ctx), e = Math.min(ops.length - 1, k + ctx); if (cur && s <= cur.e + 1) cur.e = e; else { if (cur) out.push(cur); cur = { s: s, e: e }; } }); if (cur) out.push(cur); return out.map((h) => ops.slice(h.s, h.e + 1)); }
+  function diffHTML(name, before, after, extra) {
+    const ops = diffLines(before.split('\n'), after.split('\n')), hs = hunks(ops, 2), add = ops.filter((o) => o.t === '+').length, del = ops.filter((o) => o.t === '-').length;
+    let h = `<div class="dfile term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="name">${esc(name)}</span><span class="stat"><span class="a">+${add}</span> <span class="d">−${del}</span></span>${extra || ''}</div><div class="diff" role="region" tabindex="0" aria-label="Changes to ${esc(name)}: ${add} added, ${del} removed">`;
+    hs.forEach((hk) => { const a0 = (hk.find((x) => x.a) || {}).a || 0, b0 = (hk.find((x) => x.b) || {}).b || 0; h += `<div class="hunk">@@ -${a0} +${b0} @@</div>`; hk.forEach((x) => { h += `<div class="ln ${x.t === '+' ? 'add' : x.t === '-' ? 'del' : ''} ${/#/.test(x.s) && x.t === ' ' ? 'cmt' : ''}"><span>${x.a || ''}</span><span>${x.b || ''}</span><span>${x.t === ' ' ? '' : x.t === '+' ? '+' : '−'}</span><span>${esc(x.s)}</span></div>`; }); });
+    return h + '</div></div>';
+  }
+  function diffStat(before, after) { const ops = diffLines(before.split('\n'), after.split('\n')); return { add: ops.filter((o) => o.t === '+').length, del: ops.filter((o) => o.t === '-').length }; }
+
+  /* ================================================================ scenario content */
+  const docFile = (n) => 'specs/' + D.docs[n.doc].file;
+  function usagePointer(e) {
+    const a = BY[e.from];
+    if (e.prop) return a.pointer + '/properties/' + e.prop;
+    if (a.kind === 'op') { const code = (e.label.match(/\d{3}/) || [])[0]; return code ? a.pointer + '/responses/' + code : a.pointer + '/requestBody'; }
+    if (a.kind === 'channel') return a.pointer + '/messages';
+    return a.pointer;
+  }
+  function scenarioRead() {
+    const us = VDQ.usages(G, 'Customer');
+    const cites = us.map((u, i) => ({ n: i + 1, file: docFile(BY[u.edge.from]), pointer: usagePointer(u.edge), node: u.edge.from, label: nm(BY[u.id]) }));
+    const direct = us.filter((u) => u.depth === 1), ind = us.filter((u) => u.depth > 1);
+    const c = (id) => { const x = cites.find((q) => q.node === id || q.label === nm(BY[id])); return x ? `<sup class="cite"><a href="#cite-${x.n}" aria-label="source ${x.n}">[${x.n}]</a></sup>` : ''; };
+    const result = { node: 'Customer', definedIn: 'specs/customer.schema.json#', usages: us.map((u) => ({ id: u.id, kind: BY[u.id].kind, depth: u.depth, via: u.edge.label, source: docFile(BY[u.edge.from]) + usagePointer(u.edge) })) };
+    return {
+      user: 'What uses Customer?',
+      blocks: [
+        { t: 'tool', name: 'find_usages', args: { node: 'Customer', transitive: true }, result: result, summary: `${us.length} usages, ${direct.length} direct`, ms: 38 },
+        { t: 'prose', html: `<p><code>Customer</code> is defined once in <code>customer.schema.json</code> and used in ${us.length} places.</p>
+          <p><b>Directly</b> (${direct.length}):</p><ul>${direct.map((u) => `<li><code>${esc(nm(BY[u.id]))}</code> ${u.edge.prop ? 'through its <code>' + esc(u.edge.prop) + '</code> property' : 'in its ' + esc(u.edge.label) + ' response'} ${c(u.id)}</li>`).join('')}</ul>
+          <p><b>Through <code>Order</code></b> (${ind.length}):</p><ul>${ind.map((u) => `<li><code>${esc(nm(BY[u.id]))}</code> ${c(u.id)}</li>`).join('')}</ul>
+          <p>Changing a required field on <code>Customer</code> would reach 4 operations and the <code>order.created</code> event.</p>` },
+        { t: 'cites', items: cites },
+        { t: 'app', key: 'read', title: 'Customer and what uses it', ids: ['Customer'].concat(us.map((u) => u.id)), sel: 'Customer', link: VIEWER + '#sel=Customer' }
+      ]
+    };
+  }
+  const LOYALTY_OPS = [
+    { op: 'addSchema', file: 'customer.schema.json', at: '#/$defs/LoyaltyTier', schema: { type: 'string', enum: ['bronze', 'silver', 'gold'] } },
+    { op: 'addProperty', target: 'customer.schema.json#', name: 'loyaltyTier', schema: { $ref: '#/$defs/LoyaltyTier' }, required: false },
+    { op: 'addProperty', target: 'order-events.yaml#/components/messages/OrderCreated/headers', name: 'loyaltyTier', schema: { $ref: './customer.schema.json#/$defs/LoyaltyTier' }, required: false }
+  ];
+  function loyaltyGraph() {
+    const pick = (id) => JSON.parse(JSON.stringify(BY[id]));
+    const cust = pick('Customer'), oc = pick('OrderCreated'), ord = pick('Order'), ch = pick('ch_created');
+    cust.props.push({ name: 'loyaltyTier', type: 'LoyaltyTier', ref: 'LoyaltyTier', mark: 'added' });
+    oc.props.splice(1, 0, { name: 'loyaltyTier', type: 'LoyaltyTier', ref: 'LoyaltyTier', mark: 'added' });
+    ord.props = ord.props.filter((p) => ['id', 'customer', 'status'].indexOf(p.name) >= 0);
+    cust.props.forEach((p) => { if (p.ref === 'Address') delete p.ref; });
+    const lt = { id: 'LoyaltyTier', kind: 'schema', label: 'LoyaltyTier', doc: 'customer', pointer: '#/$defs/LoyaltyTier', desc: 'Loyalty programme tier.', props: [{ name: 'bronze', type: 'enum value', mark: 'added' }, { name: 'silver', type: 'enum value', mark: 'added' }, { name: 'gold', type: 'enum value', mark: 'added' }], isNew: true };
+    return { nodes: [ch, oc, ord, cust, lt], edges: [
+      { id: 'l1', from: 'ch_created', to: 'OrderCreated', kind: 'produces', label: 'send' },
+      { id: 'l2', from: 'OrderCreated', to: 'Order', kind: 'references', label: 'payload', prop: 'payload', crossDoc: true },
+      { id: 'l3', from: 'Order', to: 'Customer', kind: 'references', label: 'customer', prop: 'customer', crossDoc: true },
+      { id: 'l4', from: 'Customer', to: 'LoyaltyTier', kind: 'references', label: 'loyaltyTier', prop: 'loyaltyTier', isNew: true },
+      { id: 'l5', from: 'OrderCreated', to: 'LoyaltyTier', kind: 'references', label: 'loyaltyTier', prop: 'loyaltyTier', crossDoc: true, isNew: true }] };
+  }
+  function scenarioLoyalty() {
+    const files = ['specs/customer.schema.json', 'specs/order-events.yaml'];
+    return {
+      user: 'Add a loyaltyTier enum (bronze, silver, gold) to Customer and use it in the order.created event',
+      proposal: { id: 'p-loyalty', files: files, after: loyaltyAfter, title: 'Add Customer.loyaltyTier and use it in order.created' },
+      blocks: [
+        { t: 'prose', html: '<p>I’ll propose this as typed operations. Nothing is written until you apply it.</p>' },
+        { t: 'tool', name: 'propose_edit', args: { operations: LOYALTY_OPS }, result: { proposal: 'p-loyalty', valid: true, breaking: false, files: files.map((f) => ({ file: f, ...diffStat(FILES[f], loyaltyAfter(f)) })) }, summary: '3 operations · valid · not breaking', ms: 112 },
+        { t: 'prose', html: '<p>Here’s the change. <code>LoyaltyTier</code> is a new shared enum in <code>customer.schema.json</code>; both <code>Customer</code> and the <code>order.created</code> headers point at it, so the values can’t drift apart.</p>' },
+        { t: 'app', key: 'loyalty', title: 'Proposed change, highlighted', graph: loyaltyGraph, sel: 'LoyaltyTier', link: VIEWER + '#sel=Customer' },
+        { t: 'diff', files: files, after: loyaltyAfter },
+        { t: 'checks', items: [['ok', 'customer.schema.json is valid JSON Schema 2020-12'], ['ok', 'order-events.yaml is valid AsyncAPI 3.0'], ['ok', 'All $refs resolve, including the new cross-file one'], ['ok', 'Comments and key order kept (2 files, 11 lines added, 2 changed)']] },
+        { t: 'impact', ops: 4, ch: 1, breaking: false, why: 'Both fields are optional, so existing producers and consumers keep working.', list: ['GET /customers/{id}', 'GET /orders', 'POST /orders', 'GET /orders/{id}', 'order.created'] },
+        { t: 'decide', id: 'p-loyalty' }
+      ]
+    };
+  }
+  /* whiteboard sketch: drawn as SVG, shown as an image like a photo would be */
+  function rough(x, y, w, h, seed) {
+    let s = seed; const r = () => { s = (s * 9301 + 49297) % 233280; return s / 233280 - 0.5; };
+    const p = (px, py) => (px + r() * 4).toFixed(1) + ',' + (py + r() * 4).toFixed(1);
+    return `M${p(x, y)} Q${p(x + w / 2, y - 2)} ${p(x + w + 3, y)} Q${p(x + w + 2, y + h / 2)} ${p(x + w, y + h + 2)} Q${p(x + w / 2, y + h + 3)} ${p(x - 2, y + h)} Q${p(x - 3, y + h / 2)} ${p(x + 1, y - 3)}`;
+  }
+  const SKETCH = (() => {
+    const hand = `font-family="'Bradley Hand','Segoe Print','Comic Sans MS','Chalkboard SE',cursive"`;
+    const blue = '#1d4f91', red = '#b3261e', blk = '#222';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 330" width="560" height="330">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3f2ee"/><stop offset="1" stop-color="#dcdbd5"/></linearGradient></defs>
+<rect width="560" height="330" fill="url(#g)"/><rect x="8" y="8" width="544" height="314" fill="none" stroke="#c9c7bf" stroke-width="3"/>
+<path d="${rough(40, 50, 150, 150, 7)}" fill="none" stroke="${blk}" stroke-width="3" stroke-linecap="round"/>
+<text x="60" y="80" ${hand} font-size="24" fill="${blk}">Order</text><path d="M48 92 Q115 88 186 94" stroke="${blk}" stroke-width="2" fill="none"/>
+<text x="56" y="120" ${hand} font-size="16" fill="${blk}">id, status ...</text><text x="56" y="150" ${hand} font-size="18" fill="${blue}">+ gift ?</text>
+<path d="M190 140 C240 140 250 120 300 118" stroke="${blue}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M288 108 L302 118 L289 128" stroke="${blue}" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="${rough(305, 60, 190, 130, 23)}" fill="none" stroke="${blue}" stroke-width="3" stroke-linecap="round"/>
+<text x="320" y="92" ${hand} font-size="22" fill="${blue}">GiftOptions</text>
+<text x="322" y="126" ${hand} font-size="17" fill="${blk}">msg  (≤200 chars)</text><text x="322" y="156" ${hand} font-size="17" fill="${blk}">wrap  y/n</text>
+<text x="420" y="156" ${hand} font-size="17" fill="${red}">£2.50?</text>
+<path d="M400 192 C405 230 380 250 330 262" stroke="${red}" stroke-width="3" fill="none" stroke-dasharray="7 6" stroke-linecap="round"/>
+<path d="${rough(190, 240, 130, 60, 41)}" fill="none" stroke="${red}" stroke-width="2.5"/><text x="205" y="276" ${hand} font-size="18" fill="${red}">notify?</text>
+<text x="40" y="250" ${hand} font-size="14" fill="#555">ship w/ order</text></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  })();
+  const SKETCH_ALT = 'Whiteboard photo: a box labelled Order with “+ gift ?”, an arrow to a box GiftOptions listing “msg (≤200 chars)” and “wrap y/n”, “£2.50?” written in red next to wrap, and a dashed red arrow to a cloud labelled “notify?”.';
+  function scenarioWhiteboard() {
+    const fl = { notify: null, price: null };
+    const files = () => ['specs/orders-api.yaml'].concat(fl.notify === 'add' ? ['specs/order-events.yaml'] : []);
+    const after = (f) => giftAfter(f, fl);
+    return {
+      user: 'Turn this whiteboard photo into a spec', attach: { src: SKETCH, alt: SKETCH_ALT, name: 'whiteboard-gift.jpg' }, fl: fl,
+      proposal: { id: 'p-gift', files: files, after: after, title: 'Add GiftOptions and Order.gift' },
+      blocks: [
+        { t: 'prose', html: '<p>I read the photo and mapped what I could to typed operations. Topologue checked them; two items in the sketch don’t map to anything yet, so I’ve left them for you.</p>' },
+        { t: 'tool', name: 'propose_edit', args: () => ({ source: 'image (read by the assistant)', operations: giftOps(fl).map((o) => o.json) }), result: () => ({ proposal: 'p-gift', valid: true, breaking: false, unresolved: unresolved(fl).filter((u) => !u.done).length }), summary: () => giftOps(fl).length + ' operations · valid · ' + unresolved(fl).filter((u) => !u.done).length + ' unresolved', ms: 140 },
+        { t: 'ops', get: () => giftOps(fl) },
+        { t: 'unresolved', get: () => unresolved(fl) },
+        { t: 'checks', get: () => [['ok', 'orders-api.yaml is valid OpenAPI 3.1'], ['ok', 'All $refs resolve'], ['warn', 'GiftOptions has no description. Add one before merging.']].concat(fl.notify === 'add' ? [['ok', 'order-events.yaml is valid AsyncAPI 3.0']] : []) },
+        { t: 'diff', files: files, after: after },
+        { t: 'impact', get: () => ({ ops: 3, ch: fl.notify === 'add' ? 2 : 1, breaking: false, why: 'Order.gift is optional; GiftOptions is new.' + (fl.notify === 'add' ? ' gift.added is a new channel with no consumers yet.' : ''), list: ['GET /orders', 'POST /orders', 'GET /orders/{id}', 'order.created'].concat(fl.notify === 'add' ? ['gift.added (new)'] : []) }) },
+        { t: 'decide', id: 'p-gift' }
+      ]
+    };
+  }
+  function giftOps(fl) {
+    const o = [
+      { conf: 'high', why: 'Box titled GiftOptions', json: { op: 'addSchema', name: 'GiftOptions', file: 'orders-api.yaml' } },
+      { conf: 'high', why: '“msg (≤200 chars)”', json: { op: 'addProperty', target: 'GiftOptions', name: 'message', schema: { type: 'string', maxLength: 200 } } },
+      { conf: 'high', why: '“wrap y/n”', json: { op: 'addProperty', target: 'GiftOptions', name: 'wrap', schema: { type: 'boolean' }, required: true } },
+      { conf: 'medium', why: 'Arrow from “+ gift ?” on Order', json: { op: 'addProperty', target: 'Order', name: 'gift', schema: { $ref: '#/components/schemas/GiftOptions' }, required: false } }
+    ];
+    if (fl.price === 'add') o.push({ conf: 'medium', why: '“£2.50?” next to wrap (you chose to add it)', json: { op: 'addProperty', target: 'GiftOptions', name: 'wrapPrice', schema: { $ref: '#/components/schemas/Money' } } });
+    if (fl.notify === 'add') o.push({ conf: 'medium', why: 'Dashed arrow to “notify?” (you chose a channel)', json: { op: 'addChannel', file: 'order-events.yaml', address: 'gift.added', payload: 'GiftOptions' } });
+    return o.map((x) => ({ ...x, label: x.json.op, target: x.json.op === 'addSchema' ? x.json.name : x.json.op === 'addChannel' ? x.json.address : x.json.target + '.' + x.json.name }));
+  }
+  function unresolved(fl) {
+    return [
+      { id: 'price', done: fl.price, q: '“£2.50?” is written next to wrap. Prices aren’t part of GiftOptions yet.', choices: [['add', 'Add GiftOptions.wrapPrice (Money)'], ['skip', 'Leave it out']] },
+      { id: 'notify', done: fl.notify, q: 'A dashed arrow goes to a cloud labelled “notify?”. It could be an event or a webhook.', choices: [['add', 'Add a gift.added channel'], ['skip', 'Leave it out']] }
+    ];
+  }
+  function adrText() {
+    return `---
+status: proposed
+date: 2026-11-23
+deciders: []
+affects: [Customer, LoyaltyTier, order.created, 'GET /customers/{id}']
+---
+# Add a shared LoyaltyTier to Customer and order.created
+
+## Context and Problem Statement
+
+Marketing wants order events to carry the customer's loyalty tier, so that
+fulfilment can prioritise gold orders without calling the Customer service.
+
+Proposal p-loyalty changes 2 files:
+
+* \`customer.schema.json\`: new \`$defs/LoyaltyTier\` (bronze, silver, gold) and
+  an optional \`Customer.loyaltyTier\`.
+* \`order-events.yaml\`: optional \`loyaltyTier\` header on OrderCreated,
+  pointing at the same enum.
+
+## Considered Options
+
+* One shared enum referenced from both documents
+* Copy the enum into order-events.yaml
+
+## Decision Outcome
+
+Chosen option: "One shared enum referenced from both documents", because
+the values can't drift apart.
+
+### Consequences
+
+* Good, because the change is not breaking: both fields are optional.
+* Neutral, because 4 operations and order.created change shape
+  (GET /customers/{id}, GET /orders, POST /orders, GET /orders/{id}).
+* Bad, because order-events.yaml now depends on customer.schema.json.
+`;
+  }
+  function scenarioADR() {
+    return {
+      user: 'Draft an ADR for this change', adr: true,
+      blocks: [
+        { t: 'tool', name: 'list_decisions', args: { path: 'docs/adr' }, result: { count: 9, format: 'MADR 3 with front matter (3 of 9)', next: '0010', related: ['ADR-0006 (accepted) affects order.created'] }, summary: '9 decisions · next 0010', ms: 21 },
+        { t: 'tool', name: 'draft_adr', args: { from: 'p-loyalty', format: 'repo-default' }, result: { file: 'docs/adr/0010-add-a-shared-loyaltytier.md', writes: 'nothing' }, summary: 'draft ready · writes nothing', ms: 64 },
+        { t: 'prose', html: '<p>Drafted in the repository’s usual format (MADR with front matter) as the next number, <code>0010</code>. Context comes from the proposal’s diff and consequences from its impact. It touches <code>order.created</code>, which ADR-0006 also covers, so I linked nothing automatically; check whether you want <code>relates-to: [0006]</code>.</p>' },
+        { t: 'md', name: 'docs/adr/0010-add-a-shared-loyaltytier.md', text: adrText },
+        { t: 'decide', id: 'p-adr' }
+      ],
+      proposal: { id: 'p-adr', files: ['docs/adr/0010-add-a-shared-loyaltytier.md'], isNew: true, title: 'Save ADR-0010', after: () => adrText() }
+    };
+  }
+  const SCEN = [
+    { id: 1, title: 'What uses Customer?', make: scenarioRead },
+    { id: 2, title: 'Add loyaltyTier to Customer', make: scenarioLoyalty },
+    { id: 3, title: 'Whiteboard photo to spec', make: scenarioWhiteboard },
+    { id: 4, title: 'Draft an ADR for the change', make: scenarioADR, pre: 2 }
+  ];
+
+  /* ================================================================ conversation state */
+  const S = { host: 'chat', apps: true, scen: 1, turns: [], playing: null };
+  function startScenario(id, autoplay) {
+    S.scen = id; S.turns = []; clearTimeout(S.playing);
+    const sc = SCEN.find((x) => x.id === id);
+    if (sc.pre) { const t = makeTurn(SCEN.find((x) => x.id === sc.pre)); t.shown = t.blocks.length; S.turns.push(t); }
+    renderAll();
+    if (autoplay) send(sc.make().user);
+  }
+  function makeTurn(sc) { const t = sc.make(); t.shown = 0; t.state = {}; t.extra = []; t.key = 't' + Math.random().toString(36).slice(2, 7); return t; }
+  function send(text) {
+    text = (text || '').trim(); if (!text) return;
+    const low = text.toLowerCase();
+    // quick replies in fallback mode act on the latest proposal
+    const last = latestProposalTurn();
+    if (last && /^(apply|yes|y)$/.test(low)) { pushUser(text); act(last, 'apply'); return; }
+    if (last && /^(reject|no|n)$/.test(low)) { pushUser(text); act(last, 'reject'); return; }
+    let sc = null;
+    if (/uses?\s+customer|what uses/.test(low)) sc = SCEN[0]; else if (/loyalty/.test(low)) sc = SCEN[1]; else if (/whiteboard|photo|sketch/.test(low)) sc = SCEN[2]; else if (/adr|decision/.test(low)) sc = SCEN[3];
+    if (!sc) { S.turns.push({ user: text, blocks: [{ t: 'prose', html: '<p>This mockup answers four prompts. Try one of the suggestions below.</p>' }], shown: 1, state: {}, extra: [], key: 'x' + Date.now() }); renderAll(); return; }
+    if (sc.id === 4 && !S.turns.some((t) => t.proposal && t.proposal.id === 'p-loyalty')) { const p = makeTurn(SCEN[1]); p.shown = p.blocks.length; S.turns.push(p); }
+    const t = makeTurn(sc); t.user = text; S.turns.push(t); S.scen = sc.id; renderAll(); play(t);
+  }
+  function pushUser(text) { S.turns.push({ user: text, blocks: [], shown: 0, state: {}, extra: [], key: 'u' + Date.now() }); }
+  function latestProposalTurn() { for (let i = S.turns.length - 1; i >= 0; i--) { const t = S.turns[i]; if (t.proposal && !t.state.decided) return t; } return null; }
+  function play(t) {
+    const step = () => {
+      if (t.shown >= t.blocks.length) { announce('Assistant finished replying.'); return; }
+      const b = t.blocks[t.shown];
+      if (b.t === 'tool' && !b._ran && !reduced) { b._running = true; t.shown++; renderAll(); b._ran = true; S.playing = setTimeout(() => { b._running = false; renderAll(); S.playing = setTimeout(step, 250); }, 550); return; }
+      t.shown++; renderAll(); S.playing = setTimeout(step, reduced ? 0 : 280);
+    };
+    if (reduced) { t.shown = t.blocks.length; renderAll(); announce('Assistant replied.'); return; }
+    S.playing = setTimeout(step, 250);
+  }
+  function announce(t) { VDA.push(t); const lv = $('live') || (() => { const d = document.createElement('div'); d.id = 'live'; d.className = 'sr-only'; d.setAttribute('aria-live', 'polite'); document.body.appendChild(d); return d; })(); lv.textContent = ''; setTimeout(() => { lv.textContent = t; }, 30); }
+
+  /* ---------- apply / reject (FR-25: writes need host confirmation) ---------- */
+  let pendingAllow = null;
+  function act(t, what) {
+    if (what === 'reject') { t.state.decided = 'rejected'; t.extra.push({ t: 'note', cls: 'no', text: 'Rejected. Nothing was written.' }); renderAll(); announce('Proposal rejected. Nothing was written.'); return; }
+    if (what === 'apply') {
+      const files = typeof t.proposal.files === 'function' ? t.proposal.files() : t.proposal.files;
+      if (t.fl && unresolved(t.fl).some((u) => !u.done)) { announce('Resolve the open items first, or choose Leave it out.'); t.state.needResolve = true; renderAll(); return; }
+      pendingAllow = { t: t, files: files };
+      if (S.host === 'term') { t.state.asking = true; renderAll(); setTimeout(() => { const b = document.querySelector('#frame-term [data-allow="allow"]'); if (b) b.focus(); }, 0); return; }
+      $('dAllowB').innerHTML = `<p><code>apply_edit</code> wants to write ${files.length} file${files.length > 1 ? 's' : ''} in <code>~/shop</code>:</p><ul>${files.map((f) => '<li>' + esc(f) + (t.proposal.isNew ? ' (new)' : '') + '</li>').join('')}</ul><p class="muted">You reviewed this change above. You can undo it with git.</p>`;
+      $('dAllow').showModal();
+    }
+  }
+  $('dAllow').addEventListener('close', () => { allow($('dAllow').returnValue === 'allow'); });
+  function allow(ok) {
+    if (!pendingAllow) return; const { t, files } = pendingAllow; pendingAllow = null; t.state.asking = false;
+    if (!ok) { t.extra.push({ t: 'note', cls: 'no', text: 'You denied the write. The proposal is still open.' }); renderAll(); announce('Write denied.'); return; }
+    files.forEach((f) => { const after = t.proposal.after(f); if (f.indexOf('docs/adr/') === 0) ADR_FILES.push(f.slice(9)); else FILES[f] = after; });
+    t.state.decided = 'applied';
+    t.extra.push({ t: 'tool', name: 'apply_edit', args: { proposal: t.proposal.id }, result: { written: files, validatedAgain: true }, summary: 'wrote ' + files.length + ' file' + (files.length > 1 ? 's' : ''), ms: 19 });
+    t.extra.push({ t: 'note', cls: 'ok', text: 'Applied. Wrote ' + files.join(', ') + '.' });
+    if (files[0] && FILES[files[0]]) { ide.file = files[0]; ide.changed = files[0]; }
+    renderAll(); announce('Applied. Wrote ' + files.length + ' files.');
+  }
+
+  /* ================================================================ rendering */
+  const ide = { file: 'specs/customer.schema.json', changed: null };
+  const graphs = [];
+  function val(x) { return typeof x === 'function' ? x() : x; }
+  function toolJSON(b) { return `<div class="tool-io"><div class="h">request</div><pre class="term" tabindex="0">${esc(JSON.stringify(val(b.args), null, 2))}</pre><div class="h">response</div><pre class="term" tabindex="0">${esc(JSON.stringify(val(b.result), null, 2))}</pre></div>`; }
+  function appGraphData(b) {
+    if (b.graph) return b.graph();
+    const ids = new Set(b.ids); return { nodes: G.nodes.filter((n) => ids.has(n.id)), edges: G.edges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
+  }
+  function mermaidFor(b) { const g = appGraphData(b); return VDX.mermaid(g.nodes, g.edges, { source: 'topologue render_graph', generatedAt: '2026-11-23T10:00:00Z', expanded: new Set(b.key === 'loyalty' ? ['Customer', 'OrderCreated', 'LoyaltyTier'] : []) }); }
+  function rich(b, t, host) {
+    // chat + IDE renderer
+    const tt = b.t;
+    if (tt === 'prose') return `<div class="prose">${b.html}</div>`;
+    if (tt === 'tool') return `<details class="tool${b._running ? ' run' : ''}"><summary><span class="srv">topologue ·</span> <b>${esc(b.name)}</b><span class="res">${b._running ? 'running' : esc(val(b.summary)) + ' · ' + b.ms + ' ms'}</span></summary>${b._running ? '' : toolJSON(b)}</details>`;
+    if (tt === 'cites') return `<div class="cites"><b>Sources</b><ol>${b.items.map((c) => `<li id="cite-${c.n}"><a href="${VIEWER}#sel=${encodeURIComponent(c.node)}">${esc(c.label)}</a> · <code>${esc(c.file)}${esc(c.pointer)}</code></li>`).join('')}</ol></div>`;
+    if (tt === 'app') {
+      if (!S.apps) return `<section class="card fallback" aria-label="${esc(b.title)} (text fallback)"><header><span class="eyebrow">render_graph · Mermaid fallback</span></header><div class="body"><p class="note" style="margin:0">This host can’t show interactive views, so the graph comes as Mermaid.</p><pre class="term" tabindex="0" aria-label="Mermaid source">${esc(mermaidFor(b))}</pre><p style="margin:0"><a href="${b.link}">Open in the local viewer</a> <span class="muted">(<code>topo serve</code>, localhost)</span></p></div></section>`;
+      const k = t.key + b.key;
+      return `<section class="card mcpapp" aria-label="${esc(b.title)}"><header><span class="eyebrow">Topologue · interactive view</span><button type="button" class="btn" data-glist="${k}" aria-pressed="false">List</button><a class="btn" href="${b.link}">Open in viewer</a></header><div class="body"><div class="gbox" data-graph="${k}" data-tkey="${t.key}" data-bkey="${b.key}"></div><div class="glist" data-glistv="${k}" hidden></div><p class="note" style="margin:0;font-size:12px">${esc(b.title)}. Drag or use arrow keys to pan, + and − to zoom.</p></div></section>`;
+    }
+    if (tt === 'diff') { const files = val(b.files); return `<div style="display:grid;gap:8px">${files.map((f) => diffHTML(f, ORIG[f] || '', b.after(f), host === 'ide' ? `<button type="button" class="btn" data-openfile="${esc(f)}" data-tkey="${t.key}">Open</button>` : '')).join('')}</div>`; }
+    if (tt === 'checks') return `<section class="card" aria-label="Validation"><header><span class="eyebrow">Validation</span></header><div class="body"><ul class="checks">${val(b.get || b.items).map((c) => `<li class="${c[0]}"><span class="i" aria-hidden="true">${c[0] === 'ok' ? '✓' : c[0] === 'warn' ? '!' : '✗'}</span><span><span class="sr-only">${c[0] === 'ok' ? 'Passed: ' : 'Warning: '}</span>${esc(c[1])}</span></li>`).join('')}</ul></div></section>`;
+    if (tt === 'impact') { const im = b.get ? b.get() : b; return `<section class="card" aria-label="Impact"><header><span class="eyebrow">Impact</span><span class="tag ${im.breaking ? 'bad' : 'ok'}">${im.breaking ? 'breaking' : 'not breaking'}</span></header><div class="body"><div class="imp"><div><b>${im.ops}</b><span>operations</span></div><div><b>${im.ch}</b><span>channels</span></div><div><b>${im.breaking ? 'yes' : 'no'}</b><span>breaking</span></div></div><p style="margin:0">${esc(im.why)}</p><p class="note" style="margin:0">${im.list.map((x) => '<code>' + esc(x) + '</code>').join(', ')}</p></div></section>`; }
+    if (tt === 'ops') return `<section class="card" aria-label="Operations read from the photo"><header><span class="eyebrow">Operations the assistant read from the photo</span></header><div class="body" style="overflow:auto"><table class="ops"><thead><tr><th>Operation</th><th>Target</th><th>From the sketch</th><th>Confidence</th></tr></thead><tbody>${b.get().map((o) => `<tr><td>${esc(o.label)}</td><td><code>${esc(o.target)}</code></td><td>${esc(o.why)}</td><td><span class="conf ${o.conf}">${o.conf}</span></td></tr>`).join('')}</tbody></table></div></section>`;
+    if (tt === 'unresolved') { const us = b.get(); return `<section class="card" aria-label="Not mapped yet"><header><span class="eyebrow">Not mapped yet</span><span class="note">${us.filter((u) => !u.done).length} open</span></header><div class="body"><ul class="unres">${us.map((u) => `<li class="${u.done ? 'done' : ''}"><span>${esc(u.q)}</span>${u.done ? `<span class="done-note ok">${u.done === 'add' ? '✓ ' + esc(u.choices[0][1]) : '✓ Left out'}</span>` : `<span class="acts">${u.choices.map((c) => `<button type="button" class="btn${c[0] === 'add' ? ' outline' : ''}" data-resolve="${u.id}:${c[0]}" data-tkey="${t.key}">${esc(c[1])}</button>`).join('')}</span>`}</li>`).join('')}</ul>${t.state.needResolve && us.some((u) => !u.done) ? '<p class="note" role="alert" style="margin:0;color:var(--bad)">Resolve or leave out the open items before applying.</p>' : ''}</div></section>`; }
+    if (tt === 'md') return `<div class="dfile term"><div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="name">${esc(b.name)} (new, not saved)</span></div><pre class="term md" tabindex="0" aria-label="Draft ADR Markdown">${esc(b.text())}</pre></div>`;
+    if (tt === 'decide') return decideHTML(t, host);
+    if (tt === 'note') return `<p class="done-note ${b.cls}" role="status">${b.cls === 'ok' ? '✓' : '–'} ${esc(b.text)}</p>`;
+    return '';
+  }
+  function decideHTML(t, host) {
+    if (t.state.decided) return '';
+    const isAdr = t.proposal.id === 'p-adr';
+    const label = isAdr ? 'Save ADR' : 'Apply';
+    if (!S.apps || host === 'term') {
+      if (host === 'term') {
+        if (t.state.asking) return `<div class="tblock tbox" role="group" aria-label="Confirm write"><div class="twarn">Allow topologue apply_edit to write ${pendingAllow.files.length} file${pendingAllow.files.length > 1 ? 's' : ''}? ${esc(pendingAllow.files.join(', '))}</div><div class="acts" style="margin-top:4px"><button type="button" class="tbtn" data-allow="allow"><kbd>y</kbd> yes, once</button><button type="button" class="tbtn" data-allow="deny"><kbd>n</kbd> no</button></div></div>`;
+        return `<div class="tblock" role="group" aria-label="Decide"><span class="tm">${isAdr ? 'Save this ADR?' : 'Apply this proposal?'} </span><span class="acts" style="display:inline-flex"><button type="button" class="tbtn" data-act="apply" data-tkey="${t.key}"><kbd>a</kbd> ${label.toLowerCase()}</button><button type="button" class="tbtn" data-act="reject" data-tkey="${t.key}"><kbd>r</kbd> reject</button></span></div>`;
+      }
+      return `<div class="prose"><p>Reply <b>apply</b> to ${isAdr ? 'save the ADR' : 'write the change'}, or <b>reject</b>.</p></div><div class="quick" role="group" aria-label="Quick replies"><button type="button" data-quick="apply">apply</button><button type="button" data-quick="reject">reject</button></div>`;
+    }
+    return `<div class="acts" role="group" aria-label="Decide on this proposal"><button type="button" class="btn primary" data-act="apply" data-tkey="${t.key}">${label}…</button><button type="button" class="btn" data-act="reject" data-tkey="${t.key}">Reject</button><span class="note">${isAdr ? 'Saving' : 'Applying'} asks you to confirm before anything is written.</span></div>`;
+  }
+  /* terminal renderer: same blocks, text-first */
+  function termBlock(b, t) {
+    const tt = b.t;
+    if (tt === 'prose') return `<div class="tl">${b.html.replace(/<\/?(p|ul)>/g, '').replace(/<li>/g, '\n  • ').replace(/<\/li>/g, '').replace(/<\/?b>/g, '').replace(/<sup class="cite">(.*?)<\/sup>/g, '$1')}</div>`;
+    if (tt === 'tool') return `<details class="tool tblock${b._running ? ' run' : ''}"><summary><span class="srv">tool</span> topologue.${esc(b.name)}(${esc(Object.keys(val(b.args)).join(', '))})<span class="res">${b._running ? 'running' : '→ ' + esc(val(b.summary)) + ' (' + b.ms + ' ms)'}</span></summary>${b._running ? '' : `<pre tabindex="0">${esc(JSON.stringify(val(b.args), null, 2))}\n→ ${esc(JSON.stringify(val(b.result), null, 2))}</pre>`}</details>`;
+    if (tt === 'cites') return `<div class="tl tm">Sources:\n${b.items.map((c) => `  [${c.n}] <span class="tt">${esc(c.file)}${esc(c.pointer)}</span>`).join('\n')}</div>`;
+    if (tt === 'app') return `<div class="tblock"><div class="tl tm">This terminal can’t show interactive views. Graph as Mermaid:</div><pre tabindex="0" aria-label="Mermaid source">${esc(mermaidFor(b))}</pre><div class="tl">Open in the local viewer: <a href="${b.link}">http://localhost:4319/${esc(b.link)}</a></div></div>`;
+    if (tt === 'diff') return `<div class="tblock" style="display:grid;gap:6px">${val(b.files).map((f) => diffHTML(f, ORIG[f] || '', b.after(f))).join('')}</div>`;
+    if (tt === 'checks') return `<div class="tl">${val(b.get || b.items).map((c) => `<span class="${c[0] === 'ok' ? 'tok' : 'twarn'}">${c[0] === 'ok' ? '✓' : '!'} ${esc(c[1])}</span>`).join('\n')}</div>`;
+    if (tt === 'impact') { const im = b.get ? b.get() : b; return `<div class="tl">Impact: <span class="${im.breaking ? 'tbad' : 'tok'}">${im.breaking ? 'BREAKING' : 'not breaking'}</span> · ${im.ops} operations, ${im.ch} channel${im.ch > 1 ? 's' : ''}\n<span class="tm">${esc(im.why)}</span></div>`; }
+    if (tt === 'ops') return `<div class="tl">Operations from the photo:\n${b.get().map((o) => `  ${esc(o.label.padEnd(12))} ${esc(o.target.padEnd(22))} <span class="${o.conf === 'high' ? 'tok' : 'twarn'}">${o.conf}</span>  <span class="tm">${esc(o.why)}</span>`).join('\n')}</div>`;
+    if (tt === 'unresolved') return `<div class="tblock" role="group" aria-label="Not mapped yet">${b.get().map((u) => `<div class="tl"><span class="twarn">?</span> ${esc(u.q)} ${u.done ? `<span class="tok">✓ ${u.done === 'add' ? esc(u.choices[0][1]) : 'left out'}</span>` : `<span class="acts" style="display:inline-flex">${u.choices.map((c, i) => `<button type="button" class="tbtn" data-resolve="${u.id}:${c[0]}" data-tkey="${t.key}"><kbd>${i + 1}</kbd> ${esc(c[1])}</button>`).join('')}</span>`}</div>`).join('')}</div>`;
+    if (tt === 'md') return `<div class="tblock"><div class="tl tm">${esc(b.name)} (draft, not saved)</div><pre tabindex="0">${esc(b.text())}</pre></div>`;
+    if (tt === 'decide') return decideHTML(t, 'term');
+    if (tt === 'note') return `<div class="tl ${b.cls === 'ok' ? 'tok' : 'tm'}" role="status">${b.cls === 'ok' ? '✓' : '–'} ${esc(b.text)}</div>`;
+    return '';
+  }
+  function renderLog(host) {
+    const el = document.querySelector('#frame-' + host + ' [data-log]');
+    let h = '';
+    S.turns.forEach((t) => {
+      if (host === 'term') {
+        if (t.user) h += `<div class="tl tu">${esc(t.user)}</div>`;
+        if (t.attach) h += `<div class="tblock"><span class="tm">[image attached: ${esc(t.attach.name)}]</span><img src="${t.attach.src}" alt="${esc(t.attach.alt)}"></div>`;
+        t.blocks.slice(0, t.shown).concat(t.shown >= t.blocks.length ? t.extra : []).forEach((b) => { h += termBlock(b, t); });
+      } else {
+        if (t.user) h += `<article class="msg" aria-label="You"><div class="who" style="justify-self:end"><span class="av u" aria-hidden="true">Y</span>You</div>${t.attach ? `<figure class="att" style="margin:0"><img src="${t.attach.src}" alt="${esc(t.attach.alt)}"><figcaption>${esc(t.attach.name)}</figcaption></figure>` : ''}<div class="bubble">${esc(t.user)}</div></article>`;
+        const bs = t.blocks.slice(0, t.shown).concat(t.shown >= t.blocks.length ? t.extra : []);
+        if (bs.length) h += `<article class="msg" aria-label="Assistant"><div class="who"><span class="av a" aria-hidden="true">A</span>Assistant</div>${bs.map((b) => rich(b, t, host)).join('')}</article>`;
+      }
+    });
+    if (!S.turns.length) h = host === 'term' ? '<div class="tl tm">agent ready · tools: topologue (12) · workspace ~/shop</div>' : '<p class="muted">Start with one of the suggestions below.</p>';
+    el.innerHTML = h;
+    el.querySelectorAll('[data-graph]').forEach(mountGraph);
+    const sc = el.closest('.log') || el; sc.scrollTop = sc.scrollHeight;
+  }
+  function mountGraph(box) {
+    const t = S.turns.find((x) => x.key === box.getAttribute('data-tkey')), b = t.blocks.find((x) => x.key === box.getAttribute('data-bkey'));
+    const g = appGraphData(b);
+    const api = VDG.create(box, { graph: g, label: b.title, selected: b.sel, minimap: false, minFit: 0.7, expanded: b.key === 'loyalty' ? ['Customer', 'OrderCreated', 'LoyaltyTier'] : ['Customer'],
+      decorate: (n) => n.isNew ? { badge: { text: '+', tone: 'ok', title: 'New' }, cls: 'is-changed' } : (n.props || []).some((p) => p.mark) ? { badge: { text: '±', tone: 'warn', title: 'Changed' } } : null,
+      decorateEdge: (e) => e.isNew ? 'always-label' : '' });
+    graphs.push(api);
+    const lv = box.parentNode.querySelector('[data-glistv]'); VDG.listView(lv, g, { selected: b.sel, onSelect: (id) => api.select(id, { center: true }) });
+  }
+  function renderComposer(host) {
+    const el = document.querySelector('#frame-' + host + ' [data-composer]');
+    const sugg = SCEN.map((s) => `<button type="button" data-scen="${s.id}"><span class="n">0${s.id}</span>${esc(s.make().user)}</button>`).join('');
+    if (host === 'term') { el.innerHTML = `<div class="tin"><label for="tin">&gt;</label><input id="tin" autocomplete="off" placeholder="Ask about the specs, or type apply / reject" aria-label="Message the agent"></div><div class="thint" role="group" aria-label="Suggested prompts">${SCEN.map((s) => `<button type="button" data-scen="${s.id}"><span class="n">0${s.id}</span>${esc(s.title)}</button>`).join('')}</div>`; return; }
+    el.innerHTML = `<div class="sugg" role="group" aria-label="Suggested prompts">${sugg}</div><div class="cbox"><label class="sr-only" for="cin-${host}">Message</label><textarea id="cin-${host}" rows="1" placeholder="Message the assistant"></textarea><button type="button" class="btn primary" data-send="${host}">Send</button></div>`;
+  }
+  function renderIDE() {
+    $('ideFiles').innerHTML = Object.keys(FILES).map((f) => `<button type="button" data-ide="${esc(f)}" ${f === ide.file ? 'aria-current="true"' : ''}>${esc(f.slice(6))}</button>`).join('');
+    $('ideAdr').innerHTML = ADR_FILES.map((f) => `<button type="button" disabled style="color:var(--muted)">${esc(f.slice(0, 22))}…</button>`).join('');
+    $('ideAdr').innerHTML = ADR_FILES.map((f) => `<div style="padding:3px 10px 3px 18px;font:12.5px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(f)}">${esc(f)}</div>`).join('');
+    $('ideTab').textContent = ide.file.slice(6);
+    const before = ORIG[ide.file].split('\n'), now = FILES[ide.file].split('\n');
+    const chg = new Set(); if (ide.changed === ide.file || FILES[ide.file] !== ORIG[ide.file]) diffLines(before, now).forEach((o) => { if (o.t === '+') chg.add(o.b); });
+    const hl = (l) => esc(l).replace(/(#.*)$/, '<span class="c">$1</span>').replace(/^(\s*-?\s*)([\w$"-]+)(:)/, '$1<span class="k">$2</span>$3').replace(/(&#39;[^&]*&#39;|&quot;[^&]*&quot;)(?![^<]*<\/span>)/g, '<span class="s">$1</span>');
+    $('ideCode').innerHTML = now.map((l, i) => `<span class="l${chg.has(i + 1) ? ' chg' : ''}"><span class="n" aria-hidden="true">${i + 1}</span>${hl(l)}</span>`).join('');
+    $('ideCode').setAttribute('aria-label', 'Editor: ' + ide.file + (chg.size ? ', ' + chg.size + ' changed lines highlighted' : ''));
+    $('ideStatus').textContent = 'topologue: 3 specs loaded' + (Object.keys(FILES).some((f) => FILES[f] !== ORIG[f]) ? ' · uncommitted changes' : '');
+  }
+  function renderConv() { $('convList').innerHTML = SCEN.map((s) => `<button type="button" data-conv="${s.id}" ${s.id === S.scen ? 'aria-current="true"' : ''}>${esc(s.title)}</button>`).join(''); }
+  function renderAll() {
+    graphs.length = 0;
+    renderLog(S.host); renderConv(); if (S.host === 'ide') renderIDE();
+    const term = S.host === 'term';
+    $('apps').disabled = term; $('apps').checked = term ? false : S.apps;
+    $('appsNote').textContent = term ? 'Terminals can’t show interactive views, so graphs fall back to Mermaid and a viewer link.' : S.apps ? 'Graphs render live inside the conversation.' : 'Fallback: Mermaid code plus a link to the local viewer.';
+  }
+  function showHost(h, focus) {
+    S.host = h;
+    ['chat', 'ide', 'term'].forEach((x) => { const tab = $('tab-' + x); tab.setAttribute('aria-selected', x === h ? 'true' : 'false'); tab.tabIndex = x === h ? 0 : -1; $('frame-' + x).hidden = x !== h; });
+    if (focus) $('tab-' + h).focus();
+    renderComposer(h); renderAll(); VDH.set({ host: h });
+  }
+
+  /* ================================================================ events */
+  const HOSTS = ['chat', 'ide', 'term'];
+  $('hosts').addEventListener('click', (ev) => { const b = ev.target.closest('[role="tab"]'); if (b) showHost(b.id.slice(4)); });
+  $('hosts').addEventListener('keydown', (ev) => { const i = HOSTS.indexOf(S.host); let n = null; if (ev.key === 'ArrowRight') n = HOSTS[(i + 1) % 3]; else if (ev.key === 'ArrowLeft') n = HOSTS[(i + 2) % 3]; else if (ev.key === 'Home') n = 'chat'; else if (ev.key === 'End') n = 'term'; if (n) { ev.preventDefault(); showHost(n, true); } });
+  $('apps').addEventListener('change', () => { S.apps = $('apps').checked; renderAll(); announce(S.apps ? 'Interactive views on.' : 'Fallback rendering: Mermaid plus viewer link.'); });
+  $('hostwrap').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const tk = b.getAttribute('data-tkey'), t = tk && S.turns.find((x) => x.key === tk);
+    if (b.hasAttribute('data-scen')) { const id = +b.getAttribute('data-scen'); const sc = SCEN.find((s) => s.id === id); if (sc.pre && !S.turns.some((x) => x.proposal && x.proposal.id === 'p-loyalty')) startScenario(id, true); else send(sc.make().user); return; }
+    if (b.hasAttribute('data-conv')) { startScenario(+b.getAttribute('data-conv'), true); return; }
+    if (b.hasAttribute('data-send')) { const ta = $('cin-' + b.getAttribute('data-send')); send(ta.value); ta.value = ''; return; }
+    if (b.hasAttribute('data-quick')) { send(b.getAttribute('data-quick')); return; }
+    if (b.hasAttribute('data-act') && t) { act(t, b.getAttribute('data-act')); return; }
+    if (b.hasAttribute('data-allow')) { allow(b.getAttribute('data-allow') === 'allow'); return; }
+    if (b.hasAttribute('data-resolve') && t) { const [id, ch] = b.getAttribute('data-resolve').split(':'); t.fl[id] = ch; t.state.needResolve = false; renderAll(); announce(ch === 'add' ? 'Added to the proposal. Diff and validation updated.' : 'Left out.'); return; }
+    if (b.hasAttribute('data-ide')) { ide.file = b.getAttribute('data-ide'); renderIDE(); return; }
+    if (b.hasAttribute('data-openfile')) { const f = b.getAttribute('data-openfile'); if (FILES[f] != null) { ide.file = f; renderIDE(); $('ideCode').focus(); } return; }
+    if (b.hasAttribute('data-glist')) { const k = b.getAttribute('data-glist'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); document.querySelector(`[data-glistv="${k}"]`).hidden = !on; document.querySelector(`[data-graph="${k}"]`).hidden = on; return; }
+  });
+  $('hostwrap').addEventListener('keydown', (ev) => {
+    if (ev.target.matches('textarea[id^="cin-"]') && ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); send(ev.target.value); ev.target.value = ''; }
+    if (ev.target.id === 'tin' && ev.key === 'Enter') { ev.preventDefault(); const v = ev.target.value; ev.target.value = ''; if (pendingAllow && /^[yn]$/i.test(v.trim())) allow(/^y$/i.test(v.trim())); else send(v); setTimeout(() => $('tin') && $('tin').focus(), 0); }
+    if (S.host === 'term' && ev.target.closest('#frame-term') && !ev.target.matches('input')) {
+      const k = ev.key.toLowerCase();
+      if (pendingAllow && (k === 'y' || k === 'n')) { ev.preventDefault(); allow(k === 'y'); }
+      else { const t = latestProposalTurn(); if (t && (k === 'a' || k === 'r') && !pendingAllow) { ev.preventDefault(); act(t, k === 'a' ? 'apply' : 'reject'); } }
+    }
+  });
+
+  const hh = VDH.get('host'); showHost(HOSTS.indexOf(hh) >= 0 ? hh : 'chat');
+  const sq = +(VDH.get('scenario') || 0);
+  if (sq) { startScenario(sq, false); const t = S.turns.length ? null : null; void t; send(SCEN[sq - 1].make().user); }
+  else startScenario(1, true);
+  if (VDH.get('apps') === 'off') { S.apps = false; renderAll(); }
+})();
+</script>
+</body>
+</html>

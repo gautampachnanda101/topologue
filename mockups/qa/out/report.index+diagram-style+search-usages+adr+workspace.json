@@ -1,0 +1,486 @@
+[
+  {
+    "page": "index.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "index.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "index.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "index.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "index.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "index.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "page-overflow-x",
+        "detail": "document is 485px wide in a 390px viewport"
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#themeBtn.btn.ghost \"Theme: Light\""
+      }
+    ]
+  },
+  {
+    "page": "index.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "index.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "index.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "index.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "index.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "index.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "page-overflow-x",
+        "detail": "document is 484px wide in a 390px viewport"
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#themeBtn.btn.ghost \"Theme: Dark\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "diagram-style.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "diagram-style.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "diagram-style.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "page-overflow-x",
+        "detail": "document is 607px wide in a 390px viewport"
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button.btn.ghost \"? Keyboard shortcuts\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button.btn.ghost \"SR log\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#themeBtn.btn.ghost \"Theme: Light\""
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "diagram-style.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "diagram-style.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "diagram-style.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "diagram-style.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "page-overflow-x",
+        "detail": "document is 603px wide in a 390px viewport"
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button.btn.ghost \"? Keyboard shortcuts\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button.btn.ghost \"SR log\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#themeBtn.btn.ghost \"Theme: Dark\""
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#overlayChk 18x18"
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#monoChk 18x18"
+      },
+      {
+        "type": "label-wraps",
+        "detail": "th \"Status (reserved)\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "search-usages.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      },
+      {
+        "type": "svg-label-collision",
+        "detail": "text.vdg-name \"Customer\" ⟷ text \"shippingAddress\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "search-usages.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      },
+      {
+        "type": "svg-label-collision",
+        "detail": "text.vdg-name \"Customer\" ⟷ text \"shippingAddress\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "search-usages.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "page-overflow-x",
+        "detail": "document is 605px wide in a 390px viewport"
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#searchBtn.btn.searchbtn \"Search everything⌘K\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button.btn.ghost \"? Keyboard shortcuts\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button.btn.ghost \"SR log\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#themeBtn.btn.ghost \"Theme: Light\""
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "search-usages.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      },
+      {
+        "type": "svg-label-collision",
+        "detail": "text.vdg-name \"Customer\" ⟷ text \"shippingAddress\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "search-usages.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      },
+      {
+        "type": "svg-label-collision",
+        "detail": "text.vdg-name \"Customer\" ⟷ text \"shippingAddress\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "search-usages.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "page-overflow-x",
+        "detail": "document is 602px wide in a 390px viewport"
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#searchBtn.btn.searchbtn \"Search everything⌘K\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button.btn.ghost \"? Keyboard shortcuts\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button.btn.ghost \"SR log\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#themeBtn.btn.ghost \"Theme: Dark\""
+      },
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      }
+    ]
+  },
+  {
+    "page": "adr.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "adr.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "adr.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "adr.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "adr.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "adr.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "adr.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "adr.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "adr.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "adr.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "adr.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "adr.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "workspace.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "workspace.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "workspace.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "workspace.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "workspace.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "workspace.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "workspace.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "workspace.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "workspace.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "workspace.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  },
+  {
+    "page": "workspace.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "workspace.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": []
+  }
+]

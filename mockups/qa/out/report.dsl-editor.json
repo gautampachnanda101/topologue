@@ -1,0 +1,1134 @@
+[
+  {
+    "page": "dsl-editor.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "dsl-editor.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "text-overlap",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-c \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"person\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"customer\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Customer\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Buys things online\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"system\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"shop\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Shop\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"owner\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"acme\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"retail\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"commerce\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"checkout\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"lifecycle\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"production\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"tags\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"[\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"customer-facing\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \",\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"pci\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"]\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"web\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Web app\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Next.js\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"shape\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"browser\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"basket\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Basket service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Kotlin\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"orders\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Orders service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "word-split",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\""
+      }
+    ]
+  },
+  {
+    "page": "dsl-editor.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "dsl-editor.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-7 \"flows.topo\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-8 \"governance.topo\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-c \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"person\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"customer\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Customer\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Buys things online\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"system\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"shop\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Shop\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"owner\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"acme\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"retail\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"commerce\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"checkout\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"lifecycle\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"production\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"tags\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"[\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"customer-facing\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \",\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"pci\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"]\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"web\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Web app\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Next.js\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"shape\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"browser\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"basket\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Basket service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Kotlin\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"orders\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Orders service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "word-split",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\""
+      }
+    ]
+  },
+  {
+    "page": "dsl-editor.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "dsl-editor.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "control-offscreen-x",
+        "detail": "button \"Acme Logistics (imported)\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-2 \"systems/shop.topo 3\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-3 \"systems/catalogue.topo 2\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-4 \"systems/messaging.topo 1\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-5 \"systems/loyalty.topo 1\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-6 \"deploy.topo\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-7 \"flows.topo\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-8 \"governance.topo\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#t-chg \"Diagram edits 0\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-c \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"person\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"customer\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Customer\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Buys things online\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"system\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"shop\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Shop\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"owner\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"acme\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"retail\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"commerce\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"checkout\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"lifecycle\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"production\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"tags\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"[\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"customer-facing\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \",\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"pci\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"]\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"web\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Web app\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Next.js\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"shape\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"browser\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"basket\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Basket service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Kotlin\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"orders\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Orders service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "word-split",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\""
+      }
+    ]
+  },
+  {
+    "page": "dsl-editor.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "dsl-editor.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "text-overlap",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-c \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"person\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"customer\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Customer\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Buys things online\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"system\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"shop\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Shop\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"owner\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"acme\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"retail\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"commerce\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"checkout\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"lifecycle\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"production\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"tags\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"[\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"customer-facing\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \",\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"pci\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"]\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"web\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Web app\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Next.js\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"shape\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"browser\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"basket\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Basket service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Kotlin\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"orders\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Orders service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "word-split",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\""
+      }
+    ]
+  },
+  {
+    "page": "dsl-editor.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "dsl-editor.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-7 \"flows.topo\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-8 \"governance.topo\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-c \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"person\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"customer\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Customer\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Buys things online\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"system\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"shop\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Shop\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"owner\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"acme\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"retail\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"commerce\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"checkout\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"lifecycle\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"production\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"tags\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"[\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"customer-facing\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \",\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"pci\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"]\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"web\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Web app\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Next.js\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"shape\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"browser\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"basket\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Basket service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Kotlin\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"orders\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Orders service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "word-split",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\""
+      }
+    ]
+  },
+  {
+    "page": "dsl-editor.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "dsl-editor.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "control-offscreen-x",
+        "detail": "button \"Acme Logistics (imported)\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-2 \"systems/shop.topo 3\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-3 \"systems/catalogue.topo 2\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-4 \"systems/messaging.topo 1\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-5 \"systems/loyalty.topo 1\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-6 \"deploy.topo\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-7 \"flows.topo\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#tab-8 \"governance.topo\""
+      },
+      {
+        "type": "control-offscreen-x",
+        "detail": "button#t-chg \"Diagram edits 0\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-c \"// systems/shop.topo: the customer-facin\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"person\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"customer\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Customer\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Buys things online\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"system\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"shop\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Shop\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"owner\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"acme\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"retail\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"commerce\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \".\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-r \"checkout\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"lifecycle\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"production\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"tags\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"[\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"customer-facing\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \",\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"pci\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-p \"]\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"web\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Web app\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Next.js\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"shape\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-v \"browser\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"basket\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Basket service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-pk \"technology\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Kotlin\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-k \"container\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-d \"orders\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "text-overlap",
+        "detail": "span.tk-s \"\"Orders service\"\" ⟷ pre.ce-sq \"// systems/shop.topo: the customer-facin\""
+      },
+      {
+        "type": "word-split",
+        "detail": "pre.ce-hl \"// systems/shop.topo: the customer-facin\""
+      }
+    ]
+  }
+]

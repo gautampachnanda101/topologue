@@ -1,0 +1,16 @@
+system ledger "Ledger" {
+  owner acme.payments.ledger.core-ledger
+  lifecycle production
+
+  container payments-service "Payments service" {
+    technology "Rust"
+    provides api payments-api "Payments API" {
+      visibility partner
+    }
+  }
+  datastore ledger-db "Ledger DB" {
+    technology "CockroachDB"
+  }
+}
+
+ledger.payments-service -> ledger.ledger-db "posts entries"

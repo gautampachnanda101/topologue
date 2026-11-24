@@ -1,0 +1,102 @@
+[
+  {
+    "page": "search-usages.html",
+    "theme": "light",
+    "viewport": "desktop",
+    "screenshot": "search-usages.light.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      },
+      {
+        "type": "svg-label-collision",
+        "detail": "text.vdg-name \"Customer\" ⟷ text \"shippingAddress\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "light",
+    "viewport": "laptop",
+    "screenshot": "search-usages.light.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      },
+      {
+        "type": "svg-label-collision",
+        "detail": "text.vdg-name \"Customer\" ⟷ text \"shippingAddress\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "light",
+    "viewport": "mobile",
+    "screenshot": "search-usages.light.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "dark",
+    "viewport": "desktop",
+    "screenshot": "search-usages.dark.desktop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      },
+      {
+        "type": "svg-label-collision",
+        "detail": "text.vdg-name \"Customer\" ⟷ text \"shippingAddress\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "dark",
+    "viewport": "laptop",
+    "screenshot": "search-usages.dark.laptop.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      },
+      {
+        "type": "svg-label-collision",
+        "detail": "text.vdg-name \"Customer\" ⟷ text \"shippingAddress\""
+      }
+    ]
+  },
+  {
+    "page": "search-usages.html",
+    "theme": "dark",
+    "viewport": "mobile",
+    "screenshot": "search-usages.dark.mobile.png",
+    "errors": [],
+    "axe": [],
+    "layout": [
+      {
+        "type": "target-size<24",
+        "detail": "input#onlyUses 13x13"
+      }
+    ]
+  }
+]

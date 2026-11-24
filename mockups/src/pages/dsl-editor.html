@@ -1,0 +1,2023 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Source: src/topo/pages/dsl-editor.html plus the shared kit in src/topo/. Run: node src/topo/sync.mjs && node build.mjs -->
+<link rel="stylesheet" href="tokens.css">
+<title>Topo editor: Topologue</title>
+<style>
+/*@@base@@*/
+body { overflow: hidden; }
+.app { display: grid; grid-template-columns: minmax(360px, 46%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(150px, 30%); min-height: 0; height: calc(100vh - 52px); }
+.edcol { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); min-height: 0; min-width: 0; border-right: 1px solid var(--rule); }
+.dgcol { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; min-width: 0; }
+.wsseg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; background: var(--surface); border-bottom: 1px solid var(--rule); }
+.wsseg .seg { max-width: 100%; overflow-x: auto; }
+.wsseg .seg button { height: 30px; }
+.outbar { display: flex; align-items: stretch; border-bottom: 1px solid var(--rule); background: var(--surface); min-width: 0; }
+.outbar .tp-tabs { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+h1.ws-name { font-size: 13px; font-weight: inherit; margin: 0; }
+.ro-note { font-size: 12.5px; color: var(--ink-2); padding: 6px 10px; background: var(--warn-bg); border-bottom: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.ro-note[hidden] { display: none; }
+#ed { min-height: 0; border: 0; }
+.bottom { grid-column: 1 / -1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-top: 2px solid var(--rule-strong); background: var(--surface); }
+.bottom .tp-tabs { background: var(--surface); }
+.pane { overflow: auto; min-height: 0; }
+.pane[hidden] { display: none; }
+.sum { font-size: 12.5px; color: var(--muted); margin-left: auto; padding: 0 12px; display: flex; align-items: center; }
+.chg { padding: 10px 12px; display: grid; gap: 12px; }
+.chg .diff { padding: 6px 0; }
+.chg h3 { font-size: 13px; margin: 0 0 4px; }
+.empty { padding: 14px; color: var(--muted); margin: 0; }
+.kbd-tip { font-size: 12px; color: var(--muted); }
+@media (max-width: 860px) {
+  body { overflow: auto; }
+  .app { display: block; height: auto; }
+  .edcol { border-right: 0; border-bottom: 1px solid var(--rule); }
+  #ed { height: 55vh; }
+  .dgcol .stage { height: 62vh; }
+  .bottom { max-height: none; }
+  .bottom .pane { max-height: 50vh; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#ed">Skip to the editor</a>
+<header class="topbar">
+  <a class="brand" href="index.html" aria-label="Topologue, back to mockup index">
+    <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="3" width="10" height="7" rx="3.5" fill="none" stroke="#9ed0ed" stroke-width="1.5"/><rect x="14.5" y="15.5" width="10" height="8" fill="none" stroke="#f4f1ea" stroke-width="1.5"/><path d="M11.5 6.5 C17 6.5 13 19.5 14.5 19.5" fill="none" stroke="#c8a64b" stroke-width="1.5"/></svg>
+    Topologue
+  </a>
+  <h1 class="ws-name">Acme Retail · Topo workspace</h1>
+  <span class="spacer"></span>
+  <button class="btn" type="button" id="fmtBtn" title="topo fmt on this file (keeps comments)">Format file</button>
+  <button class="btn" type="button" id="dlBtn">Download file</button>
+  <span id="kitHost"></span>
+  <button class="btn ghost" type="button" id="themeBtn" aria-pressed="false" title="Toggle light or dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5Z"/></svg><span class="theme-label">Light</span></button>
+</header>
+
+<main class="app" id="main">
+  <section class="edcol tp-page" aria-label="Topo source">
+    <div class="wsseg">
+      <span class="lab muted" id="wsLab">Workspace</span>
+      <div class="seg" role="group" aria-labelledby="wsLab" id="wsSeg"></div>
+    </div>
+    <div class="tp-tabs" role="tablist" aria-label="Files" id="tabs"></div>
+    <div class="ro-note" id="roNote" hidden><span id="roText"></span><a href="federation.html#propose">Propose a change to this repository</a></div>
+    <div id="ed" role="tabpanel" aria-labelledby=""></div>
+  </section>
+
+  <section class="dgcol tp-page" aria-label="Live diagram">
+    <div class="tp-bar" role="toolbar" aria-label="Diagram tools">
+      <div class="seg" role="group" aria-label="Diagram or list">
+        <button type="button" data-view="diagram" aria-pressed="true">Diagram</button><button type="button" data-view="list" aria-pressed="false">List view</button>
+      </div>
+      <button class="btn" type="button" id="addBtn">Add element…</button>
+      <button class="btn" type="button" id="connBtn">Connect…</button>
+      <span class="grow"></span>
+      <span class="kbd-tip" id="dragTip">Drag the gold handle on a container onto another to add a relationship</span>
+    </div>
+    <div class="legend-row" id="legend" aria-label="Legend"></div>
+    <div class="stage" id="stage">
+      <div id="dg"></div>
+      <div class="tl-wrap" id="listv" hidden></div>
+    </div>
+  </section>
+
+  <section class="bottom" aria-label="Problems and changes">
+    <div class="outbar">
+    <div class="tp-tabs" role="tablist" aria-label="Output">
+      <button type="button" role="tab" id="t-prob" aria-controls="p-prob" aria-selected="true" tabindex="0">Problems <span class="cnt e" id="nErr">0</span> <span class="cnt w" id="nWarn">0</span></button>
+      <button type="button" role="tab" id="t-sugg" aria-controls="p-sugg" aria-selected="false" tabindex="-1">Icon suggestions <span class="cnt" id="nSugg">0</span></button>
+      <button type="button" role="tab" id="t-chg" aria-controls="p-chg" aria-selected="false" tabindex="-1">Diagram edits <span class="cnt" id="nChg">0</span></button>
+    </div>
+      <span class="sum" id="sum" aria-live="polite"></span>
+    </div>
+    <div class="pane" id="p-prob" role="tabpanel" aria-labelledby="t-prob"></div>
+    <div class="pane" id="p-sugg" role="tabpanel" aria-labelledby="t-sugg" hidden></div>
+    <div class="pane" id="p-chg" role="tabpanel" aria-labelledby="t-chg" hidden><p class="empty">Edits made on the diagram appear here as the lines they added to the Topo files.</p></div>
+  </section>
+</main>
+
+<dialog id="dAdd" class="dlg" aria-labelledby="dAddH"><form method="dialog" id="fAdd">
+  <header><div class="eyebrow">Visual → Topo</div><h2 id="dAddH">Add an element</h2></header>
+  <div class="dbody">
+    <div class="field"><label for="aKind">Kind</label><select class="input" id="aKind"><option>container</option><option>datastore</option><option>queue</option><option>component</option></select></div>
+    <div class="field"><label for="aParent">Inside</label><select class="input" id="aParent"></select></div>
+    <div class="field"><label for="aId">Id</label><input class="input mono" id="aId" value="returns" autocomplete="off" aria-describedby="aIdHint"><span class="hint" id="aIdHint">Letters, digits and hyphens. Becomes part of every reference, for example shop.returns.</span></div>
+    <div class="field"><label for="aName">Name</label><input class="input" id="aName" value="Returns service" autocomplete="off"></div>
+    <div class="field"><label for="aTech">Technology</label><input class="input" id="aTech" value="Go" autocomplete="off"></div>
+    <p class="err" id="aErr" role="alert"></p>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" type="submit" value="ok" id="aGo">Add to the Topo file</button></div>
+</form></dialog>
+
+<dialog id="dConn" class="dlg" aria-labelledby="dConnH"><form method="dialog" id="fConn">
+  <header><div class="eyebrow">Visual → Topo</div><h2 id="dConnH">Add a relationship</h2></header>
+  <div class="dbody">
+    <div class="field"><label for="cFrom">From</label><select class="input" id="cFrom"></select></div>
+    <div class="field"><label for="cTo">To (an element or one of its contracts)</label><select class="input" id="cTo"></select></div>
+    <div class="field"><label for="cArrow">Kind</label><select class="input" id="cArrow"><option value="->">-> calls or uses (sync)</option><option value="~>">~> publishes or subscribes (async)</option></select></div>
+    <div class="field"><label for="cLabel">Description</label><input class="input" id="cLabel" value="uses" autocomplete="off"></div>
+    <p class="err" id="cErr" role="alert"></p>
+  </div>
+  <div class="dfoot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" type="submit" value="ok">Add to the Topo file</button></div>
+</form></dialog>
+
+<script src="data.js"></script>
+<script>
+/*@@engine@@*/
+</script>
+<script>
+/* Topo sample: Acme Group, three federated workspaces (retail is the root; payments and logistics are imported). */
+var TOPO_SAMPLE = {
+  root: 'retail',
+  workspaces: {
+    retail: {
+      id: 'retail', title: 'Acme Retail', prefix: '', repo: 'acme-retail/architecture', branch: 'main', commit: '4e1c9a2',
+      readOnly: false,
+      files: {
+        'workspace.topo': [
+          '// workspace.topo: root of the Acme Retail architecture workspace',
+          'workspace acme-retail "Acme Retail architecture" {',
+          '  version "2026.11"',
+          '  import "./org.topo"',
+          '  import "./systems/*.topo"',
+          '  import payments from "git+https://git.acme.example/acme-payments/architecture@v2.3.0"',
+          '  import logistics from "git+https://git.acme.example/acme-logistics/architecture@v1.8.2"',
+          '  icons acme from "./icons"',
+          '}',
+          ''].join('\n'),
+        'org.topo': [
+          '// org.topo: who owns what in Acme Retail',
+          'enterprise acme "Acme Group" {',
+          '  org retail "Acme Retail" {',
+          '    domain commerce "Commerce" {',
+          '      pod checkout "Checkout pod" {',
+          '        lead "@alice"',
+          '        members ["@alice", "@bob", "@chen"]',
+          '        channel "#checkout"',
+          '      }',
+          '      pod catalogue "Catalogue pod" {',
+          '        lead "@dara"',
+          '        channel "#catalogue"',
+          '      }',
+          '    }',
+          '    domain engagement "Customer engagement" {',
+          '      pod messaging "Messaging pod" {',
+          '        lead "@ema"',
+          '        channel "#messaging"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+          ''].join('\n'),
+        'systems/shop.topo': [
+          '// systems/shop.topo: the customer-facing shop',
+          'person customer "Customer" "Buys things online"',
+          '',
+          'system shop "Shop" {',
+          '  owner acme.retail.commerce.checkout',
+          '  lifecycle production',
+          '  tags [customer-facing, pci]',
+          '',
+          '  container web "Web app" {',
+          '    technology "Next.js"',
+          '    shape browser',
+          '  }',
+          '  container basket "Basket service" {',
+          '    technology "Kotlin"',
+          '  }',
+          '  container orders "Orders service" {',
+          '    technology "Go"',
+          '    icon aws:ecs',
+          '    provides api orders-api "Orders API" {',
+          '      openapi "../specs/orders.openapi.yaml"',
+          '      visibility internal',
+          '    }',
+          '    provides events order-events "Order events" {',
+          '      asyncapi "../specs/order-events.asyncapi.yaml"',
+          '      visibility partner',
+          '    }',
+          '  }',
+          '  container notifications "Notification service" {',
+          '    owner acme.retail.engagement.messaging',
+          '    technology "Node.js"',
+          '  }',
+          '  datastore orders-db "Orders DB" {',
+          '    technology "PostgreSQL"',
+          '    shape database',
+          '    icon aws:rds',
+          '  }',
+          '}',
+          '',
+          'customer -> shop.web "places orders" { protocol https }',
+          'shop.web -> shop.basket "manages the basket"',
+          'shop.web -> shop.orders.orders-api "creates orders" { criticality high }',
+          'shop.orders -> shop.orders-db "reads and writes"',
+          'shop.web -> catalogue.browse.catalogue-api "browses products"',
+          'shop.basket -> logistics.wms.stock.stock-api "checks stock" {',
+          '  agreement "LOG-OLA-2"',
+          '}',
+          'shop.orders -> payments.ledger.gateway.payments-api "authorises payments" {',
+          '  agreement "PAY-SLA-7"',
+          '  criticality high',
+          '}',
+          '// TODO: agree an SLA with Payments before card tokenising goes live',
+          'shop.web -> payments.ledger.gateway.payments-api "tokenises cards"',
+          'shop.notifications -> messaging.notifier.notify-api "sends confirmations"',
+          'shop.notifications -> logistics.delivery.tracking.tracking-api "adds tracking links"',
+          ''].join('\n'),
+        'systems/catalogue.topo': [
+          'system catalogue "Product catalogue" {',
+          '  owner acme.retail.commerce.catalogue',
+          '  lifecycle production',
+          '',
+          '  container browse "Browse API" {',
+          '    technology "Java"',
+          '    provides api catalogue-api "Catalogue API" {',
+          '      openapi "../specs/catalogue.openapi.yaml"',
+          '      visibility public',
+          '    }',
+          '  }',
+          '  container search "Search indexer" {',
+          '    technology "OpenSearch"',
+          '  }',
+          '  container pim-sync "PIM sync" {',
+          '    shape function',
+          '    icon aws:lamda',
+          '  }',
+          '  datastore catalogue-db "Catalogue DB" {',
+          '    technology "MongoDB"',
+          '  }',
+          '}',
+          '',
+          'catalogue.browse -> catalogue.catalogue-db "reads products"',
+          'catalogue.search -> catalogue.catalogue-db "indexes products"',
+          'catalogue.pim-sync -> catalogue.catalogue-db "writes product data"',
+          ''].join('\n'),
+        'systems/messaging.topo': [
+          'system messaging "Messaging hub" {',
+          '  owner acme.retail.engagement.messaging',
+          '',
+          '  container notifier "Notifier" {',
+          '    technology "Go"',
+          '    provides api notify-api "Notify API" {',
+          '      openapi "../specs/notify.openapi.yaml"',
+          '      visibility internal',
+          '    }',
+          '  }',
+          '  container templates "Template store" {',
+          '    technology "Node.js"',
+          '  }',
+          '  container preferences "Preference centre" {',
+          '    technology "Elixir"',
+          '  }',
+          '}',
+          '',
+          'messaging.notifier -> messaging.templates "renders templates"',
+          'messaging.notifier -> messaging.preferences "checks opt-ins"',
+          'messaging.notifier ~> shop.orders.order-events "listens for order.created"',
+          '// Shortcut taken during Black Friday; should go through the Orders API',
+          'messaging.preferences -> shop.orders-db "reads customer emails"',
+          ''].join('\n'),
+        'systems/loyalty.topo': [
+          '// Loyalty moved out of Engagement in October; the new owner is not agreed yet',
+          'system loyalty "Loyalty points" {',
+          '  lifecycle experimental',
+          '',
+          '  container points "Points service" {',
+          '    technology "Rust"',
+          '    icon acme:loyalty-engine',
+          '  }',
+          '}',
+          '',
+          'loyalty.points ~> shop.orders.order-events "awards points per order"',
+          ''].join('\n'),
+        'deploy.topo': [
+          'deployment production "Production" {',
+          '  region eu-west-2 {',
+          '    cluster main "EKS main" {',
+          '      run shop.web replicas=3',
+          '      run shop.basket replicas=2',
+          '      run shop.orders replicas=3',
+          '      run catalogue.browse replicas=2',
+          '    }',
+          '    database rds-orders "RDS Postgres" {',
+          '      run shop.orders-db',
+          '    }',
+          '  }',
+          '  region eu-central-1 {',
+          '    cluster edge "EKS edge" {',
+          '      run shop.web replicas=2',
+          '      run catalogue.browse replicas=2',
+          '      run messaging.notifier replicas=2',
+          '    }',
+          '  }',
+          '}',
+          ''].join('\n'),
+        'flows.topo': [
+          'flow order-placed "Order placed" {',
+          '  customer -> shop.web "submits the basket"',
+          '  shop.web -> shop.orders.orders-api "POST /orders"',
+          '  shop.orders -> payments.ledger.gateway.payments-api "authorise"',
+          '  shop.orders ~> shop.orders.order-events "order.created"',
+          '  messaging.notifier ~> shop.orders.order-events "consumes order.created"',
+          '}',
+          ''].join('\n'),
+        'governance.topo': [
+          'decision "../docs/adr/0004-use-kafka-for-order-events.md" {',
+          '  affects [shop.orders, shop.orders.order-events]',
+          '}',
+          'decision "../docs/adr/0007-split-basket-from-web.md" {',
+          '  affects [shop.web, shop.basket]',
+          '}',
+          'decision "../docs/adr/0009-public-catalogue-api.md" {',
+          '  affects [catalogue.browse.catalogue-api]',
+          '}',
+          '',
+          'rule datastores-stay-in-domain "Datastores are only used inside their own domain" {',
+          '  deny relationship where target.kind == datastore and source.domain != target.domain',
+          '  severity error',
+          '}',
+          'rule cross-org-needs-agreement "Cross-org calls name an agreement" {',
+          '  deny relationship where source.org exists and target.org exists and source.org != target.org and not agreement exists',
+          '  severity error',
+          '}',
+          'rule containers-declare-technology "Every container names its technology" {',
+          '  require element where kind != container or technology exists',
+          '  severity warning',
+          '}',
+          '',
+          'view shop-containers "Shop: containers" {',
+          '  type container',
+          '  scope shop',
+          '}',
+          ''].join('\n')
+      }
+    },
+    payments: {
+      id: 'payments', title: 'Acme Payments', prefix: 'payments.', repo: 'acme-payments/architecture', branch: 'main', commit: '9b07d5e',
+      readOnly: true,
+      files: {
+        'workspace.topo': [
+          'workspace acme-payments "Acme Payments architecture" {',
+          '  version "2.3.0"',
+          '  import "./org.topo"',
+          '  import "./ledger.topo"',
+          '}',
+          ''].join('\n'),
+        'org.topo': [
+          'enterprise acme "Acme Group" {',
+          '  org payments "Acme Payments" {',
+          '    domain ledger "Ledger" {',
+          '      pod core-ledger "Core Ledger pod" {',
+          '        lead "@farah"',
+          '        channel "#pay-core-ledger"',
+          '      }',
+          '      pod fraud "Fraud pod" {',
+          '        lead "@gus"',
+          '        channel "#pay-fraud"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+          ''].join('\n'),
+        'ledger.topo': [
+          'external psp "Card scheme gateway" "Visa and Mastercard acquiring"',
+          '',
+          'system ledger "Ledger platform" {',
+          '  owner acme.payments.ledger.core-ledger',
+          '  lifecycle production',
+          '',
+          '  container gateway "Payments gateway" {',
+          '    technology "Java"',
+          '    provides api payments-api "Payments API" {',
+          '      openapi "specs/payments.openapi.yaml"',
+          '      visibility partner',
+          '    }',
+          '  }',
+          '  container core "Ledger core" {',
+          '    technology "Scala"',
+          '    provides api ledger-api "Ledger API" {',
+          '      openapi "specs/ledger.openapi.yaml"',
+          '      visibility internal',
+          '    }',
+          '  }',
+          '  datastore ledger-db "Ledger DB" {',
+          '    technology "CockroachDB"',
+          '  }',
+          '}',
+          '',
+          'system fraud "Fraud screening" {',
+          '  owner acme.payments.ledger.fraud',
+          '',
+          '  container scorer "Risk scorer" {',
+          '    technology "Python"',
+          '    provides api fraud-score-api "Fraud score API" {',
+          '      openapi "specs/fraud-score.openapi.yaml"',
+          '      visibility private',
+          '    }',
+          '  }',
+          '  container rules-engine "Rules engine" {',
+          '    technology "Drools"',
+          '  }',
+          '  queue fraud-events "Fraud events" {',
+          '    technology "Kafka"',
+          '    icon aws:msk',
+          '  }',
+          '}',
+          '',
+          'ledger.gateway -> ledger.core.ledger-api "posts entries"',
+          'ledger.gateway -> fraud.scorer.fraud-score-api "screens payments" { criticality high }',
+          'ledger.core -> ledger.ledger-db "writes the journal"',
+          'ledger.gateway -> psp "authorises cards" { protocol iso8583 }',
+          'fraud.scorer -> fraud.rules-engine "evaluates rules"',
+          'fraud.scorer ~> fraud.fraud-events "publishes risk scores"',
+          '',
+          'flow refund-issued "Refund issued" {',
+          '  ledger.gateway -> fraud.scorer.fraud-score-api "check refund risk"',
+          '  ledger.gateway -> ledger.core.ledger-api "reverse the entry"',
+          '  ledger.gateway -> psp "refund to card"',
+          '}',
+          '',
+          'decision "docs/adr/0012-idempotency-keys.md" {',
+          '  affects [ledger.gateway.payments-api]',
+          '}',
+          '',
+          'deployment production "Production" {',
+          '  region eu-west-2 {',
+          '    cluster pay "EKS payments" {',
+          '      run ledger.gateway replicas=4',
+          '      run ledger.core replicas=3',
+          '      run fraud.scorer replicas=2',
+          '    }',
+          '  }',
+          '}',
+          ''].join('\n')
+      }
+    },
+    logistics: {
+      id: 'logistics', title: 'Acme Logistics', prefix: 'logistics.', repo: 'acme-logistics/architecture', branch: 'main', commit: 'c58e0f1',
+      readOnly: true,
+      files: {
+        'workspace.topo': [
+          'workspace acme-logistics "Acme Logistics architecture" {',
+          '  version "1.8.2"',
+          '  import "./org.topo"',
+          '  import "./fulfilment.topo"',
+          '  import retail from "git+https://git.acme.example/acme-retail/architecture@main"',
+          '}',
+          ''].join('\n'),
+        'org.topo': [
+          'enterprise acme "Acme Group" {',
+          '  org logistics "Acme Logistics" {',
+          '    domain fulfilment "Fulfilment" {',
+          '      pod warehouse "Warehouse pod" {',
+          '        lead "@hana"',
+          '        channel "#wms"',
+          '      }',
+          '      pod delivery "Delivery pod" {',
+          '        lead "@ivan"',
+          '        channel "#delivery"',
+          '      }',
+          '    }',
+          '  }',
+          '}',
+          ''].join('\n'),
+        'fulfilment.topo': [
+          'external carrier "Parcel carriers" "DPD, Royal Mail and UPS"',
+          '',
+          'system wms "Warehouse management" {',
+          '  owner acme.logistics.fulfilment.warehouse',
+          '  lifecycle production',
+          '',
+          '  container stock "Stock service" {',
+          '    technology "Go"',
+          '    provides api stock-api "Stock API" {',
+          '      openapi "specs/stock.openapi.yaml"',
+          '      visibility partner',
+          '    }',
+          '  }',
+          '  container picking "Pick and pack" {',
+          '    technology "C#"',
+          '  }',
+          '  datastore wms-db "WMS DB" {',
+          '    technology "SQL Server"',
+          '  }',
+          '}',
+          '',
+          'system delivery "Delivery platform" {',
+          '  owner acme.logistics.fulfilment.delivery',
+          '',
+          '  container dispatch "Dispatch" {',
+          '    technology "Kotlin"',
+          '    provides events dispatch-events "Dispatch events" {',
+          '      asyncapi "specs/dispatch.asyncapi.yaml"',
+          '      visibility partner',
+          '    }',
+          '  }',
+          '  container tracking "Tracking" {',
+          '    technology "TypeScript"',
+          '    provides api tracking-api "Tracking API" {',
+          '      openapi "specs/tracking.openapi.yaml"',
+          '      visibility public',
+          '    }',
+          '  }',
+          '  container carrier-gateway "Carrier gateway" {',
+          '    technology "Java"',
+          '  }',
+          '}',
+          '',
+          'wms.stock -> wms.wms-db "reads stock levels"',
+          'wms.picking -> wms.wms-db "updates picks"',
+          'wms.picking -> wms.stock.stock-api "reserves items"',
+          'delivery.dispatch ~> retail.shop.orders.order-events "consumes order.created" {',
+          '  agreement "LOG-OLA-3"',
+          '}',
+          'delivery.dispatch -> wms.picking "requests picks"',
+          'delivery.dispatch -> delivery.carrier-gateway "books collections"',
+          'delivery.carrier-gateway -> carrier "creates consignments" { protocol https }',
+          'delivery.tracking -> delivery.carrier-gateway "polls carrier status"',
+          '',
+          'flow parcel-dispatched "Parcel dispatched" {',
+          '  delivery.dispatch ~> retail.shop.orders.order-events "receive order.created"',
+          '  delivery.dispatch -> wms.picking "request a pick"',
+          '  delivery.dispatch -> delivery.carrier-gateway "book a collection"',
+          '  delivery.carrier-gateway -> carrier "create the consignment"',
+          '}',
+          ''].join('\n')
+      }
+    }
+  },
+  lock: [
+    '# topo.lock: generated by `topo update`. Do not edit.',
+    'version: 1',
+    'imports:',
+    '  payments:',
+    '    source: git+https://git.acme.example/acme-payments/architecture',
+    '    ref: v2.3.0',
+    '    commit: 9b07d5e3a1f04c2d8e6b7a90f1c2d3e4f5a6b7c8',
+    '    hash: sha256-4f9c1d0e7a2b8c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8c9d0e1f',
+    '  logistics:',
+    '    source: git+https://git.acme.example/acme-logistics/architecture',
+    '    ref: v1.8.2',
+    '    commit: c58e0f17b2a3c4d5e6f708192a3b4c5d6e7f8091',
+    '    hash: sha256-0a1b2c3d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5',
+    ''].join('\n'),
+  customIcons: { acme: ['loyalty-engine', 'pim', 'storefront', 'parcel'] },
+  people: {
+    '@alice': 'Alice Okafor', '@bob': 'Bob Lindqvist', '@chen': 'Chen Wei', '@dara': 'Dara Byrne', '@ema': 'Ema Novak',
+    '@farah': 'Farah Haddad', '@gus': 'Gus Moreno', '@hana': 'Hana Sato', '@ivan': 'Ivan Petrov'
+  }
+};
+
+/* Topo core: lexer, parser (five statement shapes), resolver, built-in checks, rule conditions, formatter, highlighter.
+   DOM-free so it can be tested under node. Exposes window.TOPO (or module.exports). */
+(function (G) {
+  'use strict';
+  var KINDS = {
+    workspace: 'workspace', enterprise: 'org', org: 'org', domain: 'org', pod: 'org', team: 'org', role: 'org',
+    person: 'actor', external: 'actor',
+    system: 'software', container: 'software', component: 'software', datastore: 'software', queue: 'software', library: 'software', website: 'software',
+    api: 'contract', events: 'contract', schema: 'contract',
+    deployment: 'deploy', region: 'deploy', zone: 'deploy', cluster: 'deploy', node: 'deploy', database: 'deploy', 'function': 'deploy',
+    flow: 'behaviour', state: 'behaviour', decision: 'gov', rule: 'gov', view: 'gov'
+  };
+  var ENUMS = {
+    lifecycle: ['experimental', 'production', 'deprecated', 'retired'], visibility: ['public', 'partner', 'internal', 'private'],
+    criticality: ['low', 'medium', 'high'], severity: ['error', 'warning', 'info'], protocol: ['https', 'grpc', 'amqp', 'kafka', 'iso8583'],
+    type: ['landscape', 'context', 'container', 'component', 'deployment', 'dynamic'], preset: ['microservices', 'event-driven', 'gateway', 'hexagonal']
+  };
+  // property key -> value type; 'ref' and 'reflist' values are references
+  var PROPS = {
+    owner: 'ref', technology: 'str', lifecycle: 'enum', tags: 'list', visibility: 'enum', url: 'str', docs: 'str', since: 'str', sunset: 'str',
+    provides: 'element', run: 'ref', affects: 'reflist', protocol: 'enum', criticality: 'enum', agreement: 'str', async: 'bool', data: 'ident',
+    version: 'str', lead: 'str', members: 'list', channel: 'str', openapi: 'str', asyncapi: 'str', deny: 'cond', require: 'cond', severity: 'enum',
+    type: 'enum', scope: 'ref', preset: 'enum', include: 'cond', vocabulary: 'block', element: 'any', icon: 'icon', shape: 'shape', icons: 'pack'
+  };
+  // icon packs (names only; artwork is installed with `topo icons add <pack>`) and the built-in shape library (spec 13.5)
+  var ICON_PACKS = {
+    aws: { title: 'AWS Architecture Icons', names: ['ecs', 'eks', 'lambda', 'rds', 'aurora', 'dynamodb', 's3', 'sqs', 'sns', 'eventbridge', 'msk', 'kinesis', 'api-gateway', 'cloudfront', 'elasticache', 'opensearch', 'cognito', 'secrets-manager', 'step-functions', 'elb', 'route53', 'waf'] },
+    azure: { title: 'Azure Architecture Icons', names: ['app-service', 'functions', 'aks', 'sql-database', 'cosmos-db', 'service-bus', 'event-hubs', 'storage', 'key-vault', 'front-door', 'api-management'] },
+    gcp: { title: 'Google Cloud icons', names: ['cloud-run', 'gke', 'cloud-functions', 'cloud-sql', 'spanner', 'bigquery', 'pubsub', 'cloud-storage', 'memorystore'] },
+    k8s: { title: 'Kubernetes icons', names: ['deployment', 'pod', 'service', 'ingress', 'statefulset', 'cronjob', 'namespace', 'configmap', 'secret'] },
+    tech: { title: 'Technology logos (Simple Icons)', names: ['go', 'java', 'kotlin', 'scala', 'python', 'rust', 'nodejs', 'typescript', 'nextjs', 'csharp', 'elixir', 'postgresql', 'mongodb', 'mysql', 'sqlserver', 'cockroachdb', 'redis', 'kafka', 'rabbitmq', 'opensearch', 'elasticsearch', 'drools', 'graphql', 'grpc'] }
+  };
+  var SHAPES = ['person', 'team', 'browser', 'mobile', 'desktop', 'cli', 'iot-device', 'ai-agent', 'service', 'container', 'function', 'batch-job', 'scheduler', 'worker', 'vm',
+    'database', 'cache', 'data-warehouse', 'data-lake', 'bucket', 'file', 'search-index', 'ml-model', 'vector-store', 'queue', 'topic', 'event-bus', 'webhook', 'email', 'sms',
+    'load-balancer', 'api-gateway', 'cdn', 'dns', 'firewall', 'vpn', 'service-mesh', 'identity', 'vault', 'key-management', 'monitoring', 'logging', 'tracing', 'pipeline'];
+  var DEFAULT_SHAPE = { person: 'person', datastore: 'database', queue: 'queue', website: 'browser', container: 'service', component: 'service', system: 'service', external: 'service', library: 'file' };
+  var TECH_ICON = { 'go': 'tech:go', 'java': 'tech:java', 'kotlin': 'tech:kotlin', 'scala': 'tech:scala', 'python': 'tech:python', 'rust': 'tech:rust', 'node.js': 'tech:nodejs', 'typescript': 'tech:typescript', 'next.js': 'tech:nextjs', 'c#': 'tech:csharp', 'elixir': 'tech:elixir',
+    'postgresql': 'tech:postgresql', 'mongodb': 'tech:mongodb', 'sql server': 'tech:sqlserver', 'cockroachdb': 'tech:cockroachdb', 'kafka': 'tech:kafka', 'opensearch': 'tech:opensearch', 'drools': 'tech:drools', 'lambda': 'aws:lambda', 'redis': 'tech:redis', 'dynamodb': 'aws:dynamodb' };
+  function lev(a, b) { var m = [], i, j; for (i = 0; i <= a.length; i++) { m[i] = [i]; } for (j = 0; j <= b.length; j++) m[0][j] = j; for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return m[a.length][b.length]; }
+  function closest(name, list, n) { return list.map(function (x) { return [x, lev(name, x)]; }).sort(function (a, b) { return a[1] - b[1]; }).slice(0, n || 3).map(function (x) { return x[0]; }); }
+  function suggestIcon(tech) { return tech ? TECH_ICON[String(tech).toLowerCase()] || null : null; }
+  // what may appear inside what (autocomplete + light validation)
+  var CHILD = {
+    '': ['workspace', 'enterprise', 'person', 'external', 'system', 'schema', 'deployment', 'flow', 'decision', 'rule', 'view'],
+    workspace: ['version', 'import', 'icons', 'vocabulary'],
+    enterprise: ['org'], org: ['domain', 'lead', 'channel'], domain: ['pod', 'team', 'lead', 'channel'], pod: ['lead', 'members', 'channel'], team: ['lead', 'members', 'channel'],
+    system: ['container', 'component', 'datastore', 'queue', 'library', 'website', 'owner', 'lifecycle', 'tags', 'visibility', 'url', 'docs', 'technology', 'icon', 'shape'],
+    container: ['component', 'technology', 'icon', 'shape', 'owner', 'provides', 'lifecycle', 'tags', 'visibility', 'docs'],
+    component: ['technology', 'owner', 'provides', 'tags', 'visibility'], datastore: ['technology', 'icon', 'shape', 'owner', 'visibility', 'tags'], queue: ['technology', 'icon', 'shape', 'owner', 'visibility', 'tags'],
+    api: ['openapi', 'visibility', 'owner', 'lifecycle', 'since', 'sunset'], events: ['asyncapi', 'visibility', 'owner', 'lifecycle'],
+    deployment: ['region'], region: ['zone', 'cluster', 'node', 'database', 'function'], zone: ['cluster', 'node', 'database'], cluster: ['run', 'node'], node: ['run'], database: ['run'], 'function': ['run'],
+    person: ['tags'], external: ['url', 'tags'], decision: ['affects'], rule: ['deny', 'require', 'severity'], view: ['type', 'scope', 'preset', 'include'],
+    relationship: ['protocol', 'criticality', 'agreement', 'data', 'async']
+  };
+  var ORG = { enterprise: 1, org: 1, domain: 1, pod: 1, team: 1, role: 1 };
+  var SOFT = { system: 1, container: 1, component: 1, datastore: 1, queue: 1, library: 1, website: 1 };
+  var CONTRACT = { api: 1, events: 1 };
+  var BUILTINS = [
+    ['syntax', 'error', 'Text that is not one of the five statement shapes'],
+    ['unresolved-reference', 'error', 'A reference that names no element'],
+    ['duplicate-id', 'error', 'Two elements with the same id in the same parent'],
+    ['unknown-kind', 'error', 'An element kind that is not in the vocabulary'],
+    ['missing-owner', 'warning', 'Software with no owning pod or team'],
+    ['visibility-violation', 'error', 'A dependency that its visibility does not allow'],
+    ['unknown-property', 'warning', 'A property key that is not in the vocabulary'],
+    ['sync-cycle', 'warning', 'Synchronous calls that form a cycle'],
+    ['unknown-icon', 'warning', 'An icon that is not in an installed pack'],
+    ['unknown-shape', 'warning', 'A shape that is not in the shape library']
+  ];
+
+  /* ------------------------------------------------------------- lexer */
+  function lex(src) {
+    var toks = [], errs = [], i = 0, line = 1, ls = 0, n = src.length;
+    function push(t, v, s, extra) { var o = { t: t, v: v, s: s, e: i, line: line, col: s - ls + 1 }; if (extra) for (var k in extra) o[k] = extra[k]; toks.push(o); return o; }
+    function err(msg, s, e) { errs.push({ code: 'syntax', sev: 'error', msg: msg, s: s, e: Math.max(e, s + 1), line: line, col: s - ls + 1 }); }
+    while (i < n) {
+      var c = src[i], s = i;
+      if (c === '\n') { i++; push('nl', '\n', s); line++; ls = i; continue; }
+      if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+      if (c === '/' && src[i + 1] === '/') { while (i < n && src[i] !== '\n') i++; push('cmt', src.slice(s, i), s); continue; }
+      if (c === '#' && toks.length === 0) { while (i < n && src[i] !== '\n') i++; push('cmt', src.slice(s, i), s); continue; }
+      if (c === '/' && src[i + 1] === '*') {
+        var l0 = line, c0 = s - ls + 1; i += 2;
+        while (i < n && !(src[i] === '*' && src[i + 1] === '/')) { if (src[i] === '\n') { line++; ls = i + 1; } i++; }
+        if (i >= n) err('Unterminated block comment', s, n); else i += 2;
+        toks.push({ t: 'cmt', v: src.slice(s, i), s: s, e: i, line: l0, col: c0, block: true }); continue;
+      }
+      if (c === '"') {
+        i++; var v = '';
+        while (i < n && src[i] !== '"' && src[i] !== '\n') { if (src[i] === '\\' && i + 1 < n) { var nx = src[i + 1]; v += nx === 'n' ? '\n' : nx; i += 2; } else v += src[i++]; }
+        if (src[i] !== '"') err('Unterminated string: add a closing "', s, i); else i++;
+        push('str', v, s); continue;
+      }
+      if ((c === '-' || c === '~') && src[i + 1] === '>') { i += 2; push('arrow', c + '>', s); continue; }
+      if (/[0-9]/.test(c) || (c === '-' && /[0-9]/.test(src[i + 1] || ''))) { i++; while (i < n && /[0-9.]/.test(src[i])) i++; push('num', src.slice(s, i), s); continue; }
+      if (/[A-Za-z_@]/.test(c)) {
+        i++;
+        while (i < n && /[A-Za-z0-9_-]/.test(src[i])) { if (src[i] === '-' && src[i + 1] === '>') break; i++; }
+        var w = src.slice(s, i); push(w === 'true' || w === 'false' ? 'bool' : 'ident', w, s); continue;
+      }
+      if ((c === '=' || c === '!') && src[i + 1] === '=') { i += 2; push('op', src.slice(s, i), s); continue; }
+      if ('{}[],=:.()'.indexOf(c) >= 0) { i++; push('p', c, s); continue; }
+      i++; err('Unexpected character "' + c + '"', s, i);
+    }
+    push('eof', '', i);
+    return { toks: toks, errs: errs };
+  }
+
+  /* ------------------------------------------------------------- parser */
+  function isP(t, v) { return t && t.t === 'p' && t.v === v; }
+  function parse(src) {
+    var L = lex(src), T = L.toks.filter(function (t) { return t.t !== 'cmt'; }), p = 0, diags = L.errs.slice();
+    function err(msg, a, b) { diags.push({ code: 'syntax', sev: 'error', msg: msg, s: a.s, e: (b || a).e || a.s + 1, line: a.line, col: a.col }); }
+    function block(depth) {
+      var out = [];
+      for (;;) {
+        var t = T[p];
+        if (t.t === 'eof') { if (depth > 0) err('Missing "}" to close a block', t); return out; }
+        if (t.t === 'nl') { p++; continue; }
+        if (isP(t, '}')) { p++; if (depth === 0) { err('Unexpected "}"', t); continue; } return out; }
+        var st = statement(depth); if (st) out.push(st);
+      }
+    }
+    function statement(depth) {
+      var toks = [], bd = 0;
+      for (;;) {
+        var t = T[p];
+        if (t.t === 'eof') break;
+        if (bd === 0 && (t.t === 'nl' || isP(t, '{') || isP(t, '}'))) break;
+        if (isP(t, '[')) bd++; if (isP(t, ']')) bd--;
+        if (t.t !== 'nl') toks.push(t);
+        p++;
+      }
+      if (!toks.length) { if (isP(T[p], '{')) { err('A block needs a statement before "{"', T[p]); p++; block(depth + 1); } return null; }
+      var st = classify(toks);
+      if (isP(T[p], '{')) { st.open = T[p]; p++; st.block = block(depth + 1); st.close = T[p - 1]; st.e = st.close.e; }
+      return st;
+    }
+    function ref(toks, i) {
+      var t = toks[i]; if (!t || t.t !== 'ident') return null;
+      var segs = [t.v], mem = null, s = t.s, e = t.e, j = i + 1;
+      while (isP(toks[j], '.') && toks[j + 1] && (toks[j + 1].t === 'ident' || toks[j + 1].t === 'str')) {
+        if (toks[j + 1].t === 'str') mem = toks[j + 1].v; else if (mem == null) segs.push(toks[j + 1].v);
+        e = toks[j + 1].e; j += 2;
+      }
+      return { segs: segs, text: segs.join('.'), member: mem, s: s, e: e, line: t.line, col: t.col, next: j };
+    }
+    function value(toks, i) {
+      var t = toks[i]; if (!t) return null;
+      if (t.t === 'str') return { t: 'str', v: t.v, s: t.s, e: t.e, next: i + 1 };
+      if (t.t === 'num') return { t: 'num', v: Number(t.v), s: t.s, e: t.e, next: i + 1 };
+      if (t.t === 'bool') return { t: 'bool', v: t.v === 'true', s: t.s, e: t.e, next: i + 1 };
+      if (t.t === 'ident' && isP(toks[i + 1], ':') && toks[i + 2] && toks[i + 2].t === 'ident') return { t: 'icon', v: t.v + ':' + toks[i + 2].v, pack: t.v, name: toks[i + 2].v, s: t.s, e: toks[i + 2].e, line: t.line, col: t.col, next: i + 3 };
+      if (t.t === 'ident') { var r = ref(toks, i); r.t = 'ref'; r.v = r.text; return r; }
+      if (isP(t, '[')) {
+        var items = [], j = i + 1;
+        while (toks[j] && !isP(toks[j], ']')) { if (isP(toks[j], ',')) { j++; continue; } var v = value(toks, j); if (!v) { err('Unexpected token in list', toks[j]); j++; continue; } items.push(v); j = v.next; }
+        if (!toks[j]) err('Missing "]"', t);
+        return { t: 'list', v: items, s: t.s, e: toks[j] ? toks[j].e : t.e, next: j + 1 };
+      }
+      return null;
+    }
+    function args(st, toks, i) {
+      st.values = []; st.named = {};
+      while (i < toks.length) {
+        if (toks[i].t === 'ident' && isP(toks[i + 1], '=')) { var v = value(toks, i + 2); if (!v) { err('Missing value after "="', toks[i + 1]); return; } st.named[toks[i].v] = v; v.key = toks[i]; i = v.next; continue; }
+        var v2 = value(toks, i); if (!v2) { err('Unexpected "' + (toks[i].v || toks[i].t) + '"', toks[i]); i++; continue; }
+        st.values.push(v2); i = v2.next;
+      }
+    }
+    function element(toks, k, st) {
+      st.shape = 'element'; st.kind = toks[k].v; st.kindTok = toks[k];
+      var i = k + 1;
+      if (toks[i] && toks[i].t === 'ident' && !isP(toks[i + 1], '=') && !isP(toks[i + 1], '.')) { st.id = toks[i].v; st.idTok = toks[i]; i++; }
+      if (toks[i] && toks[i].t === 'str') { st.title = toks[i].v; st.titleTok = toks[i]; i++; }
+      if (toks[i] && toks[i].t === 'str') { st.desc = toks[i].v; i++; }
+      args(st, toks, i);
+      return st;
+    }
+    function classify(toks) {
+      var t0 = toks[0], st = { s: t0.s, e: toks[toks.length - 1].e, line: t0.line, col: t0.col, first: t0 };
+      if (t0.t === 'ident' && t0.v === 'import') {
+        st.shape = 'import';
+        if (toks[1] && toks[1].t === 'str') st.path = toks[1].v;
+        else if (toks[1] && toks[1].t === 'ident' && toks[2] && toks[2].v === 'from' && toks[3] && toks[3].t === 'str') { st.alias = toks[1].v; st.aliasTok = toks[1]; st.path = toks[3].v; }
+        else err('Write import "<path>" or import <alias> from "<location>"', t0, toks[toks.length - 1]);
+        return st;
+      }
+      var ai = -1; for (var q = 0; q < toks.length; q++) if (toks[q].t === 'arrow') { ai = q; break; }
+      if (ai > 0 && t0.t === 'ident') {
+        st.shape = 'relationship'; st.from = ref(toks, 0); st.arrow = toks[ai].v; st.arrowTok = toks[ai];
+        if (st.from.next !== ai) err('Expected an arrow after the reference', toks[st.from.next]);
+        st.to = ref(toks, ai + 1);
+        if (!st.to) { err('Expected a reference after ' + st.arrow, toks[ai]); return st; }
+        var j = st.to.next; if (toks[j] && toks[j].t === 'str') { st.label = toks[j].v; st.labelTok = toks[j]; j++; }
+        args(st, toks, j); return st;
+      }
+      if (t0.t === 'ident' && isP(toks[1], ':')) { st.shape = 'field'; st.name = t0.v; st.type = toks[2] ? toks[2].v : ''; args(st, toks, 3); return st; }
+      if (t0.t === 'ident' && KINDS[t0.v]) return element(toks, 0, st);
+      if (t0.t === 'ident' && t0.v === 'provides') {
+        if (!toks[1] || !CONTRACT[toks[1].v] && toks[1].v !== 'schema') { err('provides expects api, events or schema', t0, toks[1]); st.shape = 'property'; st.key = 'provides'; st.keyTok = t0; st.values = []; st.named = {}; return st; }
+        element(toks, 1, st); st.provided = true; return st;
+      }
+      if (t0.t === 'ident') {
+        st.shape = 'property'; st.key = t0.v; st.keyTok = t0;
+        if (t0.v === 'deny' || t0.v === 'require' || t0.v === 'include') {
+          var w = toks[1] && toks[1].v === 'where' ? 1 : 2;
+          st.subject = w === 2 ? toks[1] && toks[1].v : null;
+          if (!toks[w] || toks[w].v !== 'where') { err('Expected "where" before the condition', toks[w] || t0); st.cond = ''; return st; }
+          st.condToks = toks.slice(w + 1); st.condS = toks[w + 1] ? toks[w + 1].s : toks[w].e; st.cond = toks[w + 1] ? src.slice(toks[w + 1].s, toks[toks.length - 1].e) : '';
+          st.values = []; st.named = {}; return st;
+        }
+        // "foo bar "Baz"" looks like an element with an unknown kind
+        if (toks[1] && toks[1].t === 'ident' && toks[2] && toks[2].t === 'str' && !PROPS[t0.v] && !/^x-/.test(t0.v)) { st.unknownKind = true; return element(toks, 0, st); }
+        args(st, toks, 1); return st;
+      }
+      err('Expected a statement: an element, a relationship, a property or an import', t0, toks[toks.length - 1]);
+      st.shape = 'error'; return st;
+    }
+    var stmts = block(0);
+    return { stmts: stmts, diags: diags, toks: L.toks };
+  }
+
+  /* ------------------------------------------------------------- model */
+  function adrName(path) {
+    var b = String(path).split('/').pop().replace(/\.md$/, ''), m = b.match(/^(\d+)-(.*)$/);
+    return { id: m ? 'adr-' + m[1] : b, name: m ? m[2].replace(/-/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }) : b };
+  }
+  // files: [{ws, path, text}], opts: {workspaces: {id:{prefix, repo}}, builtins: {code: sev|'off'}, rules: bool}
+  function build(files, opts) {
+    opts = opts || {};
+    var WS = opts.workspaces || {}, E = {}, order = [], rels = [], flows = [], decisions = [], rules = [], places = [], views = [], refs = [], diags = [], imports = {}, parsed = {};
+    var builtins = opts.builtins || {}, customPacks = {}, iconUses = [];
+    function D(code, sev, msg, file, a, extra) {
+      var sv = builtins[code] || sev; if (sv === 'off') return;
+      var d = { code: code, sev: sv, msg: msg, file: file, s: a.s, e: a.e, line: a.line, col: a.col }; if (extra) for (var k in extra) d[k] = extra[k]; diags.push(d); return d;
+    }
+    files.forEach(function (f) {
+      var P = parsed[f.ws + ':' + f.path] = parse(f.text); f.parsed = P;
+      P.diags.forEach(function (d) { d.file = f.path; d.ws = f.ws; if (builtins.syntax !== 'off') diags.push(d); });
+    });
+    // pass 1: declarations
+    files.forEach(function (f) {
+      var ws = WS[f.ws] || { prefix: '' }; imports[f.ws] = imports[f.ws] || {};
+      walk(f.parsed.stmts, { ws: f.ws, file: f.path, parent: null, local: [], org: [], parentKind: '' });
+      function walk(list, ctx) {
+        list.forEach(function (st) {
+          if (st.shape === 'import') {
+            if (st.alias) { var target = null; for (var k in WS) if (WS[k].repo && st.path.indexOf(WS[k].repo.split('/')[0]) >= 0) target = k; imports[ctx.ws][st.alias] = { ws: target, path: st.path, file: ctx.file, st: st }; if (!target) D('unresolved-reference', 'error', 'Cannot find the workspace at ' + st.path, ctx.file, st, { ws: ctx.ws }); }
+            return;
+          }
+          if (st.shape === 'relationship') {
+            var r = { id: 'r' + rels.length, from: st.from, to: st.to, arrow: st.arrow, async: st.arrow === '~>', label: st.label || '', props: {}, file: ctx.file, ws: ctx.ws, s: st.s, e: st.e, line: st.line, col: st.col, ctx: { ws: ctx.ws, local: ctx.local }, flow: ctx.parentKind === 'flow' ? ctx.parent : null, st: st };
+            (st.block || []).forEach(function (b) { if (b.shape === 'property') { r.props[b.key] = b.values.length === 1 ? b.values[0].v : b.values.map(function (v) { return v.v; }); if (!CHILD.relationship.includes(b.key) && !/^x-/.test(b.key)) D('unknown-property', 'warning', 'Unknown relationship property "' + b.key + '"', ctx.file, b.keyTok, { ws: ctx.ws }); } });
+            for (var nk in st.named) r.props[nk] = st.named[nk].v;
+            if (r.flow) { r.step = E[r.flow].steps.length + 1; E[r.flow].steps.push(r); } else rels.push(r);
+            return;
+          }
+          if (st.shape === 'property') { prop(st, ctx); return; }
+          if (st.shape === 'field') { if (ctx.parent && E[ctx.parent]) (E[ctx.parent].fields = E[ctx.parent].fields || []).push({ name: st.name, type: st.type, mods: st.values.map(function (v) { return v.v; }), named: st.named }); return; }
+          if (st.shape !== 'element') return;
+          if (st.unknownKind) D('unknown-kind', 'error', 'Unknown element kind "' + st.kind + '". Add it to the vocabulary or use one of: system, container, component, datastore, queue…', ctx.file, st.kindTok, { ws: ctx.ws });
+          var kind = st.kind, id = st.id, name = st.title, cid, child = { ws: ctx.ws, file: ctx.file, local: ctx.local, org: ctx.org, parentKind: kind };
+          if (kind === 'decision' && !id) { var a = adrName(st.title || ('decision-' + decisions.length)); id = a.id; name = a.name; }
+          if (!id) id = kind + '-' + (st.line);
+          if (kind === 'workspace') cid = 'workspace:' + ctx.ws;
+          else if (ORG[kind]) { child.org = ctx.org.concat(id); cid = child.org.join('.'); }
+          else if (kind === 'rule' || kind === 'decision' || kind === 'view') cid = kind + ':' + ws.prefix + id;
+          else { child.local = ctx.local.concat(id); cid = ws.prefix + child.local.join('.'); }
+          var prev = E[cid];
+          if (prev && !(kind === 'enterprise' && prev.kind === 'enterprise') && !(kind === 'workspace')) {
+            D('duplicate-id', 'error', 'Duplicate id "' + id + '": already declared in ' + prev.file + ':' + prev.line, ctx.file, st.idTok || st.kindTok, { ws: ctx.ws, related: { file: prev.file, ws: prev.ws, s: prev.s, line: prev.line } });
+            cid = cid + '#' + st.line;
+          }
+          var el = prev && prev.kind === kind && (kind === 'enterprise' || kind === 'workspace') ? prev : null;
+          if (!el) {
+            el = { id: cid, short: id, kind: kind, name: name || id, desc: st.desc || '', parent: ctx.parent, ws: ctx.ws, file: ctx.file, s: st.s, e: st.e, line: st.line, col: st.col, idS: (st.idTok || st.kindTok).s, idE: (st.idTok || st.kindTok).e, props: {}, children: [], decls: [], provided: !!st.provided };
+            if (kind === 'flow') el.steps = [];
+            E[cid] = el; order.push(cid);
+            if (ctx.parent && E[ctx.parent]) E[ctx.parent].children.push(cid);
+          }
+          el.decls.push({ file: ctx.file, ws: ctx.ws, s: st.s, line: st.line });
+          for (var nk2 in st.named) el.props[nk2] = st.named[nk2].v;
+          if (kind === 'decision') { el.path = st.title; decisions.push(el); }
+          if (kind === 'rule') rules.push(el);
+          if (kind === 'view') views.push(el);
+          child.parent = cid;
+          if (st.block) walk(st.block, child);
+          if (kind === 'flow') flows.push(el);
+        });
+      }
+      function prop(st, ctx) {
+        var el = ctx.parent ? E[ctx.parent] : null, key = st.key;
+        var allowed = CHILD[ctx.parentKind || ''] || [];
+        if (!PROPS[key] && !/^x-/.test(key)) D('unknown-property', 'warning', 'Unknown property "' + key + '"' + (allowed.length ? '. Expected one of: ' + allowed.filter(function (a) { return !KINDS[a]; }).slice(0, 6).join(', ') : ''), ctx.file, st.keyTok, { ws: ctx.ws });
+        if (!el) return;
+        if (key === 'deny' || key === 'require') { el.mode = key; el.subject = st.subject; el.cond = st.cond; el.condS = st.condS; el.condLine = st.line; return; }
+        if (key === 'icons') { var pk = st.values[0] && st.values[0].v; if (pk) customPacks[pk] = { title: 'Custom pack (' + (st.values[2] ? st.values[2].v : '') + ')', names: (opts.customIcons || {})[pk] || [], custom: true, ws: ctx.ws }; return; }
+        if (key === 'icon' && st.values[0]) iconUses.push({ el: el, v: st.values[0], file: ctx.file, ws: ctx.ws });
+        if (key === 'shape' && st.values[0] && SHAPES.indexOf(String(st.values[0].v)) < 0) D('unknown-shape', 'warning', 'Unknown shape "' + st.values[0].v + '". Closest: ' + closest(String(st.values[0].v), SHAPES).join(', '), ctx.file, st.values[0], { ws: ctx.ws, fixes: closest(String(st.values[0].v), SHAPES).map(function (x) { return { label: 'Use shape ' + x, text: x }; }) });
+        if (key === 'run') { places.push({ node: el.id, ref: st.values[0], named: st.named, file: ctx.file, ws: ctx.ws, ctx: { ws: ctx.ws, local: ctx.local } }); return; }
+        var vals = st.values.map(function (v) { return v.t === 'list' ? v.v.map(function (x) { return x.v; }) : v.v; });
+        el.props[key] = vals.length === 1 ? vals[0] : vals;
+        if (ENUMS[key] && PROPS[key] === 'enum' && st.values[0] && ENUMS[key].indexOf(String(st.values[0].v)) < 0 && key !== 'protocol') D('unknown-property', 'warning', 'Unknown ' + key + ' "' + st.values[0].v + '". Use ' + ENUMS[key].join(', '), ctx.file, st.values[0], { ws: ctx.ws });
+        if (PROPS[key] === 'ref' && st.values[0] && st.values[0].t === 'ref') { el[key + 'Ref'] = st.values[0]; el[key + 'Ctx'] = { ws: ctx.ws, local: ctx.local }; }
+        if (PROPS[key] === 'reflist' && st.values[0] && st.values[0].t === 'list') { el[key + 'Refs'] = st.values[0].v; el[key + 'Ctx'] = { ws: ctx.ws, local: ctx.local }; }
+      }
+    });
+    // icons: pack:name must exist in an installed pack (built-in catalogue or a custom pack declared with `icons`)
+    iconUses.forEach(function (u) {
+      var v = u.v, packs = Object.assign({}, ICON_PACKS, customPacks);
+      if (v.t !== 'icon') { D('unknown-icon', 'warning', 'Write icons as pack:name, for example aws:ecs or tech:postgresql', u.file, v, { ws: u.ws }); return; }
+      var P = packs[v.pack];
+      if (!P) { D('unknown-icon', 'warning', 'Icon pack "' + v.pack + '" is not installed. Run topo icons add ' + v.pack + ', or use one of: ' + Object.keys(packs).join(', '), u.file, v, { ws: u.ws }); return; }
+      if (P.names.indexOf(v.name) < 0) { var cl = closest(v.name, P.names); D('unknown-icon', 'warning', 'Unknown icon "' + v.v + '". Closest matches: ' + cl.map(function (c) { return v.pack + ':' + c; }).join(', '), u.file, v, { ws: u.ws, el: u.el.id, fixes: cl.map(function (c) { return { label: 'Use ' + v.pack + ':' + c, text: v.pack + ':' + c }; }) }); }
+      else u.el.iconOk = true;
+    });
+    // derived helpers
+    function up(id, kinds) { var e = E[id]; while (e) { if (kinds[e.kind]) return e; e = E[e.parent]; } return null; }
+    function wsOfAlias(ctxWs, a) { return imports[ctxWs] && imports[ctxWs][a] && imports[ctxWs][a].ws; }
+    function fedVisible(id) {
+      var e = E[id]; if (!e) return false;
+      if (ORG[e.kind] || e.kind === 'person' || e.kind === 'external') return true;
+      var v = e.props.visibility; if (v === 'public' || v === 'partner') return true;
+      return e.children.some(fedVisible);
+    }
+    function resolve(r, ctx, role, file) {
+      if (!r || !r.segs) return null;
+      var segs = r.segs, ws = WS[ctx.ws] || { prefix: '' }, hit = null, via = null, aw = wsOfAlias(ctx.ws, segs[0]);
+      if (aw) { via = aw; var id = (WS[aw] ? WS[aw].prefix : '') + segs.slice(1).join('.'); if (E[id]) hit = id; }
+      else if (E[segs.join('.')] && ORG[E[segs.join('.')].kind]) hit = segs.join('.');
+      else for (var i = ctx.local.length; i >= 0 && !hit; i--) { var c = ws.prefix + ctx.local.slice(0, i).concat(segs).join('.'); if (E[c] && !ORG[E[c].kind]) hit = c; }
+      var use = { file: file, ws: ctx.ws, s: r.s, e: r.e, line: r.line, col: r.col, text: r.text, member: r.member, id: hit, role: role, via: via };
+      refs.push(use);
+      return use;
+    }
+    // pass 2: resolve
+    order.forEach(function (id) {
+      var e = E[id];
+      if (e.ownerRef) { var u = resolve(e.ownerRef, e.ownerCtx, 'owner', e.file); if (!u.id) D('unresolved-reference', 'error', 'Owner "' + u.text + '" is not a pod or team', e.file, u, { ws: e.ws }); else if (!(E[u.id].kind === 'pod' || E[u.id].kind === 'team')) D('unresolved-reference', 'error', 'Owner must be a pod or team; "' + u.text + '" is a ' + E[u.id].kind, e.file, u, { ws: e.ws }); else e.ownerId = u.id; }
+      if (e.affectsRefs) e.affects = e.affectsRefs.map(function (rv) { var u = resolve(rv, e.affectsCtx, 'affects', e.file); if (!u.id) D('unresolved-reference', 'error', 'Cannot find "' + u.text + '"', e.file, u, { ws: e.ws }); return u.id; }).filter(Boolean);
+      if (e.scopeRef) { var su = resolve(e.scopeRef, e.scopeCtx, 'scope', e.file); if (!su.id) D('unresolved-reference', 'error', 'Cannot find "' + su.text + '"', e.file, su, { ws: e.ws }); }
+    });
+    places.forEach(function (pl) { var u = resolve(pl.ref, pl.ctx, 'run', pl.file); pl.id = u && u.id; if (u && !u.id) D('unresolved-reference', 'error', 'Cannot find "' + u.text + '" to run here', pl.file, u, { ws: pl.ws }); });
+    function ownerOf(id) { var e = E[id]; while (e) { if (e.ownerId) return e.ownerId; if (!(SOFT[e.kind] || CONTRACT[e.kind] || e.kind === 'schema')) return null; e = E[e.parent]; } return null; }
+    order.forEach(function (id) {
+      var e = E[id];
+      if (SOFT[e.kind] || CONTRACT[e.kind]) {
+        e.pod = ownerOf(id);
+        var d = e.pod && up(e.pod, { domain: 1 }), o = e.pod && up(e.pod, { org: 1 });
+        e.domain = d ? d.id : null; e.org = o ? o.id : null;
+        e.inherited = !e.ownerId && !!e.pod;
+      }
+      e.vis = e.props.visibility || (e.kind === 'person' || e.kind === 'external' ? 'public' : 'internal');
+    });
+    function allRels() { return rels.concat.apply(rels, flows.map(function (f) { return f.steps; })); }
+    allRels().forEach(function (r) {
+      var a = resolve(r.from, r.ctx, 'source', r.file), b = r.to ? resolve(r.to, r.ctx, 'target', r.file) : null;
+      r.src = a && a.id; r.dst = b && b.id; r.member = b && b.member;
+      [a, b].forEach(function (u) {
+        if (!u) return;
+        if (!u.id) D('unresolved-reference', 'error', 'Cannot find "' + u.text + '"' + (u.via ? ' in the ' + (WS[u.via] ? WS[u.via].title : u.via) + ' workspace' : ''), r.file, u, { ws: r.ws });
+        else if (u.via && u.via !== r.ws && !fedVisible(u.id)) D('visibility-violation', 'error', '"' + u.text + '" is ' + E[u.id].vis + ' to ' + orgName(E[u.id]) + ' and is not exported through the "' + r.from.segs[0] + '" import', r.file, u, { ws: r.ws, rel: r.id });
+      });
+    });
+    function orgName(e) { var o = e && E[e.org]; return o ? o.name : 'its workspace'; }
+    // visibility + missing owner
+    rels.forEach(function (r) {
+      var s = E[r.src], t = E[r.dst]; if (!s || !t) return;
+      r.xorg = !!(s.org && t.org && s.org !== t.org);
+      if (!s.org || !t.org) return;
+      var v = t.vis, bad = null;
+      if (v === 'partner' && s.org !== t.org && !r.props.agreement) bad = t.name + ' is a partner ' + (CONTRACT[t.kind] ? 'contract' : 'element') + ' of ' + E[t.org].name + '; ' + E[s.org].name + ' must name an agreement to use it';
+      if (v === 'internal' && s.org !== t.org) bad = t.name + ' is internal to ' + E[t.org].name + ' and cannot be used from ' + E[s.org].name;
+      if (v === 'private' && s.domain !== t.domain) bad = t.name + ' is private to the ' + E[t.domain].name + ' domain and cannot be used from ' + E[s.domain].name;
+      if (bad) { r.violation = 'visibility-violation'; var d = D('visibility-violation', 'error', bad, r.file, r.to, { ws: r.ws, rel: r.id }); if (d) r.vdiag = d; }
+    });
+    order.forEach(function (id) {
+      var e = E[id];
+      if (SOFT[e.kind] && !e.pod && !(E[e.parent] && SOFT[E[e.parent].kind])) D('missing-owner', 'warning', e.name + ' has no owner, so it does not resolve to a pod, domain or org. Add owner <enterprise.org.domain.pod>', e.file, { s: e.idS, e: e.idE, line: e.line, col: e.col }, { ws: e.ws, el: id });
+    });
+    // sync cycles between software elements
+    (function () {
+      var adj = {}; function host(id) { var e = E[id]; while (e && !SOFT[e.kind]) e = E[e.parent]; return e && e.id; }
+      rels.forEach(function (r) { if (r.async || !r.src || !r.dst) return; var a = host(r.src), b = host(r.dst); if (a && b && a !== b) (adj[a] = adj[a] || []).push({ to: b, r: r }); });
+      var color = {}, seen = {};
+      function dfs(u, stack) { color[u] = 1; stack.push(u); (adj[u] || []).forEach(function (x) { if (color[x.to] === 1) { var cyc = stack.slice(stack.indexOf(x.to)), key = cyc.slice().sort().join(); if (!seen[key]) { seen[key] = 1; D('sync-cycle', 'warning', 'Synchronous cycle: ' + cyc.concat(x.to).join(' -> '), x.r.file, x.r.from, { ws: x.r.ws }); } } else if (!color[x.to]) dfs(x.to, stack); }); stack.pop(); color[u] = 2; }
+      Object.keys(adj).forEach(function (u) { if (!color[u]) dfs(u, []); });
+    })();
+    var M = { packs: Object.assign({}, ICON_PACKS, customPacks), E: E, order: order, rels: rels, flows: flows, decisions: decisions, rules: rules, views: views, places: places, refs: refs, diags: diags, imports: imports, files: files, ws: WS, fedVisible: fedVisible, up: up, allRels: allRels };
+    // custom rules
+    if (opts.rules !== false) rules.forEach(function (ru) {
+      if (opts.ruleOff && opts.ruleOff[ru.short]) return;
+      var res = runRule(M, ru); ru.result = res;
+      res.hits.forEach(function (h) { var at = h.rel || E[h.el]; var d = { code: ru.short, sev: ru.props.severity || 'error', msg: ru.name + ': ' + h.text, file: at.file, ws: at.ws, s: h.rel ? h.rel.s : at.idS, e: h.rel ? h.rel.e : at.idE, line: at.line, col: at.col, rule: ru.id, rel: h.rel && h.rel.id, el: h.el }; diags.push(d); });
+      if (res.error) diags.push({ code: 'rule-syntax', sev: 'error', msg: 'Rule ' + ru.short + ': ' + res.error.msg, file: ru.file, ws: ru.ws, s: ru.condS + res.error.s, e: ru.condS + res.error.e, line: ru.condLine, col: 1 });
+    });
+    diags.forEach(function (d) { if (!d.ws) d.ws = (files.filter(function (f) { return f.path === d.file; })[0] || {}).ws; });
+    return M;
+  }
+
+  /* ------------------------------------------------------------- rule conditions */
+  var FIELD_ROOTS = { source: 1, target: 1, kind: 1, owner: 1, pod: 1, domain: 1, org: 1, lifecycle: 1, visibility: 1, tags: 1, technology: 1, async: 1, protocol: 1, criticality: 1, agreement: 1, name: 1, id: 1, label: 1, workspace: 1 };
+  function parseCond(text) {
+    var L = lex(text), T = L.toks.filter(function (t) { return t.t !== 'nl' && t.t !== 'cmt'; }), p = 0;
+    if (L.errs.length) return { error: { msg: L.errs[0].msg, s: L.errs[0].s, e: L.errs[0].e }, toks: T };
+    function fail(msg, t) { var e = new Error(msg); e.tok = t || T[p]; throw e; }
+    function kw(v) { return T[p].t === 'ident' && T[p].v === v; }
+    function or() { var l = and(); while (kw('or')) { p++; l = { op: 'or', a: l, b: and() }; } return l; }
+    function and() { var l = un(); while (kw('and')) { p++; l = { op: 'and', a: l, b: un() }; } return l; }
+    function un() {
+      if (kw('not') && !(T[p + 1] && T[p + 1].v === 'in')) { p++; return { op: 'not', a: un() }; }
+      if (isP(T[p], '(')) { p++; var x = or(); if (!isP(T[p], ')')) fail('Missing ")"'); p++; return x; }
+      return cmp();
+    }
+    function operand() {
+      var t = T[p];
+      if (t.t === 'str') { p++; return { lit: t.v }; }
+      if (t.t === 'num') { p++; return { lit: Number(t.v) }; }
+      if (t.t === 'bool') { p++; return { lit: t.v === 'true' }; }
+      if (isP(t, '[')) { p++; var items = []; while (!isP(T[p], ']')) { if (T[p].t === 'eof') fail('Missing "]"'); if (isP(T[p], ',')) { p++; continue; } items.push(operand().lit); } p++; return { lit: items }; }
+      if (t.t === 'ident') {
+        var segs = [t.v]; p++;
+        while (isP(T[p], '.') && T[p + 1] && T[p + 1].t === 'ident') { segs.push(T[p + 1].v); p += 2; }
+        if (FIELD_ROOTS[segs[0]]) return { path: segs, s: t.s };
+        if (segs.length === 1) return { lit: segs[0], bare: true };
+        return { path: segs, s: t.s };
+      }
+      fail(t.t === 'eof' ? 'The condition ends too early' : 'Unexpected "' + t.v + '"', t);
+    }
+    function cmp() {
+      var a = operand(), t = T[p];
+      if (t.t === 'op') { p++; return { op: t.v, a: a, b: operand() }; }
+      if (kw('in')) { p++; return { op: 'in', a: a, b: operand() }; }
+      if (kw('not') && T[p + 1] && T[p + 1].v === 'in') { p += 2; return { op: 'not', a: { op: 'in', a: a, b: operand() } }; }
+      if (kw('contains')) { p++; return { op: 'contains', a: a, b: operand() }; }
+      if (kw('exists')) { p++; return { op: 'exists', a: a }; }
+      if (a.path && (a.path[a.path.length - 1] === 'async')) return { op: 'truthy', a: a };
+      fail('Expected ==, !=, in, contains or exists after "' + (a.path ? a.path.join('.') : a.lit) + '"', t);
+    }
+    try {
+      if (T[0].t === 'eof') fail('Write a condition, for example: target.kind == datastore');
+      var ast = or(); if (T[p].t !== 'eof') fail('Unexpected "' + T[p].v + '"; join conditions with and / or');
+      return { ast: ast, toks: T };
+    } catch (e) { var tk = e.tok || T[T.length - 1]; return { error: { msg: e.message, s: tk.s, e: Math.max(tk.e, tk.s + 1) }, toks: T }; }
+  }
+  function condText(n) {
+    if (!n) return '';
+    if (n.path) return n.path.join('.');
+    if ('lit' in n) return Array.isArray(n.lit) ? '[' + n.lit.join(', ') + ']' : typeof n.lit === 'string' && !n.bare ? '"' + n.lit + '"' : String(n.lit);
+    if (n.op === 'and' || n.op === 'or') return '(' + condText(n.a) + ' ' + n.op + ' ' + condText(n.b) + ')';
+    if (n.op === 'not') return 'not ' + condText(n.a);
+    if (n.op === 'exists') return condText(n.a) + ' exists';
+    if (n.op === 'truthy') return condText(n.a);
+    return condText(n.a) + ' ' + n.op + ' ' + condText(n.b);
+  }
+  function elView(M, id) {
+    var e = M.E[id]; if (!e) return {};
+    var sh = function (x) { return x ? M.E[x].short : undefined; };
+    return { id: id, kind: e.kind, name: e.name, owner: e.pod, pod: sh(e.pod), domain: sh(e.domain), org: sh(e.org), lifecycle: e.props.lifecycle, visibility: e.vis, tags: [].concat(e.props.tags || []), technology: e.props.technology, workspace: e.ws };
+  }
+  function evalCond(n, subj) {
+    function get(o) { if (!o) return undefined; if ('lit' in o) return o.lit; var v = subj; o.path.forEach(function (k) { v = v == null ? undefined : v[k]; }); return v; }
+    switch (n.op) {
+      case 'and': return evalCond(n.a, subj) && evalCond(n.b, subj);
+      case 'or': return evalCond(n.a, subj) || evalCond(n.b, subj);
+      case 'not': return !evalCond(n.a, subj);
+      case 'exists': var x = get(n.a); return x != null && x !== '' && !(Array.isArray(x) && !x.length);
+      case 'truthy': return !!get(n.a);
+      case '==': return String(get(n.a)) === String(get(n.b));
+      case '!=': return String(get(n.a)) !== String(get(n.b));
+      case 'in': var l = get(n.b); return Array.isArray(l) && l.map(String).indexOf(String(get(n.a))) >= 0;
+      case 'contains': var c = get(n.a); return Array.isArray(c) ? c.map(String).indexOf(String(get(n.b))) >= 0 : String(c || '').indexOf(String(get(n.b))) >= 0;
+    }
+    return false;
+  }
+  function runRule(M, ru, condOverride) {
+    var P = parseCond(condOverride != null ? condOverride : ru.cond || ''), hits = [];
+    if (P.error) return { error: P.error, hits: hits, checked: 0 };
+    var subjectRel = (ru.subject || 'relationship') === 'relationship', deny = (ru.mode || 'deny') === 'deny', checked = 0;
+    if (subjectRel) M.rels.forEach(function (r) {
+      if (!r.src || !r.dst) return; checked++;
+      var subj = { source: elView(M, r.src), target: elView(M, r.dst), async: r.async, protocol: r.props.protocol, criticality: r.props.criticality, agreement: r.props.agreement, label: r.label };
+      var v = evalCond(P.ast, subj); if (deny ? v : !v) hits.push({ rel: r, text: r.from.text + ' ' + r.arrow + ' ' + r.to.text });
+    });
+    else M.order.forEach(function (id) {
+      var e = M.E[id]; if (!(SOFT[e.kind] || CONTRACT[e.kind])) return; checked++;
+      var v = evalCond(P.ast, elView(M, id)); if (deny ? v : !v) hits.push({ el: id, text: e.name + ' (' + id + ')' });
+    });
+    return { ast: P.ast, hits: hits, checked: checked };
+  }
+
+  /* ------------------------------------------------------------- formatter (keeps comments) */
+  function format(src) {
+    var L = lex(src); if (L.errs.length) return { text: src, error: L.errs[0].msg + ' on line ' + L.errs[0].line };
+    var lines = {}, out = [], depth = 0, bdepth = 0;
+    L.toks.forEach(function (t) { if (t.t === 'nl' || t.t === 'eof') return; (lines[t.line] = lines[t.line] || []).push(t); });
+    var srcLines = src.split('\n'), skipUntil = 0;
+    for (var ln = 1; ln <= srcLines.length; ln++) {
+      if (ln <= skipUntil) continue;
+      var ts = lines[ln];
+      if (!ts) { out.push(''); continue; }
+      var d = depth + bdepth; if (isP(ts[0], '}')) d = Math.max(0, d - 1); if (isP(ts[0], ']')) d = Math.max(0, d - 1);
+      var s = '';
+      ts.forEach(function (t, i) {
+        var txt = src.slice(t.s, t.e), prev = ts[i - 1];
+        if (t.t === 'cmt' && t.block && txt.indexOf('\n') >= 0) { skipUntil = ln + txt.split('\n').length - 1; }
+        if (!prev) { s += txt; return; }
+        var tight = isP(t, '.') || isP(prev, '.') || isP(t, ',') || isP(t, ']') || isP(t, ')') || isP(t, ':') || isP(prev, '[') || isP(prev, '(') || isP(t, '=') || isP(prev, '=') || (isP(prev, ':') && i !== 2);
+        s += (t.t === 'cmt' ? '  ' : tight ? '' : ' ') + txt;
+        if (isP(t, '{')) depth++; if (isP(t, '}') && i > 0) depth = Math.max(0, depth - 1);
+        if (isP(t, '[')) bdepth++; if (isP(t, ']') && i > 0) bdepth = Math.max(0, bdepth - 1);
+      });
+      if (isP(ts[0], '}')) depth = Math.max(0, depth - 1); if (isP(ts[0], '{')) depth++;
+      if (isP(ts[0], ']')) bdepth = Math.max(0, bdepth - 1); if (isP(ts[0], '[')) bdepth++;
+      if (skipUntil > ln) { out.push(new Array(d + 1).join('  ') + s); for (var q = ln + 1; q <= skipUntil; q++) out.push(srcLines[q - 1]); continue; }
+      out.push(new Array(d + 1).join('  ') + s);
+    }
+    // blank-line rules: at most one, none after "{" or before "}", none at the ends
+    var res = [];
+    out.forEach(function (l, i) {
+      if (l === '') { var p = res[res.length - 1]; var nx = out.slice(i + 1).filter(function (x) { return x !== ''; })[0]; if (p === undefined || p === '' || /\{\s*$/.test(p) || (nx && /^\s*\}/.test(nx)) || nx === undefined) return; }
+      res.push(l.replace(/\s+$/, ''));
+    });
+    return { text: res.join('\n') + '\n' };
+  }
+
+  /* ------------------------------------------------------------- highlighter: token classes */
+  var KW = { import: 1, from: 1, where: 1, and: 1, or: 1, not: 1, in: 1, contains: 1, exists: 1, relationship: 1, element: 1 };
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function highlight(src) {
+    var L = lex(src), out = '', pos = 0, start = true, mode = '', afterKind = false, key = '';
+    var T = L.toks;
+    for (var i = 0; i < T.length; i++) {
+      var t = T[i]; if (t.t === 'eof') break;
+      if (t.s > pos) out += esc(src.slice(pos, t.s));
+      var txt = src.slice(t.s, t.e), cls = '';
+      if (t.t === 'nl' || isP(t, '{') || isP(t, '}')) { out += esc(txt); pos = t.e; if (!(t.t === 'nl' && mode === 'list')) { start = true; mode = ''; afterKind = false; } continue; }
+      if (t.t === 'cmt') cls = 'tk-c';
+      else if (t.t === 'str') cls = 'tk-s';
+      else if (t.t === 'num' || t.t === 'bool') cls = 'tk-n';
+      else if (t.t === 'arrow') cls = 'tk-a';
+      else if (t.t === 'op') cls = 'tk-o';
+      else if (t.t === 'p') { cls = 'tk-p'; if (t.v === '[') mode = mode === 'ref' ? 'list' : mode; }
+      else if (t.t === 'ident') {
+        if (start) {
+          var j = i, rel = false; while (T[j] && T[j].t !== 'nl' && !isP(T[j], '{') && !isP(T[j], '}') && T[j].t !== 'eof') { if (T[j].t === 'arrow') rel = true; j++; }
+          if (rel) { cls = 'tk-r'; mode = 'relref'; }
+          else if (KINDS[t.v]) { cls = 'tk-k'; afterKind = true; mode = 'el'; }
+          else if (t.v === 'provides') { cls = 'tk-pk'; mode = 'provides'; }
+          else if (KW[t.v]) { cls = 'tk-kw'; mode = 'import'; }
+          else { cls = 'tk-pk'; key = t.v; mode = PROPS[t.v] === 'ref' || PROPS[t.v] === 'reflist' ? 'ref' : PROPS[t.v] === 'cond' ? 'cond' : 'val'; }
+          start = false;
+        } else if (mode === 'provides' && KINDS[t.v]) { cls = 'tk-k'; afterKind = true; mode = 'el'; }
+        else if (afterKind) { cls = 'tk-d'; afterKind = false; }
+        else if (mode === 'relref' || mode === 'ref' || mode === 'list') cls = 'tk-r';
+        else if (mode === 'cond') cls = KW[t.v] ? 'tk-kw' : FIELD_ROOTS[t.v] ? 'tk-f' : 'tk-v';
+        else if (KW[t.v]) cls = 'tk-kw';
+        else if (T[i + 1] && isP(T[i + 1], '=')) cls = 'tk-nm';
+        else cls = 'tk-v';
+      }
+      if (t.t === 'str' && mode === 'relref') mode = 'val';
+      if (t.t === 'arrow') mode = 'relref';
+      out += cls ? '<span class="' + cls + '">' + esc(txt) + '</span>' : esc(txt);
+      pos = t.e;
+    }
+    out += esc(src.slice(pos));
+    return out;
+  }
+
+  /* ------------------------------------------------------------- helpers */
+  function sampleFiles(sample, override) {
+    var out = [];
+    Object.keys(sample.workspaces).forEach(function (w) { var ws = sample.workspaces[w]; Object.keys(ws.files).forEach(function (p) { out.push({ ws: w, path: p, text: override && override[w + ':' + p] != null ? override[w + ':' + p] : ws.files[p] }); }); });
+    return out;
+  }
+  function lineCol(text, off) { var l = 1, c = 1; for (var i = 0; i < off && i < text.length; i++) { if (text[i] === '\n') { l++; c = 1; } else c++; } return { line: l, col: c }; }
+  function offsetOf(text, line, col) { var ls = text.split('\n'), o = 0; for (var i = 0; i < line - 1 && i < ls.length; i++) o += ls[i].length + 1; return o + (col || 1) - 1; }
+  // reference text for `id` as written from workspace `ws` (alias-prefixed across workspaces)
+  function refFrom(M, id, ws) {
+    var e = M.E[id]; if (!e) return id;
+    if (ORG[e.kind]) return id;
+    if (e.ws === ws) return id.slice((M.ws[ws] || { prefix: '' }).prefix.length);
+    var al = M.imports[ws] || {}; for (var a in al) if (al[a].ws === e.ws) return a + '.' + id.slice((M.ws[e.ws] || { prefix: '' }).prefix.length);
+    return id;
+  }
+  function label(M, id) { var e = M.E[id]; return e ? e.name : id; }
+
+  var API = { ICON_PACKS: ICON_PACKS, SHAPES: SHAPES, DEFAULT_SHAPE: DEFAULT_SHAPE, TECH_ICON: TECH_ICON, suggestIcon: suggestIcon, closest: closest, KINDS: KINDS, PROPS: PROPS, ENUMS: ENUMS, CHILD: CHILD, ORG: ORG, SOFT: SOFT, CONTRACT: CONTRACT, BUILTINS: BUILTINS, FIELD_ROOTS: FIELD_ROOTS,
+    lex: lex, parse: parse, build: build, parseCond: parseCond, condText: condText, evalCond: evalCond, runRule: runRule, elView: elView, format: format, highlight: highlight, esc: esc,
+    sampleFiles: sampleFiles, lineCol: lineCol, offsetOf: offsetOf, refFrom: refFrom, label: label, adrName: adrName };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else G.TOPO = API;
+})(typeof window !== 'undefined' ? window : this);
+
+/* Topo UI kit: shared CSS, architecture diagram renderer (semantic zoom), code editor with highlighting,
+   diagnostics, autocomplete and hover cards, plus list-view equivalents. Needs TOPO (core.js) and VDG (engine). */
+(function () {
+  'use strict';
+  var T = window.TOPO, esc = T.esc;
+  var CSS = [
+    ':root, [data-theme="light"] { --pod-0:#1769aa; --pod-1:#0f6b63; --pod-2:#6a4c93; --pod-3:#2e7d4f; --pod-4:#8b6915; --pod-5:#9c3d6b; --pod-6:#3d5a80; --pod-x:#5f676e;',
+    '  --tk-k:#6a4c93; --tk-d:#1769aa; --tk-r:#0f6b63; --tk-s:#8b4a12; --tk-c:#5f676e; --tk-n:#9c3d6b; --tk-pk:#18313f; --tk-a:#b3261e; --tk-kw:#6a4c93; --tk-v:#3d5a80; }',
+    '[data-theme="dark"] { --pod-0:#9ed0ed; --pod-1:#6fd3c6; --pod-2:#c3a6f0; --pod-3:#7fd1a1; --pod-4:#e1c979; --pod-5:#f0a6c8; --pod-6:#a9bfe0; --pod-x:#8f989e;',
+    '  --tk-k:#c3a6f0; --tk-d:#9ed0ed; --tk-r:#6fd3c6; --tk-s:#f0c38e; --tk-c:#8f989e; --tk-n:#f0a6c8; --tk-pk:#edf2f5; --tk-a:#ff8a80; --tk-kw:#c3a6f0; --tk-v:#a9bfe0; }',
+    '@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pod-0:#9ed0ed; --pod-1:#6fd3c6; --pod-2:#c3a6f0; --pod-3:#7fd1a1; --pod-4:#e1c979; --pod-5:#f0a6c8; --pod-6:#a9bfe0; --pod-x:#8f989e;',
+    '  --tk-k:#c3a6f0; --tk-d:#9ed0ed; --tk-r:#6fd3c6; --tk-s:#f0c38e; --tk-c:#8f989e; --tk-n:#f0a6c8; --tk-pk:#edf2f5; --tk-a:#ff8a80; --tk-kw:#c3a6f0; --tk-v:#a9bfe0; } }',
+    /* syntax */
+    '.tk-k{color:var(--tk-k);font-weight:600}.tk-d{color:var(--tk-d);font-weight:600}.tk-r{color:var(--tk-r)}.tk-s{color:var(--tk-s)}.tk-c{color:var(--tk-c);font-style:italic}.tk-n{color:var(--tk-n)}',
+    '.tk-pk{color:var(--tk-pk);font-weight:600}.tk-a{color:var(--tk-a);font-weight:700}.tk-kw{color:var(--tk-kw);font-style:italic}.tk-v{color:var(--tk-v)}.tk-f{color:var(--tk-d)}.tk-o{color:var(--tk-a)}.tk-nm{color:var(--tk-pk)}.tk-p{color:var(--muted)}',
+    /* code editor */
+    '.ce{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);min-height:0;background:var(--surface);border:1px solid var(--rule);font:13px/20px var(--mono);overflow:hidden}',
+    '.ce-gut{padding:10px 8px 10px 10px;color:var(--muted);text-align:right;user-select:none;border-right:1px solid var(--rule);background:var(--surface-2);overflow:hidden;min-width:3.2em}',
+    '.ce-gut div{height:20px;font-size:12px}.ce-gut .g-err{color:var(--bad);font-weight:700}.ce-gut .g-warn{color:var(--warn);font-weight:700}',
+    '.ce-main{position:relative;min-width:0;overflow:hidden}',
+    '.ce-main pre, .ce-main textarea{margin:0;padding:10px 12px 40px;font:inherit;white-space:pre;tab-size:2;border:0;position:absolute;left:0;top:0;min-width:100%;box-sizing:border-box;letter-spacing:0}',
+    '.ce-main pre{pointer-events:none;color:var(--ink)}',
+    '.ce-sq{color:transparent}.ce-sq .sq-error{text-decoration:underline wavy var(--bad);text-decoration-skip-ink:none;text-underline-offset:3px;background:color-mix(in srgb,var(--bad) 10%,transparent)}.ce-sq .sq-warning{text-decoration:underline wavy var(--warn);text-decoration-skip-ink:none;text-underline-offset:3px}',
+    '.ce-sq .fl{background:var(--vd-added-bg);box-shadow:inset 3px 0 0 var(--ok)}.ce-sq .cur{background:var(--vd-selection)}',
+    '.ce-main textarea{width:100%;height:100%;resize:none;background:transparent;color:transparent;caret-color:var(--ink);overflow:auto;outline:none}',
+    '.ce-main textarea::selection{background:var(--vd-selection);color:transparent}',
+    '.ce:focus-within{outline:2px solid var(--focus);outline-offset:-2px}',
+    '.ce.ro .ce-main textarea{caret-color:var(--muted)}',
+    '.ce-tip{position:absolute;z-index:30;max-width:340px;background:var(--vd-ink);color:var(--vd-on-ink);border-left:2px solid var(--vd-gold);padding:8px 10px;font:12.5px/1.45 var(--sans);box-shadow:var(--vd-shadow)}',
+    '.ce-tip[hidden]{display:none}.ce-tip b{font-family:var(--mono)}.ce-tip .m{color:var(--vd-on-ink-muted)}.ce-tip code{color:var(--vd-gold);background:none}',
+    '.ce-ac{position:absolute;z-index:31;min-width:240px;max-width:380px;max-height:240px;overflow:auto;list-style:none;margin:0;padding:3px;background:var(--surface);border:1px solid var(--rule-strong);box-shadow:var(--vd-shadow);font:12.5px var(--mono)}',
+    '.ce-ac[hidden]{display:none}.ce-ac li{display:flex;gap:10px;justify-content:space-between;padding:4px 8px;cursor:pointer;min-height:24px;align-items:center}',
+    '.ce-ac li[aria-selected="true"]{background:var(--vd-ink);color:var(--vd-on-ink)}.ce-ac li .d{color:var(--muted);font:11.5px var(--sans)}.ce-ac li[aria-selected="true"] .d{color:var(--vd-on-ink-muted)}',
+    '.ce-hint{position:absolute;right:8px;bottom:6px;font:11.5px var(--sans);color:var(--muted);background:var(--surface);padding:1px 6px;border:1px solid var(--rule);pointer-events:none}',
+    '.ce:not(:focus-within) .ce-hint{display:none}',
+    /* architecture diagram */
+    '.ta-org > rect{fill:color-mix(in srgb,var(--surface-2) 55%,transparent);stroke:var(--rule-strong);stroke-width:1}',
+    '.ta-org.unowned > rect{stroke:var(--bad);stroke-dasharray:6 4;fill:color-mix(in srgb,var(--bad) 5%,transparent)}',
+    '.ta-org-name{font:700 18px var(--sans);fill:var(--ink-2);letter-spacing:-.01em}.ta-org-sub{font:12px var(--mono);fill:var(--muted)}',
+    '.ta-sys > rect.box{fill:var(--surface);stroke:var(--vd-node-c4);stroke-width:1.4}',
+    '.ta-sys.x-unowned > rect.box{stroke:var(--bad);stroke-dasharray:5 3}',
+    '.ta-sys-name{font:700 14px var(--sans);fill:var(--ink-2)}.ta-sys-sub{font:11.5px var(--mono);fill:var(--muted)}',
+    '.ta-far{font:700 calc(12px * min(var(--inv,1), 2.6)) var(--sans);fill:var(--ink-2);display:none}.ta-far-sub{font:500 calc(9.5px * min(var(--inv,1), 2.6)) var(--mono);fill:var(--muted)}',
+    '.n{cursor:pointer}.n .card{fill:var(--surface);stroke:var(--rule-strong);stroke-width:1.2}',
+    '.n.k-datastore .card,.n.k-queue .card{fill:color-mix(in srgb,var(--vd-node-channel) 8%,var(--surface));stroke:var(--vd-node-channel)}',
+    '.n.k-person .card{fill:var(--vd-ink);stroke:var(--vd-ink)}.n.k-person text{fill:var(--vd-on-ink)}',
+    '.n.k-external .card{fill:var(--surface-2);stroke-dasharray:5 3}',
+    '.n .podbar{stroke:none}.n .c-name{font:600 13px var(--sans);fill:var(--ink)}.n .c-tech{font:11.5px var(--mono);fill:var(--muted)}',
+    '.n .glyph{fill:none;stroke:var(--muted);stroke-width:1.4}',
+    '.n .pill rect{fill:var(--k-op-bg);stroke:var(--k-op);stroke-width:1}.n .pill.events rect{fill:var(--k-message-bg);stroke:var(--k-message)}',
+    '.n .pill text{font:11.5px var(--mono);fill:var(--ink)}.n .pill .vis{fill:var(--muted)}',
+    '.n .pod-chip text{font:600 11px var(--sans)}.n .ico text{font:700 11px var(--mono);fill:#fbf9f4}.n .ico.bad rect{fill:var(--surface)!important;stroke:var(--warn);stroke-dasharray:3 2}.n .ico.bad text{fill:var(--warn)}',
+    '.vdg[data-zoom="overview"] .ico{display:none}',
+    '.n:hover .card,.n.hot .card{stroke:var(--vd-accent);stroke-width:2}',
+    '.n.sel .card{stroke:var(--focus);stroke-width:3}.n.hl .card{stroke:var(--bad);stroke-width:3}.n.dim{opacity:.28}.n.added .card{stroke:var(--ok);stroke-width:3}',
+    '.n:focus{outline:none}.n:focus-visible{outline:2px solid var(--focus);outline-offset:3px}.n:focus-visible .card{stroke:var(--focus);stroke-width:3}',
+    '.n .badge rect{fill:var(--bad)}.n .badge text{font:700 11px var(--sans);fill:var(--surface)}.n .badge.warn rect{fill:var(--warn)}',
+    '.te path.ln{fill:none;stroke:var(--vd-edge);stroke-width:1.5}.te.async path.ln{stroke:var(--vd-edge-flow);stroke-dasharray:2 4;stroke-linecap:round;stroke-width:2}',
+    '.te.xorg path.ln{stroke:var(--vd-gold-deep);stroke-width:2.4}.te.viol path.ln{stroke:var(--bad);stroke-width:2.6;stroke-dasharray:7 4}',
+    '.te.hot path.ln{stroke-width:3.2}.te.dim{opacity:.2}.te.added path.ln{stroke:var(--ok);stroke-width:3}',
+    '.te .hit{fill:none;stroke:transparent;stroke-width:12}',
+    '.te .el{display:none}.te .el text{font:11.5px var(--sans);fill:var(--ink)}.te .el rect{fill:var(--paper);stroke:var(--rule)}.te.viol .el text{fill:var(--bad);font-weight:700}',
+    '.te .vmark{display:none}.te.viol .vmark{display:inline}.te .vmark rect{fill:var(--bad)}.te .vmark text{font:700 11px var(--sans);fill:var(--surface)}',
+    '.ta-mk{fill:var(--vd-edge)}.ta-mk.x{fill:var(--vd-gold-deep)}.ta-mk.v{fill:var(--bad)}.ta-mk.a{fill:none;stroke:var(--vd-edge-flow);stroke-width:1.6}',
+    /* semantic zoom */
+    '.vdg[data-zoom="far"] .n:not(.k-person):not(.k-external), .vdg[data-zoom="far"] .n.k-person > :not(.card):not(.ta-far), .vdg[data-zoom="far"] .n.k-external > :not(.card):not(.ta-far), .vdg[data-zoom="far"] .te, .vdg[data-zoom="far"] .ta-sys-name, .vdg[data-zoom="far"] .ta-sys-sub, .vdg[data-zoom="far"] .ta-org-sub{display:none}',
+    '.vdg[data-zoom="far"] .ta-far{display:inline}.vdg[data-zoom="far"] .ta-org-name{font-size:calc(14px * min(var(--inv,1), 2.6))}',
+    '.ta-agg{display:none}.vdg[data-zoom="far"] .ta-agg{display:inline}.ta-agg path{fill:none;stroke:var(--vd-edge);stroke-width:calc(2px * min(var(--inv,1), 2.6))}.ta-agg.xorg path{stroke:var(--vd-gold-deep)}.ta-agg.viol path{stroke:var(--bad);stroke-dasharray:8 5}',
+    '.ta-agg text{font:600 calc(11px * min(var(--inv,1), 2.6)) var(--mono);fill:var(--ink);paint-order:stroke;stroke:var(--paper);stroke-width:calc(4px * min(var(--inv,1), 2.6))}',
+    '.vdg[data-zoom="overview"] .c-tech, .vdg[data-zoom="overview"] .pill, .vdg[data-zoom="overview"] .pod-chip, .vdg[data-zoom="overview"] .ta-sys-sub, .vdg[data-zoom="overview"] .badge text{display:none}',
+    '.vdg[data-zoom="overview"] .ta-org-sub{display:none}',
+    '.n .pill .vis{display:none}.vdg[data-zoom="close"] .n .pill .vis{display:inline}',
+    '.vdg[data-zoom="working"] .te.hot .el, .vdg[data-zoom="close"] .te .el{display:inline}',
+    '.vdg[data-zoom="working"] .te.viol .vmark, .vdg[data-zoom="close"] .te.viol .vmark{display:inline}.vdg[data-zoom="overview"] .te .vmark, .vdg[data-zoom="far"] .te .vmark{display:none}',
+    '.ta-tmp{fill:none;stroke:var(--vd-accent);stroke-width:2.5;stroke-dasharray:6 4;pointer-events:none}',
+    '.n .hnd{display:none}.n .hnd circle{fill:var(--vd-gold);stroke:var(--vd-ink);stroke-width:1.5}.n:hover .hnd,.n.sel .hnd,.n:focus-visible .hnd{display:inline}.vdg[data-zoom="far"] .hnd,.vdg[data-zoom="overview"] .hnd{display:none}',
+    '.n.droptarget .card{stroke:var(--ok);stroke-width:3}',
+    /* list views */
+    '.tl{font-size:13px}.tl table{width:100%;border-collapse:collapse}.tl th,.tl td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--rule);vertical-align:top}',
+    '.tl th{font-weight:600;color:var(--ink-2);background:var(--surface-2);position:sticky;top:0}.tl td code{font-size:12px;word-break:break-all}.tl h3{font-size:13px;margin:16px 0 6px}',
+    '.tl button.lnk{background:none;border:0;padding:2px 0;min-height:24px;color:var(--link);text-decoration:underline;cursor:pointer;font:inherit;text-align:left}',
+    '.podsw{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}',
+    '.ce-main textarea:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
+    /* page chrome shared by the Topo pages */
+    'html,body{height:100%}body{display:grid;grid-template-rows:auto 1fr;min-height:100vh}',
+    '.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 14px;min-height:52px}',
+    '.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}.brand svg{width:26px;height:26px}',
+    '.ws-name{font-size:13px;padding-left:12px;border-left:1px solid;white-space:nowrap}.topbar .spacer{flex:1}',
+    '.tp-page{min-height:0;min-width:0}',
+    '.tp-h{font:700 1.05rem/1.2 var(--sans);letter-spacing:-.01em;margin:0;color:var(--ink-2)}',
+    '.tp-panel{background:var(--surface);border:1px solid var(--rule);min-width:0;min-height:0}',
+    '.tp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--rule);background:var(--surface)}',
+    '.tp-bar .grow{flex:1}.tp-bar .lab{font-size:12.5px;color:var(--muted)}',
+    '.tp-tabs{display:flex;gap:0;overflow-x:auto;border-bottom:1px solid var(--rule);background:var(--surface-2);scrollbar-width:thin}',
+    '.tp-tabs [role="tab"]{border:0;border-right:1px solid var(--rule);background:none;padding:0 12px;min-height:34px;font:12.5px var(--mono);cursor:pointer;color:var(--muted);white-space:nowrap;display:inline-flex;gap:6px;align-items:center}',
+    '.tp-tabs [role="tab"][aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--vd-accent)}',
+    '.tp-tabs [role="tab"]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}',
+    '.tp-tabs .cnt{font:600 11px var(--sans);padding:0 5px;border:1px solid currentColor}.tp-tabs .cnt.e{color:var(--bad)}.tp-tabs .cnt.w{color:var(--warn)}',
+    '.dlg{border:1px solid var(--rule-strong);background:var(--surface);color:var(--ink);padding:0;width:min(560px,calc(100vw - 24px));box-shadow:var(--vd-shadow)}.dlg.wide{width:min(860px,calc(100vw - 24px))}',
+    '.dlg::backdrop{background:rgba(16,28,36,.5)}.dlg header{background:var(--vd-ink);color:var(--vd-on-ink);padding:12px 16px}.dlg header .eyebrow{color:var(--vd-gold)}',
+    '.dlg h2{margin:2px 0 0;font-size:18px}.dlg .dbody{padding:14px 16px;display:grid;gap:10px;max-height:70vh;overflow:auto}.dlg .dfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:10px 16px 14px;border-top:1px solid var(--rule)}',
+    '.dlg .err{color:var(--bad);font-size:13px;margin:0}',
+    '.pb-list{list-style:none;margin:0;padding:0}.pb-list li{border-bottom:1px solid var(--rule)}',
+    '.pb{width:100%;display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:2px 10px;padding:7px 12px;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}',
+    '.pb:hover{background:var(--surface-2)}.pb .lvl{font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--bad)}.pb .lvl.warning{color:var(--warn)}.pb .lvl.info{color:var(--link)}',
+    '.pb .msg{font-size:13px}.pb .loc{grid-column:2;font:11.5px var(--mono);color:var(--muted)}',
+    '.pb-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.pb-row .pb{flex:1 1 300px}.pb-row .fix{margin:4px 12px 6px auto}',
+    '.bad-t{color:var(--bad)}.ok-t{color:var(--ok)}.warn-t{color:var(--warn)}.muted{color:var(--muted)}',
+    '.legend-row{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ink-2);padding:6px 10px;border-bottom:1px solid var(--rule);background:var(--surface)}',
+    '.legend-row span{display:inline-flex;align-items:center;gap:6px}.legend-row svg{flex:none}',
+    '.stage{position:relative;min-height:0;min-width:0;overflow:hidden}.stage > .vdg{position:absolute;inset:0}.stage > .tl-wrap{position:absolute;inset:0;overflow:auto;padding:10px 14px;background:var(--surface)}',
+    '.stage > [hidden]{display:none}',
+    '@media (max-width: 860px){ body{display:block;height:auto} .ws-name{display:none} }'
+  ].join('\n');
+  function injectCSS() { if (document.getElementById('topo-ui-css')) return; var s = document.createElement('style'); s.id = 'topo-ui-css'; s.textContent = CSS; document.head.appendChild(s); }
+  injectCSS();
+
+  /* ------------------------------------------------------------- pods */
+  function podIndex(M) { var idx = {}, n = 0; M.order.forEach(function (id) { var e = M.E[id]; if (e.kind === 'pod' || e.kind === 'team') idx[id] = n++ % 7; }); return idx; }
+  function podColor(M, podId, idx) { idx = idx || podIndex(M); return podId != null && idx[podId] != null ? 'var(--pod-' + idx[podId] + ')' : 'var(--pod-x)'; }
+  function orgChain(M, id) {
+    var e = M.E[id]; if (!e) return '';
+    var p = e.pod && M.E[e.pod], d = e.domain && M.E[e.domain], o = e.org && M.E[e.org];
+    return p ? p.name + ' → ' + d.name + ' → ' + o.name : 'No owner';
+  }
+  function kindName(k) { return ({ datastore: 'Datastore', queue: 'Queue', container: 'Container', system: 'System', person: 'Person', external: 'External system', api: 'API', events: 'Events', component: 'Component' })[k] || k; }
+
+  /* ------------------------------------------------------------- architecture diagram */
+  var CW = 188, GAP = 14, SYSPAD = 14, HDR = 46;
+  function wrap2(s, n) { if (s.length <= n) return [s]; var w = s.split(' '), a = '', b = ''; w.forEach(function (x) { if (!b && (a + ' ' + x).trim().length <= n) a = (a + ' ' + x).trim(); else b = (b + ' ' + x).trim(); }); if (!a) { a = s.slice(0, n); b = s.slice(n); } return [a, b.length > n + 2 ? b.slice(0, n) + '…' : b]; }
+  function textW(s, px) { return String(s).length * px * 0.58 + 4; }
+  // M: model, o: { show(e)->bool, rels(r)->bool, colorBy:'pod', sel, hl:Set, dim(e)->bool, edgeLabel(r), added:Set, mk: prefix, handles:bool }
+  function arch(M, o) {
+    o = o || {}; var E = M.E, pidx = podIndex(M), mk = o.mk || 'ta';
+    var show = o.show || function () { return true; };
+    var orgs = M.order.filter(function (id) { return E[id].kind === 'org'; });
+    var cols = [{ key: 'actors', name: 'People and external systems', items: [] }];
+    orgs.forEach(function (id) { cols.push({ key: id, name: E[id].name, items: [], org: id }); });
+    var unowned = { key: 'unowned', name: 'No owner', items: [], unowned: true };
+    M.order.forEach(function (id) {
+      var e = E[id];
+      if ((e.kind === 'person' || e.kind === 'external') && show(e)) cols[0].items.push(id);
+      if (e.kind === 'system' && show(e)) { var c = e.org ? cols.filter(function (x) { return x.org === e.org; })[0] : unowned; c.items.push(id); }
+    });
+    if (unowned.items.length) cols.push(unowned);
+    cols = cols.filter(function (c) { return c.items.length; });
+    var boxes = {}, svg = [], x = 0, maxH = 0, sysEls = [], nodes = [];
+    function contractsOf(id) { return E[id].children.filter(function (c) { return T.CONTRACT[E[c].kind] && show(E[c]); }); }
+    function cardH(id) { return 52 + contractsOf(id).length * 20 + (o.colorBy === 'pod' ? 0 : 0); }
+    var colOf = {};
+    cols.forEach(function (col, ci) {
+      var y = 56, colW = col.key === 'actors' ? CW + 40 : 2 * CW + GAP + 2 * SYSPAD + 40, inner = [];
+      if (col.key === 'actors') {
+        col.items.forEach(function (id) { boxes[id] = { x: x + 20, y: y, w: CW, h: 56, kind: E[id].kind }; colOf[id] = ci; nodes.push(id); y += 56 + GAP * 2; });
+      } else {
+        col.items.forEach(function (sid) {
+          var kids = E[sid].children.filter(function (c) { return T.SOFT[E[c].kind] && show(E[c]); });
+          var sx = x + 20, sy = y, cy = sy + HDR, rowH = 0, rows = [];
+          kids.forEach(function (c, i) { if (i % 2 === 0) rows.push([]); rows[rows.length - 1].push(c); });
+          rows.forEach(function (r) { var h = Math.max.apply(null, r.map(cardH)); r.forEach(function (c, i) { boxes[c] = { x: sx + SYSPAD + i * (CW + GAP), y: cy, w: CW, h: cardH(c), kind: E[c].kind }; nodes.push(c); }); cy += h + GAP; });
+          var sh = Math.max(cy - sy + (rows.length ? SYSPAD - GAP : 30), 90);
+          boxes[sid] = { x: sx, y: sy, w: 2 * CW + GAP + 2 * SYSPAD, h: sh, kind: 'system', sys: true };
+          colOf[sid] = ci; sysEls.push(sid); y += sh + 28;
+        });
+      }
+      col.x = x; col.w = colW; col.h = y; maxH = Math.max(maxH, y); x += colW + 30;
+    });
+    // contract pill boxes
+    nodes.forEach(function (id) { contractsOf(id).forEach(function (c, i) { var b = boxes[id]; boxes[c] = { x: b.x + 10, y: b.y + 46 + i * 20, w: b.w - 20, h: 17, kind: E[c].kind, pill: true, host: id }; }); });
+    // org clusters
+    cols.forEach(function (col) {
+      if (col.key === 'actors') return;
+      var org = col.org && E[col.org], sub = col.unowned ? 'Elements without an owner' : M.order.filter(function (d) { return E[d].kind === 'domain' && E[d].parent === col.org; }).map(function (d) { return E[d].name; }).join(', ');
+      svg.push('<g class="ta-org' + (col.unowned ? ' unowned' : '') + '" data-org="' + esc(col.key) + '"><rect x="' + col.x + '" y="0" width="' + col.w + '" height="' + (maxH + 10) + '"/>' +
+        '<text class="ta-org-name" x="' + (col.x + 18) + '" y="28">' + esc(col.name) + '</text><text class="ta-org-sub" x="' + (col.x + 18) + '" y="46">' + esc(sub) + (org ? ' · ' + esc(M.ws[org.ws] ? M.ws[org.ws].repo : '') : '') + '</text></g>');
+    });
+    // systems
+    sysEls.forEach(function (sid) {
+      var e = E[sid], b = boxes[sid], pod = e.pod && E[e.pod], lines = wrap2(e.name, 16);
+      var nk = E[sid].children.filter(function (c) { return T.SOFT[E[c].kind] && show(E[c]); }).length;
+      svg.push('<g class="ta-sys' + (!e.pod ? ' x-unowned' : '') + '" data-sys="' + esc(sid) + '"><rect class="box" x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '"/>' +
+        (o.colorBy === 'pod' ? '<rect x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="5" fill="' + podColor(M, e.pod, pidx) + '"/>' : '') +
+        '<text class="ta-sys-name" x="' + (b.x + 14) + '" y="' + (b.y + 22) + '">' + esc(e.name) + '</text>' +
+        '<text class="ta-sys-sub" x="' + (b.x + 14) + '" y="' + (b.y + 38) + '">' + esc(pod ? pod.name : 'No owner') + (e.props.lifecycle ? ' · ' + esc(e.props.lifecycle) : '') + '</text>' +
+        '<text class="ta-far" x="' + (b.x + b.w / 2) + '" y="' + (b.y + b.h / 2) + '" text-anchor="middle">' + lines.map(function (l, i) { return '<tspan x="' + (b.x + b.w / 2) + '" dy="' + (i ? '1.15em' : (lines.length > 1 ? '-0.6em' : '-0.1em')) + '">' + esc(l) + (i < lines.length - 1 ? ' ' : '') + '</tspan>'; }).join('') + '<tspan class="ta-far-sub" x="' + (b.x + b.w / 2) + '" dy="1.5em">' + esc(pod ? pod.name : 'No owner') + '</tspan>' + (nk ? '<tspan class="ta-far-sub" x="' + (b.x + b.w / 2) + '" dy="1.25em">' + nk + ' container' + (nk > 1 ? 's' : '') + '</tspan>' : '') + '</text></g>');
+    });
+    // edges
+    var rels = M.rels.filter(function (r) { return r.src && r.dst && (o.rels ? o.rels(r) : true); });
+    function vis(id) { while (id && !boxes[id]) id = E[id] && E[id].parent; return id; }
+    function anchor(b, side, ty) { if (side === 'r') return [b.x + b.w, ty != null ? ty : b.y + b.h / 2]; if (side === 'l') return [b.x, ty != null ? ty : b.y + b.h / 2]; if (side === 'b') return [b.x + b.w / 2, b.y + b.h]; return [b.x + b.w / 2, b.y]; }
+    var labels = [], edgeSvg = [], agg = {};
+    function placeLabel(x0, y0, w, h) { var y1 = y0, tries = 0; while (tries++ < 12 && labels.some(function (l) { return Math.abs(l.x - x0) < (l.w + w) / 2 && Math.abs(l.y - y1) < (l.h + h) / 2 + 1; })) y1 += (tries % 2 ? 1 : -1) * tries * (h + 2); labels.push({ x: x0, y: y1, w: w, h: h }); return y1; }
+    /* Orthogonal router for container-level links: a sparse grid built from every card's edges (plus a
+       margin), shortest path with a penalty per bend, so links run around cards instead of through them. */
+    var RG = null;
+    function routerGrid() {
+      if (RG) return RG;
+      var M = 9, obs = nodes.map(function (id) { return boxes[id]; }), xs = {}, ys = {};
+      obs.forEach(function (b) {
+        xs[b.x - M] = xs[b.x + b.w + M] = xs[b.x + b.w / 2] = 1; ys[b.y - M] = ys[b.y + b.h + M] = ys[b.y + b.h / 2] = 1;
+      });
+      nodes.forEach(function (id) { contractsOf(id).forEach(function (c) { ys[boxes[c].y + boxes[c].h / 2] = 1; }); });
+      cols.forEach(function (c, i) { xs[corrX(i + 1)] = 1; });
+      // frames (systems and org columns): links may cross them but never run along them
+      var frames = sysEls.map(function (id) { return boxes[id]; }).concat(cols.filter(function (c) { return c.key !== 'actors'; }).map(function (c) { return { x: c.x, y: 0, w: c.w, h: maxH + 10 }; }));
+      sysEls.forEach(function (id) { var b = boxes[id]; xs[b.x - 12] = xs[b.x + b.w + 12] = 1; ys[b.y - 12] = ys[b.y + b.h + 14] = 1; });
+      xs = Object.keys(xs).map(Number).sort(function (a, b) { return a - b; });
+      ys = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
+      var X = xs.length, Y = ys.length, m = M - 1;
+      function inside(x, y) { return obs.some(function (b) { return x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m; }); }
+      function hAlong(x1, x2, y) { if (sysEls.some(function (id) { var b = boxes[id]; return y > b.y && y < b.y + HDR - 6 && x2 > b.x && x1 < b.x + b.w; })) return true; return frames.some(function (f) { return (Math.abs(y - f.y) < 6 || Math.abs(y - f.y - f.h) < 6) && x2 > f.x && x1 < f.x + f.w; }); }
+      function vAlong(y1, y2, x) { return frames.some(function (f) { return (Math.abs(x - f.x) < 6 || Math.abs(x - f.x - f.w) < 6) && y2 > f.y && y1 < f.y + f.h; }); }
+      function hBlocked(x1, x2, y) { return hAlong(x1, x2, y) || obs.some(function (b) { return y > b.y - m && y < b.y + b.h + m && x2 > b.x - m && x1 < b.x + b.w + m; }); }
+      function vBlocked(y1, y2, x) { return vAlong(y1, y2, x) || obs.some(function (b) { return x > b.x - m && x < b.x + b.w + m && y2 > b.y - m && y1 < b.y + b.h + m; }); }
+      var free = new Uint8Array(X * Y), right = new Uint8Array(X * Y), down = new Uint8Array(X * Y);
+      for (var j = 0; j < Y; j++) for (var i = 0; i < X; i++) free[j * X + i] = inside(xs[i], ys[j]) ? 0 : 1;
+      for (j = 0; j < Y; j++) for (i = 0; i < X - 1; i++) if (free[j * X + i] && free[j * X + i + 1] && !hBlocked(xs[i], xs[i + 1], ys[j])) right[j * X + i] = 1;
+      for (j = 0; j < Y - 1; j++) for (i = 0; i < X; i++) if (free[j * X + i] && free[(j + 1) * X + i] && !vBlocked(ys[j], ys[j + 1], xs[i])) down[j * X + i] = 1;
+      var xi = {}, yi = {}; xs.forEach(function (v, k) { xi[v] = k; }); ys.forEach(function (v, k) { yi[v] = k; });
+      RG = { M: M, xs: xs, ys: ys, X: X, Y: Y, free: free, right: right, down: down, xi: xi, yi: yi, used: new Uint8Array(X * Y * 2) };
+      return RG;
+    }
+    function orthoRoute(aId, bId) {
+      var G = routerGrid(), A = boxes[aId], Bx = boxes[bId], T = Bx.pill ? boxes[Bx.host] : Bx, M = G.M, X = G.X;
+      if (!A || !T || A === T) return null;
+      var DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]; // r, d, l, u
+      function ports(b, fixedY, toward) {
+        var cx = b.x + b.w / 2, cy = fixedY != null ? fixedY : b.y + b.h / 2, out = [];
+        out.push({ p: [b.x + b.w, cy], s: [b.x + b.w + M, cy], dir: 0 }, { p: [b.x, cy], s: [b.x - M, cy], dir: 2 });
+        if (fixedY == null) out.push({ p: [cx, b.y + b.h], s: [cx, b.y + b.h + M], dir: 1 }, { p: [cx, b.y], s: [cx, b.y - M], dir: 3 });
+        out.forEach(function (o) { var vx = toward[0] - o.p[0], vy = toward[1] - o.p[1]; o.away = (DX[o.dir] * vx + DY[o.dir] * vy) < 0 ? 60 : 0; o.i = G.xi[o.s[0]]; o.j = G.yi[o.s[1]]; });
+        return out.filter(function (o) { return o.i != null && o.j != null && G.free[o.j * X + o.i]; });
+      }
+      var tc = [T.x + T.w / 2, T.y + T.h / 2], acn = [A.x + A.w / 2, A.y + A.h / 2];
+      var starts = ports(A, null, tc), goals = ports(T, Bx.pill ? Bx.y + Bx.h / 2 : null, acn);
+      if (!starts.length || !goals.length) return null;
+      var BEND = 36, N = X * G.Y * 4, dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), heap = [];
+      function push(c, st) { heap.push([c, st]); var k = heap.length - 1; while (k) { var q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; var t = heap[q]; heap[q] = heap[k]; heap[k] = t; k = q; } }
+      function pop() { var top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; var k = 0; for (;;) { var l = 2 * k + 1, r = l + 1, mm = k; if (l < heap.length && heap[l][0] < heap[mm][0]) mm = l; if (r < heap.length && heap[r][0] < heap[mm][0]) mm = r; if (mm === k) break; var t = heap[mm]; heap[mm] = heap[k]; heap[k] = t; k = mm; } } return top; }
+      starts.forEach(function (o) { var st = (o.j * X + o.i) * 4 + o.dir; if (o.away < dist[st]) { dist[st] = o.away; push(o.away, st); } });
+      var goalAt = {}; goals.forEach(function (o) { goalAt[o.j * X + o.i] = o; });
+      var best = Infinity, bestSt = -1, bestGoal = null;
+      while (heap.length) {
+        var cur = pop(), c = cur[0], st = cur[1]; if (c > dist[st] || c >= best) continue;
+        var cell = st >> 2, dir = st & 3, i = cell % X, j = (cell - i) / X;
+        var g = goalAt[cell]; if (g) { var inward = (g.dir + 2) % 4, fc = c + (dir === inward ? 0 : BEND) + g.away; if (fc < best) { best = fc; bestSt = st; bestGoal = g; } }
+        for (var nd = 0; nd < 4; nd++) {
+          if (nd === (dir + 2) % 4) continue;
+          var ni = i + DX[nd], nj = j + DY[nd]; if (ni < 0 || nj < 0 || ni >= X || nj >= G.Y) continue;
+          var ok = nd === 0 ? G.right[j * X + i] : nd === 2 ? G.right[j * X + ni] : nd === 1 ? G.down[j * X + i] : G.down[nj * X + i];
+          if (!ok) continue;
+          var seg = (nd === 0 ? j * X + i : nd === 2 ? j * X + ni : nd === 1 ? j * X + i : nj * X + i) * 2 + (nd % 2);
+          var len = Math.abs(G.xs[ni] - G.xs[i]) + Math.abs(G.ys[nj] - G.ys[j]), ns = (nj * X + ni) * 4 + nd, ncost = c + len * (1 + 0.6 * G.used[seg]) + 14 * G.used[seg] + (nd === dir ? 0 : BEND);
+          if (ncost < dist[ns]) { dist[ns] = ncost; prev[ns] = st; push(ncost, ns); }
+        }
+      }
+      if (bestSt < 0) return null;
+      var cells = [], s2 = bestSt; while (s2 >= 0) { var ce = s2 >> 2, ii = ce % X, jj = (ce - ii) / X, pv = prev[s2]; cells.unshift([G.xs[ii], G.ys[jj]]);
+        if (pv >= 0) { var pc = pv >> 2, pi = pc % X, pj = (pc - pi) / X, sg = (pj === jj ? jj * X + Math.min(pi, ii) : Math.min(pj, jj) * X + ii) * 2 + (pj === jj ? 0 : 1); if (G.used[sg] < 6) G.used[sg]++; }
+        s2 = pv; }
+      var first = starts.filter(function (o) { return o.s[0] === cells[0][0] && o.s[1] === cells[0][1]; })[0] || starts[0];
+      var pts = [first.p].concat(cells, [bestGoal.p]);
+      var simp = [pts[0]]; for (var k = 1; k < pts.length - 1; k++) { var P = simp[simp.length - 1], Q = pts[k], R = pts[k + 1]; if ((P[0] === Q[0] && Q[0] === R[0]) || (P[1] === Q[1] && Q[1] === R[1])) continue; simp.push(Q); } simp.push(pts[pts.length - 1]);
+      var rp = rpath(simp), bs = null;
+      for (k = 1; k < rp.pts.length; k++) { var U = rp.pts[k - 1], V = rp.pts[k], L = Math.abs(V[0] - U[0]) + Math.abs(V[1] - U[1]); if (!bs || L > bs.L) bs = { L: L, x: (U[0] + V[0]) / 2, y: (U[1] + V[1]) / 2 }; }
+      return { d: rp.d, mx: bs.x, my: bs.y, pts: rp.pts };
+    }
+    // A label goes on its own link where it covers no card, no system title and no other label.
+    function pickLabel(pts, w, h) {
+      var segs = []; for (var i = 1; i < pts.length; i++) segs.push([pts[i - 1], pts[i], Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1])]);
+      segs.sort(function (a, b) { return b[2] - a[2]; });
+      var heads = sysEls.map(function (id) { var b = boxes[id]; return { x: b.x, y: b.y, w: b.w, h: HDR - 6 }; });
+      var blocks = nodes.map(function (id) { return boxes[id]; }).concat(heads);
+      function clear(x, y) {
+        var L = x - w / 2 - 3, R = x + w / 2 + 3, T = y - h / 2 - 2, B = y + h / 2 + 2;
+        return !blocks.some(function (b) { return R > b.x && L < b.x + b.w && B > b.y && T < b.y + b.h; }) &&
+          !labels.some(function (l) { return Math.abs(l.x - x) < (l.w + w) / 2 + 2 && Math.abs(l.y - y) < (l.h + h) / 2 + 1; });
+      }
+      for (var k = 0; k < segs.length; k++) {
+        var a = segs[k][0], b = segs[k][1], horiz = a[1] === b[1];
+        if (segs[k][2] < (horiz ? w + 12 : h + 12)) continue;
+        for (var t = 0; t < 5; t++) { var f = [0.5, 0.35, 0.65, 0.2, 0.8][t], x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f; if (clear(x, y)) return [x, y]; }
+      }
+      var s0 = segs[0]; return [(s0[0][0] + s0[1][0]) / 2, (s0[0][1] + s0[1][1]) / 2];
+    }
+    rels.forEach(function (r) {
+      var a = vis(r.src), b = vis(r.dst); if (!a || !b) return;
+      var ha = boxes[a].pill ? boxes[a].host : a, sa = E[ha], sysA = up(a), sysB = up(b);
+      if (sysA && sysB && sysA !== sysB) { var key = sysA + '>' + sysB; var g = agg[key] = agg[key] || { a: sysA, b: sysB, n: 0, xorg: false, viol: false, async: true }; g.n++; g.xorg = g.xorg || r.xorg; g.viol = g.viol || !!r.violation; g.async = g.async && r.async; }
+      if (ha === b || a === b) return;
+      var A = boxes[ha], B = boxes[b], ac = [A.x + A.w / 2, A.y + A.h / 2], bc = [B.x + B.w / 2, B.y + B.h / 2], p1, p2, c1, c2;
+      var hsep = A.x > B.x + B.w || B.x > A.x + A.w;
+      if (hsep) { var right = bc[0] > ac[0]; p1 = anchor(A, right ? 'r' : 'l'); p2 = anchor(B, right ? 'l' : 'r', B.pill ? B.y + B.h / 2 : null); var dx = Math.max(40, Math.abs(p2[0] - p1[0]) * 0.45) * (right ? 1 : -1); c1 = [p1[0] + dx, p1[1]]; c2 = [p2[0] - dx, p2[1]]; }
+      else if (B.pill && B.host && boxes[B.host] && (boxes[B.host].x === A.x)) { p1 = anchor(A, 'r'); p2 = [B.x + B.w + 10, B.y + B.h / 2]; c1 = [p1[0] + 50, p1[1]]; c2 = [p2[0] + 50, p2[1]]; }
+      else { var down = bc[1] > ac[1]; p1 = anchor(A, down ? 'b' : 't'); p2 = B.pill ? [B.x + B.w, B.y + B.h / 2] : anchor(B, down ? 't' : 'b'); var dy = Math.max(30, Math.abs(p2[1] - p1[1]) * 0.4) * (down ? 1 : -1); c1 = [p1[0], p1[1] + dy]; c2 = B.pill ? [p2[0] + 50, p2[1]] : [p2[0], p2[1] - dy]; }
+      var d = 'M' + p1.join(',') + ' C' + c1.join(',') + ' ' + c2.join(',') + ' ' + p2.join(',');
+      var mx = 0.125 * p1[0] + 0.375 * c1[0] + 0.375 * c2[0] + 0.125 * p2[0], my = 0.125 * p1[1] + 0.375 * c1[1] + 0.375 * c2[1] + 0.125 * p2[1];
+      var rt = orthoRoute(ha, b); if (rt) { d = rt.d; mx = rt.mx; my = rt.my; }
+      var lab = o.edgeLabel ? o.edgeLabel(r) : r.label, lw = textW(lab, 11.5) + 8, ly;
+      if (rt) { var lp = pickLabel(rt.pts, lw, 17); mx = lp[0]; ly = lp[1]; labels.push({ x: mx, y: ly, w: lw, h: 17 }); } else ly = placeLabel(mx, my, lw, 17);
+      var cls = 'te' + (r.async ? ' async' : '') + (r.xorg ? ' xorg' : '') + (r.violation ? ' viol' : '') + (o.added && o.added.has(r.id) ? ' added' : '') + (o.dimRel && o.dimRel(r) ? ' dim' : '');
+      var mkid = r.violation ? 'v' : r.async ? 'a' : r.xorg ? 'x' : 'n';
+      edgeSvg.push('<g class="' + cls + '" data-rel="' + r.id + '" data-from="' + esc(r.src) + '" data-to="' + esc(r.dst) + '"><path class="hit" d="' + d + '"/><path class="ln" d="' + d + '" marker-end="url(#' + mk + '-' + mkid + ')"/>' +
+        (lab ? '<g class="el"><rect x="' + (mx - lw / 2) + '" y="' + (ly - 9) + '" width="' + lw + '" height="17"/><text x="' + mx + '" y="' + (ly + 4) + '" text-anchor="middle">' + esc(lab) + '</text></g>' : '') +
+        (r.violation ? '<g class="vmark"><rect x="' + (mx - lw / 2 - 22) + '" y="' + (ly - 9) + '" width="18" height="17"/><text x="' + (mx - lw / 2 - 13) + '" y="' + (ly + 4) + '" text-anchor="middle">!</text></g>' : '') + '</g>');
+    });
+    function up(id) { var e = E[id]; while (e && e.kind !== 'system' && !(e.kind === 'person' || e.kind === 'external')) e = E[e.parent]; return e && boxes[e.id] ? e.id : null; }
+    /* Enterprise-level (far zoom) links between systems, routed orthogonally so they never cross a box:
+       through the corridors between org columns, straight across when a clear row exists, otherwise
+       along a lane under the columns. Each corridor and lane gives every link its own track, and links
+       sharing a box side get their own port. */
+    var aggSvg = [], routes = [], corr = {}, laneN = 0;
+    function corrX(k) { return k === 0 ? cols[0].x - 15 : cols[k - 1].x + cols[k - 1].w + 15; }
+    function rowFree(y, c0, c1) { // no top-level box in columns strictly between c0 and c1 covers y
+      return !Object.keys(colOf).some(function (id) { var c = colOf[id], b = boxes[id]; return c > c0 && c < c1 && y > b.y - 10 && y < b.y + b.h + 10; });
+    }
+    function useCorr(k, r) { (corr[k] = corr[k] || []).push(r); }
+    Object.keys(agg).forEach(function (k) {
+      var g = agg[k], A = boxes[g.a], B = boxes[g.b]; if (!A || !B || g.a === g.b) return;
+      var ca = colOf[g.a], cb = colOf[g.b], r = { g: g, A: A, B: B, ca: ca, cb: cb };
+      if (ca === cb) { r.type = 'same'; r.sa = 'r'; r.sb = 'r'; r.k1 = ca + 1; useCorr(r.k1, r); }
+      else {
+        var fwd = cb > ca; r.sa = fwd ? 'r' : 'l'; r.sb = fwd ? 'l' : 'r';
+        r.k1 = fwd ? ca + 1 : ca; r.k2 = fwd ? cb : cb + 1;
+        var lo = Math.max(A.y, B.y) + 14, hi = Math.min(A.y + A.h, B.y + B.h) - 14, c0 = Math.min(ca, cb), c1 = Math.max(ca, cb);
+        if (Math.abs(cb - ca) === 1) { r.type = 'adj'; useCorr(r.k1, r); }
+        else {
+          var y = null;
+          if (hi >= lo) for (var t = 0; t <= 8 && y == null; t++) { var yy = lo + (hi - lo) * (t % 2 ? 0.5 - t / 18 : 0.5 + t / 18); if (rowFree(yy, c0, c1)) y = yy; }
+          if (y != null) { r.type = 'straight'; r.y = y; }
+          else { r.type = 'lane'; r.lane = laneN++; useCorr(r.k1, r); useCorr(r.k2, r); }
+        }
+      }
+      routes.push(r);
+    });
+    // ports: spread the links that share a box side along that side, ordered by where they go
+    var ports = {};
+    routes.forEach(function (r) { if (r.type === 'straight') return; [['a', r.A, r.sa, r.g.a], ['b', r.B, r.sb, r.g.b]].forEach(function (e) { var key = e[3] + ':' + e[2]; (ports[key] = ports[key] || []).push({ r: r, end: e[0], box: e[1] }); }); });
+    Object.keys(ports).forEach(function (key) {
+      var list = ports[key], b = list[0].box;
+      list.sort(function (p, q) { var o1 = p.end === 'a' ? p.r.B : p.r.A, o2 = q.end === 'a' ? q.r.B : q.r.A; return (o1.y + (p.r.type === 'lane' ? 1e5 : 0)) - (o2.y + (q.r.type === 'lane' ? 1e5 : 0)); });
+      var top = b.y + Math.min(26, b.h / 3), bot = b.y + b.h - Math.min(18, b.h / 4);
+      list.forEach(function (p, i) { p.r[p.end === 'a' ? 'ya' : 'yb'] = list.length === 1 ? b.y + b.h / 2 : top + (bot - top) * i / (list.length - 1); });
+    });
+    // corridor tracks: links sharing a corridor get separate x positions, spaced 9px around its centre
+    var track = {};
+    Object.keys(corr).forEach(function (k) { var l = corr[k]; l.forEach(function (r, i) { track[k + ':' + routes.indexOf(r)] = corrX(+k) + (i - (l.length - 1) / 2) * Math.min(18, 62 / Math.max(1, l.length - 1 || 1)); }); });
+    function tx(k, r) { return track[k + ':' + routes.indexOf(r)]; }
+    function side(b, s) { return s === 'r' ? b.x + b.w : b.x; }
+    function rpath(pts) {
+      pts = pts.filter(function (p, i) { return !i || Math.abs(p[0] - pts[i - 1][0]) > .5 || Math.abs(p[1] - pts[i - 1][1]) > .5; });
+      var d = 'M' + pts[0][0] + ',' + pts[0][1];
+      for (var i = 1; i < pts.length - 1; i++) {
+        var P = pts[i - 1], C = pts[i], N = pts[i + 1], l1 = Math.hypot(C[0] - P[0], C[1] - P[1]), l2 = Math.hypot(N[0] - C[0], N[1] - C[1]), rr = Math.min(10, l1 / 2, l2 / 2);
+        var a = [C[0] - (C[0] - P[0]) / l1 * rr, C[1] - (C[1] - P[1]) / l1 * rr], b = [C[0] + (N[0] - C[0]) / l2 * rr, C[1] + (N[1] - C[1]) / l2 * rr];
+        d += ' L' + a[0] + ',' + a[1] + ' Q' + C[0] + ',' + C[1] + ' ' + b[0] + ',' + b[1];
+      }
+      var L = pts[pts.length - 1]; return { d: d + ' L' + L[0] + ',' + L[1], pts: pts };
+    }
+    var laneY0 = maxH + 30;
+    routes.forEach(function (r) {
+      var A = r.A, B = r.B, p;
+      if (r.type === 'straight') p = [[side(A, r.sa), r.y], [side(B, r.sb), r.y]];
+      else if (r.type === 'same' || r.type === 'adj') { var x1 = tx(r.k1, r); p = [[side(A, r.sa), r.ya], [x1, r.ya], [x1, r.yb], [side(B, r.sb), r.yb]]; }
+      else { var xa = tx(r.k1, r), xb = tx(r.k2, r), ly = laneY0 + r.lane * 18; p = [[side(A, r.sa), r.ya], [xa, r.ya], [xa, ly], [xb, ly], [xb, r.yb], [side(B, r.sb), r.yb]]; }
+      var rp = rpath(p), g = r.g, lab = '';
+      if (g.n > 1) { // count on the longest horizontal segment, with a paper halo so it never sits on a line
+        var best = null; for (var i = 1; i < rp.pts.length; i++) { var P = rp.pts[i - 1], Q = rp.pts[i]; if (Math.abs(P[1] - Q[1]) < .5 && (!best || Math.abs(Q[0] - P[0]) > best.len)) best = { len: Math.abs(Q[0] - P[0]), x: (P[0] + Q[0]) / 2, y: P[1] }; }
+        if (best && best.len > 30) lab = '<text x="' + best.x + '" y="' + (best.y - 6) + '" text-anchor="middle">×' + g.n + '</text>';
+      }
+      aggSvg.push('<g class="ta-agg' + (g.xorg ? ' xorg' : '') + (g.viol ? ' viol' : '') + '"><title>' + esc(E[g.a].name + ' → ' + E[g.b].name + ': ' + g.n + ' link' + (g.n > 1 ? 's' : '') + (g.viol ? ', includes a visibility violation' : '')) + '</title><path d="' + rp.d + '" marker-end="url(#' + mk + '-' + (g.viol ? 'v' : g.xorg ? 'x' : 'n') + ')"/>' + lab + '</g>');
+    });
+    if (laneN) maxH = Math.max(maxH, laneY0 + laneN * 18 - 10);
+    // nodes
+    var nodeSvg = [];
+    nodes.forEach(function (id) {
+      var e = E[id], b = boxes[id], pod = e.pod && E[e.pod], parentSys = E[e.parent], diffOwner = pod && parentSys && parentSys.pod !== e.pod;
+      var cls = 'n k-' + e.kind + (o.sel === id ? ' sel' : '') + (o.hl && o.hl.has(id) ? ' hl' : '') + (o.dim && o.dim(e) ? ' dim' : '') + (o.added && o.added.has(id) ? ' added' : '');
+      var aria = kindName(e.kind) + ' ' + e.name + (pod ? ', owned by ' + pod.name : (T.SOFT[e.kind] ? ', no owner' : '')) + (e.props.technology ? ', ' + e.props.technology : '');
+      var h = '<g class="' + cls + '" data-id="' + esc(id) + '" tabindex="0" role="button" aria-label="' + esc(aria) + '">';
+      h += '<rect class="card" x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '"/>';
+      if (e.kind === 'person' || e.kind === 'external') { var al = wrap2(e.name, 14); h += '<text class="ta-far" aria-hidden="true" x="' + (b.x + b.w / 2) + '" y="' + (b.y + b.h / 2) + '" text-anchor="middle">' + al.map(function (l, i) { return '<tspan x="' + (b.x + b.w / 2) + '" dy="' + (i ? '1.1em' : (al.length > 1 ? '-0.2em' : '0.35em')) + '">' + esc(l) + (i < al.length - 1 ? ' ' : '') + '</tspan>'; }).join('') + '</text>'; }
+      if (o.colorBy === 'pod' && T.SOFT[e.kind]) h += '<rect class="podbar" x="' + b.x + '" y="' + b.y + '" width="5" height="' + b.h + '" fill="' + podColor(M, e.pod, pidx) + '"/>';
+      var gx = b.x + 12, gy = b.y + 11, shp = e.props.shape || T.DEFAULT_SHAPE[e.kind] || 'service';
+      h += glyph(shp, gx, gy, e.kind === 'person');
+      var nm = e.name.length > 21 ? e.name.slice(0, 20) + '…' : e.name, subMax = e.props.icon || diffOwner ? 14 : 26;
+      h += '<text class="c-name" x="' + (b.x + 30) + '" y="' + (b.y + 22) + '">' + esc(nm) + '</text>';
+      var sub = e.kind === 'person' || e.kind === 'external' ? (e.desc || kindName(e.kind)) : (e.props.technology || (e.kind === 'container' ? 'No technology' : kindName(e.kind)));
+      if (sub.length > subMax) sub = sub.slice(0, subMax - 1) + '…';
+      h += '<text class="c-tech" x="' + (b.x + 30) + '" y="' + (b.y + 38) + '">' + esc(sub) + '</text>';
+      var tw = diffOwner ? textW(pod.name, 11) + 10 : 0;
+      if (e.props.icon) { var ic = String(e.props.icon), pk = ic.split(':')[0], inm = ic.split(':')[1] || '', ix = b.x + b.w - 6 - (tw ? tw + 4 : 0) - 34;
+        h += '<g class="ico' + (e.iconOk ? '' : ' bad') + '"><title>' + esc(e.iconOk ? 'Icon ' + ic : 'Unknown icon ' + ic) + '</title><rect x="' + ix + '" y="' + (b.y + 29) + '" width="34" height="16" fill="' + (PACK_COLOR[pk] || 'var(--vd-ink)') + '"/><text x="' + (ix + 17) + '" y="' + (b.y + 41) + '" text-anchor="middle">' + esc(e.iconOk ? mono(inm) : '?') + '</text></g>'; }
+      if (diffOwner) { h += '<g class="pod-chip"><rect x="' + (b.x + b.w - tw - 6) + '" y="' + (b.y + 30) + '" width="' + tw + '" height="15" fill="' + podColor(M, e.pod, pidx) + '"/><text x="' + (b.x + b.w - tw / 2 - 6) + '" y="' + (b.y + 41) + '" text-anchor="middle" fill="var(--surface)">' + esc(pod.name) + '</text></g>'; }
+      contractsOf(id).forEach(function (c) {
+        var cb = boxes[c], ce = E[c], ttl = ce.short.length > 18 ? ce.short.slice(0, 17) + '…' : ce.short;
+        h += '<g class="pill ' + ce.kind + '" data-contract="' + esc(c) + '"><rect x="' + cb.x + '" y="' + cb.y + '" width="' + cb.w + '" height="' + cb.h + '"/><text x="' + (cb.x + 6) + '" y="' + (cb.y + 13) + '">' + (ce.kind === 'events' ? '≋ ' : '◇ ') + esc(ttl) + '</text><text class="vis" x="' + (cb.x + cb.w - 6) + '" y="' + (cb.y + 13) + '" text-anchor="end">' + esc(ce.vis) + '</text></g>';
+      });
+      var bd = o.badge && o.badge(e);
+      if (bd) h += '<g class="badge ' + (bd.tone || '') + '"><title>' + esc(bd.title || '') + '</title><rect x="' + (b.x + b.w - 26) + '" y="' + (b.y + 6) + '" width="20" height="17"/><text x="' + (b.x + b.w - 16) + '" y="' + (b.y + 19) + '" text-anchor="middle">' + esc(bd.text) + '</text></g>';
+      if (o.handles && T.SOFT[e.kind]) h += '<g class="hnd" data-hnd="' + esc(id) + '"><circle cx="' + (b.x + b.w) + '" cy="' + (b.y + 16) + '" r="7"/></g>';
+      nodeSvg.push(h + '</g>');
+    });
+    var W = x - 30, H = maxH + 10;
+    var defs = ['n', 'x', 'v', 'a'].map(function (k) { return '<marker id="' + mk + '-' + k + '" viewBox="0 -5 10 10" refX="9" refY="0" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="ta-mk ' + k + '" d="' + (k === 'a' ? 'M1,-4 L9,0 L1,4' : 'M0,-4.5 L10,0 L0,4.5 Z') + '"/></marker>'; }).join('');
+    return { svg: svg.join('') + '<g class="ta-aggs">' + aggSvg.join('') + '</g><g class="ta-edges">' + edgeSvg.join('') + '</g><g class="ta-nodes">' + nodeSvg.join('') + '</g>', defs: defs, bounds: { x: -10, y: -10, w: W + 44, h: H + 20 }, boxes: boxes, nodes: nodes, systems: sysEls };
+  }
+  var PACK_COLOR = { aws: '#7a3e00', azure: '#0b5394', gcp: '#1e6b35', k8s: '#2f4a8a', tech: '#18313f', acme: '#6b4f0d' };
+  function mono(n) { var p = n.split('-'); return (p.length > 1 ? p.map(function (x) { return x[0]; }).join('') : n.slice(0, 3)).toUpperCase().slice(0, 3); }
+  // built-in shape glyphs (12x12 at gx,gy); the card's text always names the element too
+  function glyph(shape, gx, gy, onInk) {
+    var c = onInk ? ' style="stroke:var(--vd-on-ink)"' : '', P = function (d) { return '<path class="glyph"' + c + ' d="' + d + '"/>'; }, x = gx, y = gy;
+    switch (shape) {
+      case 'person': return '<circle class="glyph"' + c + ' cx="' + (x + 6) + '" cy="' + (y + 4) + '" r="3.5"/>' + P('M' + x + ',' + (y + 14) + ' a6,5 0 0,1 12,0');
+      case 'database': case 'data-warehouse': case 'vector-store': return P('M' + x + ',' + (y + 3) + ' a6,2.5 0 1,0 12,0 a6,2.5 0 1,0 -12,0 v9 a6,2.5 0 0,0 12,0 v-9');
+      case 'cache': return P('M' + x + ',' + (y + 3) + ' a6,2.5 0 1,0 12,0 a6,2.5 0 1,0 -12,0 v9 a6,2.5 0 0,0 12,0 v-9 M' + (x + 7) + ',' + (y + 5) + ' l-3,4 h4 l-3,4');
+      case 'queue': return P('M' + x + ',' + (y + 2) + ' h12 v10 h-12 z M' + (x + 4) + ',' + (y + 2) + ' v10 M' + (x + 8) + ',' + (y + 2) + ' v10');
+      case 'topic': case 'event-bus': return P('M' + x + ',' + (y + 4) + ' h12 M' + x + ',' + (y + 8) + ' h12 M' + x + ',' + (y + 12) + ' h12 M' + (x + 9) + ',' + (y + 1) + ' l3,3 -3,3');
+      case 'function': return P('M' + (x + 2) + ',' + (y + 1) + ' q3,0 4,3 l4,10 M' + (x + 6) + ',' + (y + 6) + ' l-4,8');
+      case 'browser': return P('M' + x + ',' + (y + 1) + ' h12 v12 h-12 z M' + x + ',' + (y + 4) + ' h12') + '<circle class="glyph"' + c + ' cx="' + (x + 2) + '" cy="' + (y + 2.5) + '" r=".4"/>';
+      case 'mobile': return P('M' + (x + 2) + ',' + y + ' h8 v14 h-8 z M' + (x + 5) + ',' + (y + 12) + ' h2');
+      case 'bucket': return P('M' + x + ',' + (y + 2) + ' h12 l-2,11 h-8 z');
+      case 'load-balancer': return P('M' + x + ',' + (y + 7) + ' h4 M' + (x + 4) + ',' + (y + 7) + ' l8,-5 M' + (x + 4) + ',' + (y + 7) + ' h8 M' + (x + 4) + ',' + (y + 7) + ' l8,5');
+      case 'api-gateway': return P('M' + x + ',' + (y + 1) + ' h12 v12 h-12 z M' + (x + 3) + ',' + (y + 7) + ' h6 M' + (x + 6) + ',' + (y + 4) + ' l3,3 -3,3');
+      case 'firewall': return P('M' + x + ',' + (y + 1) + ' h12 v12 h-12 z M' + x + ',' + (y + 5) + ' h12 M' + x + ',' + (y + 9) + ' h12 M' + (x + 6) + ',' + (y + 1) + ' v4 M' + (x + 3) + ',' + (y + 5) + ' v4 M' + (x + 9) + ',' + (y + 5) + ' v4');
+      case 'identity': case 'vault': case 'key-management': return P('M' + (x + 2) + ',' + (y + 6) + ' h8 v7 h-8 z M' + (x + 4) + ',' + (y + 6) + ' v-2 a2,2 0 0,1 4,0 v2');
+      case 'ml-model': case 'ai-agent': return '<circle class="glyph"' + c + ' cx="' + (x + 6) + '" cy="' + (y + 7) + '" r="5.5"/>' + P('M' + (x + 3) + ',' + (y + 7) + ' h6 M' + (x + 6) + ',' + (y + 4) + ' v6');
+      default: return '<rect class="glyph"' + c + ' x="' + x + '" y="' + (y + 1) + '" width="12" height="11"/>' + P('M' + x + ',' + (y + 4) + ' h12');
+    }
+  }
+  function archLevel(k) { return k < 0.42 ? 'far' : k < 0.75 ? 'overview' : k < 1.35 ? 'working' : 'close'; }
+  var ARCH_LEVELS = { far: 'Enterprise: orgs and systems', overview: 'Containers', working: 'Contracts and technology', close: 'Every label and visibility' };
+  // mount an architecture surface with selection + hot edges. Returns { s, render(model, opts), select(id) }
+  function archView(el, o) {
+    var cur = null, sel = null;
+    var s = VDG.surface(el, { label: o.label || 'Architecture diagram', minimap: o.minimap !== false, levelOf: o.levelOf || archLevel, minKFit: true, levelNames: { far: 'Enterprise', overview: 'Containers', working: 'Contracts', close: 'Detail' }, levelText: ARCH_LEVELS, noPanOn: '.n', defs: '', onZoomSel: function () { if (sel && cur && cur.boxes[sel]) { var b = cur.boxes[sel]; s.zoomToBox({ x: b.x - 60, y: b.y - 60, w: b.w + 120, h: b.h + 120 }, 1.6); } }, miniContent: function () { return cur ? cur.nodes.concat(cur.systems).map(function (id) { var b = cur.boxes[id]; return '<rect class="mm-node" x="' + b.x + '" y="' + b.y + '" width="' + b.w + '" height="' + b.h + '"/>'; }).join('') : ''; } });
+    var defsEl = s.svg.querySelector('defs');
+    function hot(id) {
+      s.viewport.querySelectorAll('.te.hot, .n.hot').forEach(function (x) { x.classList.remove('hot'); });
+      if (!id) return;
+      s.viewport.querySelectorAll('.te').forEach(function (g) { var f = g.getAttribute('data-from'), t = g.getAttribute('data-to'); if (f === id || t === id || (t && t.indexOf(id + '.') === 0) || (f && f.indexOf(id + '.') === 0)) g.classList.add('hot'); });
+    }
+    function render(M, ro, keepView) {
+      cur = arch(M, Object.assign({ mk: s.uid + 'a' }, ro || {})); defsEl.innerHTML = VDG.markerDefs(s.uid) + cur.defs;
+      s.set(cur.svg, cur.bounds); if (!keepView) s.fit(false); if (sel) hot(sel);
+      return cur;
+    }
+    el.addEventListener('mouseover', function (ev) { var n = ev.target.closest('.n'); if (n) hot(n.getAttribute('data-id')); });
+    el.addEventListener('mouseout', function (ev) { var n = ev.target.closest('.n'); if (n && !n.contains(ev.relatedTarget)) hot(sel); });
+    el.addEventListener('focusin', function (ev) { var n = ev.target.closest && ev.target.closest('.n'); if (n) hot(n.getAttribute('data-id')); });
+    el.addEventListener('click', function (ev) { var n = ev.target.closest('.n'); if (n && !ev.target.closest('.hnd') && o.onSelect) o.onSelect(n.getAttribute('data-id'), ev); });
+    el.addEventListener('keydown', function (ev) { var n = ev.target.closest && ev.target.closest('.n'); if (n && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); if (o.onSelect) o.onSelect(n.getAttribute('data-id'), ev); } });
+    return {
+      s: s, render: render, cur: function () { return cur; },
+      select: function (id, center) {
+        sel = id; s.viewport.querySelectorAll('.n.sel').forEach(function (x) { x.classList.remove('sel'); });
+        var n = id && s.viewport.querySelector('.n[data-id="' + CSS.escape(id) + '"]'); if (n) n.classList.add('sel'); hot(id);
+        if (center && cur && cur.boxes[id]) { var v = s.view(), b = cur.boxes[id], k = Math.max(v.k, 0.8); s.zoomToBox({ x: b.x + b.w / 2 - 300 / k, y: b.y + b.h / 2 - 200 / k, w: 600 / k, h: 400 / k }, k); }
+      },
+      toGraph: function (cx, cy) { var r = s.svg.getBoundingClientRect(), v = s.view(); return { x: (cx - r.left - v.x) / v.k, y: (cy - r.top - v.y) / v.k }; }
+    };
+  }
+  // list equivalent of the architecture diagram
+  function archList(M, o) {
+    o = o || {}; var E = M.E, show = o.show || function () { return true; };
+    var rows = M.order.filter(function (id) { var e = E[id]; return (T.SOFT[e.kind] || e.kind === 'person' || e.kind === 'external') && show(e); });
+    var h = '<div class="tl"><h3>Elements <span class="muted">(' + rows.length + ')</span></h3><table><thead><tr><th scope="col">Element</th><th scope="col">Kind</th><th scope="col">Owner: pod → domain → org</th><th scope="col">Contracts</th></tr></thead><tbody>';
+    rows.forEach(function (id) { var e = E[id]; h += '<tr><td><button type="button" class="lnk" data-goto="' + esc(id) + '">' + esc(e.name) + '</button><br><code>' + esc(id) + '</code></td><td>' + kindName(e.kind) + '</td><td>' + esc(orgChain(M, id)) + '</td><td>' + E[id].children.filter(function (c) { return T.CONTRACT[E[c].kind]; }).map(function (c) { return '<code>' + esc(E[c].short) + '</code> (' + E[c].vis + ')'; }).join(', ') + '</td></tr>'; });
+    h += '</tbody></table>';
+    var rels = M.rels.filter(function (r) { return r.src && r.dst && (o.rels ? o.rels(r) : true); });
+    h += '<h3>Relationships <span class="muted">(' + rels.length + ')</span></h3><table><thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Description</th><th scope="col">Notes</th></tr></thead><tbody>';
+    rels.forEach(function (r) { h += '<tr><td><code>' + esc(r.src) + '</code></td><td><code>' + esc(r.dst) + '</code></td><td>' + (r.async ? 'Async: ' : '') + esc(r.label) + '</td><td>' + [r.xorg ? 'Cross-org' : '', r.props.agreement ? 'Agreement ' + esc(r.props.agreement) : '', r.violation ? '<strong class="bad-t">Visibility violation</strong>' : ''].filter(Boolean).join('; ') + '</td></tr>'; });
+    return h + '</tbody></table></div>';
+  }
+
+  /* ------------------------------------------------------------- code editor */
+  var UID = 0;
+  function editor(host, o) {
+    o = o || {}; var id = 'ce' + (++UID);
+    host.classList.add('ce');
+    host.innerHTML = '<div class="ce-gut" aria-hidden="true"></div><div class="ce-main"><pre class="ce-hl" aria-hidden="true"></pre><pre class="ce-sq" aria-hidden="true"></pre>' +
+      '<textarea spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="' + esc(o.label || 'Topo source') + '" aria-autocomplete="list" aria-controls="' + id + '-ac" aria-describedby="' + id + '-help"></textarea></div>' +
+      '<ul class="ce-ac" id="' + id + '-ac" role="listbox" aria-label="Suggestions" hidden></ul><div class="ce-tip" role="tooltip" id="' + id + '-tip" hidden></div>' +
+      '<span class="sr-only" id="' + id + '-help">Topo editor. Control+Space suggests, F12 goes to the definition, Control+I shows details of the reference at the caret. Press Escape, then Tab, to leave the editor.</span>' +
+      '<span class="ce-hint" aria-hidden="true">Esc, then Tab to leave · Ctrl+Space suggest · F12 definition</span><div class="sr-only" aria-live="polite"></div>';
+    var gut = host.querySelector('.ce-gut'), hl = host.querySelector('.ce-hl'), sq = host.querySelector('.ce-sq'), ta = host.querySelector('textarea'), ac = host.querySelector('.ce-ac'), tip = host.querySelector('.ce-tip'), live = host.querySelector('[aria-live]'), main = host.querySelector('.ce-main');
+    var st = { diags: [], flash: null, cur: null, escaped: false, ac: null, acSel: 0, cw: 7.8, lh: 20 };
+    function measure() { var s = document.createElement('span'); s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:13px/20px ' + getComputedStyle(ta).fontFamily; s.textContent = 'MMMMMMMMMMMMMMMMMMMM'; host.appendChild(s); st.cw = s.getBoundingClientRect().width / 20 || 7.8; s.remove(); }
+    function say(t) { live.textContent = ''; setTimeout(function () { live.textContent = t; }, 20); if (window.VDA) VDA.push(t); }
+    function paint() {
+      var text = ta.value;
+      hl.innerHTML = T.highlight(text) + '\n';
+      // squiggles, flashed lines, current-ref highlight
+      var marks = [];
+      st.diags.forEach(function (d) { if (d.s != null) marks.push({ s: d.s, e: Math.max(d.e, d.s + 1), c: 'sq-' + (d.sev === 'error' ? 'error' : 'warning'), t: d.msg }); });
+      if (st.flash) marks.push({ s: st.flash.s, e: st.flash.e, c: 'fl' });
+      if (st.cur) marks.push({ s: st.cur.s, e: st.cur.e, c: 'cur' });
+      marks.sort(function (a, b) { return a.s - b.s; });
+      var out = '', pos = 0;
+      marks.forEach(function (m) { if (m.s < pos) m.s = pos; if (m.e <= m.s) return; out += esc(text.slice(pos, m.s)) + '<span class="' + m.c + '">' + esc(text.slice(m.s, Math.min(m.e, text.length))) + '</span>'; pos = Math.min(m.e, text.length); });
+      sq.innerHTML = out + esc(text.slice(pos)) + '\n';
+      var n = text.split('\n').length, lines = {}, g = '';
+      st.diags.forEach(function (d) { var l = d.line || T.lineCol(text, d.s).line; lines[l] = lines[l] === 'g-err' || d.sev === 'error' ? 'g-err' : 'g-warn'; });
+      for (var i = 1; i <= n; i++) g += '<div' + (lines[i] ? ' class="' + lines[i] + '"' : '') + '>' + (lines[i] ? (lines[i] === 'g-err' ? '✕ ' : '! ') : '') + i + '</div>';
+      gut.innerHTML = g; sync();
+    }
+    function sync() { var x = -ta.scrollLeft, y = -ta.scrollTop; hl.style.transform = sq.style.transform = 'translate(' + x + 'px,' + y + 'px)'; gut.scrollTop = ta.scrollTop; gut.style.transform = ''; gut.firstChild && (gut.style.marginTop = ''); gut.scrollTop = ta.scrollTop; }
+    function caretXY(off) { var lc = T.lineCol(ta.value, off); return { x: 12 + (lc.col - 1) * st.cw - ta.scrollLeft + gut.offsetWidth, y: 10 + (lc.line - 1) * st.lh - ta.scrollTop }; }
+    function offAt(cx, cy) { var r = ta.getBoundingClientRect(), x = cx - r.left + ta.scrollLeft - 12, y = cy - r.top + ta.scrollTop - 10; var line = Math.floor(y / st.lh) + 1, col = Math.floor(x / st.cw) + 1; var ls = ta.value.split('\n'); if (line < 1 || line > ls.length || col < 1 || col > ls[line - 1].length + 1) return -1; return T.offsetOf(ta.value, line, col); }
+    function showTip(html, off) { if (!html) { tip.hidden = true; return; } tip.innerHTML = html; tip.hidden = false; var p = caretXY(off), w = host.clientWidth; tip.style.left = Math.max(4, Math.min(p.x, w - 350)) + 'px'; tip.style.top = (p.y + st.lh + 4 > host.clientHeight - 120 ? p.y - tip.offsetHeight - 4 : p.y + st.lh + 2) + 'px'; }
+    // autocomplete
+    function openAC(force) {
+      if (!o.complete || ta.readOnly) return closeAC();
+      var r = o.complete(ta.value, ta.selectionStart); if (!r || !r.items.length || (!force && r.word === '' && !r.always)) return closeAC();
+      st.ac = r; st.acSel = 0;
+      ac.innerHTML = r.items.slice(0, 40).map(function (it, i) { return '<li role="option" id="' + id + '-o' + i + '" aria-selected="' + (i === 0) + '" data-i="' + i + '"><span>' + esc(it.label) + '</span><span class="d">' + esc(it.detail || '') + '</span></li>'; }).join('');
+      ac.hidden = false; var p = caretXY(r.from); ac.style.left = Math.max(4, Math.min(p.x, host.clientWidth - 250)) + 'px'; ac.style.top = (p.y + st.lh + 2) + 'px';
+      if (p.y + st.lh + 2 + ac.offsetHeight > host.clientHeight) ac.style.top = Math.max(0, p.y - ac.offsetHeight - 2) + 'px';
+      ta.setAttribute('aria-activedescendant', id + '-o0'); say(r.items.length + ' suggestions. Up and down to choose, Enter to insert.');
+    }
+    function closeAC() { st.ac = null; ac.hidden = true; ta.removeAttribute('aria-activedescendant'); }
+    function moveAC(d) { var n = Math.min(st.ac.items.length, 40); st.acSel = (st.acSel + d + n) % n; ac.querySelectorAll('li').forEach(function (li, i) { li.setAttribute('aria-selected', i === st.acSel); }); var li = ac.children[st.acSel]; li.scrollIntoView({ block: 'nearest' }); ta.setAttribute('aria-activedescendant', li.id); }
+    function acceptAC(i) { var it = st.ac.items[i == null ? st.acSel : i], from = st.ac.from, to = ta.selectionStart, ins = it.insert || it.label; replace(from, to, ins, true); closeAC(); say('Inserted ' + it.label); }
+    function replace(from, to, text, user) { ta.focus(); ta.setSelectionRange(from, to); var ok = false; try { ok = document.execCommand('insertText', false, text); } catch (e) { ok = false; } if (!ok) { ta.setRangeText(text, from, to, 'end'); } changed(user); }
+    var timer = null;
+    function changed() { paint(); clearTimeout(timer); timer = setTimeout(function () { if (o.onChange) o.onChange(ta.value); }, 140); }
+    ta.addEventListener('input', function (ev) { changed(); if (ev.inputType === 'insertText' && /[A-Za-z.\- ]/.test(ev.data || '')) openAC(false); else if (st.ac) openAC(false); });
+    ta.addEventListener('scroll', function () { sync(); tip.hidden = true; closeAC(); });
+    ta.addEventListener('keydown', function (ev) {
+      if (st.ac) {
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); moveAC(1); return; } if (ev.key === 'ArrowUp') { ev.preventDefault(); moveAC(-1); return; }
+        if (ev.key === 'Enter' || ev.key === 'Tab') { ev.preventDefault(); acceptAC(); return; } if (ev.key === 'Escape') { ev.preventDefault(); closeAC(); return; }
+      }
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === ' ' || (ev.ctrlKey && ev.code === 'Space')) { ev.preventDefault(); openAC(true); return; }
+      if (ev.key === 'Escape') { if (!tip.hidden) { tip.hidden = true; return; } st.escaped = true; say('Press Tab to leave the editor.'); return; }
+      if (ev.key === 'F12' || ((ev.ctrlKey || ev.metaKey) && ev.key === 'b')) { ev.preventDefault(); if (o.gotoAt && !o.gotoAt(ta.selectionStart)) say('No definition at the caret.'); return; }
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'i' || ev.key === 'I')) { ev.preventDefault(); var hh = o.hover && o.hover(ta.selectionStart); showTip(hh, ta.selectionStart); if (hh) say(tip.textContent); else say('Nothing to describe at the caret.'); return; }
+      if (ev.key === 'Tab' && !st.escaped && !ta.readOnly) {
+        ev.preventDefault(); var s = ta.selectionStart, v = ta.value, ls = v.lastIndexOf('\n', s - 1) + 1;
+        if (ev.shiftKey) { if (v.slice(ls, ls + 2) === '  ') { replace(ls, ls + 2, '', true); ta.setSelectionRange(s - 2, s - 2); } } else replace(s, ta.selectionEnd, '  ', true);
+        return;
+      }
+      if (ev.key !== 'Tab' && ev.key !== 'Shift') st.escaped = false;
+      if (ev.key === 'Enter' && !ta.readOnly && !ev.shiftKey) { // keep indentation
+        ev.preventDefault(); var s2 = ta.selectionStart, v2 = ta.value, ls2 = v2.lastIndexOf('\n', s2 - 1) + 1, ind = v2.slice(ls2).match(/^ */)[0]; if (/\{\s*$/.test(v2.slice(ls2, s2))) ind += '  '; replace(s2, ta.selectionEnd, '\n' + ind, true);
+      }
+    });
+    ta.addEventListener('blur', function () { st.escaped = false; setTimeout(function () { if (!host.contains(document.activeElement)) closeAC(); }, 150); });
+    ac.addEventListener('mousedown', function (ev) { var li = ev.target.closest('li'); if (li) { ev.preventDefault(); acceptAC(+li.getAttribute('data-i')); } });
+    var hoverT = null, lastOff = -1;
+    ta.addEventListener('mousemove', function (ev) {
+      clearTimeout(hoverT); var off = offAt(ev.clientX, ev.clientY);
+      ta.style.cursor = (ev.metaKey || ev.ctrlKey) && o.isRef && off >= 0 && o.isRef(off) ? 'pointer' : '';
+      if (off === lastOff) return; lastOff = off;
+      hoverT = setTimeout(function () { if (off < 0 || !o.hover) { tip.hidden = true; return; } showTip(o.hover(off), off); }, 260);
+    });
+    ta.addEventListener('mouseleave', function () { clearTimeout(hoverT); tip.hidden = true; lastOff = -1; });
+    ta.addEventListener('mousedown', function (ev) { if ((ev.metaKey || ev.ctrlKey) && o.gotoAt) { var off = offAt(ev.clientX, ev.clientY); if (off >= 0 && o.isRef && o.isRef(off)) { ev.preventDefault(); o.gotoAt(off); } } });
+    ['keyup', 'click'].forEach(function (e) { ta.addEventListener(e, function () { if (o.onCaret) o.onCaret(ta.selectionStart); }); });
+    tip.addEventListener('click', function (ev) { var b = ev.target.closest('[data-goto-off]'); if (b && o.gotoAt) o.gotoAt(+b.getAttribute('data-goto-off')); });
+    if (window.ResizeObserver) new ResizeObserver(sync).observe(main);
+    measure();
+    var api = {
+      ta: ta, host: host,
+      set: function (text, ro) { ta.value = text; ta.readOnly = !!ro; host.classList.toggle('ro', !!ro); ta.setAttribute('aria-readonly', ro ? 'true' : 'false'); st.flash = null; st.cur = null; ta.scrollTop = 0; ta.scrollLeft = 0; closeAC(); tip.hidden = true; paint(); },
+      get: function () { return ta.value; },
+      diags: function (list) { st.diags = list || []; paint(); },
+      flash: function (s, e) { st.flash = s == null ? null : { s: s, e: e }; paint(); },
+      mark: function (s, e) { st.cur = s == null ? null : { s: s, e: e }; paint(); },
+      reveal: function (s, e, focus) { var lc = T.lineCol(ta.value, s); var top = (lc.line - 1) * st.lh; if (top < ta.scrollTop + 20 || top > ta.scrollTop + ta.clientHeight - 60) ta.scrollTop = Math.max(0, top - ta.clientHeight / 3); if (focus) { ta.focus(); ta.setSelectionRange(s, e == null ? s : e); } sync(); },
+      replace: replace, focus: function () { ta.focus(); }, say: say, repaint: paint
+    };
+    return api;
+  }
+
+  /* ------------------------------------------------------------- completion + hover for the model */
+  function blockKindAt(text, off) {
+    var L = T.lex(text.slice(0, off)), stack = [], first = null, second = null, rel = false;
+    L.toks.forEach(function (t) {
+      if (t.t === 'nl') { first = null; second = null; rel = false; return; }
+      if (t.t === 'cmt' || t.t === 'eof') return;
+      if (t.t === 'p' && t.v === '{') { stack.push(rel ? 'relationship' : first === 'provides' ? second : first); first = null; second = null; rel = false; return; }
+      if (t.t === 'p' && t.v === '}') { stack.pop(); first = null; return; }
+      if (t.t === 'arrow') rel = true;
+      if (first == null) first = t.v; else if (second == null) second = t.v;
+    });
+    return stack.length ? stack[stack.length - 1] : '';
+  }
+  function complete(M, ws, text, caret) {
+    var ls = text.lastIndexOf('\n', caret - 1) + 1, pre = text.slice(ls, caret), wm = pre.match(/[A-Za-z0-9_.@:-]*$/), word = wm ? wm[0] : '', before = pre.slice(0, pre.length - word.length);
+    var parentKind = blockKindAt(text, caret), items = [], E = M.E;
+    function refs(filter) {
+      return M.order.filter(function (id) { var e = E[id]; if (!(T.SOFT[e.kind] || T.CONTRACT[e.kind] || e.kind === 'person' || e.kind === 'external')) return false; if (e.ws !== ws && !M.fedVisible(id)) return false; return !filter || filter(e); })
+        .map(function (id) { var e = E[id]; return { label: T.refFrom(M, id, ws), detail: kindName(e.kind) + (e.ws !== ws ? ' · ' + (M.ws[e.ws] || {}).title : '') }; });
+    }
+    var firstWord = before.trim().split(/\s+/)[0] || '';
+    if (/^\s*$/.test(before)) {
+      (T.CHILD[parentKind] || []).forEach(function (k) { items.push({ label: k, detail: T.KINDS[k] ? 'element kind' : 'property', insert: k + ' ' }); });
+      if (parentKind === '' || parentKind === 'flow') items = items.concat(refs());
+    } else if (/(->|~>)\s*$/.test(before) || /(->|~>)\s*[A-Za-z0-9_.-]*\s*$/.test(before) && /(->|~>)/.test(before)) {
+      items = /"/.test(before.split(/->|~>/).pop()) ? [] : refs();
+    } else if (/^\s*[A-Za-z0-9_.-]+\s+$/.test(before) && !T.KINDS[firstWord] && !T.PROPS[firstWord] && firstWord !== 'provides') {
+      items = [{ label: '->', detail: 'calls or uses (sync)', insert: '-> ' }, { label: '~>', detail: 'publishes or subscribes (async)', insert: '~> ' }];
+    } else if (firstWord === 'icon' && /^\s*icon\s+$/.test(before)) {
+      items = []; Object.keys(M.packs).forEach(function (pk) { M.packs[pk].names.forEach(function (nm) { items.push({ label: pk + ':' + nm, detail: M.packs[pk].title }); }); });
+    } else if (firstWord === 'shape' && /^\s*shape\s+$/.test(before)) {
+      items = T.SHAPES.map(function (x) { return { label: x, detail: 'built-in shape' }; });
+    } else if (firstWord === 'owner') {
+      items = M.order.filter(function (id) { return E[id].kind === 'pod' || E[id].kind === 'team'; }).map(function (id) { return { label: id, detail: E[id].name }; });
+    } else if (firstWord === 'provides' && before.trim() === 'provides') {
+      items = [{ label: 'api', detail: 'OpenAPI contract', insert: 'api ' }, { label: 'events', detail: 'AsyncAPI contract', insert: 'events ' }, { label: 'schema', detail: 'native schema', insert: 'schema ' }];
+    } else if (T.ENUMS[firstWord] && before.trim() === firstWord) {
+      items = T.ENUMS[firstWord].map(function (v) { return { label: v, detail: firstWord }; });
+    } else if (firstWord === 'run' || firstWord === 'affects' || firstWord === 'scope') {
+      items = refs(firstWord === 'run' ? function (e) { return T.SOFT[e.kind]; } : null);
+    } else if (firstWord === 'deny' || firstWord === 'require') {
+      items = ['source.kind', 'source.pod', 'source.domain', 'source.org', 'target.kind', 'target.pod', 'target.domain', 'target.org', 'target.visibility', 'agreement', 'protocol', 'criticality', 'async', 'kind', 'owner', 'lifecycle', 'technology', 'tags', 'and', 'or', 'not', 'exists', 'contains', 'in'].map(function (f) { return { label: f, detail: /\./.test(f) || T.FIELD_ROOTS[f] ? 'field' : 'operator' }; });
+    } else if (/\{\s*$/.test(before) && /(->|~>)/.test(before)) {
+      items = T.CHILD.relationship.map(function (k) { return { label: k, detail: 'relationship property', insert: k + ' ' }; });
+    }
+    var lw = word.toLowerCase();
+    items = items.filter(function (it) { return !word || it.label.toLowerCase().indexOf(lw) === 0 || (lw.indexOf('.') < 0 && it.label.toLowerCase().indexOf('.' + lw) >= 0); });
+    items.sort(function (a, b) { var ap = a.label.toLowerCase().indexOf(lw) === 0 ? 0 : 1, bp = b.label.toLowerCase().indexOf(lw) === 0 ? 0 : 1; return ap - bp || a.label.split('.').length - b.label.split('.').length || a.label.localeCompare(b.label); });
+    return { from: caret - word.length, word: word, items: items, always: /(->|~>)\s*$/.test(before) || (T.ENUMS[firstWord] && before.trim() === firstWord) || firstWord === 'owner' || ((firstWord === 'icon' || firstWord === 'shape') && /^\s*(icon|shape)\s+$/.test(before)) };
+  }
+  function refAt(M, ws, file, off) { return M.refs.filter(function (r) { return r.ws === ws && r.file === file && r.s <= off && off <= r.e; })[0] || null; }
+  function declAt(M, ws, file, off) { return M.order.map(function (id) { return M.E[id]; }).filter(function (e) { return e.ws === ws && e.file === file && e.idS <= off && off <= e.idE; })[0] || null; }
+  function hoverHTML(M, ws, file, off) {
+    var r = refAt(M, ws, file, off), e = r ? M.E[r.id] : declAt(M, ws, file, off);
+    var d = M.diags.filter(function (x) { return x.ws === ws && x.file === file && x.s <= off && off <= x.e; })[0];
+    var h = '';
+    if (d) h += '<div><b style="color:' + (d.sev === 'error' ? '#ffb3ab' : '#e1c979') + '">' + esc(d.sev) + ' ' + esc(d.code) + '</b><br>' + esc(d.msg) + '</div>';
+    if (r && !r.id && !d) h += '<div><b>' + esc(r.text) + '</b><br>Unresolved reference</div>';
+    if (e) {
+      if (h) h += '<hr style="border:0;border-top:1px solid rgba(244,241,234,.2);margin:6px 0">';
+      h += '<div><span class="m">' + esc(kindName(e.kind)) + '</span> <b>' + esc(e.name) + '</b></div><div><code>' + esc(e.id) + '</code></div>';
+      if (T.SOFT[e.kind] || T.CONTRACT[e.kind]) h += '<div>Owner: ' + esc(orgChain(M, e.id)) + (e.inherited ? ' <span class="m">(inherited)</span>' : '') + '</div><div>Visibility: ' + esc(e.vis) + (e.props.technology ? ' · ' + esc(e.props.technology) : '') + '</div>';
+      if (e.kind === 'pod') h += '<div>Lead ' + esc(e.props.lead || '—') + ' · ' + esc(e.props.channel || '') + '</div>';
+      h += '<div class="m">' + esc((M.ws[e.ws] || {}).title || e.ws) + ' · ' + esc(e.file) + ':' + e.line + '</div>';
+      if (r) h += '<div class="m">F12 or ⌘/Ctrl+click: go to definition</div>';
+    }
+    return h || null;
+  }
+
+  window.TOPO_UI = { css: CSS, arch: arch, archView: archView, archList: archList, archLevel: archLevel, editor: editor, complete: complete, refAt: refAt, declAt: declAt, hoverHTML: hoverHTML, podIndex: podIndex, podColor: podColor, orgChain: orgChain, kindName: kindName, blockKindAt: blockKindAt };
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var S = TOPO_SAMPLE, U = TOPO_UI, esc = TOPO.esc, $ = function (s) { return document.querySelector(s); };
+  VDG.initTheme($('#themeBtn'));
+  VDG.a11yKit($('#kitHost'), [['Ctrl + Space', 'In the editor: suggest kinds, properties, references, icons'], ['F12 / ⌘-click', 'Go to the definition of the reference'], ['Ctrl + I', 'Describe the reference at the caret'], ['Esc, then Tab', 'Leave the editor']]);
+  var texts = {}; TOPO.sampleFiles(S).forEach(function (f) { texts[f.ws + ':' + f.path] = f.text; });
+  try { var saved = JSON.parse(sessionStorage.getItem('topo-editor') || 'null'); if (saved) Object.keys(saved).forEach(function (k) { if (texts[k] != null) texts[k] = saved[k]; }); } catch (e) { /* storage unavailable */ }
+  var cur = { ws: 'retail', path: 'systems/shop.topo' }, M = null, sel = null, added = new Set(), changes = [], addedRel = new Set();
+  var view = U.archView($('#dg'), { label: 'Live architecture diagram of the Topo workspace', onSelect: function (id) { selectEl(id, true); } });
+  function files() { return Object.keys(texts).map(function (k) { var i = k.indexOf(':'); return { ws: k.slice(0, i), path: k.slice(i + 1), text: texts[k] }; }); }
+  function key(ws, p) { return ws + ':' + p; }
+  function rebuild(keepView) {
+    M = TOPO.build(files(), { workspaces: S.workspaces, customIcons: S.customIcons });
+    ed.diags(M.diags.filter(function (d) { return d.ws === cur.ws && d.file === cur.path; }));
+    drawDiagram(keepView); drawProblems(); drawSuggestions(); drawTabs();
+    try { var o = {}; Object.keys(texts).forEach(function (k) { if (k.indexOf('retail:') === 0) o[k] = texts[k]; }); sessionStorage.setItem('topo-editor', JSON.stringify(o)); } catch (e) { /* ignore */ }
+  }
+  function drawDiagram(keepView) {
+    var r = M.rels.filter(function (x) { return x.violation; }).length;
+    view.render(M, { colorBy: 'pod', sel: sel, added: added, handles: true, badge: function (e) { var n = M.diags.filter(function (d) { return d.el === e.id && d.sev !== 'info'; }).length; return n ? { text: '!', tone: 'warn', title: n + ' problem(s)' } : null; } }, keepView);
+    if (added.size) view.s.viewport.querySelectorAll('.te').forEach(function (g) { if (addedRel.has(g.getAttribute('data-from') + '>' + g.getAttribute('data-to'))) g.classList.add('added'); });
+    if (!$('#listv').hidden) drawList();
+    var pods = M.order.filter(function (id) { return M.E[id].kind === 'pod'; }), pidx = U.podIndex(M);
+    $('#legend').innerHTML = '<span><svg width="28" height="10" aria-hidden="true"><path d="M0 5 H24" stroke="var(--vd-edge)" stroke-width="1.6"/></svg>sync</span><span><svg width="28" height="10" aria-hidden="true"><path d="M0 5 H24" stroke="var(--vd-edge-flow)" stroke-width="2" stroke-dasharray="2 4"/></svg>async</span><span><svg width="28" height="10" aria-hidden="true"><path d="M0 5 H24" stroke="var(--vd-gold-deep)" stroke-width="2.4"/></svg>cross-org</span><span><svg width="28" height="10" aria-hidden="true"><path d="M0 5 H24" stroke="var(--bad)" stroke-width="2.4" stroke-dasharray="6 3"/></svg>violation (!)</span>' +
+      pods.map(function (p) { return '<span><i class="podsw" style="background:var(--pod-' + pidx[p] + ')"></i>' + esc(M.E[p].name) + '</span>'; }).join('');
+    void r;
+  }
+  function drawList() { $('#listv').innerHTML = U.archList(M); }
+  // ---------- editor
+  var ed = U.editor($('#ed'), {
+    label: 'Topo source',
+    onChange: function (t) { if (S.workspaces[cur.ws].readOnly) return; texts[key(cur.ws, cur.path)] = t; rebuild(true); },
+    complete: function (text, caret) { return U.complete(M, cur.ws, text, caret); },
+    hover: function (off) { return U.hoverHTML(M, cur.ws, cur.path, off); },
+    isRef: function (off) { return !!U.refAt(M, cur.ws, cur.path, off); },
+    gotoAt: function (off) { var r = U.refAt(M, cur.ws, cur.path, off); if (!r || !r.id) return false; gotoEl(r.id, true); return true; },
+    onCaret: function (off) {
+      var r = U.refAt(M, cur.ws, cur.path, off), id = r && r.id;
+      if (!id) { var best = null; M.order.forEach(function (x) { var e = M.E[x]; if (e.ws === cur.ws && e.file === cur.path && e.s <= off && off <= e.e && (TOPO.SOFT[e.kind] || e.kind === 'person' || e.kind === 'external') && (!best || e.s >= best.s)) best = e; }); id = best && best.id; }
+      if (id && id !== sel) { sel = id; view.select(hostOf(id), false); }
+    }
+  });
+  function hostOf(id) { var e = M.E[id]; while (e && !(TOPO.SOFT[e.kind] || e.kind === 'person' || e.kind === 'external')) e = M.E[e.parent]; return e ? e.id : id; }
+  function openFile(ws, path, keep) {
+    cur = { ws: ws, path: path };
+    var ro = !!S.workspaces[ws].readOnly; ed.set(texts[key(ws, path)], ro);
+    $('#roNote').hidden = !ro; $('#roText').textContent = ro ? S.workspaces[ws].title + ' is imported as "' + ws + '" and is read-only here (pinned in topo.lock).' : '';
+    $('#fmtBtn').disabled = ro;
+    ed.diags(M.diags.filter(function (d) { return d.ws === ws && d.file === path; }));
+    drawWs(); drawTabs(); if (!keep) ed.say('Opened ' + path + (ro ? ', read-only' : ''));
+  }
+  function drawWs() {
+    $('#wsSeg').innerHTML = Object.keys(S.workspaces).map(function (w) { var W = S.workspaces[w]; return '<button type="button" data-ws="' + w + '" aria-pressed="' + (w === cur.ws) + '">' + esc(W.title) + (W.readOnly ? ' (imported)' : '') + '</button>'; }).join('');
+  }
+  function drawTabs() {
+    var ps = Object.keys(texts).filter(function (k) { return k.indexOf(cur.ws + ':') === 0; }).map(function (k) { return k.slice(cur.ws.length + 1); });
+    $('#tabs').innerHTML = ps.map(function (p, i) {
+      var ds = M ? M.diags.filter(function (d) { return d.ws === cur.ws && d.file === p; }) : [], e = ds.filter(function (d) { return d.sev === 'error'; }).length, w = ds.length - e, on = p === cur.path;
+      return '<button type="button" role="tab" id="tab-' + i + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" aria-controls="ed" data-path="' + esc(p) + '">' + esc(p) + (S.workspaces[cur.ws].readOnly ? ' <span aria-label="read-only" title="read-only">🔒</span>' : '') + (e ? ' <span class="cnt e" aria-label="' + e + ' errors">' + e + '</span>' : '') + (w ? ' <span class="cnt w" aria-label="' + w + ' warnings">' + w + '</span>' : '') + '</button>';
+    }).join('');
+    var t = $('#tabs [aria-selected="true"]'); if (t) $('#ed').setAttribute('aria-labelledby', t.id);
+  }
+  $('#wsSeg').addEventListener('click', function (ev) { var b = ev.target.closest('[data-ws]'); if (!b) return; var w = b.getAttribute('data-ws'), first = Object.keys(S.workspaces[w].files)[w === 'retail' ? 2 : 2] || Object.keys(S.workspaces[w].files)[0]; openFile(w, first); });
+  $('#tabs').addEventListener('click', function (ev) { var b = ev.target.closest('[role="tab"]'); if (b) openFile(cur.ws, b.getAttribute('data-path')); });
+  function tabKeys(list) { list.addEventListener('keydown', function (ev) { var tabs = [].slice.call(list.querySelectorAll('[role="tab"]')), i = tabs.indexOf(document.activeElement); if (i < 0) return; var n = ev.key === 'ArrowRight' ? i + 1 : ev.key === 'ArrowLeft' ? i - 1 : ev.key === 'Home' ? 0 : ev.key === 'End' ? tabs.length - 1 : null; if (n == null) return; ev.preventDefault(); n = (n + tabs.length) % tabs.length; tabs[n].click(); var t2 = list.querySelectorAll('[role="tab"]')[n]; if (t2) t2.focus(); }); }
+  tabKeys($('#tabs'));
+  // ---------- navigation
+  function gotoEl(id, focus) {
+    var e = M.E[id]; if (!e) return;
+    if (e.ws !== cur.ws || e.file !== cur.path) openFile(e.ws, e.file, true);
+    ed.mark(e.idS, e.idE); ed.reveal(e.idS, e.idE, focus);
+    sel = hostOf(id); view.select(sel, false);
+    ed.say('Definition of ' + e.name + ' in ' + e.file + ', line ' + e.line);
+  }
+  function selectEl(id) { gotoEl(id, false); view.select(id, false); }
+  function gotoDiag(d) { if (d.ws !== cur.ws || d.file !== cur.path) openFile(d.ws, d.file, true); ed.mark(d.s, d.e); ed.reveal(d.s, d.e, true); if (d.el) view.select(hostOf(d.el), true); else if (d.rel) { var r = M.rels.filter(function (x) { return x.id === d.rel; })[0]; if (r && r.src) view.select(hostOf(r.src), true); } }
+  // ---------- problems
+  function drawProblems() {
+    var ds = M.diags.slice().sort(function (a, b) { return (a.sev === 'error' ? 0 : 1) - (b.sev === 'error' ? 0 : 1) || (a.ws + a.file).localeCompare(b.ws + b.file) || a.s - b.s; });
+    var ne = ds.filter(function (d) { return d.sev === 'error'; }).length, nw = ds.length - ne;
+    $('#nErr').textContent = ne; $('#nErr').setAttribute('aria-label', ne + ' errors'); $('#nWarn').textContent = nw; $('#nWarn').setAttribute('aria-label', nw + ' warnings');
+    $('#p-prob').innerHTML = ds.length ? '<ul class="pb-list">' + ds.map(function (d, i) {
+      var fx = (d.fixes || []).slice(0, 1).map(function (f) { return '<button type="button" class="btn outline fix" data-fix="' + i + '">Quick fix: ' + esc(f.label) + '</button>'; }).join('');
+      if (d.code === 'missing-owner' && S.workspaces[d.ws] && !S.workspaces[d.ws].readOnly) fx = '<button type="button" class="btn outline fix" data-owner="' + i + '">Quick fix: add owner…</button>';
+      return '<li class="pb-row"><button type="button" class="pb" data-d="' + i + '"><span class="lvl ' + d.sev + '">' + d.sev + '</span><span class="msg">' + esc(d.msg) + '</span><span class="loc">' + esc(d.code) + ' · ' + esc((S.workspaces[d.ws] || {}).title || d.ws) + ' · ' + esc(d.file) + ':' + d.line + ':' + d.col + '</span></button>' + fx + '</li>';
+    }).join('') + '</ul>' : '<p class="empty">No problems. topo check would pass.</p>';
+    $('#p-prob').__ds = ds;
+    clearTimeout(drawProblems.t); drawProblems.t = setTimeout(function () { $('#sum').textContent = ne + ' errors, ' + nw + ' warnings across ' + Object.keys(S.workspaces).length + ' workspaces'; }, 400);
+  }
+  $('#p-prob').addEventListener('click', function (ev) {
+    var ds = $('#p-prob').__ds, b = ev.target.closest('[data-d]'), f = ev.target.closest('[data-fix]'), o = ev.target.closest('[data-owner]');
+    if (b) gotoDiag(ds[+b.getAttribute('data-d')]);
+    if (f) { var d = ds[+f.getAttribute('data-fix')]; if (d.ws !== cur.ws || d.file !== cur.path) openFile(d.ws, d.file, true); ed.replace(d.s, d.e, d.fixes[0].text, true); ed.flash(d.s, d.s + d.fixes[0].text.length); logChange(d.file, 'Quick fix: ' + d.fixes[0].label, [{ t: 'del', s: d.msg.match(/"([^"]+)"/)[1] }, { t: 'add', s: d.fixes[0].text }]); }
+    if (o) { var d2 = ds[+o.getAttribute('data-owner')], el = M.E[d2.el]; openFile(el.ws, el.file, true); var t = texts[key(el.ws, el.file)], at = t.indexOf('\n', el.s) + 1; ed.replace(at, at, '  owner \n', true); ed.reveal(at + 8, at + 8, true); ed.ta.setSelectionRange(at + 8, at + 8); ed.ta.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', ctrlKey: true, bubbles: true })); }
+  });
+  function drawSuggestions() {
+    var list = M.order.map(function (id) { return M.E[id]; }).filter(function (e) { return (TOPO.SOFT[e.kind]) && !e.props.icon && e.props.technology && TOPO.suggestIcon(e.props.technology); });
+    $('#nSugg').textContent = list.length;
+    $('#p-sugg').innerHTML = list.length ? '<p class="empty">Suggested from each element\'s technology. Nothing is applied until you choose it.</p><ul class="pb-list">' + list.map(function (e) {
+      var ic = TOPO.suggestIcon(e.props.technology), ro = S.workspaces[e.ws].readOnly;
+      return '<li class="pb-row"><button type="button" class="pb" data-el="' + esc(e.id) + '"><span class="lvl info">icon</span><span class="msg">' + esc(e.name) + ': technology "' + esc(e.props.technology) + '" suggests <code>' + esc(ic) + '</code></span><span class="loc">' + esc(e.ws) + ' · ' + esc(e.file) + ':' + e.line + '</span></button>' + (ro ? '<span class="muted fix">Read-only workspace</span>' : '<button type="button" class="btn outline fix" data-icon="' + esc(e.id) + '">Add icon ' + esc(ic) + '</button>') + '</li>';
+    }).join('') + '</ul>' : '<p class="empty">Every element with a known technology has an icon.</p>';
+  }
+  $('#p-sugg').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-el]'), a = ev.target.closest('[data-icon]');
+    if (b) gotoEl(b.getAttribute('data-el'), true);
+    if (a) {
+      var e = M.E[a.getAttribute('data-icon')], ic = TOPO.suggestIcon(e.props.technology); openFile(e.ws, e.file, true);
+      var t = texts[key(e.ws, e.file)], ti = t.indexOf('technology', e.s), le = t.indexOf('\n', ti), ind = t.slice(t.lastIndexOf('\n', ti) + 1, ti), ins = '\n' + ind + 'icon ' + ic;
+      ed.replace(le, le, ins, true); ed.flash(le + 1, le + ins.length); ed.reveal(le + 1, le + 1, false);
+      logChange(e.file, 'Added icon ' + ic + ' to ' + e.name, [{ t: 'add', s: ind + 'icon ' + ic }]);
+    }
+  });
+  function logChange(file, title, lines) {
+    changes.unshift({ file: file, title: title, lines: lines }); $('#nChg').textContent = changes.length;
+    $('#p-chg').innerHTML = '<div class="chg">' + changes.map(function (c) { return '<div><h3>' + esc(c.title) + ' <span class="muted">· ' + esc(c.file) + '</span></h3><div class="diff" role="group" aria-label="Lines changed">' + c.lines.map(function (l) { return '<div class="ln ' + l.t + '"><span></span><span></span><span>' + (l.t === 'add' ? '+' : '−') + '</span><span>' + esc(l.s) + '</span></div>'; }).join('') + '</div></div>'; }).join('') + '</div>';
+    ed.say(title + ' in ' + file);
+  }
+  [].forEach.call(document.querySelectorAll('.bottom [role="tab"]'), function (t) {
+    t.addEventListener('click', function () { document.querySelectorAll('.bottom [role="tab"]').forEach(function (x) { var on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; }); });
+  });
+  tabKeys($('.bottom .tp-tabs'));
+  // ---------- format + download
+  $('#fmtBtn').addEventListener('click', function () {
+    var t = ed.get(), r = TOPO.format(t);
+    if (r.error) { ed.say('Cannot format: ' + r.error); return; }
+    if (r.text === t) { ed.say('Already formatted. No changes.'); return; }
+    var a = t.split('\n'), b = r.text.split('\n'), n = 0; for (var i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) n++;
+    ed.replace(0, t.length, r.text, true); ed.say('Formatted ' + cur.path + ': ' + n + ' lines changed, comments kept.');
+  });
+  $('#dlBtn').addEventListener('click', function () { VDG.download(cur.path.split('/').pop(), ed.get(), 'text/plain'); });
+  // ---------- visual -> Topo: insert minimal lines
+  function insertLines(ws, file, at, text, title) {
+    if (ws !== cur.ws || file !== cur.path) openFile(ws, file, true);
+    ed.replace(at, at, text, true); ed.flash(at, at + text.length); ed.reveal(at, at, false);
+    texts[key(ws, file)] = ed.get(); rebuild(true);
+    logChange(file, title, text.replace(/\n$/, '').split('\n').filter(function (l) { return l.trim(); }).map(function (l) { return { t: 'add', s: l }; }));
+  }
+  function editable(id) { var e = M.E[id]; return e && !S.workspaces[e.ws].readOnly; }
+  $('#addBtn').addEventListener('click', function () {
+    var sys = M.order.filter(function (id) { return M.E[id].kind === 'system' && editable(id); });
+    $('#aParent').innerHTML = sys.map(function (id) { return '<option value="' + esc(id) + '"' + (sel && hostOf(sel).split('.')[0] === id ? ' selected' : '') + '>' + esc(M.E[id].name) + ' (' + esc(id) + ')</option>'; }).join('');
+    $('#aErr').textContent = ''; $('#dAdd').showModal();
+  });
+  $('#fAdd').addEventListener('submit', function (ev) {
+    if (ev.submitter && ev.submitter.value === 'cancel') return;
+    var kind = $('#aKind').value, pid = $('#aParent').value, id = $('#aId').value.trim(), name = $('#aName').value.trim(), tech = $('#aTech').value.trim(), p = M.E[pid];
+    if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(id) || /-$/.test(id)) { ev.preventDefault(); $('#aErr').textContent = 'Use letters, digits and hyphens for the id, starting with a letter.'; $('#aId').focus(); return; }
+    if (M.E[pid + '.' + id]) { ev.preventDefault(); $('#aErr').textContent = p.name + ' already has an element with the id "' + id + '".'; $('#aId').focus(); return; }
+    var t = texts[key(p.ws, p.file)], close = p.e - 1, ls = t.lastIndexOf('\n', close - 1) + 1, ind = t.slice(ls, close).match(/^ */)[0] + '  ';
+    var lines = ind + kind + ' ' + id + ' "' + name.replace(/"/g, '\\"') + '"' + (tech ? ' {\n' + ind + '  technology "' + tech.replace(/"/g, '\\"') + '"\n' + ind + '}' : '') + '\n';
+    added = new Set([pid + '.' + id]); sel = pid + '.' + id;
+    insertLines(p.ws, p.file, ls, lines, 'Added ' + kind + ' ' + name + ' to ' + p.name);
+  });
+  function fillConn(from, to) {
+    var srcs = M.order.filter(function (id) { return TOPO.SOFT[M.E[id].kind] && M.E[id].kind !== 'system' && editable(id); });
+    var tgts = M.order.filter(function (id) { var e = M.E[id]; return (TOPO.SOFT[e.kind] && e.kind !== 'system' || TOPO.CONTRACT[e.kind] || e.kind === 'external') && (e.ws === 'retail' || M.fedVisible(id)); });
+    $('#cFrom').innerHTML = srcs.map(function (id) { return '<option value="' + esc(id) + '"' + (id === from ? ' selected' : '') + '>' + esc(TOPO.refFrom(M, id, 'retail')) + '</option>'; }).join('');
+    $('#cTo').innerHTML = tgts.map(function (id) { return '<option value="' + esc(id) + '"' + (id === to ? ' selected' : '') + '>' + esc(TOPO.refFrom(M, id, 'retail')) + (TOPO.CONTRACT[M.E[id].kind] ? ' (' + M.E[id].vis + ' contract)' : '') + '</option>'; }).join('');
+  }
+  $('#connBtn').addEventListener('click', function () { fillConn(sel && editable(sel) ? sel : null, null); $('#cErr').textContent = ''; $('#dConn').showModal(); });
+  function addRel(from, to, arrow, label) {
+    var a = M.E[from];
+    if (!editable(from)) { ed.say(a.name + ' belongs to the imported ' + S.workspaces[a.ws].title + ' workspace. Propose the change in its repository instead.'); return false; }
+    if (from === to) return false;
+    var file = a.file, t = texts[key(a.ws, file)], at = t.length; if (t && t[t.length - 1] !== '\n') { texts[key(a.ws, file)] = t + '\n'; at++; }
+    var line = TOPO.refFrom(M, from, a.ws) + ' ' + arrow + ' ' + TOPO.refFrom(M, to, a.ws) + ' "' + label.replace(/"/g, '\\"') + '"\n';
+    added = new Set(); addedRel = new Set([from + '>' + to]);
+    insertLines(a.ws, file, at, line, 'Added relationship ' + M.E[from].name + ' ' + arrow + ' ' + M.E[to].name);
+    var v = M.rels.filter(function (r) { return r.src === from && r.dst === to && r.violation; })[0];
+    if (v) setTimeout(function () { ed.say('New relationship breaks visibility: ' + v.vdiag.msg); }, 600);
+    return true;
+  }
+  $('#fConn').addEventListener('submit', function (ev) { if (ev.submitter && ev.submitter.value === 'cancel') return; if ($('#cFrom').value === $('#cTo').value) { ev.preventDefault(); $('#cErr').textContent = 'Choose two different elements.'; return; } addRel($('#cFrom').value, $('#cTo').value, $('#cArrow').value, $('#cLabel').value.trim() || 'uses'); });
+  // drag from the gold handle onto a node or one of its contract pills
+  var drag = null;
+  $('#dg').addEventListener('pointerdown', function (ev) {
+    var h = ev.target.closest('.hnd'); if (!h) return; ev.preventDefault(); ev.stopPropagation();
+    var id = h.getAttribute('data-hnd'), b = view.cur().boxes[id];
+    drag = { id: id, x0: b.x + b.w, y0: b.y + 16, el: document.createElementNS('http://www.w3.org/2000/svg', 'path') };
+    drag.el.setAttribute('class', 'ta-tmp'); view.s.viewport.appendChild(drag.el); h.setPointerCapture(ev.pointerId);
+  }, true);
+  window.addEventListener('pointermove', function (ev) {
+    if (!drag) return; var p = view.toGraph(ev.clientX, ev.clientY); drag.el.setAttribute('d', 'M' + drag.x0 + ',' + drag.y0 + ' L' + p.x + ',' + p.y);
+    document.querySelectorAll('.n.droptarget').forEach(function (n) { n.classList.remove('droptarget'); });
+    var t = document.elementsFromPoint(ev.clientX, ev.clientY).map(function (x) { return x.closest && x.closest('.n'); }).filter(Boolean)[0]; if (t && t.getAttribute('data-id') !== drag.id) t.classList.add('droptarget');
+  });
+  window.addEventListener('pointerup', function (ev) {
+    if (!drag) return; var d = drag; drag = null; d.el.remove();
+    document.querySelectorAll('.n.droptarget').forEach(function (n) { n.classList.remove('droptarget'); });
+    var stack = document.elementsFromPoint(ev.clientX, ev.clientY), pill = stack.map(function (x) { return x.closest && x.closest('[data-contract]'); }).filter(Boolean)[0], n = stack.map(function (x) { return x.closest && x.closest('.n'); }).filter(Boolean)[0];
+    var to = pill ? pill.getAttribute('data-contract') : n && n.getAttribute('data-id');
+    if (to && to !== d.id) addRel(d.id, to, M.E[to].kind === 'events' ? '~>' : '->', M.E[to].kind === 'events' ? 'subscribes' : 'uses');
+  });
+  // diagram / list toggle
+  document.querySelectorAll('[data-view]').forEach(function (b) { b.addEventListener('click', function () { var l = b.getAttribute('data-view') === 'list'; document.querySelectorAll('[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $('#listv').hidden = !l; $('#dg').hidden = l; if (l) drawList(); else view.s.fit(false); }); });
+  $('#listv').addEventListener('click', function (ev) { var b = ev.target.closest('[data-goto]'); if (b) gotoEl(b.getAttribute('data-goto'), true); });
+  // start
+  M = TOPO.build(files(), { workspaces: S.workspaces, customIcons: S.customIcons });
+  openFile('retail', 'systems/shop.topo', true); rebuild(false);
+  setTimeout(function () { view.s.fit(false); }, 50);
+})();
+</script>
+</body>
+</html>

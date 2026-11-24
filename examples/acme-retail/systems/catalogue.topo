@@ -1,0 +1,14 @@
+system catalogue "Catalogue" {
+  owner acme.retail.commerce.catalogue
+  lifecycle production
+
+  container catalogue-api "Catalogue API" {
+    technology "Java"
+  }
+  datastore search "Search index" {
+    technology "Elasticsearch"
+    shape search-index
+  }
+}
+
+catalogue.catalogue-api -> catalogue.search "queries"

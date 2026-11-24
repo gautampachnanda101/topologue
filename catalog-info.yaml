@@ -1,0 +1,20 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: topologue
+  description: >-
+    Topologue: two-way bridge between API/architecture specs and visuals.
+    Monorepo providing the Topo language core (@topologue/core), format
+    interoperability (@topologue/interop), the topo CLI (@topologue/cli)
+    and an MCP server for AI assistants (@topologue/mcp).
+  tags:
+    - typescript
+    - openapi
+    - asyncapi
+    - json-schema
+    - mcp
+    - architecture
+spec:
+  type: library
+  lifecycle: experimental
+  owner: user:default/gautampachnanda101
