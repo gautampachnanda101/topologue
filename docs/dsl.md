@@ -236,16 +236,10 @@ queue order-queue "Order queue" {
 }
 ```
 
-- `shape` takes a built-in shape name (see the spec, Section 13.5): `person`, `browser`, `mobile`, `service`, `function`, `database`, `cache`, `queue`, `topic`, `event-bus`, `bucket`, `load-balancer`, `api-gateway`, `cdn`, `firewall`, `identity`, `vault`, `ml-model`, `ai-agent` and so on. Each kind has a default (`datastore` → `database`, `queue` → `queue`, `person` → `person`).
-- `icon` takes `pack:name`, where the pack is `aws`, `azure`, `gcp`, `k8s`, `tech` or a custom pack declared in the workspace:
-
-```topo
-workspace acme-retail {
-  icons acme from "./icons"     // a folder of SVGs plus icons.json (names, licence)
-}
-```
-
-- Unknown icons are warnings (`unknown-icon`) listing the closest matches. Missing packs are warnings suggesting `topo icons add <pack>`.
+- `shape` takes one of the shapes Topologue draws. Run `topo icons` to list them: `person`, `system`, `service`, `component`, `browser`, `mobile`, `api`, `database`, `cache`, `queue`, `topic`, `event-bus`, `bucket`, `function`, `load-balancer`, `api-gateway`, `cdn`, `firewall`, `identity`, `vault`, `ml-model`, `ai-agent`, `region`, `az`, `k8s-cluster`, `vm`, `cloud` and `search-index`. Each kind has a default (`datastore` → `database`, `queue` → `queue`, a deployment node → `cloud`). The icon is drawn in the corner of the box, or on the boundary of a deployment node. `person`, `system`, `service` and `component` have no icon, because the kind says it.
+- A `shape` that is not in the list is a warning (`unknown-shape`) that names the closest shapes.
+- The icons are Topologue's own line drawings (`packages/core/src/icons.ts`). `topo icons --out <dir>` writes `icons.svg`, a sheet showing all of them.
+- `icon pack:name` is read and kept in the model, but **nothing is drawn for it yet**. Vendor packs (`aws`, `azure`, `gcp`, `k8s`, `tech`), custom packs, the `unknown-icon` warning and `topo icons add` are planned (SPEC.md §13.5) and do not exist.
 
 ## 4. Scoping and references
 

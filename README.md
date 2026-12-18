@@ -39,7 +39,7 @@ This opens a throwaway copy of the examples at http://127.0.0.1:4321/. A list of
 
 - [User guide](./docs/user-guide.md): a friendly walk-through, from the first diagram to every format.
 - [Topo language reference](./docs/dsl.md): the complete syntax.
-- [Examples](./examples): eleven workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
+- [Examples](./examples): twelve workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
 - [Product specification](./SPEC.md): what we are building and how far along it is.
 
 ## What is in the repository
@@ -61,3 +61,5 @@ npm run coverage
 ```
 
 Or run `make check`.
+
+`make qa` draws every example and fails if a connector runs through a box or along another connector (`scripts/qa-diagrams.mjs`). For a full regression pass over the command line and the browser editor, use the `qa-regression` skill and agent in [.claude](./.claude). It reports what passed, what failed and what it could not run.

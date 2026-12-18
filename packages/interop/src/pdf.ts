@@ -1,4 +1,5 @@
 /** Vector PDF with one page per view, using the Helvetica fonts every reader has. */
+import { glyphLines } from '@topologue/core';
 import { accent, BOX, COLOURS, fit, type Scene } from './scene.js';
 
 /** Helvetica advance widths for U+0020–U+007E, in thousandths of the font size. */
@@ -16,6 +17,12 @@ function page(s: Scene): string {
   const Y = (y: number) => n(s.height - y);
   const fill = (hex: string) => out.push(`${colour(hex)} rg`);
   const stroke = (hex: string) => out.push(`${colour(hex)} RG`);
+  const icon = (shape: string | undefined, x: number, y: number, size: number) => {
+    const lines = glyphLines(shape, x, y, size);
+    if (!lines) return;
+    stroke(COLOURS.muted);
+    out.push('[] 0 d', '1.2 w', ...lines.map((l) => l.map(([px, py], i) => `${n(px)} ${Y(py)} ${i ? 'l' : 'm'}`).join(' ') + ' S'), '1.5 w');
+  };
   const centred = (t: string, x: number, y: number, size: number, hex: string, bold = false, halo = false) => {
     const w = widthOf(t, size);
     if (halo) { fill(COLOURS.paper); out.push(`${n(x - w / 2 - 2)} ${Y(y + 3)} ${n(w + 4)} ${n(size + 3)} re f`); }
@@ -30,29 +37,36 @@ function page(s: Scene): string {
     stroke(COLOURS.muted);
     fill(COLOURS.muted);
     out.push('[8 5] 0 d', `${n(g.x)} ${Y(g.y + g.height)} ${n(g.width)} ${n(g.height)} re S`, `BT /F2 12 Tf ${n(g.x + 10)} ${Y(g.y + 16)} Td ${literal(g.label)} Tj ET`);
+    icon(g.shape, g.x + g.width - 28, g.y + 4, 20);
   }
-  for (const { node, x, y, detail } of s.nodes) {
+  for (const { node, x, y, h, detail } of s.nodes) {
     fill(node.external ? COLOURS.external : COLOURS.box);
     stroke(COLOURS.ink);
     out.push(node.external ? '[4 3] 0 d' : '[] 0 d');
     if (node.kind === 'person') {
-      const r = 28, k = r * 0.5523, l = x, t = y, rt = x + BOX.w, b = y + BOX.h;
+      const r = 28, k = r * 0.5523, l = x, t = y, rt = x + BOX.w, b = y + h;
       const c = (...p: number[]) => `${n(p[0]!)} ${Y(p[1]!)} ${n(p[2]!)} ${Y(p[3]!)} ${n(p[4]!)} ${Y(p[5]!)} c`;
       out.push(`${n(l + r)} ${Y(t)} m ${n(rt - r)} ${Y(t)} l`, c(rt - r + k, t, rt, t + r - k, rt, t + r), `${n(rt)} ${Y(b - r)} l`,
         c(rt, b - r + k, rt - r + k, b, rt - r, b), `${n(l + r)} ${Y(b)} l`, c(l + r - k, b, l, b - r + k, l, b - r), `${n(l)} ${Y(t + r)} l`,
         c(l, t + r - k, l + r - k, t, l + r, t), 'b');
-    } else out.push(`${n(x)} ${Y(y + BOX.h)} ${BOX.w} ${BOX.h} re B`);
+    } else out.push(`${n(x)} ${Y(y + h)} ${BOX.w} ${h} re B`);
     if (node.kind !== 'person') {
       fill(accent(node.kind));
-      out.push(`${n(x + 1)} ${Y(y + BOX.h - 1)} 5 ${BOX.h - 2} re f`);
+      out.push(`${n(x + 1)} ${Y(y + h - 1)} 5 ${h - 2} re f`);
     }
     centred(fit(node.label, 24), x + BOX.w / 2, y + 30, 14, COLOURS.ink, true);
     centred(fit(detail, 32), x + BOX.w / 2, y + 52, 11, COLOURS.muted);
+    icon(node.shape, x + BOX.w - 30, y + 6, 22);
+    if (node.rows) {
+      stroke(COLOURS.muted);
+      out.push('[] 0 d', '0.6 w', `${n(x + 10)} ${Y(y + 62)} m ${n(x + BOX.w - 10)} ${Y(y + 62)} l S`, '1.5 w');
+      node.rows.forEach((t, i) => centred(fit(t, 30), x + 14 + widthOf(fit(t, 30), 10) / 2, y + 80 + 16 * i, 10, COLOURS.ink));
+    }
   }
   for (const e of s.edges) {
-    const [x1, y1, ax, ay, bx, by, x2, y2] = e.curve;
+    const [x2, y2] = e.points[e.points.length - 1];
     stroke(COLOURS.muted);
-    out.push(e.async ? '[6 4] 0 d' : '[] 0 d', `${n(x1)} ${Y(y1)} m ${n(ax)} ${Y(ay)} ${n(bx)} ${Y(by)} ${n(x2)} ${Y(y2)} c S`);
+    out.push(e.async ? '[6 4] 0 d' : '[] 0 d', `${e.points.map(([px, py], i) => `${n(px)} ${Y(py)} ${i ? 'l' : 'm'}`).join(' ')} S`);
     fill(COLOURS.muted);
     out.push(`${n(x2)} ${Y(y2)} m ${n(x2 - e.direction * 9)} ${Y(y2 - 4.5)} l ${n(x2 - e.direction * 9)} ${Y(y2 + 4.5)} l f`);
   }

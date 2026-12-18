@@ -1,8 +1,10 @@
 /** Geometry of a view. SVG, PNG and PDF all draw from this, so they match. */
-import type { GNode, Graph } from './graph.js';
+import type { Drawable, GNode } from './graph.js';
 
 export const BOX = { w: 200, h: 72 };
 const GAP_X = 180, GAP_Y = 48, PAD = 32, HEAD = 48;
+/** A box is as tall as the lines listed in it. */
+export const boxHeight = (n: { rows?: string[] }): number => (n.rows ? 80 + 16 * n.rows.length : BOX.h);
 export const SPACING = { x: BOX.w + GAP_X, y: BOX.h + GAP_Y };
 export const COLOURS = { ink: '#101c24', muted: '#52606b', paper: '#f4f1ea', box: '#ffffff', external: '#eceae5' };
 /** Accent bar by kind. The kind is also written in the box, so colour is never the only signal. */
@@ -16,14 +18,14 @@ export interface Scene {
   description: string;
   width: number;
   height: number;
-  nodes: { node: GNode; x: number; y: number; detail: string }[];
+  nodes: { node: GNode; x: number; y: number; h: number; detail: string }[];
   /** Boundaries such as a system or a deployment node, around their members. */
-  groups: { label: string; x: number; y: number; width: number; height: number }[];
+  groups: { label: string; shape?: string; x: number; y: number; width: number; height: number }[];
   edges: {
     from: string;
     to: string;
-    /** Cubic Bézier: start, two control points, end. */
-    curve: [number, number, number, number, number, number, number, number];
+    /** Corners of the connector, from the source box to the target box. Every segment is horizontal or vertical. */
+    points: [number, number][];
     /** 1 if the arrowhead points right, -1 if left. */
     direction: 1 | -1;
     async: boolean;
@@ -36,38 +38,131 @@ export interface Scene {
 
 export const fit = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
 
-export function scene(g: Graph, at: Map<string, { x: number; y: number }>): Scene {
+/** Which gaps between columns a connector uses, and which side of each box it leaves and enters. */
+interface Plan { i: number; from: string; to: string; out: number; into: number; srcRight: boolean; dstRight: boolean; between: [number, number]; y1: number; y2: number; lane?: number }
+
+/**
+ * Orthogonal routing. A connector leaves a box, runs down the gap beside its column and, if it skips
+ * columns, travels along a lane between rows, so it never crosses a box. Ends are spread along the
+ * box edge, and each connector gets its own lane and its own place in the gap.
+ */
+function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: Map<string, number>): { points: [number, number][]; lane?: number }[] {
+  const xs = [...new Set([...pos.values()].map((p) => p.x))].sort((a, b) => a - b);
+  const col = (id: string) => xs.indexOf(pos.get(id)!.x);
+  const plans: Plan[] = g.edges.map((e, i) => {
+    const a = col(e.from), b = col(e.to);
+    const out = b >= a ? a : a - 1, into = b > a ? b - 1 : b;
+    return { i, from: e.from, to: e.to, out, into, srcRight: b >= a, dstRight: b <= a, between: [Math.min(a, b) + 1, Math.max(a, b) - 1], y1: 0, y2: 0 };
+  });
+  // Spread the ends along the side of a box, in the order of where the other end is.
+  const ends = new Map<string, { plan: Plan; end: 1 | 2; other: number }[]>();
+  for (const p of plans) {
+    const a = pos.get(p.from)!, b = pos.get(p.to)!;
+    for (const [id, end, right, other] of [[p.from, 1, p.srcRight, b.y], [p.to, 2, p.dstRight, a.y]] as const) {
+      const key = `${id}|${right ? 'r' : 'l'}`;
+      (ends.get(key) ?? ends.set(key, []).get(key)!).push({ plan: p, end, other });
+    }
+  }
+  const placed: { gap: number; onRight: boolean; top: number; high: number; set: (y: number) => void; y: number }[] = [];
+  for (const [key, list] of ends) {
+    const id = key.slice(0, key.lastIndexOf('|')), onRight = key.endsWith('|r'), top = pos.get(id)!.y, high = height.get(id)!;
+    list.sort((u, v) => u.other - v.other || u.plan.i - v.plan.i || u.end - v.end);
+    list.forEach((u, k) => {
+      const prop = u.end === 1 ? 'y1' : 'y2', y = top + (high * (k + 1)) / (list.length + 1);
+      u.plan[prop] = y;
+      placed.push({ gap: onRight ? col(id) : col(id) - 1, onRight, top, high, y, set: (v) => { u.plan[prop] = v; } });
+    });
+  }
+  // Two ends level with each other across a gap would run along each other: move the left-hand one.
+  const settled: typeof placed = placed.filter((p) => p.onRight);
+  for (const l of placed.filter((p) => !p.onRight)) {
+    const clash = (y: number) => settled.some((o) => o.gap === l.gap && Math.abs(o.y - y) < 4);
+    const near = [0, 4, -4, 8, -8, 12, -12, 16, -16].map((d) => l.y + d).filter((y) => y > l.top + 3 && y < l.top + l.high - 3);
+    l.y = [...near.filter((y) => !clash(y)), l.y][0];
+    l.set(l.y);
+    settled.push(l);
+  }
+  const left = (c: number) => xs[c] + BOX.w, right = (c: number) => xs[c + 1];
+  const boxes = g.nodes.map((n) => ({ ...pos.get(n.id)!, c: col(n.id), h: height.get(n.id)! }));
+  const lanes: { y: number; from: number; to: number }[] = [];
+  const bottom = Math.max(...boxes.map((b) => b.y + b.h));
+  const top = Math.min(...boxes.map((b) => b.y));
+  for (const p of plans) {
+    if (p.out === p.into) continue;
+    const [lo, hi] = p.between;
+    const inTheWay = boxes.filter((b) => b.c >= lo && b.c <= hi);
+    const from = left(Math.min(p.out, p.into)), to = right(Math.max(p.out, p.into));
+    const clear = (y: number) => !inTheWay.some((b) => y > b.y - 4 && y < b.y + b.h + 4) && !lanes.some((l) => Math.abs(l.y - y) < 9 && l.from < to && from < l.to);
+    const free = (y: number) => clear(y) && !plans.some((q) => Math.abs(q.y1 - y) < 5 || Math.abs(q.y2 - y) < 5);
+    if (p.y1 === p.y2 && clear(p.y1)) continue;
+    const candidates: number[] = [];
+    for (let k = 0; k < 4; k++) for (const b of inTheWay) candidates.push(b.y - 18 - 10 * k, b.y + b.h + 18 + 10 * k);
+    for (let k = 0; k <= plans.length; k++) candidates.push(bottom + 18 + 10 * k, top - 18 - 10 * k);
+    const mid = (p.y1 + p.y2) / 2;
+    const y = candidates.filter((c) => c >= 56 && free(c)).sort((u, v) => Math.abs(u - mid) - Math.abs(v - mid) || u - v)[0];
+    lanes.push({ y, from, to });
+    p.lane = y;
+  }
+  // Give each connector its own place in a gap. Downward runs go first, the lowest start nearest the boxes.
+  const slots = new Map<number, { plan: Plan; end: 1 | 2; from: number; to: number }[]>();
+  for (const p of plans) {
+    if (p.out !== p.into && p.lane === undefined) continue; // runs straight across, in no gap
+    const hop = p.lane ?? p.y2;
+    const runs = p.out === p.into ? [[1, p.out, p.y1, p.y2]] : [[1, p.out, p.y1, hop], [2, p.into, hop, p.y2]];
+    for (const [end, c, a, b] of runs as [1 | 2, number, number, number][]) (slots.get(c) ?? slots.set(c, []).get(c)!).push({ plan: p, end, from: a, to: b });
+  }
+  const at = new Map<string, number>();
+  for (const [c, list] of slots) {
+    list.sort((u, v) => Number(u.to < u.from) - Number(v.to < v.from) || (u.to < u.from ? u.from - v.from : v.from - u.from));
+    const step = list.length > 1 ? Math.min(16, (GAP_X - 40) / (list.length - 1)) : 0;
+    list.forEach((u, k) => at.set(`${u.plan.i}.${u.end}`, left(c) + GAP_X / 2 + (k - (list.length - 1) / 2) * step));
+  }
+  return plans.map((p) => {
+    const x1 = p.srcRight ? left(col(p.from)) : xs[col(p.from)], x2 = p.dstRight ? left(col(p.to)) : xs[col(p.to)];
+    if (p.out !== p.into && p.lane === undefined) return { points: [[x1, p.y1], [x2, p.y2]] };
+    if (p.out === p.into) { const c = at.get(`${p.i}.1`)!; return { points: [[x1, p.y1], [c, p.y1], [c, p.y2], [x2, p.y2]] }; }
+    const c1 = at.get(`${p.i}.1`)!, c2 = at.get(`${p.i}.2`)!;
+    return { points: [[x1, p.y1], [c1, p.y1], [c1, p.lane!], [c2, p.lane!], [c2, p.y2], [x2, p.y2]], lane: p.lane };
+  });
+}
+
+/** The middle of the longest straight run, where the label goes. */
+function middle(points: [number, number][]): { x: number; y: number } {
+  let best = { x: 0, y: 0, len: -1 };
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i], len = Math.abs(bx - ax) + Math.abs(by - ay);
+    if (len > best.len) best = { x: (ax + bx) / 2, y: (ay + by) / 2 + (ay === by ? -6 : 4), len };
+  }
+  return best;
+}
+
+export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): Scene {
   const pos = new Map(g.nodes.map((n) => [n.id, { x: at.get(n.id)!.x + PAD, y: at.get(n.id)!.y + PAD + HEAD }]));
   const name = new Map(g.nodes.map((n) => [n.id, n.label]));
+  const height = new Map(g.nodes.map((n) => [n.id, boxHeight(n)]));
+  const routes = route(g, pos, height);
   const edges: Scene['edges'] = g.edges.map((e, i) => {
-    const a = pos.get(e.from)!, b = pos.get(e.to)!;
-    // Spread the ends so that connectors sharing a box don't sit on top of each other.
-    const shift = ((i % 5) - 2) * 9;
-    const forward = b.x > a.x, level = b.x === a.x;
-    const x1 = forward || level ? a.x + BOX.w : a.x, x2 = forward ? b.x : b.x + BOX.w;
-    const y1 = a.y + BOX.h / 2 + shift, y2 = b.y + BOX.h / 2 + shift;
-    const bend = level ? GAP_X / 2 : (x2 - x1) / 2;
-    const c1 = x1 + bend, c2 = level ? x2 + bend : x2 - bend;
-    const step = e.step ? `${e.step}. ` : '';
+    const { points } = routes[i], step = e.step ? `${e.step}. ` : '';
+    const px = points[points.length - 2][0], qx = points[points.length - 1][0];
     return {
-      from: e.from, to: e.to, curve: [x1, y1, c1, y1, c2, y2, x2, y2], direction: x2 >= c2 ? 1 : -1, async: e.async,
-      label: step + e.label, x: (x1 + 3 * c1 + 3 * c2 + x2) / 8, y: (y1 + y2) / 2 - 6,
+      from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async,
+      label: step + e.label, ...middle(points),
       description: `${step}${name.get(e.from)} to ${name.get(e.to)}: ${e.label}${e.async ? ' (asynchronous)' : ''}`,
     };
   });
-  const all = [...pos.values()];
+  const all = g.nodes.map((n) => ({ ...pos.get(n.id)!, h: height.get(n.id)! }));
   const groups = [...new Set(g.nodes.map((n) => n.group).filter((x): x is string => !!x))].map((label) => {
-    const members = g.nodes.filter((n) => n.group === label).map((n) => pos.get(n.id)!);
+    const members = g.nodes.filter((n) => n.group === label).map((n) => ({ ...pos.get(n.id)!, h: height.get(n.id)! }));
     const x = Math.min(...members.map((p) => p.x)) - 14, y = Math.min(...members.map((p) => p.y)) - 26;
-    return { label, x, y, width: Math.max(...members.map((p) => p.x)) + BOX.w + 14 - x, height: Math.max(...members.map((p) => p.y)) + BOX.h + 14 - y };
+    return { label, shape: g.nodes.find((n) => n.group === label)!.groupShape, x, y, width: Math.max(...members.map((p) => p.x)) + BOX.w + 14 - x, height: Math.max(...members.map((p) => p.y + p.h)) + 14 - y };
   });
   return {
     groups,
     name: g.name, title: g.title,
     description: edges.length ? edges.map((e) => e.description).join('; ') : g.nodes.map((n) => n.label).join(', '),
     width: Math.max(...all.map((p) => p.x)) + BOX.w + PAD,
-    height: Math.max(...all.map((p) => p.y)) + BOX.h + PAD,
-    nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, detail: [node.kind, node.technology].filter(Boolean).join(' · ') })),
+    height: Math.max(Math.max(...all.map((p) => p.y + p.h)) + PAD, ...routes.map((r) => (r.lane ?? 0) + 16)),
+    nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, h: height.get(node.id)!, detail: [node.kind, node.technology].filter(Boolean).join(' · ') })),
     edges,
   };
 }

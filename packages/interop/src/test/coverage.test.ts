@@ -106,7 +106,7 @@ describe('drawing edge cases', () => {
     const g = graph([node('n0', 'é'), node('n1', '☃')], []);
     assert.throws(() => png(scene(g, at(10_000))), /too large for PNG/);
     const s = scene(g, at(0));
-    s.edges.push({ from: 'n0', to: 'n0', curve: [5, 5, 5, 5, 5, 5, 5, 5], direction: 1, async: false, label: '☃\u0001', x: 9, y: 9, description: '' });
+    s.edges.push({ from: 'n0', to: 'n0', points: [[5, 5], [5, 5]], direction: 1, async: false, label: '☃\u0001', x: 9, y: 9, description: '' });
     assert.ok(png(s).data.length);
     assert.match(pdf([s]).toString('latin1'), /\(\?/);
   });

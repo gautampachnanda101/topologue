@@ -7,7 +7,7 @@ FORMAT    ?= html
 OUT       ?= output
 
 .DEFAULT_GOAL := help
-.PHONY: help setup init check-node install build hooks test coverage check demo serve export clean
+.PHONY: help setup init check-node install build hooks test coverage check qa demo serve export clean
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -38,6 +38,9 @@ coverage: ## Run the tests and fail below 100% coverage
 	npm run coverage
 
 check: build coverage ## Everything that must pass before you share a change
+
+qa: build ## Draw every example and check that no connector runs through a box or along another
+	node scripts/qa-diagrams.mjs
 
 demo: ## Copy the examples to .demo, so saving in the browser never changes the real ones
 	rm -rf .demo

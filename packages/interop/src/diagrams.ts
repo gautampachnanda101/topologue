@@ -3,11 +3,11 @@ import { allViews, type Model } from '@topologue/core';
 import { asciiArt } from './ascii.js';
 import { confluence, docx, markdown, notion } from './documents.js';
 import { html } from './html.js';
-import { clean, entities, graphs, type Entity, type GNode, type Graph } from './graph.js';
+import { clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode, type Graph } from './graph.js';
 import { mermaidForView } from './c4text.js';
 import { pdf } from './pdf.js';
 import { png } from './png.js';
-import { scene, SPACING, type Scene } from './scene.js';
+import { BOX, boxHeight, scene, SPACING, type Scene } from './scene.js';
 import { svg } from './svg.js';
 import type { ExportResult, MappingNote } from './types.js';
 
@@ -29,14 +29,14 @@ const lines = (xs: string[]) => xs.join('\n') + '\n';
 const stepLabel = (e: { step?: number; label: string }) => (e.step ? `${e.step}. ` : '') + e.label;
 
 /** Nodes in boundary order: ungrouped first, then each group. */
-function byGroup(g: Graph): [string | undefined, GNode[]][] {
+function byGroup(g: Drawable): [string | undefined, GNode[]][] {
   const out = new Map<string | undefined, GNode[]>([[undefined, []]]);
   for (const n of g.nodes) (out.get(n.group) ?? out.set(n.group, []).get(n.group)!).push(n);
   return [...out].filter(([, ns]) => ns.length);
 }
 
 /** Simple layered layout: a node sits one column right of its furthest predecessor. Cycles are cut. */
-function layout(g: Graph, dx: number, dy: number): Map<string, { x: number; y: number }> {
+function layout(g: Drawable, dx: number, dy: number): Map<string, { x: number; y: number }> {
   const depth = new Map(g.nodes.map((n) => [n.id, 0]));
   for (let i = 1; i < g.nodes.length; i++) {
     let moved = false;
@@ -52,18 +52,44 @@ function layout(g: Graph, dx: number, dy: number): Map<string, { x: number; y: n
     if (out.length && !g.edges.some((e) => e.to === n.id)) depth.set(n.id, Math.max(0, Math.min(...out.map((e) => depth.get(e.to)!)) - 1));
   }
   const columns = [...new Set(depth.values())].sort((a, b) => a - b);
+  /** Room for a box and the gap under it; a tall box takes more. */
+  const step = (n: GNode) => dy + boxHeight(n) - BOX.h;
   // Each boundary gets its own horizontal band, so it can't enclose an outsider.
   const out = new Map<string, { x: number; y: number }>();
+  const bands: { top: number; cells: Map<number, GNode[]> }[] = [];
   let top = 0;
   for (const [, members] of byGroup(g)) {
-    const rows = new Map<number, number>();
+    const cells = new Map<number, GNode[]>();
     for (const n of members) {
       const c = columns.indexOf(depth.get(n.id)!);
-      const r = rows.get(c) ?? 0;
-      rows.set(c, r + 1);
-      out.set(n.id, { x: c * dx, y: top + r * dy });
+      (cells.get(c) ?? cells.set(c, []).get(c)!).push(n);
     }
-    top += Math.max(...rows.values()) * dy + 36;
+    bands.push({ top, cells });
+    top += Math.max(...[...cells.values()].map((m) => m.reduce((sum, n) => sum + step(n), 0))) + 36;
+  }
+  const place = () => {
+    for (const { top: t, cells } of bands) {
+      for (const [c, ns] of cells) {
+        let y = t;
+        for (const n of ns) { out.set(n.id, { x: c * dx, y }); y += step(n); }
+      }
+    }
+  };
+  place();
+  // Put each box level with the boxes it is connected to, which untangles most crossings.
+  for (let pass = 0; pass < 4; pass++) {
+    for (const { cells } of bands) {
+      for (const [c, ns] of [...cells].sort((a, b) => (pass % 2 ? b[0] - a[0] : a[0] - b[0]))) {
+        const centre = (n: GNode) => {
+          const ys = g.edges.filter((e) => e.from === n.id || e.to === n.id).map((e) => out.get(e.from === n.id ? e.to : e.from)!.y);
+          return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : out.get(n.id)!.y;
+        };
+        const keyed = ns.map((n) => ({ n, k: centre(n) }));
+        keyed.sort((a, b) => a.k - b.k);
+        cells.set(c, keyed.map((x) => x.n));
+        place();
+      }
+    }
   }
   return out;
 }
@@ -74,8 +100,11 @@ function svgViews(model: Model, viewId: string | undefined, notes: MappingNote[]
   return Object.fromEntries(scenes(model, viewId, notes).map((s) => [`${s.name}.svg`, svg(s)]));
 }
 
-const scenes = (model: Model, viewId: string | undefined, notes: MappingNote[]): Scene[] =>
-  graphs(model, viewId, notes, () => true).map((g) => scene(g, layout(g, SPACING.x, SPACING.y)));
+const scenes = (model: Model, viewId: string | undefined, notes: MappingNote[]): Scene[] => {
+  const drawn = graphs(model, viewId, notes, () => true).map((g) => scene(g, layout(g, SPACING.x, SPACING.y)));
+  const extra = viewId ? [] : [dataModel(model), eventCatalogue(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
+  return [...drawn, ...extra.map((x) => scene(x, layout(x, SPACING.x, SPACING.y)))];
+};
 
 // ---- Images and documents -------------------------------------------------------------------
 
@@ -90,7 +119,8 @@ function outputs(model: Model, format: string, viewId: string | undefined, notes
   if (format === 'markdown') return { files: markdown(title, drawn) };
   if (format === 'notion') {
     const views = new Map(graphs(model, viewId, [], () => true).map((g) => [g.name, g.view]));
-    return { files: notion(title, drawn, (s) => mermaidForView(model, views.get(s.name)!)) };
+    const er = mermaidExtras(model).files['er.mmd'] ?? '';
+    return { files: notion(title, drawn, (s) => (views.has(s.name) ? mermaidForView(model, views.get(s.name)!) : er)) };
   }
   if (format === 'confluence') return confluence(drawn);
   if (format === 'docx') return { files: {}, binary: { 'architecture.docx': docx(title, drawn) } };

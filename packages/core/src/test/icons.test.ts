@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { glyphLines, placeGlyph, QUIET_SHAPES, SHAPE_GLYPHS, SHAPES, loadSources } from '../index.js';
+
+const load = (source: string) => loadSources({ '/w/workspace.topo': source }, '/w/workspace.topo');
+const warnings = (source: string) => load(source).diagnostics.filter((d) => d.code === 'unknown-shape');
+
+describe('the icons that ship with Topologue', () => {
+  it('draws every shape as lines inside its 24 by 24 grid', () => {
+    assert.ok(SHAPES.length >= 28);
+    for (const shape of SHAPES) {
+      const lines = SHAPE_GLYPHS[shape];
+      assert.ok(lines.length > 0, shape);
+      for (const line of lines) {
+        assert.ok(line.length >= 2, shape);
+        for (const [x, y] of line) assert.ok(x >= 0 && x <= 24 && y >= 0 && y <= 24, `${shape} stays on the grid`);
+      }
+    }
+  });
+
+  it('includes the shapes for clouds, regions, clusters and common services', () => {
+    for (const shape of ['cloud', 'region', 'az', 'k8s-cluster', 'vm', 'database', 'queue', 'api-gateway', 'load-balancer', 'cdn', 'firewall', 'vault', 'function', 'event-bus', 'bucket']) {
+      assert.ok(SHAPES.includes(shape), shape);
+    }
+  });
+
+  it('moves and scales a shape, rounded to two places', () => {
+    const [first] = placeGlyph('database', 100, 50, 48)!;
+    const [[px, py]] = SHAPE_GLYPHS.database;
+    assert.deepEqual(first[0], [Math.round((100 + px[0] * 2) * 100) / 100, Math.round((50 + px[1] * 2) * 100) / 100]);
+    assert.equal(placeGlyph('no-such-shape', 0, 0, 24), undefined);
+    assert.equal(placeGlyph(undefined, 0, 0, 24), undefined);
+    assert.equal(placeGlyph('toString', 0, 0, 24), undefined, 'inherited names are not shapes');
+  });
+
+  it('leaves out the quiet shapes when drawing on a box, because the kind already says it', () => {
+    for (const shape of QUIET_SHAPES) {
+      assert.ok(placeGlyph(shape, 0, 0, 24));
+      assert.equal(glyphLines(shape, 0, 0, 24), undefined);
+    }
+    assert.ok(glyphLines('database', 0, 0, 24));
+    assert.equal(glyphLines(undefined, 0, 0, 24), undefined);
+  });
+});
+
+describe('the shape of an element', () => {
+  const system = (shape: string) => `system s {\n  container a {\n    shape ${shape}\n  }\n}\n`;
+
+  it('accepts every shape Topologue draws', () => {
+    for (const shape of SHAPES) assert.deepEqual(warnings(system(shape)), [], shape);
+  });
+
+  it('warns about an unknown shape and suggests close ones', () => {
+    const [w] = warnings(system('databse'));
+    assert.match(w.message, /'databse' is not a shape Topologue draws \(did you mean 'database'\?\)/);
+    assert.match(w.message, /the shapes are person, system/);
+    assert.equal(w.severity, 'warning');
+  });
+
+  it('warns without a suggestion when nothing is close', () => {
+    const [w] = warnings(system('zzzzzzzzzzzzzzzz'));
+    assert.doesNotMatch(w.message, /did you mean/);
+  });
+
+  it('takes a default shape from the kind, including a deployment node', () => {
+    const model = load('system s {\n  container a\n  datastore d\n}\ndeployment {\n  node n {\n    run s.a\n  }\n}\n');
+    const shapes = Object.fromEntries([...model.elements.values()].map((e) => [e.kind, e.shape]));
+    assert.equal(shapes.datastore, 'database');
+    assert.equal(shapes.deployment, 'cloud');
+  });
+});

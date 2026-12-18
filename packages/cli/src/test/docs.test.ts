@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ELEMENT_KINDS, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
+import { ELEMENT_KINDS, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
 import { run } from '../index.js';
 
@@ -70,7 +70,7 @@ describe('every example', () => {
   const dirs = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(repo, 'examples', e.name, 'workspace.topo'))).map((e) => e.name);
 
   it('is found', () => {
-    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery']) assert.ok(dirs.includes(name), name);
+    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate']) assert.ok(dirs.includes(name), name);
   });
 
   for (const name of dirs) {
@@ -94,6 +94,49 @@ describe('every example', () => {
   it('together use every kind of view', () => {
     const types = new Set(dirs.flatMap((name) => allViews(loadWorkspace(join(repo, 'examples', name))).map((v) => v.type)));
     assert.deepEqual([...types].sort(), ['component', 'container', 'context', 'deployment', 'dynamic', 'landscape']);
+  });
+});
+
+describe('shapes, the data model and the event catalogue', () => {
+  const names = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  const models = names.map((name) => loadWorkspace(join(repo, 'examples', name)));
+
+  it('every shape that has an icon is used by an example, and is named in the DSL reference', () => {
+    const used = new Set(models.flatMap((m) => [...m.elements.values()].map((e) => e.shape)));
+    assert.deepEqual(SHAPES.filter((s) => !QUIET_SHAPES.has(s) && !used.has(s)), []);
+    const dsl = read('docs/dsl.md');
+    assert.deepEqual(SHAPES.filter((s) => !dsl.includes(`\`${s}\``)), []);
+  });
+
+  it('the guide explains shapes, topo icons, the data model and the event catalogue', () => {
+    const guide = read('docs/user-guide.md');
+    for (const text of ['### Pick a shape', 'npm run topo -- icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors']) assert.ok(guide.includes(text), text);
+  });
+
+  it('acme-retail draws both views from its OpenAPI and AsyncAPI files', () => {
+    const files = exportModel(loadWorkspace(join(repo, 'examples/acme-retail')), 'svg').files;
+    assert.match(files['data-model.svg']!, /orders-api/);
+    assert.match(files['data-model.svg']!, /customerId: uuid \*/);
+    assert.match(files['event-catalogue.svg']!, /OrderCreated/);
+    assert.match(files['event-catalogue.svg']!, /order\.shipped/);
+  });
+
+  it('no example draws a connector through a box', () => {
+    for (const [i, model] of models.entries()) {
+      for (const [file, svg] of Object.entries(exportModel(model, 'svg').files)) {
+        const boxes = [...svg.matchAll(/<g class="node[^>]*>.*?<rect x="([\d.]+)" y="([\d.]+)" width="200" height="([\d.]+)"/g)].map((m) => ({ x: +m[1]!, y: +m[2]!, h: +m[3]! }));
+        for (const [, d] of svg.matchAll(/<path d="(M [^"]+)"/g)) {
+          const points = [...d!.matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)].map((p) => [+p[1]!, +p[2]!] as const);
+          for (let k = 1; k < points.length; k++) {
+            const [a, b] = [points[k - 1]!, points[k]!];
+            for (const box of boxes) {
+              const through = Math.max(a[0], b[0]) > box.x + 0.5 && Math.min(a[0], b[0]) < box.x + 199.5 && Math.max(a[1], b[1]) > box.y + 0.5 && Math.min(a[1], b[1]) < box.y + box.h - 0.5;
+              assert.ok(!through, `${names[i]}/${file}: a connector runs through a box`);
+            }
+          }
+        }
+      }
+    }
   });
 });
 

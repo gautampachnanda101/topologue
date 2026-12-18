@@ -1,6 +1,6 @@
 import { parse as parseYaml } from 'yaml';
 import type { FileSystem } from './fs.js';
-import type { ContractInfo } from './model.js';
+import type { ContractEvent, ContractField, ContractInfo, ContractSchema } from './model.js';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 
@@ -12,7 +12,7 @@ const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(
  * and flows can target `orders-api."POST /orders"` and be checked against the real contract.
  */
 export function loadContract(fs: FileSystem, format: ContractInfo['format'], path: string, resolvedPath: string): { info: ContractInfo; error?: string } {
-  const info: ContractInfo = { format, path, resolvedPath, loaded: false, members: [] };
+  const info: ContractInfo = { format, path, resolvedPath, loaded: false, members: [], schemas: [], events: [] };
   if (!fs.exists(resolvedPath)) return { info, error: `Contract file not found: ${path}` };
   let doc: Json;
   try {
@@ -53,6 +53,59 @@ export function loadContract(fs: FileSystem, format: ContractInfo['format'], pat
     if (typeof doc.title === 'string') members.add(doc.title);
   }
   info.members = [...members].sort();
+  const comps = obj(doc.components);
+  const schemas = format === 'jsonschema' ? { ...obj(doc.definitions), ...obj(doc.$defs) } : { ...obj(doc.definitions), ...obj(comps.schemas) };
+  info.schemas = Object.entries(schemas).map(([name, schema]): ContractSchema => ({ name, fields: fieldsOf(schema) }));
+  if (format === 'asyncapi') info.events = eventsOf(doc);
   info.loaded = true;
   return { info };
+}
+
+/** The last part of a `$ref`, which names the schema it points at. */
+const refName = (ref: unknown): string | undefined => (typeof ref === 'string' ? ref.split('/').pop() : undefined);
+
+/** One field from a property schema: a reference, a list of something, or a plain type. */
+function fieldOf(name: string, schema: unknown, required: boolean): ContractField {
+  const s = obj(schema);
+  const items = obj(s.items);
+  const target = refName(s.$ref) ?? refName(items.$ref);
+  const inner = s.type === 'array' ? items : s;
+  const type = target ?? String(inner.format ?? inner.type ?? (inner.enum ? 'enum' : 'object'));
+  return { name, type, array: s.type === 'array', required, ...(target ? { ref: target } : {}) };
+}
+
+/** The fields of an object schema. Parts joined with `allOf` are merged; a part that is a reference is listed as `extends`. */
+function fieldsOf(schema: unknown): ContractField[] {
+  const s = obj(schema);
+  const parts = Array.isArray(s.allOf) ? s.allOf.map(obj) : [];
+  const required = new Set([s.required, ...parts.map((p) => p.required)].flatMap((r) => (Array.isArray(r) ? r.map(String) : [])));
+  const own = Object.entries({ ...Object.assign({}, ...parts.map((p) => obj(p.properties))), ...obj(s.properties) }).map(([name, p]) => fieldOf(name, p, required.has(name)));
+  const extended = parts.flatMap((p) => (refName(p.$ref) ? [{ name: 'extends', type: refName(p.$ref)!, array: false, required: true, ref: refName(p.$ref) }] : []));
+  return [...extended, ...own];
+}
+
+/** Every message on every channel, with the direction an operation gives it. AsyncAPI 3 uses `operations`; 2.x uses `publish` and `subscribe`. */
+function eventsOf(doc: Json): ContractEvent[] {
+  const channels = obj(doc.channels);
+  const comps = obj(obj(doc.components).messages);
+  const events: ContractEvent[] = [];
+  const messages = (channel: Json) => Object.entries(obj(channel.messages)).map(([name, m]) => ({ name, message: obj(m).$ref ? obj(comps[refName(obj(m).$ref)!]) : obj(m) }));
+  const add = (channelKey: string, action: ContractEvent['action'], list: { name: string; message: Json }[]) => {
+    const address = obj(channels[channelKey]).address;
+    for (const { name, message } of list) {
+      events.push({ channel: typeof address === 'string' ? address : channelKey, message: String(message.name ?? name), action, payload: fieldsOf(obj(message.payload).$ref ? obj(obj(obj(doc.components).schemas)[refName(obj(message.payload).$ref)!]) : message.payload) });
+    }
+  };
+  for (const op of Object.values(obj(doc.operations))) {
+    const o = obj(op), key = refName(obj(o.channel).$ref);
+    if (key && channels[key] && (o.action === 'send' || o.action === 'receive')) add(key, o.action, messages(obj(channels[key])));
+  }
+  // In 2.x, `publish` describes what others send to the channel, so the application receives it.
+  for (const [key, ch] of Object.entries(channels)) {
+    for (const [verb, action] of [['publish', 'receive'], ['subscribe', 'send']] as const) {
+      const message = obj(obj(obj(ch)[verb]).message);
+      if (Object.keys(message).length) add(key, action, [{ name: String(message.name ?? key), message: message.$ref ? obj(comps[refName(message.$ref)!]) : message }]);
+    }
+  }
+  return events;
 }

@@ -10,6 +10,10 @@ paths:
         "200": { description: OK }
     post:
       operationId: createOrder
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewOrder' }
       responses:
         "201": { description: Created }
   /orders/{id}:
@@ -19,7 +23,43 @@ paths:
         "200": { description: OK }
 components:
   schemas:
-    Order:
+    Money:
       type: object
+      required: [amount, currency]
       properties:
-        id: { type: string, format: uuid }
+        amount: { type: number, format: decimal }
+        currency: { type: string }
+    Address:
+      type: object
+      required: [line1, postcode]
+      properties:
+        line1: { type: string }
+        line2: { type: string }
+        postcode: { type: string }
+        country: { type: string }
+    OrderLine:
+      type: object
+      required: [sku, quantity, price]
+      properties:
+        sku: { type: string }
+        quantity: { type: integer }
+        price: { $ref: '#/components/schemas/Money' }
+    NewOrder:
+      type: object
+      required: [customerId, lines]
+      properties:
+        customerId: { type: string, format: uuid }
+        lines:
+          type: array
+          items: { $ref: '#/components/schemas/OrderLine' }
+        shipTo: { $ref: '#/components/schemas/Address' }
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/NewOrder'
+        - type: object
+          required: [id, status, total, placedAt]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [placed, paid, shipped, cancelled] }
+            total: { $ref: '#/components/schemas/Money' }
+            placedAt: { type: string, format: date-time }

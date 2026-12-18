@@ -8,6 +8,7 @@ import {
 } from './model.js';
 import { parse } from './parser.js';
 import { parseCondition } from './rules.js';
+import { SHAPES, SHAPE_GLYPHS } from './icons.js';
 import { KNOWN_PROPERTIES, VISIBILITIES, Vocabulary, type ElementGroup, type ElementKindInfo, type Visibility } from './vocabulary.js';
 
 export interface LoadOptions {
@@ -19,7 +20,7 @@ export interface LoadOptions {
 const DEFAULT_SHAPES: Record<string, string> = {
   person: 'person', external: 'system', system: 'system', container: 'service', component: 'component',
   website: 'browser', library: 'component', datastore: 'database', queue: 'queue', api: 'api', events: 'topic',
-  region: 'region', zone: 'az', cluster: 'k8s-cluster', node: 'vm', database: 'database', function: 'function',
+  region: 'region', zone: 'az', cluster: 'k8s-cluster', node: 'vm', database: 'database', function: 'function', deployment: 'cloud',
 };
 
 /** Loads a workspace from a directory (containing `workspace.topo`) or a single `.topo` file. */
@@ -401,7 +402,7 @@ class Builder {
         const { info, error } = loadContract(this.fs, key, first.value, resolved);
         el.contract = info;
         if (error) this.diag('error', 'missing-contract-file', error, lf.file.path, first.span);
-      } else el.contract = { format: key, path: first.value, resolvedPath: resolved, loaded: false, members: [] };
+      } else el.contract = { format: key, path: first.value, resolvedPath: resolved, loaded: false, members: [], schemas: [], events: [] };
     }
     const values = st.values.map(valueJSON);
     if (values.length === 1 && Array.isArray(values[0])) el.properties[key] = values[0] as PropValue[];
@@ -509,6 +510,10 @@ class Builder {
       if (icon !== undefined) el.icon = String(icon).replace(/^(\w+)\./, '$1:');
       const shape = el.properties.shape?.[0];
       el.shape = shape !== undefined ? String(shape) : DEFAULT_SHAPES[el.kind];
+      if (shape !== undefined && !Object.hasOwn(SHAPE_GLYPHS, el.shape)) {
+        const close = SHAPES.filter((s) => levenshtein(s, el.shape!) <= 3).slice(0, 3);
+        this.diag('warning', 'unknown-shape', `'${el.shape}' is not a shape Topologue draws${close.length ? ` (did you mean ${close.map((s) => `'${s}'`).join(', ')}?)` : ''}; the shapes are ${SHAPES.join(', ')}`, el.location.file, el.location.span);
+      }
     }
     for (const el of ordered) {
       if (!el.view) continue;

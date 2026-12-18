@@ -238,6 +238,36 @@ schema Order "A customer's order" {
 
 You can use these types: `string`, `integer`, `number`, `decimal`, `boolean`, `date`, `datetime`, `uuid`, `object`, or the name of another schema. Add `[]` for a list, such as `string[]`.
 
+Schemas inside your OpenAPI, AsyncAPI and JSON Schema files count too. You do not have to copy them into `.topo` files. See [Look at your data and your events](#look-at-your-data-and-your-events).
+
+### Pick a shape
+
+Every box has a shape, which decides the small icon in its corner. A datastore gets a database, a queue gets a queue. You can choose another:
+
+```topo
+system shop {
+  container edge "Edge" {
+    shape cdn
+  }
+  container gateway "Gateway" {
+    shape api-gateway
+  }
+}
+```
+
+A deployment node can have a shape too, such as `region`, `az`, `k8s-cluster`, `vm` or `cloud`. Its icon is drawn on the dashed boundary around what runs inside it.
+
+To see every shape, run:
+
+```sh
+npm run topo -- icons
+npm run topo -- icons --out shapes
+```
+
+The second command also writes `shapes/icons.svg`, a sheet that shows each one. The icons are Topologue's own line drawings. People, systems, services and components have no icon, because the box already says what they are. If you write a shape that does not exist, you get a warning that suggests the closest names.
+
+Topologue does not include cloud vendors' own logos. `icon aws:ecs` is read and kept, but nothing is drawn for it yet.
+
 ### Show where it runs
 
 A `deployment` places your software on the machines that run it.
@@ -304,6 +334,19 @@ npm run topo -- export my-shop --view checkout-flow --format svg --out my-shop/o
 ```
 
 Automatic views are named `landscape`, `context-shop`, `container-shop`, and after each flow, such as `checkout-flow`.
+
+Lines run at right angles, in the gaps between columns. A line that has to pass several columns takes its own lane between rows, so it never goes through a box and never runs along another line. Where two lines have to meet, they can still cross.
+
+### Look at your data and your events
+
+When your workspace has data or events, two more views are drawn for the whole workspace. They are not tied to a `scope`, and `--view` does not select them.
+
+- **Data model** has a box for every schema. Each box lists its fields, up to fourteen, then counts the rest. `#` marks the key, `>` marks a field that points at another schema, `*` marks a required field, and a line joins the two schemas. It uses your `schema` blocks and the schemas in the OpenAPI, AsyncAPI and JSON Schema files that your elements point to. A box from a file is named after its schema, and its second line says where it came from, such as `openapi · orders-api`.
+- **Event catalogue** has a box for every event in your AsyncAPI files, with its channel and the fields of its message. The element that provides the file publishes the event (or consumes it, if the file says `receive`). Anything with a `~>` relationship to the events element consumes it. Add a message name after the element, such as `shop.orders.order-events."OrderShipped"`, to consume only that event.
+
+Both views appear in the browser editor, the interactive page, the images, the PDF, the Word file and the documents. See [acme-retail](../examples/acme-retail/workspace.topo) for both.
+
+Limits: for a schema built with `allOf`, the fields of inline parts are merged, and a part that is a `$ref` is listed as `extends`. `oneOf`, `anyOf` and payloads in Avro or Protobuf are not drawn. OpenAPI operations are not drawn in the data model; they are listed as members you can point relationships at.
 
 ## Export your work
 
@@ -416,7 +459,7 @@ Good to know:
 
 ## Learn from the examples
 
-The `examples` folder has eleven workspaces. Open any of them in the browser editor, or export them:
+The `examples` folder has twelve workspaces. Open any of them in the browser editor, or export them:
 
 ```sh
 npm run topo -- serve examples/banking --port 5000
@@ -435,6 +478,7 @@ npm run topo -- export examples/event-driven --format html --out output
 | [acme-payments](../examples/acme-payments/workspace.topo) | The payments organisation that Acme Retail imports. | 8 things |
 | [banking](../examples/banking/workspace.topo) | **A whole enterprise.** Five organisations, 11 domains, 21 teams, 20 systems (three of them from the platform workspace), 13 contracts, six rules, four decisions, four flows, nine saved views and two deployments across three regions. | 172 things |
 | [banking-platform](../examples/banking-platform/workspace.topo) | Technology's own workspace, imported by `banking` as `platform`: sign-in, the gateway and monitoring. | 21 things |
+| [cloud-estate](../examples/cloud-estate/workspace.topo) | A storefront on a cloud, with an icon for every kind of building block, and two deployments across regions, zones and clusters. | 39 things |
 | [federated](../examples/federated/workspace.topo) | Three teams, each with their own workspace, pulled together by a root workspace. | 20 things |
 
 The **banking** example is the one to read if you work in a large company. It is split across files in the order you would read it: `org/` says who is in the company, `systems/` says what they run, `flows.topo` and `deployment.topo` say how it works and where, and `governance.topo` holds the rules and the views. The rules in it catch real mistakes. For example, only the card service may use the card vault, and calls into payments from another organisation need an agreement.
@@ -524,7 +568,8 @@ Your own views replace the automatic landscape and system views. Flows, deployme
 We would rather you know now.
 
 - **Files for other tools have not been tried in those tools.** A tool could reject a file or lay it out badly.
-- **Large diagrams can get busy.** Lines may cross, and labels may overlap. Smaller views read better.
+- **Large diagrams can get busy.** Lines never run through a box, but they can cross each other, and a label can sit over a line. Smaller views read better.
+- **There is no update command for icons, and no vendor logos.** The icons are the ones that come with Topologue. `topo icons` lists them.
 - **Long names are shortened** with `…` in pictures. The interactive page and SVG keep the full text in their descriptions.
 - **PNG and Word pictures use a simple block font.** PNG shows other alphabets as `?`, and so does PDF for alphabets beyond Western European. Use SVG or HTML for those.
 - **You cannot edit diagrams** and save the changes back to your description.

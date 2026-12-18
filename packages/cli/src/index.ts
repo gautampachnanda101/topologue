@@ -3,12 +3,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { Server } from 'node:http';
 import { parseArgs } from 'node:util';
-import { formatDiagnostic, loadWorkspace } from '@topologue/core';
+import { QUIET_SHAPES, SHAPES, formatDiagnostic, loadWorkspace, placeGlyph } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel, type ExportFormat } from '@topologue/interop';
 import { startServer } from './serve.js';
 
 const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <dir>]
+       topo icons [--out <dir>]
 
   workspace   folder containing workspace.topo, or a .topo file (default: .)
   --format    ${EXPORT_FORMATS.join(', ')}, or all
@@ -16,6 +17,8 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
   --out       folder to write to. Without it, a single text file is printed.
 
 With several formats, each one is written to its own folder under --out.
+
+icons lists the shapes Topologue draws. With --out it also writes icons.svg, a sheet showing every one.
 
 serve opens the workspace in your browser at http://127.0.0.1:<port>/ (default port 4321).
 You can look at every view and change the workspace. Saved changes are written to your .topo files.
@@ -52,7 +55,8 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
   const { values, positionals } = args;
   const [command, workspace = '.', ...extra] = positionals;
   if (values.help) { io.out(USAGE); return 0; }
-  if (command !== 'export' && command !== 'serve') { io.err(USAGE); return 1; }
+  if (command !== 'export' && command !== 'serve' && command !== 'icons') { io.err(USAGE); return 1; }
+  if (command === 'icons') return icons(values.out, positionals[1], io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
   if (command === 'serve') return serve(resolve(workspace), values.port ?? '4321', io, fail);
   if (!values.format) return fail('export needs --format; see topo --help');
@@ -96,6 +100,26 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
     }
   }
   return failed ? 1 : 0;
+}
+
+/** `topo icons`: lists every shape, and with `--out` writes a sheet that shows them. */
+function icons(out: string | undefined, stray: string | undefined, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  for (const shape of SHAPES) io.out(`${shape.padEnd(14)} ${QUIET_SHAPES.has(shape) ? 'not drawn (the kind says it)' : 'drawn on the box'}\n`);
+  if (out === undefined) return 0;
+  const cell = 120;
+  const cells = SHAPES.map((shape, i) => {
+    const x = (i % 6) * cell, y = Math.floor(i / 6) * cell;
+    const lines = placeGlyph(shape, x + 36, y + 14, 48)!;
+    return `<g><g fill="none" stroke="#273f4e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${lines.map((l) => `<polyline points="${l.map((p) => p.join(',')).join(' ')}"/>`).join('')}</g><text x="${x + 60}" y="${y + 90}" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#101c24">${shape}</text></g>`;
+  });
+  const rows = Math.ceil(SHAPES.length / 6);
+  const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="${cell * 6}" height="${rows * cell}" viewBox="0 0 ${cell * 6} ${rows * cell}" role="img" aria-label="Every shape Topologue draws"><rect width="100%" height="100%" fill="#f4f1ea"/>${cells.join('')}</svg>\n`;
+  const path = inside(resolve(out), 'icons.svg');
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, sheet);
+  io.out(join(out, 'icons.svg') + '\n');
+  return 0;
 }
 
 /** `topo serve`: starts the local page and returns at once. The server keeps the process alive. */

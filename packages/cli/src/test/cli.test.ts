@@ -101,3 +101,30 @@ describe('output paths', () => {
     assert.throws(() => inside('/out', '/etc/a'), /refusing to write outside/);
   });
 });
+
+describe('topo icons', () => {
+  it('lists every shape and says which ones are drawn on a box', () => {
+    const result = topo('icons');
+    assert.equal(result.code, 0, result.err);
+    const lines = result.out.trimEnd().split('\n');
+    assert.ok(lines.length >= 28);
+    assert.match(result.out, /^database\s+drawn on the box$/m);
+    assert.match(result.out, /^person\s+not drawn \(the kind says it\)$/m);
+  });
+
+  it('writes a sheet with every shape under --out', () => inTemp((dir) => {
+    const result = topo('icons', '--out', dir);
+    assert.equal(result.code, 0, result.err);
+    const sheet = readFileSync(join(dir, 'icons.svg'), 'utf8');
+    assert.match(sheet, /^<svg /);
+    assert.match(sheet, /aria-label="Every shape Topologue draws"/);
+    for (const line of topo('icons').out.trimEnd().split('\n')) assert.ok(sheet.includes(`>${line.split(/\s+/)[0]}</text>`), line);
+    assert.equal(result.out.trimEnd().split('\n').pop(), join(dir, 'icons.svg'));
+  }));
+
+  it('refuses a stray argument', () => {
+    const result = topo('icons', 'extra');
+    assert.equal(result.code, 1, result.err);
+    assert.match(result.err, /unexpected argument 'extra'/);
+  });
+});

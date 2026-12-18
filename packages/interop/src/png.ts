@@ -1,5 +1,6 @@
 /** PNG of a view, rasterised here with a built-in 5×7 font so that nothing else is needed. */
 import { deflateSync } from 'node:zlib';
+import { glyphLines } from '@topologue/core';
 import { accent, BOX, COLOURS, fit, type Scene } from './scene.js';
 
 /** Glyphs for U+0020–U+007E: five columns each, lowest bit at the top. */
@@ -65,27 +66,33 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
   };
 
   const ink = rgb(COLOURS.ink), muted = rgb(COLOURS.muted), paper = rgb(COLOURS.paper);
+  const icon = (shape: string | undefined, x: number, y: number, size: number) => {
+    for (const l of glyphLines(shape, x, y, size) ?? []) poly(l.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]), muted);
+  };
   rect(0, 0, width, height, paper);
   text(s.title, 32 * SCALE, 24 * SCALE, 4, ink);
   for (const g of s.groups) {
     const X = g.x * SCALE, Y = g.y * SCALE, W = g.width * SCALE, H = g.height * SCALE;
     poly([[X, Y], [X + W, Y], [X + W, Y + H], [X, Y + H], [X, Y]], muted, true);
     text(g.label, Math.round(X + 20), Math.round(Y + 14), 2, muted);
+    icon(g.shape, g.x + g.width - 28, g.y + 4, 20);
   }
-  for (const { node, x, y, detail } of s.nodes) {
-    const X = x * SCALE, Y = y * SCALE, W = BOX.w * SCALE, H = BOX.h * SCALE;
+  for (const { node, x, y, h, detail } of s.nodes) {
+    const X = x * SCALE, Y = y * SCALE, W = BOX.w * SCALE, H = h * SCALE;
     rect(X, Y, W, H, rgb(node.external ? COLOURS.external : COLOURS.box));
     poly([[X, Y], [X + W, Y], [X + W, Y + H], [X, Y + H], [X, Y]], ink, node.external);
     if (node.kind !== 'person') rect(X + 2, Y + 2, 10, H - 4, rgb(accent(node.kind)));
     centred(fit(node.label, 21), x + BOX.w / 2, y + 32, 3, ink);
     centred(fit(detail, 32), x + BOX.w / 2, y + 54, 2, muted);
+    icon(node.shape, x + BOX.w - 30, y + 6, 22);
+    if (node.rows) {
+      line(X + 20, (y + 62) * SCALE, X + W - 20, (y + 62) * SCALE, muted, 1);
+      node.rows.forEach((t, i) => centred(fit(t, 30), x + 14 + textWidth(fit(t, 30), 2) / SCALE / 2, y + 80 + 16 * i, 2, ink));
+    }
   }
   for (const e of s.edges) {
-    const [x1, y1, ax, ay, bx, by, x2, y2] = e.curve.map((v) => v * SCALE) as Scene['edges'][number]['curve'];
-    const points = Array.from({ length: 33 }, (_, i): [number, number] => {
-      const t = i / 32, u = 1 - t;
-      return [u ** 3 * x1 + 3 * u * u * t * ax + 3 * u * t * t * bx + t ** 3 * x2, u ** 3 * y1 + 3 * u * u * t * ay + 3 * u * t * t * by + t ** 3 * y2];
-    });
+    const points = e.points.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]);
+    const [x2, y2] = points[points.length - 1];
     poly(points, muted, e.async);
     for (let i = 0; i <= 16; i++) line(x2 - e.direction * 16, y2 - 8 + i, x2, y2, muted, 1.5);
   }

@@ -334,7 +334,7 @@ The status is **Planned**, **Built** or **Verified**. *Built* means code, tests,
 
 | ID | Status | What exists today |
 |---|---|---|
-| FR-1 | Planned | Part built: Topo workspaces load and list OpenAPI/AsyncAPI contract members. No schema graph. |
+| FR-1 | Planned | Part built: Topo workspaces load OpenAPI, AsyncAPI and JSON Schema files, list their members, and read their schemas (fields, `$ref` inside one file, `allOf`) and AsyncAPI events (2.x and 3.x). The workspace draws a **Data model** and an **Event catalogue** view from them, in every picture format and in the browser editor. Not built: references between files, `oneOf`/`anyOf`, polymorphism, recursion, Avro and Protobuf payloads, a graph of OpenAPI operations, and any timing (NFR-1) or browser check of these views. |
 | FR-2 | Planned | Part built: the interactive HTML export has zoom and pan. Its code and file content are tested; it has not been opened in a browser. |
 | FR-3 | Planned | Part built: the interactive HTML export has search. Same caveat as FR-2. No find-all-usages. |
 | FR-4 | Planned | Nothing built. |
@@ -515,6 +515,8 @@ Detection only suggests a preset; the user can always choose another, and the ch
 **Surfaces:** in the visual app, in MCP (`list_decisions`, `decisions_for`, `draft_adr`), and in Backstage as a "Decisions" tab on entities and systems. The Backstage tab reads the same files and doesn't need the community ADR plugin. If that plugin is installed, both work side by side.
 
 ### 13.5 Shapes and icons
+
+> **Status:** part built. Topologue's own icon set (28 shapes), the `shape` property, the `unknown-shape` warning and `topo icons` are built and drawn in SVG, PNG, PDF and the interactive page. Vendor packs (AWS, Azure, Google Cloud, Kubernetes, technology), `icon pack:name` drawing, custom packs, `topo icons add`, `topo.lock` and mappings to other tools' icon libraries are planned and do not exist.
 
 Architecture diagrams are only useful if people recognise what's on them. Topologue supports a standard library of software shapes and the major cloud icon sets, in every view, export and surface.
 
