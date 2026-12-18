@@ -21,6 +21,8 @@ export interface GNode {
   groupShape?: string;
   /** The boundaries around this box, outermost first: a region, a zone, a cluster, a node. */
   chain?: { label: string; path: string; shape?: string }[];
+  /** Deployment views: how many run, how they scale and what they run on. */
+  capacity?: string;
   /** Lines listed inside the box under its name, such as the fields of a schema. */
   rows?: string[];
   /** Extra detail shown in the panel on the right when the box is chosen, such as an operation's parameters. */
@@ -69,6 +71,12 @@ export const clean = (s: string | undefined): string => (s ?? '').replace(/[\u00
 
 export const fileName = (s: string): string => s.replace(/[^A-Za-z0-9_-]+/g, '_');
 
+/** The usual names of cloud providers; any other value is written as given. */
+const PROVIDERS: Record<string, string> = {
+  aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud', oracle: 'Oracle Cloud', ibm: 'IBM Cloud', alibaba: 'Alibaba Cloud', cloudflare: 'Cloudflare',
+  digitalocean: 'DigitalOcean', 'on-prem': 'On premises', onprem: 'On premises', vmware: 'VMware', openshift: 'OpenShift',
+};
+
 export function graphOf(model: Model, view: ComputedView): Graph {
   const els = model.elements;
   const ids = new Map<string, string>();
@@ -91,21 +99,32 @@ export function graphOf(model: Model, view: ComputedView): Graph {
   if (view.type === 'deployment') {
     // One node per placement: the same element can run in several places.
     // Each level that holds the node is a boundary: the region, the zone, the cluster, the node itself.
+    // The provider is the nearest `provider` on the node or above it, in its usual name when it has one.
+    const providerOf = (path: string) => {
+      for (let at = els.get(path); at; at = els.get(at.parent!)) {
+        const value = at.properties.provider;
+        if (value !== undefined) return clean(PROVIDERS[String(value).toLowerCase()] ?? String(value));
+      }
+      return undefined;
+    };
     const chainOf = (path: string) => {
       const chain: NonNullable<GNode['chain']> = [];
       for (let at = els.get(path); at && at.kind !== 'deployment'; at = els.get(at.parent!)) chain.unshift({ label: name(at.path), path: at.path, shape: at.shape });
+      const provider = providerOf(path);
+      if (provider && chain[0]) chain[0] = { ...chain[0], label: `${provider} · ${chain[0].label}` };
       return chain;
     };
     for (const p of view.placements ?? []) {
       const chain = chainOf(p.node);
+      const capacity = [p.replicas && `×${p.replicas}`, p.scaling && clean(p.scaling), p.size && clean(p.size)].filter(Boolean).join(' · ') || undefined;
       const id = add(p.element, chain);
       const node = nodes.find((n) => n.id === id)!;
       const groupShape = els.get(p.node)!.shape;
       if (node.chain![node.chain!.length - 1]!.path !== p.node) {
-        const copy = { ...node, id: `n${nodes.length}`, group: name(p.node), groupShape, chain };
+        const copy = { ...node, id: `n${nodes.length}`, group: name(p.node), groupShape, chain, capacity };
         ids.set(`${p.element}@${p.node}`, copy.id);
         nodes.push(copy);
-      } else node.groupShape = groupShape;
+      } else { node.groupShape = groupShape; node.capacity = capacity; }
     }
   } else {
     const scope = view.scope ? els.get(view.scope) : undefined;

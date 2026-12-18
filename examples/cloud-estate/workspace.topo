@@ -103,12 +103,13 @@ storefront.recommendations -> storefront.search "finds products"
 storefront.nightly -> storefront.orders-db "reads"
 
 deployment production "Production on cloud A" {
+  provider aws
   region north "North region" {
     zone north-a "Zone A" {
       cluster main "Main cluster" {
         node pool-1 "Node pool 1" {
-          run storefront.orders replicas=3
-          run storefront.web replicas=2
+          run storefront.orders replicas=3 scaling="3-12 on cpu" size="m5.large"
+          run storefront.web replicas=2 scaling="2-6 on requests" size="m5.medium"
         }
       }
       database primary "Primary database" {
@@ -122,11 +123,12 @@ deployment production "Production on cloud A" {
 }
 
 deployment recovery "Recovery on cloud B" {
+  provider gcp
   region south "South region" {
     zone south-a "Zone A" {
       cluster standby "Standby cluster" {
         node pool-2 "Node pool 2" {
-          run storefront.orders
+          run storefront.orders replicas=1 scaling="scales to 3 on failover" size="e2-standard-4"
           run storefront.web
         }
       }

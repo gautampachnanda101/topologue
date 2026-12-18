@@ -171,6 +171,10 @@ export interface Placement {
   node: string;
   element: string;
   replicas?: number;
+  /** How it scales, as written: `2-10 on cpu`. */
+  scaling?: string;
+  /** The size of what it runs on, as written: `m5.large`. */
+  size?: string;
   location: Location;
 }
 
@@ -251,6 +255,6 @@ export function toJSON(model: Model): object {
       properties: Object.keys(r.properties).length ? r.properties : undefined, flow: r.flow, step: r.step,
       source_location: { file: r.location.file, start: r.location.span.start, end: r.location.span.end },
     })),
-    placements: model.placements.map((p) => ({ node: p.node, element: p.element, replicas: p.replicas })),
+    placements: model.placements.map((p) => ({ node: p.node, element: p.element, replicas: p.replicas, scaling: p.scaling, size: p.size })),
   };
 }

@@ -338,7 +338,8 @@ class Builder {
           return;
         }
         const replicas = st.named.find((n) => n.name === 'replicas');
-        const placement = { node: el.path, element: '', replicas: replicas?.value.type === 'number' ? replicas.value.value : undefined, location: { file: lf.file.path, span: st.span } };
+        const text = (name: string) => { const v = st.named.find((n) => n.name === name)?.value; return v?.type === 'string' ? v.value : undefined; };
+        const placement = { node: el.path, element: '', replicas: replicas?.value.type === 'number' ? replicas.value.value : undefined, scaling: text('scaling'), size: text('size'), location: { file: lf.file.path, span: st.span } };
         this.placements.push(placement);
         this.pending.push({ file: lf.file.path, ref: first.ref, scope: lf.prefix, prefix: lf.prefix, role: 'run', apply: (p) => (placement.element = p ?? '') });
         return;

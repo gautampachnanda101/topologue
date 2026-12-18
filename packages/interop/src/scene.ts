@@ -1,4 +1,5 @@
 /** Geometry of a view. SVG, PNG and PDF all draw from this, so they match. */
+import { QUIET_SHAPES } from '@topologue/core';
 import type { Drawable, GNode } from './graph.js';
 
 export const BOX = { w: 200, h: 72 };
@@ -143,6 +144,16 @@ export function nesting(g: Drawable): number {
   return Math.max(0, ...g.nodes.map((n) => (n.chain?.length ?? 1) - 1));
 }
 
+/** What a box is made of, when the kind alone does not say: a function, a VM, a load balancer. */
+const IMPLIED: Record<string, string> = { datastore: 'database', queue: 'queue', api: 'api', events: 'topic', website: 'browser' };
+/** Names that read better than the shape's, and the word that makes saying it again pointless. */
+const TYPE_NAMES: Record<string, [string, string]> = { az: ['availability zone', 'zone'], 'k8s-cluster': ['Kubernetes cluster', 'cluster'], vm: ['virtual machine', 'node'] };
+export function typeOf(shape: string | undefined, kind: string, label = ''): string {
+  if (shape === undefined || QUIET_SHAPES.has(shape) || IMPLIED[kind] === shape || shape === kind) return '';
+  const plain = shape.replace(/-/g, ' '), [name, said] = TYPE_NAMES[shape] ?? [plain, plain];
+  return label.toLowerCase().includes(said) ? '' : name;
+}
+
 export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): Scene {
   // Boundaries inside one another need room around the boxes, so the layout and the picture both leave it.
   const depth = nesting(g);
@@ -172,7 +183,7 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
   const groups = [...held.values()].sort((u, v) => v.level - u.level || (u.path < v.path ? -1 : 1)).map((e) => {
     const side = 14 + 14 * e.level, top = 26 + 20 * e.level;
     const x = Math.min(...e.boxes.map((p) => p.x)) - side, y = Math.min(...e.boxes.map((p) => p.y)) - top;
-    return { label: e.label, shape: e.shape, path: e.path, x, y, width: Math.max(...e.boxes.map((p) => p.x)) + BOX.w + side - x, height: Math.max(...e.boxes.map((p) => p.y + p.h)) + side - y };
+    return { label: [e.label, typeOf(e.shape, '', e.label)].filter(Boolean).join(' · '), shape: e.shape, path: e.path, x, y, width: Math.max(...e.boxes.map((p) => p.x)) + BOX.w + side - x, height: Math.max(...e.boxes.map((p) => p.y + p.h)) + side - y };
   });
   return {
     groups,
@@ -180,7 +191,7 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
     description: edges.length ? edges.map((e) => e.description).join('; ') : g.nodes.map((n) => n.label).join(', '),
     width: Math.max(...all.map((p) => p.x)) + BOX.w + PAD + 14 * depth,
     height: Math.max(Math.max(...all.map((p) => p.y + p.h)) + PAD + 14 * depth, ...routes.map((r) => (r.lane ?? 0) + 16)),
-    nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, h: height.get(node.id)!, detail: [node.kind, node.technology].filter(Boolean).join(' · ') })),
+    nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, h: height.get(node.id)!, detail: [node.kind, typeOf(node.shape, node.kind), node.technology, node.capacity].filter(Boolean).join(' · ') })),
     edges,
   };
 }

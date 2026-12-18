@@ -22,7 +22,7 @@ export interface ComputedView {
   elements: Element[];
   edges: ViewEdge[];
   /** Deployment views: node → elements placed on it. */
-  placements?: { node: string; element: string; replicas?: number }[];
+  placements?: { node: string; element: string; replicas?: number; scaling?: string; size?: string }[];
 }
 
 const PEOPLE = new Set(['person']);

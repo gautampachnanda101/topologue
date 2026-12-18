@@ -285,6 +285,24 @@ deployment production "Production" {
 
 In the picture, each region, zone, cluster and node is a dashed boundary around what runs inside it, nested the way you wrote them. Click the title bar of a boundary, or choose it under **Where it runs** in the browser editor, and it lights up, everything outside it fades, and the list on the right says what it holds.
 
+#### Name the cloud, the kind of thing and how it scales
+
+```topo
+deployment production "Production" {
+  provider aws
+  region eu-west-2 {
+    cluster main "Main cluster" {
+      run shop.web replicas=2 scaling="2-6 on requests" size="m5.medium"
+      run shop.orders replicas=3 scaling="3-12 on cpu" size="m5.large"
+    }
+  }
+}
+```
+
+- `provider` puts the cloud in the title of the outermost boundary, such as **AWS · eu-west-2 · region**. The nearest `provider` wins, so one region can sit on `gcp` inside a deployment that says `aws`. Known names are `aws`, `azure`, `gcp`, `oracle`, `ibm`, `alibaba`, `cloudflare`, `digitalocean`, `on-prem`, `vmware` and `openshift`. Any other word is written as you gave it.
+- Each box says what it is when its kind does not: **container · function**, **container · load balancer**. Boundaries say it too, such as **Main cluster · Kubernetes cluster**, unless the name already does.
+- `replicas`, `scaling` and `size` on a `run` line show under the box as **container · ×3 · 3-12 on cpu · m5.large**. `scaling` and `size` are free text in quotes; Topologue shows them and does not check them. The [cloud-estate](../examples/cloud-estate/workspace.topo) example uses all three.
+
 ### Leave yourself notes
 
 ```topo

@@ -124,6 +124,17 @@ test.describe('choosing something gives feedback', () => {
     expect(problems).toEqual([]);
   });
 
+  test('a deployment names its cloud provider, what each thing is and how it scales', async ({ page }) => {
+    await page.goto(CLOUD);
+    await tab(page, /Production/).first().click();
+    const view = shown(page);
+    await expect(view).toContainText('AWS · North region');
+    await expect(view).toContainText('container · function');
+    await expect(view).toContainText('×3 · 3-12 on cpu · m5.large');
+    await tab(page, /Recovery/).first().click();
+    await expect(shown(page)).toContainText('Google Cloud · South region');
+  });
+
   test('an item in the list on the left lights up the same thing on the diagram', async ({ page }) => {
     const problems = watch(page);
     await page.goto(RETAIL);
