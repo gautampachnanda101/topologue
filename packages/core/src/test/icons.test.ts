@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { glyphLines, ICON_SHAPES, inferShape, placeGlyph, tileColour, QUIET_SHAPES, SHAPE_GLYPHS, SHAPES, loadSources } from '../index.js';
+import { glyphLines, ICON_SHAPES, SERVICE_SHAPES, serviceShape, inferShape, placeGlyph, tileColour, QUIET_SHAPES, SHAPE_GLYPHS, SHAPES, loadSources } from '../index.js';
 
 const load = (source: string) => loadSources({ '/w/workspace.topo': source }, '/w/workspace.topo');
 const warnings = (source: string) => load(source).diagnostics.filter((d) => d.code === 'unknown-shape');
@@ -80,7 +80,8 @@ describe('choosing a shape from an icon name or a technology', () => {
   it('reads an icon name in any case and ignores dashes and spaces', () => {
     assert.equal(inferShape('aws:ecs', undefined), 'container');
     assert.equal(inferShape('AWS:Step-Functions', undefined), 'workflow');
-    assert.equal(inferShape('gcp:nothing', undefined), undefined, 'a name that is not in the set says nothing');
+    assert.equal(inferShape('gcp:nothing', undefined), 'cloud', 'a service of a known cloud that is not listed is still drawn, as a cloud');
+    assert.equal(inferShape('acme:nothing', undefined), undefined, 'a name from no known pack says nothing');
     assert.equal(inferShape('gcp:cloud run', undefined), 'container', 'spaces are ignored');
   });
 
@@ -115,5 +116,39 @@ describe('the colour behind an icon', () => {
     assert.equal(new Set(SHAPES.map(tileColour)).size >= 10, true, 'ten families');
     for (const shape of SHAPES.filter((s) => !QUIET_SHAPES.has(s))) assert.notEqual(tileColour(shape), '#52606b', `${shape} belongs to a family`);
     assert.equal(tileColour('no-such-shape'), '#52606b');
+  });
+});
+
+describe('every cloud service by name', () => {
+  it('lists hundreds of AWS, Azure and Google Cloud services, each with a shape that exists', () => {
+    for (const [name, shape] of Object.entries(SERVICE_SHAPES)) assert.ok(SHAPES.includes(shape), `${name} -> ${shape}`);
+    for (const [provider, least] of [['aws', 200], ['azure', 150], ['gcp', 150]] as const) {
+      assert.ok(Object.keys(SERVICE_SHAPES).filter((k) => k.startsWith(`${provider}:`)).length >= least, provider);
+    }
+  });
+
+  it('finds a service however it is spelled', () => {
+    for (const [icon, shape] of [['aws:Step Functions', 'workflow'], ['aws:step-functions', 'workflow'], ['azure:Cosmos DB', 'document-db'], ['azure:Key Vault', 'vault'], ['gcp:Cloud Run', 'container'], ['gcp:BigQuery', 'data-warehouse'], ['aws:Lambda', 'function']]) {
+      assert.equal(inferShape(icon, undefined), shape, icon);
+    }
+  });
+
+  it('knows services the older short list never had', () => {
+    assert.equal(serviceShape('aws:Kinesis Data Firehose'), 'stream');
+    assert.equal(inferShape('azure:Event Grid', undefined), 'event-bus');
+    assert.equal(inferShape('gcp:Cloud Armor', undefined), 'firewall');
+  });
+
+  it('gives a service that is not listed a shape from the words in its name, and otherwise a cloud', () => {
+    assert.equal(serviceShape('aws:Brand New Queue Thing'), 'queue');
+    assert.equal(serviceShape('azure:Quantum Widget'), 'cloud');
+    assert.equal(serviceShape('gcp:Fancy-Database'), 'database');
+    assert.equal(inferShape('aws:Something Entirely New', undefined), 'cloud');
+  });
+
+  it('says nothing for a name from no cloud, so another icon pack can have it', () => {
+    assert.equal(serviceShape('acme:widget'), undefined);
+    assert.equal(serviceShape('widget'), undefined);
+    assert.equal(inferShape('acme:widget', undefined), undefined);
   });
 });

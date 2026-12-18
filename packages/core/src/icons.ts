@@ -3,6 +3,8 @@
  * They are original artwork released with Topologue, so they are bundled and work offline.
  * Each icon is a list of lines; a line is a list of [x, y] points. SVG, PNG and PDF all draw the same lines.
  */
+import { serviceShape } from './services.js';
+
 export type Glyph = [number, number][][];
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -244,7 +246,7 @@ const TECHNOLOGY_SHAPES: readonly (readonly [string, string])[] = [
  * words in `technology`. Nothing if neither says anything.
  */
 export function inferShape(icon: string | undefined, technology: string | undefined): string | undefined {
-  const named = icon === undefined ? undefined : ICON_SHAPES[icon.toLowerCase().replace(/[^a-z0-9:]/g, '')];
+  const named = icon === undefined ? undefined : ICON_SHAPES[icon.toLowerCase().replace(/[^a-z0-9:]/g, '')] ?? serviceShape(icon);
   if (named !== undefined) return named;
   const text = (technology ?? '').toLowerCase();
   // Short words such as `ios` or `s3` must stand alone, or `scenarios` would be a phone.

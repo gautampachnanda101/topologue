@@ -266,6 +266,8 @@ npm run topo -- icons --out shapes
 
 The second command also writes `shapes/icons.svg`, a sheet that shows each one. The icons are Topologue's own line drawings. People, systems, services and components have no icon, because the box already says what they are. If you write a shape that does not exist, you get a warning that suggests the closest names.
 
+**Every AWS, Azure and Google Cloud service can be drawn.** Write `icon aws:step-functions`, `icon azure:cosmos-db` or `icon gcp:bigquery`. Spaces, dashes and capitals do not matter. Topologue knows several hundred service names and draws each as the kind of thing it is, such as a workflow, a document database or a warehouse, in a coloured tile. A service it does not know by name still gets a shape from the words in the name, or a plain cloud, so nothing is left undrawn. The [cloud-estate](../examples/cloud-estate/workspace.topo) example shows several, including one that is not listed.
+
 Topologue does not include cloud vendors' own logos. You can still write the name you know: `icon aws:sqs` draws the queue shape, `icon k8s:cluster` the cluster shape. If you give no shape, Topologue also reads words in `technology`, so `technology "Redis 7"` draws a cache. A `shape` you write always wins. The [icon-gallery](../examples/icon-gallery/workspace.topo) example draws every shape and shows each of these ways.
 
 ### Show where it runs
@@ -427,6 +429,7 @@ Export the `html` format and open `architecture.html`. It is a single file, so y
 | To do this | Use the mouse | Use the keyboard |
 | --- | --- | --- |
 | Change view | Click a tab | Tab to the tabs, then the left and right arrows |
+| Find a view in a long list | Press **Views** and type | Tab to **Views**, press Enter, type, then the up and down arrows and Enter |
 | See what connects to a box | Click it | Tab to it, then press Enter |
 | Clear the selection | Click the background, or **Clear** on the label at the top left of the diagram | Escape |
 | See what a boundary holds | Click its title bar | Tab to it, then press Enter |
@@ -457,12 +460,14 @@ npm run topo -- serve my-shop --port 5000
 The page has three parts:
 
 - **On the left, a list of everything in the workspace**, grouped as organisation, people and outside systems, software, and so on. Type in the box at the top to find something. Imported things are marked *imported*.
-- **In the middle, the diagram.** Use the tabs at the top to change view, the mouse wheel to zoom, and drag to move around.
+- **In the middle, the diagram.** Use the tabs at the top to change view, or press **Views** and type part of a name to find one in a long list (the arrow keys move, **Enter** opens it, **Escape** closes the list). Diagrams come first and the catalogues, with dashed tabs, come after them. Use the mouse wheel to zoom and drag to move around.
 - **On the right, the inspector.** It has four tabs: **Details**, **Edit**, **Changes** and **Problems**.
 
 Some things are not drawn in any view, such as organisations and contracts. They appear in the list in grey italics, and **Show on diagram** is switched off for them. You can still look at them and edit them.
 
 To look at something, click a box or an item in the list. **Details** shows its title, what it is, who owns it, what it connects to, what uses it, the flows it appears in, and the lines of the file that define it. Click any name in those lists to jump to it.
+
+To add a diagram, open **Edit** and use **Add a diagram**. It is there even when nothing is chosen. Pick a type, give it an identifier and a title, and say what it is about (for a container view, the system; for a flow, the flow). It joins the **Changes** list like any other change, and writes a `view` to your files when you save.
 
 To change something:
 
@@ -508,8 +513,8 @@ npm run topo -- export examples/event-driven --format html --out output
 | [acme-payments](../examples/acme-payments/workspace.topo) | The payments organisation that Acme Retail imports. | 8 things |
 | [banking](../examples/banking/workspace.topo) | **A whole enterprise.** Five organisations, 11 domains, 21 teams, 20 systems (three of them from the platform workspace), 13 contracts, six rules, four decisions, four flows, nine saved views and two deployments across three regions. | 172 things |
 | [banking-platform](../examples/banking-platform/workspace.topo) | Technology's own workspace, imported by `banking` as `platform`: sign-in, the gateway and monitoring. | 21 things |
-| [icon-gallery](../examples/icon-gallery/workspace.topo) | Every shape Topologue draws, one box each, and the shapes picked from an `icon` name or a `technology`. | 70 things |
-| [cloud-estate](../examples/cloud-estate/workspace.topo) | A storefront on a cloud, with an icon for every kind of building block, and two deployments across regions, zones and clusters. | 39 things |
+| [icon-gallery](../examples/icon-gallery/workspace.topo) | Every shape Topologue draws, one box each, and the shapes picked from an `icon` name or a `technology`. | 117 things |
+| [cloud-estate](../examples/cloud-estate/workspace.topo) | A storefront on a cloud, with an icon for every kind of building block, two deployments on two clouds (with provider, size and scaling), and services from AWS, Azure and Google Cloud picked by name. | 47 things |
 | [federated](../examples/federated/workspace.topo) | Three teams, each with their own workspace, pulled together by a root workspace. | 20 things |
 
 The **banking** example is the one to read if you work in a large company. It is split across files in the order you would read it: `org/` says who is in the company, `systems/` says what they run, `flows.topo` and `deployment.topo` say how it works and where, and `governance.topo` holds the rules and the views. The rules in it catch real mistakes. For example, only the card service may use the card vault, and calls into payments from another organisation need an agreement.

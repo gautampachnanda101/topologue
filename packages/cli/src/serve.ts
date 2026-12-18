@@ -47,6 +47,7 @@ export function insertBefore(doc: string, marker: string, insertion: string): st
 /** What each kind of edit may contain. Anything else in a request is refused. */
 const SHAPES: Record<string, { fields: string[]; required: number }> = {
   addElement: { fields: ['kind', 'id', 'parent', 'title', 'description'], required: 2 },
+  addView: { fields: ['id', 'type', 'scope', 'title'], required: 2 },
   addRelationship: { fields: ['source', 'target', 'label', 'flow', 'async'], required: 2 },
   setProperty: { fields: ['element', 'key', 'value'], required: 3 },
   removeProperty: { fields: ['element', 'key'], required: 2 },
@@ -76,9 +77,9 @@ export function parseOps(input: unknown): EditOp[] | string {
 const versionOf = (model: Model) => {
   const hash = createHash('sha256');
   for (const { file } of model.files) hash.update(file.path).update('\0').update(file.text).update('\0');
-  // Specs and decision records are drawn too, so a change to one of them is a change to the page.
+  // Specs and decision records are drawn too, so a change to one of them is a change to the page. The paths are unique, so two never compare equal.
   const linked = [...model.elements.values()].flatMap((e) => [e.contract?.resolvedPath, e.decision?.resolvedPath]).filter((p): p is string => p !== undefined);
-  for (const path of [...new Set(linked)].sort()) hash.update(path).update('\0').update(existsSync(path) ? readFileSync(path) : 'missing').update('\0');
+  for (const path of [...new Set(linked)].sort((a, b) => (a < b ? -1 : 1))) hash.update(path).update('\0').update(existsSync(path) ? readFileSync(path) : 'missing').update('\0');
   return hash.digest('hex').slice(0, 16);
 };
 const errorsOf = (model: Model) => model.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code}: ${d.message}`);

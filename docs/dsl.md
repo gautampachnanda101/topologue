@@ -240,6 +240,7 @@ queue order-queue "Order queue" {
 - `provider` on a deployment or a node names the cloud (`aws`, `azure`, `gcp`, …); the nearest one wins and it is written on the outermost boundary. `run` takes `replicas=3`, `scaling="2-10 on cpu"` and `size="m5.large"`, shown under the box.
 - A `shape` that is not in the list is a warning (`unknown-shape`) that names the closest shapes.
 - The icons are Topologue's own line drawings (`packages/core/src/icons.ts`). `topo icons --out <dir>` writes `icons.svg`, a sheet showing all of them.
+- `icon aws:name`, `icon azure:name` and `icon gcp:name` take any service of that cloud: several hundred are known by name, and the rest get a shape from the words in the name or a plain cloud.
 - `icon pack:name` stands for one of Topologue's own shapes when the name is one of the well-known ones from the `aws`, `azure`, `gcp`, `k8s` and `tech` sets (`icon aws:sqs` draws `queue`). Only the name is borrowed; the drawing is Topologue's own, not the vendor's logo. If there is no `shape`, the shape comes from the `icon`, then from words in `technology` (`Redis` draws `cache`), then from the kind. A `shape` you write always wins. The `unknown-icon` warning, custom packs, vendor logos and `topo icons add` are planned (SPEC.md §13.5) and do not exist.
 
 ## 4. Scoping and references

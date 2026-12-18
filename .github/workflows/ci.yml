@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run coverage
       - name: Export an example
@@ -45,11 +45,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       # Not saved in package.json or the lock file: the browser tools are only for this check.
-      - run: npm install --no-save @playwright/test@1
-      - run: npx playwright install --with-deps chromium
+      - run: npm install --no-save --ignore-scripts @playwright/test@1.65.2
+      - run: npx --no-install playwright install --with-deps chromium
       - run: npm run e2e
         env:
           CI: 'true'

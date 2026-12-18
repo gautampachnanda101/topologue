@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { loadWorkspace } from '@topologue/core';
-import { CSS, JS, anchorOf, datalists, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
+import { CSS, JS, anchorOf, datalists, diagramFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -184,6 +184,14 @@ describe('the edit forms', () => {
     for (const name of ['setTitle', 'rename', 'addElement', 'addRelationship', 'setProperty', 'removeProperty', 'removeElement']) {
       assert.match(html, new RegExp(`data-form="${name}"`), name);
     }
+  });
+
+  it('keeps the form that adds a diagram out of the ones that wait for a choice, so it is always there', () => {
+    assert.doesNotMatch(html, /data-form="addView"/);
+    assert.match(diagramFormHtml(), /data-form="addView"/);
+    assert.match(diagramFormHtml(), /<option selected>container<\/option>/);
+    const page = panelHtml(load(CLEAN), false);
+    assert.ok(page.indexOf('data-form="addView"') < page.indexOf('<div id="forms" hidden>'), 'before the hidden forms, not inside them');
   });
 
   it('offers kinds, lifecycles and visibilities as choices', () => {
@@ -476,6 +484,18 @@ describe('the page script', () => {
     page.handlers.get('submit')!(page.form('rename', { newId: 'x' }));
     assert.equal(page.byId('toast').textContent, 'Click a box or a list item first.');
     assert.equal(page.byId('staged-count').textContent, '0');
+  });
+
+  it('adds a diagram without anything being chosen first', async () => {
+    const page = browser({});
+    page.handlers.get('submit')!(page.form('addView', { type: 'container', id: 'shop-inside', title: 'Inside', scope: 'shop' }));
+    assert.equal(page.byId('staged-count').textContent, '1');
+    assert.equal(page.byId('toast').textContent, 'Added. 1 waiting to be saved.');
+    page.handlers.get('submit')!(page.form('addView', { type: 'landscape', id: 'all', title: '', scope: '' }));
+    assert.equal(page.byId('staged-count').textContent, '2');
+    page.byId('t-changes').onclick();
+    const saved = JSON.parse(page.session.get('topologue-ui')!) as { staged: unknown[] };
+    assert.deepEqual(saved.staged, [{ op: 'addView', id: 'shop-inside', type: 'container', scope: 'shop', title: 'Inside' }, { op: 'addView', id: 'all', type: 'landscape' }]);
   });
 
   it('collects changes, checks them on its own, and saves', async () => {

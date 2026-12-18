@@ -28,6 +28,16 @@ main{flex:1;display:flex;min-height:0;position:relative}
 aside{width:300px;overflow:auto;padding:16px;border-left:1px solid var(--muted);font-size:13px}
 aside h2{font-size:15px;margin:0 0 4px}
 aside li{margin-bottom:6px}
+.views{position:relative}
+#viewmenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;width:340px;max-width:90vw;max-height:60vh;overflow:auto;background:var(--box);color:var(--ink);border:1px solid var(--muted);padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#viewmenu[hidden]{display:none}
+#viewfilter{width:100%;color:var(--ink);border-color:var(--muted)}
+#viewlist{list-style:none;margin:6px 0 0;padding:0}
+#viewlist [role=option]{padding:6px 8px;cursor:pointer;border-radius:3px}
+#viewlist [role=option][aria-selected=true]{font-weight:700}
+#viewlist [role=option].active{background:var(--accent);color:var(--paper)}
+#viewlist .group{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 8px 2px}
+#viewlist [hidden]{display:none}
 .drill{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
 .view svg{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .node{cursor:pointer}
@@ -117,6 +127,24 @@ function filter(){const q=search.value.trim().toLowerCase();if(!q){status.textCo
 function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});if(tabs[i]&&tabs[i].scrollIntoView)tabs[i].scrollIntoView({inline:'nearest',block:'nearest'});drawMini();setBox(box());filter()}
 tabs.forEach((t,i)=>{t.onclick=()=>show(i);t.onkeydown=(e)=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
   if(d){const j=(i+d+tabs.length)%tabs.length;show(j);tabs[j].focus()}}});
+/* The Views menu: every view in one searchable list, for when the row of tabs is too long to scan. */
+const viewBtn=document.getElementById('viewsbtn'),viewMenu=document.getElementById('viewmenu'),viewFilter=document.getElementById('viewfilter'),viewEmpty=document.getElementById('viewempty'),opts=[...document.querySelectorAll('#viewlist [role=option]')],groups=[...document.querySelectorAll('#viewlist .group')];
+const visibleOpts=()=>opts.filter(o=>!o.hidden);
+const mark=(o)=>{opts.forEach(x=>x.classList.toggle('active',x===o));if(o){viewFilter.setAttribute('aria-activedescendant',o.id);if(o.scrollIntoView)o.scrollIntoView({block:'nearest'})}else viewFilter.removeAttribute('aria-activedescendant')};
+function fillMenu(){const q=viewFilter.value.trim().toLowerCase();opts.forEach(o=>{o.hidden=!!q&&!o.textContent.toLowerCase().includes(q);o.setAttribute('aria-selected',String(+o.dataset.i===current))});
+  groups.forEach(g=>{g.hidden=!opts.some(o=>o.dataset.group===g.dataset.group&&!o.hidden)});
+  const v=visibleOpts();mark(v.find(o=>+o.dataset.i===current)||v[0]);viewEmpty.hidden=v.length>0}
+function menuOpen(on){viewMenu.hidden=!on;viewBtn.setAttribute('aria-expanded',String(on));if(on){viewFilter.value='';fillMenu();viewFilter.focus()}else viewBtn.focus()}
+const chooseView=(i)=>{show(i);menuOpen(false)};
+viewBtn.onclick=()=>menuOpen(viewMenu.hidden);
+viewFilter.oninput=fillMenu;
+viewFilter.onkeydown=(e)=>{const v=visibleOpts(),at=v.findIndex(o=>o.classList.contains('active'));
+  if(e.key==='ArrowDown'){e.preventDefault();mark(v[Math.min(at+1,v.length-1)])}
+  else if(e.key==='ArrowUp'){e.preventDefault();mark(v[Math.max(at-1,0)])}
+  else if(e.key==='Enter'){e.preventDefault();if(v[at])chooseView(+v[at].dataset.i)}
+  else if(e.key==='Escape'){e.preventDefault();menuOpen(false)}};
+opts.forEach(o=>{o.onclick=()=>chooseView(+o.dataset.i)});
+document.onpointerdown=(e)=>{if(!viewMenu.hidden&&!e.target.closest('.views'))menuOpen(false)};
 views.forEach(v=>{let from=null,moved=false,pinch=null;const touches=new Map();
   const spread=()=>{const[a,b]=[...touches.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
   v.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:1/1.1,...point(e))},{passive:false});
@@ -166,12 +194,22 @@ show(0);
 /** Views that list a kind of thing across the whole workspace, shown after the diagrams. */
 const CATALOGUES = new Set(['data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'decision-log']);
 
+/** A button that opens one searchable list of every view. It works the same with the mouse and the keyboard. */
+function viewsMenu(scenes: Scene[]): string {
+  const option = (s: Scene, i: number) => `<li role="option" id="opt${i}" data-i="${i}" data-group="${CATALOGUES.has(s.name) ? 'catalogues' : 'diagrams'}" aria-selected="false">${xml(s.title)}</li>`;
+  const part = (name: string, label: string, catalogue: boolean) =>
+    `<li role="presentation" class="group" data-group="${name}">${label}</li>` + scenes.map((s, i) => (CATALOGUES.has(s.name) === catalogue ? option(s, i) : '')).join('');
+  return `<span class="views"><button type="button" id="viewsbtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="viewmenu">Views (${scenes.length}) ▾</button>` +
+    `<div id="viewmenu" hidden><input id="viewfilter" type="search" role="combobox" aria-expanded="true" aria-controls="viewlist" aria-autocomplete="list" aria-label="Find a view" placeholder="Find a view" autocomplete="off">` +
+    `<ul id="viewlist" role="listbox" aria-label="Views">${part('diagrams', 'Diagrams', false)}${part('catalogues', 'Catalogues', true)}<li role="presentation" id="viewempty" hidden>No view matches.</li></ul></div></span>`;
+}
+
 export function html(title: string, scenes: Scene[]): string {
   return [
     '<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">', `<title>${xml(title)}</title>`, `<style>${CSS}</style>`, '</head>', '<body>',
-    `<header><h1>${xml(title)}</h1><span role="tablist" aria-label="Views">`,
+    `<header><h1>${xml(title)}</h1>`, viewsMenu(scenes), '<span role="tablist" aria-label="Views">',
     ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}"${CATALOGUES.has(s.name) ? ` class="catalogue${scenes.findIndex((o) => CATALOGUES.has(o.name)) === i ? ' first-catalogue' : ''}"` : ''}>${xml(s.title)}</button>`),
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',

@@ -138,3 +138,36 @@ deployment recovery "Recovery on cloud B" {
     }
   }
 }
+
+// Cloud services by name: `icon provider:service` picks the shape. Any service of aws, azure or gcp works,
+// listed or not; one that Topologue does not know by name is drawn from the words in it, or as a cloud.
+system analytics "Analytics on three clouds" "Services named after what each cloud calls them" {
+  owner estate.engineering.platform.data
+  container ingest "Ingest" {
+    icon aws:kinesis-data-firehose
+  }
+  container steps "Order flow" {
+    icon aws:step-functions
+  }
+  container events "Event router" {
+    icon azure:event-grid
+  }
+  datastore documents "Documents" {
+    icon azure:cosmos-db
+  }
+  datastore warehouse "Warehouse" {
+    icon gcp:bigquery
+  }
+  container runner "Jobs" {
+    icon gcp:cloud-run
+  }
+  container newest "A service added last month" {
+    icon aws:brand-new-queue-service
+  }
+  analytics.ingest -> analytics.steps "starts"
+  analytics.steps -> analytics.events "publishes"
+  analytics.events -> analytics.documents "stores"
+  analytics.events -> analytics.runner "triggers"
+  analytics.runner -> analytics.warehouse "loads"
+  analytics.steps -> analytics.newest "queues"
+}

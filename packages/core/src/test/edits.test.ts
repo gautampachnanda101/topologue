@@ -14,6 +14,34 @@ const edit = (source: string, ops: EditOp[]) => {
 };
 const has = (model: Model, ...paths: string[]) => assert.deepEqual(paths.filter((p) => !model.elements.has(p)), []);
 
+describe('adding a diagram', () => {
+  const base = 'system s { container a }\n';
+
+  it('writes a view with its type, scope and title, and the workspace still loads', () => {
+    const { text, model } = edit(base, [{ op: 'addView', id: 'inside', type: 'container', scope: 's', title: 'Inside s' }, { op: 'addView', id: 'all', type: 'landscape' }]);
+    assert.match(text, /view inside "Inside s" \{\n  type container\n  scope s\n\}/);
+    assert.match(text, /view all \{\n  type landscape\n\}/);
+    has(model, 'inside', 'all');
+    assert.equal(model.elements.get('inside')!.view!.scope, 's');
+  });
+
+  it('writes the new name of a scope renamed in the same batch', () => {
+    const { text } = edit(base, [{ op: 'rename', element: 's', newId: 't' }, { op: 'addView', id: 'v', type: 'container', scope: 's' }]);
+    assert.match(text, /scope t/);
+  });
+
+  it('refuses a bad id, type, scope, a taken id and a file it cannot write', () => {
+    const m = load(base);
+    const errors = (op: EditOp) => applyEdits(m, [op]).errors;
+    assert.equal(errors({ op: 'addView', id: 'a b', type: 'container' }).length, 1);
+    assert.match(errors({ op: 'addView', id: 'v', type: 'sequence' })[0]!, /not a diagram type/);
+    assert.match(errors({ op: 'addView', id: 'v', type: 'container', scope: 'nowhere' })[0]!, /Unknown scope/);
+    assert.match(errors({ op: 'addView', id: 's', type: 'container' })[0]!, /already exists/);
+    assert.equal(errors({ op: 'addView', id: 'v', type: 'container', file: '/nowhere.topo' }).length, 1);
+    assert.match(applyEdits(m, [{ op: 'addView', id: 'v', type: 'landscape' }, { op: 'addView', id: 'v', type: 'landscape' }]).errors[0]!, /already exists/);
+  });
+});
+
 describe('edits to one-line bodies', () => {
   it('keeps the existing statements when adding to them', () => {
     const { model } = edit('system s { container a }\n', [{ op: 'addElement', parent: 's', kind: 'container', id: 'b' }]);

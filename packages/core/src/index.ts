@@ -5,6 +5,7 @@ export * from './diff.js';
 export * from './edits.js';
 export * from './fs.js';
 export * from './icons.js';
+export * from './services.js';
 export * from './lexer.js';
 export * from './model.js';
 export * from './parser.js';

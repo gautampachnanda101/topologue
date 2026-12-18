@@ -243,6 +243,122 @@ describe('diagram exports', () => {
     });
   });
 
+  describe('the Views menu', () => {
+    const open = () => {
+      const page = exportModel(retail(), 'html').files['architecture.html']!;
+      const script = page.slice(page.indexOf('<script>') + 8, page.indexOf('</script>'));
+      const el = (extra: Record<string, unknown> = {}): Record<string, any> => ({
+        textContent: '', value: '', hidden: false, dataset: {}, attrs: {} as Record<string, string>, active: false,
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        setAttribute(k: string, v: string) { this.attrs[k] = v; }, removeAttribute(k: string) { delete this.attrs[k]; }, getAttribute: () => '100', append() {}, replaceChildren() {}, querySelectorAll: () => [], addEventListener() {},
+        focus() { focusedOn = this.name; }, ...extra,
+      });
+      let focusedOn = '';
+      const option = (i: number, group: string, text: string) => {
+        const o: Record<string, any> = el({ name: `opt${i}`, id: `opt${i}`, dataset: { i: String(i), group }, textContent: text, scrollIntoView() {} });
+        o.classList = { add() {}, remove() {}, toggle: (c: string, on: boolean) => { if (c === 'active') o.active = on; }, contains: (c: string) => c === 'active' && o.active };
+        return o;
+      };
+      const options = [option(0, 'diagrams', 'Shop: containers'), option(1, 'diagrams', 'Order placed'), option(2, 'catalogues', 'Data model')];
+      const groups = ['diagrams', 'catalogues'].map((g) => el({ dataset: { group: g } }));
+      const svg = el({ getScreenCTM: () => ({ inverse: () => ({}) }) });
+      const view = el({ querySelector: () => svg });
+      const views = [view, el({ querySelector: () => svg }), el({ querySelector: () => svg })];
+      const named: Record<string, Record<string, any>> = {};
+      const byId = (id: string) => (named[id] ??= el({ name: id }));
+      const document: Record<string, any> = {
+        querySelectorAll: (sel: string) => (sel === '.view' ? views : sel === '#viewlist [role=option]' ? options : sel === '#viewlist .group' ? groups : []),
+        getElementById: byId, createElement: () => el(), createElementNS: () => el(), documentElement: el({ dataset: {} }),
+      };
+      const window: Record<string, any> = {};
+      new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: () => null, setItem() {} }, () => ({ matches: false }), class { x = 0; y = 0; matrixTransform() { return { x: this.x, y: this.y }; } });
+      byId('viewmenu').hidden = true;
+      const key = (k: string) => { let prevented = false; byId('viewfilter').onkeydown({ key: k, preventDefault: () => { prevented = true; } }); return prevented; };
+      return { document, window, options, groups, byId, key, focused: () => focusedOn };
+    };
+
+    it('is a button and a search box with a list, and every option has an id the box can point at', () => {
+      const page = exportModel(retail(), 'html').files['architecture.html']!;
+      assert.match(page, /<button type="button" id="viewsbtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="viewmenu">Views \(\d+\) ▾<\/button>/);
+      assert.match(page, /<input id="viewfilter" type="search" role="combobox"[^>]*aria-controls="viewlist"[^>]*aria-label="Find a view"/);
+      assert.match(page, /<ul id="viewlist" role="listbox" aria-label="Views">/);
+      const options = [...page.matchAll(/<li role="option" id="opt(\d+)" data-i="(\d+)" data-group="(diagrams|catalogues)"/g)];
+      assert.ok(options.length >= 6 && options.every((m) => m[1] === m[2]), 'one option per view, numbered like the tabs');
+      assert.match(page, /class="group" data-group="diagrams">Diagrams</);
+      assert.match(page, /class="group" data-group="catalogues">Catalogues</);
+    });
+
+    it('opens on the current view with the search box ready, and closes with Escape back on the button', () => {
+      const t = open();
+      t.byId('viewsbtn').onclick();
+      assert.equal(t.byId('viewmenu').hidden, false);
+      assert.equal(t.byId('viewsbtn').attrs['aria-expanded'], 'true');
+      assert.equal(t.focused(), 'viewfilter');
+      assert.equal(t.options[0]!.active, true);
+      assert.equal(t.byId('viewfilter').attrs['aria-activedescendant'], 'opt0');
+      assert.equal(t.options[0]!.attrs['aria-selected'], 'true');
+      assert.equal(t.key('Escape'), true);
+      assert.equal(t.byId('viewmenu').hidden, true);
+      assert.equal(t.byId('viewsbtn').attrs['aria-expanded'], 'false');
+      assert.equal(t.focused(), 'viewsbtn');
+      t.byId('viewsbtn').onclick();
+      t.byId('viewsbtn').onclick();
+      assert.equal(t.byId('viewmenu').hidden, true, 'the button also closes it');
+    });
+
+    it('moves through the options with the arrow keys and stops at both ends', () => {
+      const t = open();
+      t.byId('viewsbtn').onclick();
+      t.key('ArrowDown');
+      assert.equal(t.byId('viewfilter').attrs['aria-activedescendant'], 'opt1');
+      t.key('ArrowDown'); t.key('ArrowDown');
+      assert.equal(t.byId('viewfilter').attrs['aria-activedescendant'], 'opt2', 'stops at the last');
+      t.key('ArrowUp'); t.key('ArrowUp'); t.key('ArrowUp');
+      assert.equal(t.byId('viewfilter').attrs['aria-activedescendant'], 'opt0', 'stops at the first');
+      assert.equal(t.key('x'), false, 'other keys are typed into the box');
+    });
+
+    it('narrows the list as you type, hides a heading with nothing under it, and says when nothing matches', () => {
+      const t = open();
+      t.byId('viewsbtn').onclick();
+      t.byId('viewfilter').value = 'data';
+      t.byId('viewfilter').oninput();
+      assert.deepEqual(t.options.map((o) => o.hidden), [true, true, false]);
+      assert.deepEqual(t.groups.map((g) => g.hidden), [true, false]);
+      assert.equal(t.byId('viewfilter').attrs['aria-activedescendant'], 'opt2');
+      t.byId('viewfilter').value = 'zzz';
+      t.byId('viewfilter').oninput();
+      assert.equal(t.byId('viewempty').hidden, false);
+      assert.equal(t.byId('viewfilter').attrs['aria-activedescendant'], undefined);
+      assert.equal(t.key('Enter'), true, 'Enter with nothing to choose does nothing');
+      assert.equal(t.byId('viewmenu').hidden, false);
+    });
+
+    it('goes to the view you choose, by Enter or by click, and closes', () => {
+      const t = open();
+      t.byId('viewsbtn').onclick();
+      t.key('ArrowDown');
+      t.key('Enter');
+      assert.equal(t.window.topologue.current(), 1);
+      assert.equal(t.byId('viewmenu').hidden, true);
+      t.byId('viewsbtn').onclick();
+      assert.equal(t.options[1]!.attrs['aria-selected'], 'true', 'the current view is marked');
+      t.options[2]!.onclick();
+      assert.equal(t.window.topologue.current(), 2);
+    });
+
+    it('closes when you press anywhere else, and stays open for a press inside it', () => {
+      const t = open();
+      t.byId('viewsbtn').onclick();
+      t.document.onpointerdown({ target: { closest: (sel: string) => (sel === '.views' ? {} : null) } });
+      assert.equal(t.byId('viewmenu').hidden, false);
+      t.document.onpointerdown({ target: { closest: () => null } });
+      assert.equal(t.byId('viewmenu').hidden, true);
+      t.document.onpointerdown({ target: { closest: () => null } });
+      assert.equal(t.byId('viewmenu').hidden, true, 'a press while it is closed does nothing');
+    });
+  });
+
   it('labels the page search for what it does', () => {
     const page = exportModel(retail(), 'html').files['architecture.html']!;
     assert.match(page, /placeholder="Filter this view \( \/ \)"/);

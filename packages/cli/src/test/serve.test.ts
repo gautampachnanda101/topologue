@@ -139,9 +139,10 @@ describe('which edits are accepted', () => {
       { op: 'rename', element: 'a', newId: 'b' }, { op: 'addElement', kind: 'system', id: 'x', title: 'X' }, { op: 'addRelationship', source: 'a', target: 'b', label: 'l' },
       { op: 'setProperty', element: 'a', key: 'k', value: 'v' }, { op: 'removeProperty', element: 'a', key: 'k' }, { op: 'removeElement', element: 'a' },
       { op: 'setTitle', element: 'a', title: 'T' }, { op: 'setTitle', element: 'a', description: 'D' }, { op: 'addRelationship', source: 'a', target: 'b', async: true },
+      { op: 'addView', id: 'v', type: 'container', scope: 'a' },
     ]);
     assert.ok(Array.isArray(ok));
-    assert.equal(ok.length, 9);
+    assert.equal(ok.length, 10);
   });
 
   it('refuses everything else, and says why', () => {

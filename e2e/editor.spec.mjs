@@ -95,6 +95,53 @@ test.describe('many views', () => {
   });
 });
 
+test.describe('the Views menu', () => {
+  test('finds a view by typing and opens it, using only the keyboard', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await page.getByRole('button', { name: /^Views \(\d+\)/ }).click();
+    const box = page.getByRole('combobox', { name: 'Find a view' });
+    await expect(box).toBeFocused();
+    await expect(page.getByRole('option')).not.toHaveCount(0);
+    await box.fill('decisions');
+    await expect(page.getByRole('option')).toHaveCount(1);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('tab', { selected: true })).toContainText('Decisions');
+    await expect(page.locator('#viewmenu')).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Views/ })).toBeFocused();
+    expect(problems).toEqual([]);
+  });
+
+  test('Escape closes it, and a press elsewhere closes it too', async ({ page }) => {
+    await page.goto(RETAIL);
+    const open = page.getByRole('button', { name: /^Views/ });
+    await open.click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#viewmenu')).toBeHidden();
+    await open.click();
+    await page.mouse.click(600, 560);
+    await expect(page.locator('#viewmenu')).toBeHidden();
+  });
+});
+
+test.describe('adding a diagram', () => {
+  test('the Edit tab can add a diagram, and it appears as a view after saving', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(EDIT);
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    const form = page.locator('form[data-form=addView]');
+    await form.locator('summary').click();
+    await form.locator('select[name=type]').selectOption('landscape');
+    await form.locator('input[name=id]').fill('everything');
+    await form.locator('input[name=title]').fill('Everything we run');
+    await form.getByRole('button', { name: 'Add this diagram' }).click();
+    await expect(page.locator('#staged li')).toContainText('Add the landscape diagram everything');
+    await page.getByRole('button', { name: 'Save to files' }).click();
+    await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe('choosing something gives feedback', () => {
   test('choosing a box lights it, fades the rest, lists its connections and can be cleared', async ({ page }) => {
     const problems = watch(page);

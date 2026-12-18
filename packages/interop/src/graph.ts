@@ -1,5 +1,5 @@
 /** Format-neutral pictures of the model that the diagram exporters draw from. */
-import { allViews, computeView, ruleHits, type ComputedView, type Model } from '@topologue/core';
+import { allViews, computeView, ruleHits, type ComputedView, type ContractInfo, type ContractOperation, type Model } from '@topologue/core';
 import type { MappingNote } from './types.js';
 
 export interface GNode {
@@ -330,7 +330,7 @@ export function ruleCatalogue(model: Model): Drawable | undefined {
 }
 
 /** What the panel on the right says about an operation, in the order Swagger UI does. */
-function operationSections(owner: { path: string; title?: string; id: string }, contract: NonNullable<Model['elements'] extends Map<string, infer V> ? V : never>['contract'] & {}, o: NonNullable<typeof contract>['operations'][number]): NonNullable<GNode['sections']> {
+function operationSections(owner: { path: string; title?: string; id: string }, contract: ContractInfo, o: ContractOperation): NonNullable<GNode['sections']> {
   const out: NonNullable<GNode['sections']> = [];
   const add = (title: string, lines: string[]) => { if (lines.length) out.push({ title, lines: lines.map(clean) }); };
   const fields = (name: string) => (contract.schemas.find((s) => s.name === name)?.fields ?? []).map((f) => `${f.name}: ${f.type}${f.array ? '[]' : ''}${f.required ? ' *' : ''}`);

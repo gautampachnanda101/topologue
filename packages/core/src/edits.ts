@@ -12,6 +12,7 @@ import { quote } from './printer.js';
  */
 export type EditOp =
   | { op: 'addElement'; parent?: string; file?: string; kind: string; id: string; title?: string; description?: string; properties?: Record<string, string> }
+  | { op: 'addView'; id: string; type: string; scope?: string; title?: string; file?: string }
   | { op: 'addRelationship'; source: string; target: string; label?: string; async?: boolean; properties?: Record<string, string>; file?: string; flow?: string }
   | { op: 'setProperty'; element: string; key: string; value: string }
   | { op: 'removeProperty'; element: string; key: string }
@@ -61,6 +62,8 @@ export function formatValue(v: string, key = ''): string {
 const REFERENCE_KEYS = new Set(['owner', 'scope', 'run']);
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+/** The kinds of diagram a `view` can be. */
+const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment'];
 const PROPERTY_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 
 /** The element statement at `span`, which the model recorded from these same statements. */
@@ -173,6 +176,17 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
           appendToFile(file, lines);
         }
         added.add(path);
+        break;
+      }
+      case 'addView': {
+        if (!valid(IDENTIFIER, op.id, 'identifier')) break;
+        if (!VIEW_TYPES.includes(op.type)) { errors.push(`'${op.type}' is not a diagram type; use ${VIEW_TYPES.join(', ')}`); break; }
+        if (op.scope && !el(op.scope)) { errors.push(`Unknown scope '${op.scope}'`); break; }
+        if (model.elements.has(op.id) || added.has(op.id)) { errors.push(`'${op.id}' already exists`); break; }
+        const file = op.file ?? defaultFile();
+        if (!writableFile(file)) break;
+        appendToFile(file, [header('view', op.id, op.title), '  type ' + op.type, ...(op.scope ? ['  scope ' + written(op.scope)] : [])].map((l, i) => (i === 0 ? l + ' {' : l)).concat('}'));
+        added.add(op.id);
         break;
       }
       case 'addRelationship': {

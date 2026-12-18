@@ -132,11 +132,19 @@ export function problemsHtml(model: Model): string {
 const KINDS = ELEMENT_KINDS.filter((k) => !['workspace', 'vocabulary', 'view', 'rule', 'decision'].includes(k));
 const PROPERTIES = ['owner', 'technology', 'lifecycle', 'visibility', 'criticality', 'tags', 'protocol', 'icon', 'shape', 'description'];
 
+/** The form that adds a diagram. It needs nothing to be chosen first, so it is always shown. */
+export function diagramFormHtml(): string {
+  return form('addView', 'Add a diagram',
+      `<label>Type<select name="type">${opt(['container', 'landscape', 'context', 'component', 'dynamic', 'deployment'], 'container')}</select></label>` + field('id', 'Identifier (used in paths)', 'required pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title shown on the tab') +
+      field('scope', 'What it is about (leave empty for everything)', 'list="all-paths" id="in-scope"') + '<p class="muted">Container and component diagrams are about a system or container; dynamic ones about a flow; deployment ones about a deployment.</p>', 'Add this diagram');
+}
+
 /** The edit forms. Each one is a fold-out card that builds a single change and adds it to the list of changes. */
-export function formsHtml(): string {
-  const form = (id: string, title: string, body: string, button = 'Add to changes', open = false) =>
+const form = (id: string, title: string, body: string, button = 'Add to changes', open = false) =>
     `<form data-form="${id}"><details class="card"${open ? ' open' : ''}><summary>${esc(title)}</summary>${body}<button type="submit">${esc(button)}</button></details></form>`;
-  const field = (name: string, text: string, extra = '') => `<label>${esc(text)}<input name="${name}" autocomplete="off" ${extra}></label>`;
+const field = (name: string, text: string, extra = '') => `<label>${esc(text)}<input name="${name}" autocomplete="off" ${extra}></label>`;
+
+export function formsHtml(): string {
   return form('setTitle', 'Change the title or description', field('title', 'Title', 'id="in-title"') + field('description', 'Description', 'id="in-description"'), 'Add to changes', true) +
     form('rename', 'Rename (change its identifier)', field('newId', 'New identifier (used in paths)', 'required pattern="[A-Za-z_][A-Za-z0-9_\\-]*"')) +
     form('addElement', 'Add something inside it',
@@ -165,7 +173,7 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 <div id="bar" class="bar"><span id="bar-count">No changes yet</span> <button id="preview" disabled>Preview</button> <button id="save" disabled>Save to files</button> <button id="discard" disabled>Discard</button><p id="bar-hint" class="muted">Nothing to save yet. Choose something, open the Edit tab and make a change.</p></div>
 <p id="note" class="note" role="status"></p>
 <div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0" aria-live="polite">${overviewHtml(model)}</div>
-<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden><p id="edit-target" class="target">Choose something first: click a box on the diagram or an item in the list. The forms appear here.</p><div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
+<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden><p id="edit-target" class="target">Choose something first: click a box on the diagram or an item in the list. The forms appear here.</p>${diagramFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
 <div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
 <ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
 <pre id="diff" aria-label="What will change"></pre>
@@ -265,7 +273,7 @@ const token=meta('topologue-token'),start=meta('topologue-version');
 const tabs=[...document.querySelectorAll('#inspector [role=tab]')];
 const store={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}},del(k){try{sessionStorage.removeItem(k)}catch{}}};
 const DESCRIBE={setTitle:(o)=>'Set title of '+o.element+(o.title?' to “'+o.title+'”':'')+(o.description?' and its description':''),rename:(o)=>'Rename '+o.element+' to '+o.newId,
-  addElement:(o)=>'Add '+o.kind+' '+o.id+(o.parent?' inside '+o.parent:''),addRelationship:(o)=>'Connect '+o.source+' '+(o.async?'~>':'->')+' '+o.target,
+  addElement:(o)=>'Add '+o.kind+' '+o.id+(o.parent?' inside '+o.parent:''),addView:(o)=>'Add the '+o.type+' diagram '+o.id+(o.scope?' about '+o.scope:''),addRelationship:(o)=>'Connect '+o.source+' '+(o.async?'~>':'->')+' '+o.target,
   setProperty:(o)=>'Set '+o.key+' of '+o.element+' to '+o.value,removeProperty:(o)=>'Remove '+o.key+' from '+o.element,removeElement:(o)=>'Remove '+o.element};
 const HINTS={lifecycle:'hints-lifecycle',visibility:'hints-visibility',owner:'owners'};
 let selected=null,staged=[],previewed=false,version=null,timer=0,tab='t-details',leaving=false;
@@ -332,12 +340,13 @@ function build(form){const f=Object.fromEntries(new FormData(form).entries());co
     case 'setTitle':return{op:'setTitle',element:el,title:g('title'),description:g('description')};
     case 'rename':return{op:'rename',element:el,newId:g('newId')};
     case 'addElement':return{op:'addElement',parent:el,kind:g('kind'),id:g('id'),title:g('title')};
+    case 'addView':return{op:'addView',id:g('id'),type:g('type'),scope:g('scope'),title:g('title')};
     case 'addRelationship':return{op:'addRelationship',source:el,target:g('target'),label:g('label'),async:form.elements.async.checked||undefined};
     case 'setProperty':return{op:'setProperty',element:el,key:g('key'),value:g('value')};
     case 'removeProperty':return{op:'removeProperty',element:el,key:g('key')};
     default:return{op:'removeElement',element:el}}}
 document.addEventListener('submit',(e)=>{const form=e.target.closest&&e.target.closest('[data-form]');if(!form)return;e.preventDefault();
-  if(!selected&&form.dataset.form!=='addElement'){toast('Click a box or a list item first.');return}
+  if(!selected&&form.dataset.form!=='addElement'&&form.dataset.form!=='addView'){toast('Click a box or a list item first.');return}
   staged.push(build(form));if(form.dataset.form!=='setTitle')form.reset();changed();toast('Added. '+staged.length+' waiting to be saved.')});
 function showDiff(text){const pre=$('diff');pre.replaceChildren();
   for(const line of text.split('\\n')){const s=document.createElement('span');s.textContent=line+'\\n';

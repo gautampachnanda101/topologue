@@ -516,7 +516,7 @@ Detection only suggests a preset; the user can always choose another, and the ch
 
 ### 13.5 Shapes and icons
 
-> **Status:** part built. Topologue's own icon set (28 shapes), the `shape` property, the `unknown-shape` warning and `topo icons` are built and drawn in SVG, PNG, PDF and the interactive page. Vendor packs (AWS, Azure, Google Cloud, Kubernetes, technology), `icon pack:name` drawing, custom packs, `topo icons add`, `topo.lock` and mappings to other tools' icon libraries are planned and do not exist.
+> **Status:** part built. Topologue's own icon set (106 shapes, drawn as coloured tiles in ten families), the `shape` property, the `unknown-shape` warning and `topo icons` are built and drawn in SVG, PNG, PDF and the interactive page. `icon pack:name` is built for `aws`, `azure`, `gcp`, `k8s` and `tech`: several hundred cloud service names map to the nearest of Topologue's own shapes, and any other service of those clouds gets a shape from the words in its name or a plain cloud. The drawings are Topologue's own, not the vendors' artwork. Vendors' official icon files, custom packs, `topo icons add`, `topo.lock` and mappings to other tools' icon libraries (draw.io, Lucid, Miro) are planned and do not exist.
 
 Architecture diagrams are only useful if people recognise what's on them. Topologue supports a standard library of software shapes and the major cloud icon sets, in every view, export and surface.
 
