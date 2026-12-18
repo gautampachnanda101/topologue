@@ -1,0 +1,10 @@
+openapi: 3.1.0
+info:
+  title: Business API
+  version: 1.2.0
+paths:
+  /businesses/{id}:
+    get:
+      operationId: getBusiness
+      responses:
+        "200": { description: OK }

@@ -138,7 +138,7 @@ rule datastores-stay-in-domain "Datastores are only used inside their own domain
 view shop-containers "Shop: containers" {
   type container
   scope shop
-  preset event-driven
+  preset event-driven   // recorded, not applied yet (FR-30)
 }
 ```
 
@@ -297,7 +297,7 @@ The default is `internal`. Relationships that break visibility are errors (`visi
 
 ## 7. Rules (architecture fitness functions)
 
-```topo
+```text
 rule <id> "<description>" {
   deny relationship where <condition>     // or: require element where <condition>
   severity error | warning | info
@@ -328,7 +328,7 @@ rule <id> "<description>" {
 - `topo validate <workspace>`: parse, resolve and run built-in rules.
 - `topo check <workspace>`: validate plus custom rules; non-zero exit on errors (for CI).
 - `topo fmt <files>`: canonical formatting, preserving comments; `--check` for CI.
-- `topo export <workspace> --format backstage|structurizr|likec4|mermaid|json|jsonschema [--view <id>] [--out <dir>]`.
+- `topo export [workspace] --format <format>[,<format>…]|all [--view <id>] [--out <dir>]`: write diagrams and documents. `topo --help` lists the formats.
 - `topo import --from backstage <catalog files> [--out <file>]`.
 - `topo query <workspace> <expression>`: the rule condition language, used as a query.
 - `topo edit <workspace> --ops <ops.json> [--write]`: apply typed edit operations as minimal text patches. Prints a unified diff; writes files only with `--write`.

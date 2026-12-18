@@ -1,0 +1,64 @@
+person customer "Retail customer" "A person with a Meridian account"
+person business-owner "Business owner" "Runs a small business that banks with Meridian"
+person adviser "Branch adviser" "Helps customers in a branch"
+
+system mobile-app "Mobile banking" "The app on customers' phones" {
+  owner meridian.retail-bank.digital.mobile
+  lifecycle production
+  criticality high
+  tags [customer-facing, regulated]
+
+  website app "Mobile app" {
+    technology "Kotlin Multiplatform"
+  }
+  container bff "Mobile backend" {
+    technology "Kotlin"
+    provides api mobile-api "Mobile API" {
+      visibility internal
+    }
+  }
+}
+
+system web-banking "Web banking" "Online banking in the browser" {
+  owner meridian.retail-bank.digital.web
+  lifecycle production
+  criticality high
+  tags [customer-facing, regulated]
+
+  website site "Web app" {
+    technology "React"
+  }
+  container web-bff "Web backend" {
+    technology "Node.js"
+  }
+}
+
+system branch-tools "Branch tools" "What advisers use in branches" {
+  owner meridian.retail-bank.accounts.onboarding
+  lifecycle production
+
+  website console "Adviser console" {
+    technology "Angular"
+  }
+}
+
+customer -> mobile-app.app "banks on their phone"
+customer -> web-banking.site "banks in the browser"
+adviser -> branch-tools.console "serves customers"
+business-owner -> web-banking.site "manages business money"
+mobile-app.app -> mobile-app.bff "calls" {
+  protocol https
+}
+web-banking.site -> web-banking.web-bff "calls" {
+  protocol https
+}
+mobile-app.bff -> platform.gateway.edge "sends every request through"
+web-banking.web-bff -> platform.gateway.edge "sends every request through"
+mobile-app.bff -> accounts.accounts-service.accounts-api "shows balances"
+web-banking.web-bff -> accounts.accounts-service.accounts-api "shows balances"
+mobile-app.bff -> payments.faster-service.payments-api "sends money" {
+  agreement "PAY-OLA-5"
+}
+mobile-app.bff -> platform.identity.auth-service.auth-api "signs customers in"
+web-banking.web-bff -> platform.identity.auth-service.auth-api "signs customers in"
+branch-tools.console -> onboarding.onboarding-service "opens accounts"

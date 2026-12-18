@@ -34,6 +34,7 @@ function tokenize(src: string): Tok[] {
       let j = i + 1;
       let v = '';
       while (j < src.length && src[j] !== c) { v += src[j] === '\\' ? src[++j] : src[j]; j++; }
+      if (j >= src.length) throw new Error(`Unclosed string in condition '${src}'`);
       out.push({ t: 'str', v });
       i = j + 1;
       continue;
@@ -104,15 +105,16 @@ export function parseCondition(src: string): Expr {
     if (t && t.t === 'kw' && t.v === 'exists') { eat(); return { type: 'exists', operand: left }; }
     return { type: 'truthy', operand: left };
   };
-  const not = (): Expr => (peek()?.v === 'not' ? (eat(), { type: 'not', expr: not() }) : cmp());
+  const keyword = (v: string) => peek()?.t === 'kw' && peek()!.v === v;
+  const not = (): Expr => (keyword('not') ? (eat(), { type: 'not', expr: not() }) : cmp());
   const and = (): Expr => {
     let l = not();
-    while (peek()?.v === 'and') { eat(); l = { type: 'and', left: l, right: not() }; }
+    while (keyword('and')) { eat(); l = { type: 'and', left: l, right: not() }; }
     return l;
   };
   const or = (): Expr => {
     let l = and();
-    while (peek()?.v === 'or') { eat(); l = { type: 'or', left: l, right: and() }; }
+    while (keyword('or')) { eat(); l = { type: 'or', left: l, right: and() }; }
     return l;
   };
   const e = or();
@@ -139,7 +141,7 @@ export function relationshipAttrs(model: Model, r: Relationship): Record<string,
   };
 }
 
-const lastSeg = (v: unknown) => (typeof v === 'string' ? v.split('.').pop() : v);
+const lastSeg = (v: string) => v.split('.').pop();
 const eq = (a: unknown, b: unknown) => a === b || (typeof a === 'string' && typeof b === 'string' && (lastSeg(a) === b || a === lastSeg(b)));
 
 export function evaluate(expr: Expr, ctx: Record<string, unknown>): boolean {
@@ -192,7 +194,7 @@ export function checkRules(model: Model): Diagnostic[] {
     if (r.subject === 'relationship') {
       const seen = new Set<string>();
       for (const rel of model.relationships) {
-        if (!rel.source || !rel.target) continue;
+        if (!rel.source || !rel.target || rel.flow) continue;
         const key = `${rel.source}|${rel.target}`;
         if (seen.has(key)) continue;
         const ctx = relationshipAttrs(model, rel);

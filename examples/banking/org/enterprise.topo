@@ -1,0 +1,117 @@
+// The organisation chart. Technology's part of it is declared in the platform workspace.
+enterprise meridian "Meridian Bank" {
+  org retail-bank "Retail Banking" {
+    domain accounts "Accounts" {
+      pod current-accounts "Current accounts" {
+        lead "@ravi"
+        members ["@ravi", "@amy", "@bao", "@cleo"]
+        channel "#current-accounts"
+      }
+      pod savings "Savings" {
+        lead "@dmitri"
+        members ["@dmitri", "@esi"]
+        channel "#savings"
+      }
+      pod onboarding "Onboarding" {
+        lead "@mei"
+        members ["@mei", "@farid", "@gus"]
+        channel "#onboarding"
+      }
+    }
+    domain lending "Lending" {
+      pod mortgages "Mortgages" {
+        lead "@hana"
+        members ["@hana", "@ivo", "@jun"]
+        channel "#mortgages"
+      }
+      pod personal-loans "Personal loans" {
+        lead "@kai"
+        members ["@kai", "@lola"]
+        channel "#personal-loans"
+      }
+    }
+    domain digital "Digital channels" {
+      pod mobile "Mobile" {
+        lead "@tom"
+        members ["@tom", "@uma", "@vik", "@wen"]
+        channel "#mobile"
+      }
+      pod web "Web" {
+        lead "@xena"
+        members ["@xena", "@yara"]
+        channel "#web"
+      }
+    }
+  }
+
+  org business-bank "Business Banking" {
+    domain sme "Small business" {
+      pod business-accounts "Business accounts" {
+        lead "@zane"
+        members ["@zane", "@abe", "@bea"]
+        channel "#business-accounts"
+      }
+      pod invoicing "Invoicing" {
+        lead "@cy"
+        members ["@cy", "@dee"]
+        channel "#invoicing"
+      }
+    }
+    domain corporate "Corporate" {
+      pod treasury "Treasury" {
+        lead "@eli"
+        members ["@eli", "@fay", "@gil"]
+        channel "#treasury"
+      }
+    }
+  }
+
+  org payments-org "Payments" {
+    domain transfers "Transfers" {
+      pod faster-payments "Faster payments" {
+        lead "@nadia"
+        members ["@nadia", "@hugo", "@isla"]
+        channel "#faster-payments"
+      }
+      pod international "International payments" {
+        lead "@jax"
+        members ["@jax", "@kit"]
+        channel "#international"
+      }
+    }
+    domain cards-domain "Cards" {
+      pod issuing "Card issuing" {
+        lead "@olu"
+        members ["@olu", "@pia", "@quin"]
+        channel "#issuing"
+      }
+      pod acquiring "Card acquiring" {
+        lead "@rey"
+        members ["@rey", "@sol"]
+        channel "#acquiring"
+      }
+    }
+  }
+
+  org risk-org "Risk and Compliance" {
+    domain controls "Controls" {
+      pod fraud "Fraud" {
+        lead "@sofia"
+        members ["@sofia", "@tane", "@uri"]
+        channel "#fraud"
+      }
+      pod kyc "KYC and sanctions" {
+        lead "@wei"
+        members ["@wei", "@xan"]
+        channel "#kyc"
+      }
+    }
+    domain reporting-domain "Regulatory reporting" {
+      pod regreport "Regulatory reporting" {
+        lead "@yuki"
+        members ["@yuki", "@zed"]
+        channel "#regreport"
+      }
+    }
+  }
+}

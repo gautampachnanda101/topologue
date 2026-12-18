@@ -1,0 +1,27 @@
+// The platform team's workspace. Other teams import it read-only.
+workspace platform-team "Platform team"
+
+enterprise fed "Federated Co" {
+  org engineering "Engineering" {
+    domain platform-domain "Platform" {
+      pod runtime "Runtime pod" {
+        lead "@pat"
+      }
+    }
+  }
+}
+
+system messaging "Messaging" "Shared message broker" {
+  owner fed.engineering.platform-domain.runtime
+  lifecycle production
+
+  queue broker "Broker" {
+    technology "RabbitMQ"
+    visibility public
+  }
+  container admin "Admin console" {
+    technology "Go"
+  }
+}
+
+messaging.admin -> messaging.broker "manages"

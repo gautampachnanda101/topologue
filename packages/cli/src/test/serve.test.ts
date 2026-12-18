@@ -1,0 +1,371 @@
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request, type Server } from 'node:http';
+import { createServer as listen } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
+import { run } from '../index.js';
+import { JS } from '../ui.js';
+import { MAX_BODY, createHandler, insertBefore, parseOps, type Req } from '../serve.js';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const PORT = 4321;
+const TOKEN = 'secret-token';
+
+/** A scratch copy of the examples, so saving never touches the real ones. */
+const withExamples = (test: (retail: string) => void | Promise<void>) => async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'topo-serve-'));
+  try {
+    cpSync(join(repo, 'examples'), dir, { recursive: true });
+    await test(join(dir, 'acme-retail'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+};
+const withWorkspace = (source: string, test: (dir: string) => void | Promise<void>) => async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'topo-serve-'));
+  try {
+    writeFileSync(join(dir, 'workspace.topo'), source);
+    await test(dir);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+};
+const freePort = () => new Promise<number>((done) => {
+  const probe = listen().listen(0, '127.0.0.1', () => {
+    const { port } = probe.address() as { port: number };
+    probe.close(() => done(port));
+  });
+});
+
+const server = (workspace: string) => {
+  const handle = createHandler({ workspace, token: TOKEN, port: PORT });
+  const call = (method: string, url: string, body?: unknown, headers: Record<string, string> = {}) => handle({
+    method, url, body: body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body),
+    headers: { host: `127.0.0.1:${PORT}`, 'content-type': 'application/json', 'x-topologue-token': TOKEN, ...headers },
+  } satisfies Req);
+  const post = (kind: 'preview' | 'save', body: unknown, headers?: Record<string, string>) => {
+    const res = call('POST', `/api/${kind}`, body, headers);
+    return { status: res.status, body: JSON.parse(res.body) as Record<string, any> };
+  };
+  return { call, post, handle };
+};
+
+describe('the page', () => {
+  it('is the interactive page with an edit panel and a token', withExamples((retail) => {
+    const res = server(retail).call('GET', '/');
+    assert.equal(res.status, 200);
+    assert.match(res.type, /^text\/html/);
+    assert.match(res.body, /<meta name="topologue-token" content="secret-token">/);
+    assert.match(res.body, /connect-src 'self'/);
+    assert.match(res.body, /<aside id="inspector"/);
+    assert.match(res.body, /<aside id="explorer"/);
+    assert.match(res.body, /role="tablist"/);
+    assert.doesNotThrow(() => new Script(JS), 'the editor script has a syntax error');
+  }));
+
+  it('lists the errors, escaped, when the workspace has some', withWorkspace('system s {\n  owner "<b>x</b>"\n}\nsystem "<i>t</i>" -> s\n', (dir) => {
+    const res = server(dir).call('GET', '/');
+    assert.match(res.body, /This workspace has errors/);
+    assert.doesNotMatch(res.body, /<b>x/);
+    assert.match(res.body, /<li>syntax-error: /);
+    assert.match(res.body, /&#39;-&#62;&#39;/);
+  }));
+
+  it('says so when there is nothing to draw', withWorkspace('workspace w\n', (dir) => {
+    assert.match(server(dir).call('GET', '/').body, /Nothing to draw yet/);
+  }));
+
+  it('refuses a page that has changed shape', () => {
+    assert.throws(() => insertBefore('<a></a>', '</main>', 'x'), /exactly one <\/main>/);
+    assert.throws(() => insertBefore('</main></main>', '</main>', 'x'), /exactly one/);
+    assert.equal(insertBefore('a</main>b', '</main>', 'X'), 'aX</main>b');
+  });
+});
+
+describe('who may ask', () => {
+  it('refuses another host name, which is how a web page on the internet would try', withExamples((retail) => {
+    const { call } = server(retail);
+    assert.equal(call('GET', '/', undefined, { host: 'evil.example:4321' }).status, 403);
+    assert.equal(call('GET', '/', undefined, { host: '127.0.0.1:9999' }).status, 403);
+    assert.equal(call('GET', '/', undefined, { host: undefined as unknown as string }).status, 403);
+    assert.equal(call('GET', '/', undefined, { host: `localhost:${PORT}` }).status, 200);
+  }));
+
+  it('only answers known addresses and methods', withExamples((retail) => {
+    const { call } = server(retail);
+    assert.equal(call('GET', '/nope').status, 404);
+    assert.equal(call('POST', '/').status, 404);
+    assert.equal(call('GET', '/api/save').status, 404);
+    assert.equal(call('GET', '/?x=1').status, 200);
+  }));
+
+  it('needs the token, JSON and a small body to change anything', withExamples((retail) => {
+    const { post } = server(retail);
+    const ops = { ops: [{ op: 'removeElement', element: 'shop' }] };
+    assert.equal(post('preview', ops, { 'x-topologue-token': 'wrong' }).status, 403);
+    assert.equal(post('preview', ops, { 'x-topologue-token': 'secret-tokeX' }).status, 403);
+    assert.equal(post('preview', ops, { 'x-topologue-token': undefined as unknown as string }).status, 403);
+    assert.equal(post('save', ops, { 'content-type': 'text/plain' }).status, 415);
+    assert.equal(post('save', ops, { 'content-type': undefined as unknown as string }).status, 415);
+    assert.equal(post('save', 'x'.repeat(MAX_BODY + 1)).status, 413);
+    assert.equal(post('save', '{oops').status, 400);
+    assert.equal(post('save', 'null').status, 400);
+  }));
+});
+
+describe('which edits are accepted', () => {
+  it('takes the seven edits with text fields only (and a yes or no for async)', () => {
+    const ok = parseOps([
+      { op: 'rename', element: 'a', newId: 'b' }, { op: 'addElement', kind: 'system', id: 'x', title: 'X' }, { op: 'addRelationship', source: 'a', target: 'b', label: 'l' },
+      { op: 'setProperty', element: 'a', key: 'k', value: 'v' }, { op: 'removeProperty', element: 'a', key: 'k' }, { op: 'removeElement', element: 'a' },
+      { op: 'setTitle', element: 'a', title: 'T' }, { op: 'setTitle', element: 'a', description: 'D' }, { op: 'addRelationship', source: 'a', target: 'b', async: true },
+    ]);
+    assert.ok(Array.isArray(ok));
+    assert.equal(ok.length, 9);
+  });
+
+  it('refuses everything else, and says why', () => {
+    const refused = (input: unknown, why: RegExp) => assert.match(String(parseOps(input)), why, JSON.stringify(input));
+    refused(undefined, /list of edits/);
+    refused([], /list of edits/);
+    refused('rename', /list of edits/);
+    refused(Array.from({ length: 51 }, () => ({ op: 'removeElement', element: 'a' })), /at most 50/);
+    refused([null], /unknown edit/);
+    refused([{ op: 'constructor' }], /unknown edit/);
+    refused([{ op: 7 }], /unknown edit/);
+    refused([{ op: 'rename', element: 'a', newId: 'b', file: '/etc/passwd' }], /only element, newId/);
+    refused([{ op: 'rename', element: 'a', newId: 4 }], /as text/);
+    refused([{ op: 'addRelationship', source: 'a', target: 'b', async: 'yes' }], /async is true or false/);
+    refused([{ op: 'setTitle', element: 'a', title: true }], /as text/);
+    refused([{ op: 'setTitle', title: 'T' }], /needs element/);
+    refused([{ op: 'rename', element: 'a' }], /needs element and newId/);
+    refused([{ op: 'rename', element: '', newId: 'b' }], /needs element and newId/);
+  });
+});
+
+describe('previewing and saving', () => {
+  const rename = { ops: [{ op: 'rename', element: 'shop', newId: 'store' }] };
+
+  it('shows the diff and writes nothing on preview', withExamples((retail) => {
+    const { post } = server(retail);
+    const before = readFileSync(join(retail, 'systems/shop.topo'), 'utf8');
+    const { status, body } = post('preview', rename);
+    assert.equal(status, 200);
+    assert.equal(body.ok, true, JSON.stringify(body));
+    assert.match(body.diff, /^-system shop/m);
+    assert.match(body.diff, /^\+system store/m);
+    assert.equal(readFileSync(join(retail, 'systems/shop.topo'), 'utf8'), before);
+  }));
+
+  it('writes the files on save, and the page and version follow', withExamples((retail) => {
+    const { post, call } = server(retail);
+    const { body } = post('preview', rename);
+    const saved = post('save', { ...rename, version: body.version });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.match(readFileSync(join(retail, 'systems/shop.topo'), 'utf8'), /^system store/m);
+    assert.notEqual(saved.body.version, body.version);
+    assert.deepEqual(JSON.parse(call('GET', '/api/version').body), { version: saved.body.version });
+    assert.match(call('GET', '/').body, /store/);
+  }));
+
+  it('refuses to save over files that changed after the preview', withExamples((retail) => {
+    const { post } = server(retail);
+    const { body } = post('preview', rename);
+    writeFileSync(join(retail, 'systems/shop.topo'), readFileSync(join(retail, 'systems/shop.topo'), 'utf8') + '\n// edited elsewhere\n');
+    const saved = post('save', { ...rename, version: body.version });
+    assert.equal(saved.status, 409);
+    assert.match(readFileSync(join(retail, 'systems/shop.topo'), 'utf8'), /^system shop/m);
+    assert.equal(post('save', rename).status, 409);
+  }));
+
+  it('refuses an edit that cannot be made, and one that would break the workspace', withExamples((retail) => {
+    const { post } = server(retail);
+    const missing = post('save', { ops: [{ op: 'removeElement', element: 'nowhere' }], version: post('preview', rename).body.version });
+    assert.equal(missing.status, 422);
+    assert.match(missing.body.errors[0], /Unknown element/);
+    const broken = post('preview', { ops: [{ op: 'setProperty', element: 'shop', key: 'owner', value: 'shop' }] });
+    assert.equal(broken.body.ok, false);
+    assert.match(broken.body.introduced.join(), /invalid-owner|unresolved/);
+    const saved = post('save', { ops: [{ op: 'setProperty', element: 'shop', key: 'owner', value: 'shop' }], version: broken.body.version });
+    assert.equal(saved.status, 422);
+    assert.doesNotMatch(readFileSync(join(retail, 'systems/shop.topo'), 'utf8'), /owner shop$/m);
+  }));
+
+  it('warns about references left behind', withExamples((retail) => {
+    const { body } = server(retail).post('preview', { ops: [{ op: 'removeElement', element: 'shop' }] });
+    assert.match(body.warnings.join() + body.introduced.join(), /reference|unresolved/);
+  }));
+
+  it('says when an edit changes nothing', withWorkspace('system s {\n  technology "Go"\n}\n', (dir) => {
+    const { body } = server(dir).post('preview', { ops: [{ op: 'setProperty', element: 's', key: 'technology', value: 'Go' }] });
+    assert.deepEqual([body.ok, body.errors], [false, ['Nothing to change.']]);
+  }));
+});
+
+describe('looking at one element', () => {
+  it('returns the details as escaped HTML', withExamples((retail) => {
+    const { call } = server(retail);
+    const res = call('GET', '/api/element?path=shop');
+    assert.equal(res.status, 200);
+    const { html } = JSON.parse(res.body) as { html: string };
+    assert.match(html, /data-select=/);
+    assert.match(html, /Defined at/);
+    const details = JSON.parse(res.body) as { readOnly: boolean; title: string; description: string };
+    assert.equal(details.readOnly, false);
+    assert.equal(typeof details.title, 'string');
+    assert.equal(typeof details.description, 'string');
+    assert.equal(call('GET', '/api/element?path=nowhere').status, 404);
+    assert.equal(call('GET', '/api/element').status, 404);
+  }));
+});
+
+describe('details with and without a title', () => {
+  it('gives empty words, not nothing, for what is missing', withWorkspace('system a "Title" "Words" {\n}\nsystem b {\n}\n', (dir) => {
+    const { call } = server(dir);
+    const get = (path: string) => JSON.parse(call('GET', `/api/element?path=${path}`).body) as { title: string; description: string };
+    assert.deepEqual([get('a').title, get('a').description], ['Title', 'Words']);
+    assert.deepEqual([get('b').title, get('b').description], ['', '']);
+  }));
+
+  it('says whether an element is drawn in some view', withExamples((retail) => {
+    const { call } = server(retail);
+    const get = (path: string) => JSON.parse(call('GET', `/api/element?path=${path}`).body) as { anchor: string | null; html: string };
+    assert.equal(get('shop').anchor, 'shop');
+    assert.equal(get('shop').html.includes('There is no box'), false);
+    assert.equal(get('shop.web').anchor, 'shop.web', 'a container has its own box now');
+    assert.equal(get('acme').anchor, null, 'an enterprise is never a box');
+    assert.match(get('acme').html, /There is no box for this/);
+    const page = call('GET', '/').body;
+    assert.match(page, /class="item" data-select="shop"/);
+    assert.match(page, /class="item undrawn"/, 'groups such as the enterprise are in no view');
+  }));
+
+  it('has nothing drawn when there is nothing to draw', withWorkspace('workspace w\n', (dir) => {
+    assert.equal(server(dir).call('GET', '/api/element?path=x').status, 404);
+  }));
+});
+
+describe('the new edits over HTTP', () => {
+  it('changes a title and connects asynchronously', withWorkspace('system a "Old" {\n}\nsystem b {\n}\n', (dir) => {
+    const { post } = server(dir);
+    const ops = [{ op: 'setTitle', element: 'a', title: 'New', description: 'Words' }, { op: 'addRelationship', source: 'a', target: 'b', label: 'tells', async: true }];
+    const { body } = post('preview', { ops });
+    assert.equal(body.ok, true, JSON.stringify(body));
+    assert.match(body.diff, /\+system a "New" "Words"/);
+    assert.equal(body.files, 1);
+    assert.match(body.diff, /~> b/);
+    assert.equal(post('save', { ops, version: body.version }).status, 200);
+    assert.match(readFileSync(join(dir, 'workspace.topo'), 'utf8'), /system a "New" "Words"/);
+  }));
+});
+
+describe('undoing the last save', () => {
+  const ops = [{ op: 'setTitle', element: 's', title: 'Changed' }];
+  const source = 'system s "Before" {\n}\n';
+
+  it('puts the files back, once', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    const file = join(dir, 'workspace.topo');
+    assert.match(call('GET', '/').body, /id="undo" disabled/);
+    assert.equal(call('POST', '/api/undo', {}).status, 409);
+    assert.equal(post('save', { ops, version: post('preview', { ops }).body.version }).status, 200);
+    assert.notEqual(readFileSync(file, 'utf8'), source);
+    assert.doesNotMatch(call('GET', '/').body, /id="undo" disabled/);
+    assert.equal(call('POST', '/api/undo', {}, { 'x-topologue-token': 'wrong' }).status, 403);
+    assert.equal(call('POST', '/api/undo', {}).status, 200);
+    assert.equal(readFileSync(file, 'utf8'), source);
+    assert.equal(call('POST', '/api/undo', {}).status, 409);
+  }));
+
+  it('refuses when the files were edited after the save', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    const file = join(dir, 'workspace.topo');
+    post('save', { ops, version: post('preview', { ops }).body.version });
+    const edited = readFileSync(file, 'utf8') + '// mine\n';
+    writeFileSync(file, edited);
+    const res = call('POST', '/api/undo', {});
+    assert.equal(res.status, 409);
+    assert.match(res.body, /by hand/);
+    assert.match(res.body, /workspace\.topo/, 'names the files that changed');
+    assert.equal(readFileSync(file, 'utf8'), edited);
+  }));
+});
+
+describe('the real server', () => {
+  const get = (url: string, headers: Record<string, string | string[]> = {}) => new Promise<{ status: number; body: string; headers: Record<string, unknown> }>((done, fail) => {
+    const req = request(url, { headers }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => done({ status: res.statusCode!, body, headers: res.headers }));
+    });
+    req.on('error', fail);
+    req.end();
+  });
+  const stop = (s: Server) => new Promise<void>((done) => { s.close(() => done()); s.closeAllConnections(); });
+
+  it('serves the page on 127.0.0.1 and takes edits over HTTP', withExamples(async (retail) => {
+    const port = await freePort();
+    let out = '', err = '', server!: Server;
+    const code = run(['serve', retail, '--port', String(port)], { out: (t) => (out += t), err: (t) => (err += t), started: (s) => (server = s) });
+    try {
+      assert.equal(code, 0, err);
+      assert.match(out, new RegExp(`http://127.0.0.1:${port}/`));
+      assert.match(out, /Ctrl\+C/);
+      const page = await get(`http://127.0.0.1:${port}/`, { 'set-cookie': ['a=1', 'b=2'] });
+      assert.equal(page.status, 200);
+      assert.equal(page.headers['x-frame-options'], 'DENY');
+      assert.equal(page.headers['cache-control'], 'no-store');
+      const token = /name="topologue-token" content="([0-9a-f]{32})"/.exec(page.body)![1]!;
+      const posted = await fetch(`http://127.0.0.1:${port}/api/preview`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-topologue-token': token }, body: JSON.stringify({ ops: [{ op: 'rename', element: 'shop', newId: 'store' }] }),
+      });
+      assert.equal(((await posted.json()) as { ok: boolean }).ok, true);
+      const huge = await fetch(`http://127.0.0.1:${port}/api/preview`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-topologue-token': token }, body: 'x'.repeat(MAX_BODY * 3) });
+      assert.equal(huge.status, 413);
+      assert.equal((await get(`http://127.0.0.1:${port}/`, { host: 'evil.example' })).status, 403);
+    } finally { await stop(server); }
+  }));
+
+  it('reports a port that is already taken', withExamples(async (retail) => {
+    const port = await freePort();
+    const servers: Server[] = [];
+    const codes: number[] = [];
+    let err = '';
+    const io = { out: () => {}, err: (t: string) => (err += t), exit: (c: number) => codes.push(c), started: (s: Server) => servers.push(s) };
+    run(['serve', retail, '-p', String(port)], io);
+    await new Promise((done) => servers[0]!.once('listening', done));
+    run(['serve', retail, '-p', String(port)], io);
+    await new Promise((done) => servers[1]!.once('error', done));
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(codes, [1]);
+    assert.match(err, /EADDRINUSE/);
+    await stop(servers[0]!);
+  }));
+
+  it('sets the process exit code when nobody handles the error', withExamples(async (retail) => {
+    const port = await freePort();
+    const servers: Server[] = [];
+    const saved = process.exitCode;
+    run(['serve', retail, '-p', String(port)], { out: () => {}, err: () => {}, started: (s) => servers.push(s) });
+    await new Promise((done) => servers[0]!.once('listening', done));
+    run(['serve', retail, '-p', String(port)], { out: () => {}, err: () => {}, started: (s) => servers.push(s) });
+    await new Promise((done) => servers[1]!.once('error', done));
+    await new Promise((done) => setImmediate(done));
+    assert.equal(process.exitCode, 1);
+    process.exitCode = saved;
+    await stop(servers[0]!);
+  }));
+
+  it('refuses a bad port, a missing workspace and extra words', () => {
+    const fails = (argv: string[], message: RegExp) => {
+      let err = '';
+      assert.equal(run(argv, { out: () => {}, err: (t) => (err += t) }), 1);
+      assert.match(err, message, argv.join(' '));
+    };
+    fails(['serve', repo, '--port', 'abc'], /not a port number/);
+    fails(['serve', repo, '--port', '0'], /not a port number/);
+    fails(['serve', repo, '--port', '70000'], /not a port number/);
+    fails(['serve', join(repo, 'nowhere')], /no workspace.topo found/);
+    fails(['serve', repo, 'extra'], /unexpected argument/);
+  });
+});

@@ -69,7 +69,6 @@ export function computeView(model: Model, spec: { id?: string; title?: string; t
     const e = els.get(p);
     if (!e) return undefined;
     if (PEOPLE.has(e.kind)) return p;
-    if (spec.type === 'landscape') return e.system ?? (TOPLEVEL.has(e.kind) ? p : undefined);
     return e.system ?? (TOPLEVEL.has(e.kind) ? p : undefined);
   };
   const rep = (p: string): string | undefined => {
@@ -77,7 +76,7 @@ export function computeView(model: Model, spec: { id?: string; title?: string; t
     const e = els.get(p);
     if (e && CONTRACT_KINDS.has(e.kind) && e.parent) cur = e.parent;
     for (let x: string | undefined = cur; x; x = els.get(x)?.parent) if (visible.has(x)) return x;
-    if (spec.type === 'landscape' || !insideScope(p)) return outsideRep(cur ?? p);
+    if (spec.type === 'landscape' || !insideScope(p)) return outsideRep(cur);
     return undefined;
   };
 
@@ -113,7 +112,6 @@ export function computeView(model: Model, spec: { id?: string; title?: string; t
   let elements = [...visible].map((p) => els.get(p)!).filter(Boolean);
   const filter = (conds: string[] | undefined, keep: boolean) => {
     for (const c of conds ?? []) {
-      if (c.trim() === '*') continue;
       const expr = parseCondition(c);
       elements = elements.filter((e) => evaluate(expr, elementAttrs(e)) === keep);
     }
@@ -142,21 +140,33 @@ function repDynamic(model: Model, p: string): string {
   return e && e.kind === 'api' && e.parent ? e.parent : p;
 }
 
-/** All views: the saved `view` elements plus sensible defaults (landscape, one container view per system, one per flow). */
+/**
+ * All views. Saved `view` elements replace the default landscape and system views. Every flow, deployment,
+ * system with containers and container with components is still drawn unless a saved view already covers it.
+ */
 export function allViews(model: Model): ComputedView[] {
-  const out: ComputedView[] = [];
-  const saved = [...model.elements.values()].filter((e) => e.kind === 'view' && e.view);
-  for (const v of saved) {
-    out.push(computeView(model, { id: v.id, title: v.title, type: (v.view!.type as ViewType) || 'container', scope: v.view!.scope, include: v.view!.include, exclude: v.view!.exclude }));
-  }
-  if (!saved.length) {
+  const elements = [...model.elements.values()];
+  const out: ComputedView[] = elements.filter((e) => e.kind === 'view' && e.view).map((v) =>
+    computeView(model, { id: v.id, title: v.title, type: v.view!.type as ViewType, scope: v.view!.scope, include: v.view!.include, exclude: v.view!.exclude }));
+  if (!out.length) {
     out.push(computeView(model, { type: 'landscape', id: 'landscape', title: 'System landscape' }));
-    for (const s of model.elements.values()) if (s.kind === 'system' && !s.readOnly) {
+    for (const s of elements) if (s.kind === 'system' && !s.readOnly) {
       out.push(computeView(model, { type: 'context', scope: s.path }));
       out.push(computeView(model, { type: 'container', scope: s.path }));
     }
-    for (const f of model.elements.values()) if (f.kind === 'flow') out.push(computeView(model, { type: 'dynamic', scope: f.path, id: f.id, title: f.title }));
-    for (const d of model.elements.values()) if (d.kind === 'deployment') out.push(computeView(model, { type: 'deployment', scope: d.path, id: d.id, title: d.title }));
+  }
+  // Whatever a saved view does not cover is still drawn: a system's containers and a container's components.
+  for (const e of elements) {
+    if (e.readOnly) continue;
+    const kids = e.children.map((c) => model.elements.get(c)!.kind);
+    const type: ViewType | undefined = e.kind === 'system' && kids.some((k) => CONTAINERS.has(k)) ? 'container' : e.kind === 'container' && kids.includes('component') ? 'component' : undefined;
+    if (type && !out.some((v) => v.type === type && v.scope === e.path)) out.push(computeView(model, { type, scope: e.path }));
+  }
+  for (const e of elements) {
+    const type: ViewType | undefined = e.kind === 'flow' ? 'dynamic' : e.kind === 'deployment' ? 'deployment' : undefined;
+    if (!type || out.some((v) => v.type === type && v.scope === e.path)) continue;
+    const id = out.some((v) => v.id === e.id) ? `${type}-${e.path}` : e.id;
+    out.push(computeView(model, { type, scope: e.path, id, title: e.title }));
   }
   return out;
 }

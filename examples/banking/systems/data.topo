@@ -1,0 +1,26 @@
+system data "Data platform" "Shared reporting data" {
+  owner meridian.technology.data-office.data-engineering
+  lifecycle production
+
+  container warehouse-loader "Warehouse loader" {
+    technology "Spark"
+  }
+  datastore warehouse "Warehouse" {
+    technology "Snowflake"
+  }
+  container query "Query service" {
+    technology "Trino"
+    provides api query-api "Query API" {
+      visibility partner
+    }
+  }
+}
+
+data.warehouse-loader -> data.warehouse "loads"
+data.query -> data.warehouse "reads"
+data.warehouse-loader ~> accounts.accounts-service.account-events "consumes account events" {
+  agreement "DATA-OLA-2"
+}
+data.warehouse-loader ~> payments.faster-service.payment-events "consumes payment events" {
+  agreement "DATA-OLA-3"
+}

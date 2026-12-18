@@ -1,0 +1,34 @@
+// The orders team's workspace. It imports the platform to say what it depends on.
+workspace orders-team "Orders team" {
+  import platform from "../platform"
+}
+
+enterprise fed "Federated Co" {
+  org engineering "Engineering" {
+    domain commerce "Commerce" {
+      pod orders-pod "Orders pod" {
+        lead "@olive"
+      }
+    }
+  }
+}
+
+person shopper "Shopper"
+
+system orders "Orders" "Takes and tracks orders" {
+  owner fed.engineering.commerce.orders-pod
+  lifecycle production
+
+  container orders-api "Orders API" {
+    technology "Kotlin"
+    visibility public
+    provides api orders-contract "Orders API"
+  }
+  datastore orders-store "Orders store" {
+    technology "PostgreSQL"
+  }
+}
+
+shopper -> orders.orders-api "places orders"
+orders.orders-api -> orders.orders-store "saves orders"
+orders.orders-api ~> platform.messaging.broker "publishes order events"

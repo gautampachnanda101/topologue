@@ -1,0 +1,12 @@
+// Federation: three teams each keep their own workspace, and one root workspace pulls them together.
+// Each team can be checked on its own. The root shows how the whole fits.
+workspace federated "Three teams, one picture" {
+  version "1.0"
+  import platform from "./platform"
+  import orders from "./team-orders"
+  import billing from "./team-billing"
+}
+
+view overview "All three teams" {
+  type landscape
+}

@@ -40,26 +40,23 @@ export function toBackstage(model: Model, options: { namespace?: string; include
     const s = e.system && els.get(e.system);
     return s && s.kind === 'system' ? backstageName(s.path) : undefined;
   };
-  const kindOf = (e: Element) => e.kind;
   let needUnowned = false;
 
   // Organisation → Groups (+ Domain entities for domains)
   for (const e of els.values()) {
     if (!ORG_KINDS.has(e.kind) || e.kind === 'role') continue;
     const parent = e.parent ? els.get(e.parent) : undefined;
-    const type = { enterprise: 'enterprise', org: 'organization', domain: 'domain', pod: 'team', team: 'team' }[e.kind] ?? e.kind;
-    const spec: Record<string, unknown> = { type, children: e.children.filter((c) => ORG_KINDS.has(els.get(c)?.kind ?? '')).map((c) => backstageName(c)) };
+    const type = { enterprise: 'enterprise', org: 'organization', domain: 'domain', pod: 'team', team: 'team' }[e.kind as 'enterprise' | 'org' | 'domain' | 'pod' | 'team'];
+    const spec: Record<string, unknown> = { type, children: e.children.filter((c) => ORG_KINDS.has(els.get(c)!.kind)).map((c) => backstageName(c)) };
     if (parent) spec.parent = backstageName(parent.path);
-    const profile: Record<string, unknown> = {};
-    if (e.title) profile.displayName = e.title;
-    if (Object.keys(profile).length) spec.profile = profile;
+    if (e.title) spec.profile = { displayName: e.title };
     const annotations: Record<string, string> = {};
     const lead = e.properties.lead?.[0];
     const channel = e.properties.channel?.[0];
     if (lead) annotations['topologue.dev/lead'] = String(lead);
     if (channel) annotations['topologue.dev/channel'] = String(channel);
     const md = meta(e);
-    (md.annotations as Record<string, string>) && Object.assign(md.annotations as Record<string, string>, annotations);
+    Object.assign(md.annotations as Record<string, string>, annotations);
     entities.push({ apiVersion: 'backstage.io/v1alpha1', kind: 'Group', metadata: md, spec });
     if (e.kind === 'domain') {
       entities.push({ apiVersion: 'backstage.io/v1alpha1', kind: 'Domain', metadata: meta(e), spec: { owner: `group:${backstageName(e.path)}` } });
@@ -137,7 +134,6 @@ export function toBackstage(model: Model, options: { namespace?: string; include
       const parent = e.parent ? els.get(e.parent) : undefined;
       if (!isResource && parent && SOFTWARE_KINDS.has(parent.kind) && parent.kind !== 'system') spec.subcomponentOf = `component:${backstageName(parent.path)}`;
       if (!isResource) {
-        if (provides.has(e.path)) spec.providesApis = [...provides.get(e.path)!].sort();
         if (consumes.has(e.path)) spec.consumesApis = [...consumes.get(e.path)!].sort();
       }
       if (depends.has(e.path)) spec.dependsOn = [...depends.get(e.path)!].sort();
@@ -190,11 +186,13 @@ export function fromBackstage(yamlTexts: string[]): { topo: string; notes: Mappi
     return depth === 0 ? 'org' : 'pod';
   };
   const orgPath = new Map<string, string>();
+  const teams = new Set<string>();
   const emitGroup = (name: string, depth: number, prefix: string) => {
     const g = groups.get(name)!;
     const kind = kindFor(g, depth);
     const path = prefix ? `${prefix}.${ident(name)}` : ident(name);
     orgPath.set(name, path);
+    if (kind === 'pod') teams.add(name);
     const pad = '  '.repeat(depth);
     const title = (g.spec.profile as Record<string, unknown> | undefined)?.displayName ?? g.metadata.title;
     const kids = children.get(name) ?? [];
@@ -206,7 +204,8 @@ export function fromBackstage(yamlTexts: string[]): { topo: string; notes: Mappi
   if (roots.length) lines.push('');
   const owner = (ref: unknown) => {
     const n = ref ? id(String(ref)) : undefined;
-    return n && orgPath.has(n) ? orgPath.get(n) : undefined;
+    // Only a team can own software in Topo; other groups would make the workspace fail to load.
+    return n && teams.has(n) ? orgPath.get(n) : undefined;
   };
   // Systems with their components/resources/APIs
   const comps = by('Component');
@@ -245,7 +244,8 @@ export function fromBackstage(yamlTexts: string[]): { topo: string; notes: Mappi
       lines.push(`  ${kind} ${ident(cn)}${c.metadata.title ? ' ' + quote(String(c.metadata.title)) : ''} {`);
       const co = owner(c.spec.owner);
       if (co && co !== o) lines.push(`    owner ${co}`);
-      if (c.spec.lifecycle) lines.push(`    lifecycle ${c.spec.lifecycle}`);
+      if (!co && c.spec.owner) notes.push({ level: 'approximated', item: `component:${cn}`, message: `owner ${c.spec.owner} is not a team; left out` });
+    if (c.spec.lifecycle) lines.push(`    lifecycle ${c.spec.lifecycle}`);
       for (const a of apis.filter((a) => apiProvider.get(String(a.metadata.name)) === cn)) emitApi(a, '    ', `${sp}.${ident(cn)}`);
       for (const sub of comps.filter((x) => x.spec.subcomponentOf && id(String(x.spec.subcomponentOf)) === cn)) {
         placed.add('component:' + sub.metadata.name);

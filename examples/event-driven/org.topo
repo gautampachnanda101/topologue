@@ -1,0 +1,18 @@
+enterprise streamco "StreamCo" {
+  org media "Media" {
+    domain streaming "Streaming" {
+      pod ingest "Ingest pod" {
+        lead "@ines"
+        channel "#ingest"
+      }
+      pod delivery "Delivery pod" {
+        lead "@omar"
+        channel "#delivery"
+      }
+      pod insights "Insights pod" {
+        lead "@priya"
+        channel "#insights"
+      }
+    }
+  }
+}

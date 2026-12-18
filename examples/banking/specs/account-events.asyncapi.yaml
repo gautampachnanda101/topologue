@@ -1,0 +1,19 @@
+asyncapi: 3.0.0
+info:
+  title: Account events
+  version: 1.0.0
+channels:
+  accountOpened:
+    address: account.opened
+    messages:
+      AccountOpened:
+        payload: { type: object }
+  accountClosed:
+    address: account.closed
+    messages:
+      AccountClosed:
+        payload: { type: object }
+operations:
+  publishAccountOpened:
+    action: send
+    channel: { $ref: '#/channels/accountOpened' }

@@ -10,9 +10,10 @@
     "packages/mcp"
   ],
   "scripts": {
-    "build": "tsc -b packages/core packages/interop packages/cli packages/mcp",
+    "build": "tsc -b packages/cli",
     "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "test": "npm run build && node --test packages/*/dist/test/*.test.js",
+    "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 packages/*/dist/test/*.test.js",
     "topo": "node packages/cli/dist/bin.js"
   },
   "devDependencies": {
@@ -20,6 +21,6 @@
     "typescript": "5.9.3"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.8"
   }
 }

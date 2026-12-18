@@ -1,0 +1,13 @@
+// Meridian Bank: an enterprise-level workspace.
+// Five organisations, a shared platform workspace owned by Technology, rules between them,
+// decisions, contracts, and two regions. Read it in this order:
+//   org/ (who) -> systems/ (what) -> flows.topo and deployment.topo (how) -> governance.topo (rules and views)
+workspace meridian "Meridian Bank enterprise architecture" {
+  version "2026.2"
+  import "./org/enterprise.topo"
+  import "./systems/*.topo"
+  import "./flows.topo"
+  import "./deployment.topo"
+  import "./governance.topo"
+  import platform from "../banking-platform"
+}

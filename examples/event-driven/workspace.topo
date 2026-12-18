@@ -1,0 +1,6 @@
+// Event-driven streaming platform: producers, a broker, consumers and a dead-letter queue.
+workspace event-driven "Streaming platform" {
+  version "1.0"
+  import "./org.topo"
+  import "./platform.topo"
+}

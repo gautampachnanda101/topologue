@@ -1,0 +1,549 @@
+# Topologue user guide
+
+Describe your systems once, in a plain text file. Topologue turns that description into diagrams, web pages and documents, so you do not have to redraw them by hand.
+
+This guide is for anyone who wants to explain how their software fits together. You do not need to know how Topologue works inside.
+
+## Contents
+
+- [What you can do](#what-you-can-do)
+- [Before you start](#before-you-start)
+- [Make your first diagrams](#make-your-first-diagrams)
+- [Describe your own world](#describe-your-own-world)
+- [Choose what to draw](#choose-what-to-draw)
+- [Export your work](#export-your-work)
+- [Explore the interactive page](#explore-the-interactive-page)
+- [Edit in your browser](#edit-in-your-browser)
+- [Learn from the examples](#learn-from-the-examples)
+- [Formats](#formats)
+- [When something goes wrong](#when-something-goes-wrong)
+- [What Topologue does not do yet](#what-topologue-does-not-do-yet)
+- [Words we use](#words-we-use)
+
+## What you can do
+
+You write down the people, systems and connections that matter. Topologue can then give you:
+
+- a web page you can click around
+- pictures (SVG, PNG and PDF)
+- a Word document or a Markdown page
+- files for Confluence and Notion
+- files for other diagram tools, such as Mermaid, PlantUML and GraphViz
+
+Everything runs on your own computer. Exporting sends nothing over the internet.
+
+Your description is a text file, so you can keep it in git next to your code. When something changes, you edit one line and export again.
+
+## Before you start
+
+You need:
+
+- [Node.js](https://nodejs.org/) version 22.8 or later
+- a copy of the Topologue project on your computer
+- a terminal and a text editor
+
+Open a terminal in the Topologue folder. Then set it up. This checks your Node.js version, installs what Topologue needs and builds it:
+
+```sh
+make setup
+```
+
+If you do not have `make`, run the two steps yourself:
+
+```sh
+npm ci
+npm run build
+```
+
+Check that it works:
+
+```sh
+npm run topo -- --help
+```
+
+You should see a short description of the `export` command and a list of formats.
+
+Every command in this guide runs from the Topologue folder.
+
+## Make your first diagrams
+
+In about ten minutes, you will describe a small online shop and open it in your browser.
+
+### 1. Create a folder
+
+```sh
+mkdir my-shop
+```
+
+### 2. Write the description
+
+Create a file called `my-shop/workspace.topo` and paste this in:
+
+```topo
+workspace my-shop "My Shop" {
+}
+
+org acme "Acme" {
+  pod checkout "Checkout team"
+}
+
+person customer "Customer" "Someone who buys things"
+
+system shop "Shop" {
+  owner acme.checkout
+
+  website web "Web app" {
+    technology "Next.js"
+  }
+  container orders "Orders service" {
+    technology "Go"
+  }
+  datastore db "Orders database" {
+    technology "PostgreSQL"
+  }
+}
+
+customer -> shop.web "places an order"
+shop.web -> shop.orders "sends the basket"
+shop.orders -> shop.db "saves the order"
+
+flow checkout-flow "Checking out" {
+  customer -> shop.web "clicks Buy"
+  shop.web -> shop.orders "creates the order"
+  shop.orders -> shop.db "stores it"
+}
+
+schema Order "A customer's order" {
+  id: uuid required
+  total: decimal required
+  placed: datetime
+}
+```
+
+Read it from top to bottom. A team called **Checkout** owns a **Shop**. The shop has three parts. A customer uses it, and the arrows show who talks to whom.
+
+### 3. Export it
+
+```sh
+npm run topo -- export my-shop --format html --out my-shop/output
+```
+
+Topologue prints the path of the file it wrote:
+
+```text
+my-shop/output/architecture.html
+```
+
+### 4. Open it
+
+Open `my-shop/output/architecture.html` in your browser. You will see one tab for each view: the whole landscape, the shop from outside, the shop from inside, and the checkout flow.
+
+That is it. You have described a system and drawn it.
+
+## Describe your own world
+
+Your description lives in a folder with a file called `workspace.topo`. Every other line in it is one of a few simple things.
+
+### Name a thing
+
+Write its kind, a short name, and a friendly title. You can add a description.
+
+```topo
+person customer "Customer" "Someone who buys things"
+```
+
+The short name (`customer`) is how you refer to it later. It can use letters, numbers, `_` and `-`, and must start with a letter or `_`. The title in quotes is what appears on diagrams.
+
+The kinds you will use most are:
+
+| Kind | Use it for |
+| --- | --- |
+| `person` | Someone who uses your software |
+| `system` | A whole product or application |
+| `website` | A web front end |
+| `container` | A part that runs on its own, such as a service |
+| `component` | A part inside a container |
+| `datastore` | A database or other store |
+| `queue` | A message queue |
+| `external` | A system that belongs to someone else |
+
+The [Topo language reference](./dsl.md#33-vocabulary-v01) lists every kind. The folder [examples/element-kinds](../examples/element-kinds/workspace.topo) uses the rest, including teams, roles, libraries and deployment nodes.
+
+### Put things inside other things
+
+Use braces. A system holds containers, and a container can hold components.
+
+```topo
+system shop "Shop" {
+  container orders "Orders service" {
+    component pricing "Pricing"
+  }
+}
+```
+
+To point at something inside, join the names with dots: `shop.orders.pricing`.
+
+### Connect things
+
+Draw an arrow and say what happens.
+
+```topo
+shop.web -> shop.orders "sends the basket"
+shop.orders ~> shop.events "announces the order"
+```
+
+- `->` means one thing calls or uses another, and waits.
+- `~>` means it sends a message and carries on.
+
+Each end of an arrow must be something you have named.
+
+### Say who owns it
+
+Describe your teams, then give each system an `owner`.
+
+```topo
+org acme "Acme" {
+  pod checkout "Checkout team"
+}
+
+system shop "Shop" {
+  owner acme.checkout
+}
+```
+
+Anything inside the shop inherits the same owner.
+
+### Tell a story with a flow
+
+A flow is a list of steps, in order. It becomes a numbered diagram.
+
+```topo
+flow checkout-flow "Checking out" {
+  customer -> shop.web "clicks Buy"
+  shop.web -> shop.orders "creates the order"
+}
+```
+
+### Describe your data
+
+A `schema` lists the fields of something. It gives you data diagrams.
+
+```topo
+schema Order "A customer's order" {
+  id: uuid required
+  total: decimal required
+  placed: datetime
+}
+```
+
+You can use these types: `string`, `integer`, `number`, `decimal`, `boolean`, `date`, `datetime`, `uuid`, `object`, or the name of another schema. Add `[]` for a list, such as `string[]`.
+
+### Show where it runs
+
+A `deployment` places your software on the machines that run it.
+
+```topo
+deployment production "Production" {
+  region eu-west-2 {
+    cluster main "Main cluster" {
+      run shop.web
+      run shop.orders
+    }
+  }
+}
+```
+
+### Leave yourself notes
+
+```topo
+// A comment on one line
+/* A longer comment
+   over two lines */
+```
+
+### Split a big description
+
+When one file gets long, move parts into other files and import them from `workspace.topo`:
+
+```topo
+workspace my-shop "My Shop" {
+  import "./org.topo"
+  import "./systems/*.topo"
+}
+```
+
+For a full example with several files and teams, look in `examples/acme-retail`.
+
+## Choose what to draw
+
+Each diagram is called a **view**.
+
+If you do not define any views, Topologue makes a sensible set for you:
+
+- a landscape of everything
+- two views for each system: from outside and from inside
+- one view for each flow and each deployment
+
+You can also define your own:
+
+```topo
+view shop-inside "Inside the shop" {
+  type container
+  scope shop
+}
+```
+
+The `type` can be `landscape`, `context`, `container`, `component`, `dynamic` (a flow) or `deployment`. The `scope` is the thing you want to look at. A `context`, `container`, `component` or `dynamic` view needs a `scope`; without one it is empty, and you get a warning.
+
+**Once you define a view, your views replace the automatic landscape and system views.** Add every one you want to keep. Flows and deployments are still drawn, whether or not you define a view for them. So is the inside of your software: a system with containers or datastores gets a container view, and a container with components gets a component view, unless one of your views already covers it. That way every box in your workspace appears on some diagram.
+
+To export one view, use its name:
+
+```sh
+npm run topo -- export my-shop --view checkout-flow --format svg --out my-shop/output
+```
+
+Automatic views are named `landscape`, `context-shop`, `container-shop`, and after each flow, such as `checkout-flow`.
+
+## Export your work
+
+The command looks like this:
+
+```sh
+npm run topo -- export <folder> --format <format> --out <output folder>
+```
+
+Ask for one format:
+
+```sh
+npm run topo -- export my-shop --format docx --out my-shop/output
+```
+
+Ask for several, separated by commas:
+
+```sh
+npm run topo -- export my-shop --format pdf,markdown --out my-shop/output
+```
+
+Or ask for everything:
+
+```sh
+npm run topo -- export my-shop --format all --out my-shop/output
+```
+
+When you ask for more than one format, each gets its own folder, such as `my-shop/output/pdf`.
+
+If a format produces a single text file, you can leave out `--out` to print it in the terminal:
+
+```sh
+npm run topo -- export my-shop --format dbml
+```
+
+Exporting again replaces files with the same names. It does not delete older files, so remove ones you no longer need.
+
+### Notes are not errors
+
+Some formats cannot say everything you wrote. Topologue tells you what it changed or left out:
+
+```text
+backstage: dropped: customer: people (C4 actors) have no Backstage equivalent
+```
+
+The export still succeeds.
+
+## Explore the interactive page
+
+Export the `html` format and open `architecture.html`. It is a single file, so you can email it or put it on a shared drive. It works without an internet connection.
+
+| To do this | Use the mouse | Use the keyboard |
+| --- | --- | --- |
+| Change view | Click a tab | Tab to the tabs, then the left and right arrows |
+| See what connects to a box | Click it | Tab to it, then press Enter |
+| Clear the selection | Click the background | Escape |
+| Zoom | Scroll, or the + and − buttons | `+` and `-` |
+| Move around | Drag | Arrow keys |
+| Fit everything on screen | The **Fit** button | `0` |
+| Search | The search box | `/` |
+
+The panel on the side lists every connection in words. The **Light / dark** button changes the colours.
+
+## Edit in your browser
+
+`topo serve` opens your workspace as a web page on your own computer. You see the same views as in the interactive page, and you can change the workspace without opening a text editor.
+
+```sh
+npm run topo -- serve my-shop
+```
+
+Open the address it prints, usually `http://127.0.0.1:4321/`. Use `--port` if 4321 is busy:
+
+```sh
+npm run topo -- serve my-shop --port 5000
+```
+
+The page has three parts:
+
+- **On the left, a list of everything in the workspace**, grouped as organisation, people and outside systems, software, and so on. Type in the box at the top to find something. Imported things are marked *imported*.
+- **In the middle, the diagram.** Use the tabs at the top to change view, the mouse wheel to zoom, and drag to move around.
+- **On the right, the inspector.** It has four tabs: **Details**, **Edit**, **Changes** and **Problems**.
+
+Some things are not drawn in any view, such as organisations, contracts, decisions and rules. They appear in the list in grey italics, and **Show on diagram** is switched off for them. You can still look at them and edit them.
+
+To look at something, click a box or an item in the list. **Details** shows its title, what it is, who owns it, what it connects to, what uses it, the flows it appears in, and the lines of the file that define it. Click any name in those lists to jump to it.
+
+To change something:
+
+1. Click a box or an item in the list.
+2. Open **Edit**. Choose a form: change the title or description, rename it, add something inside it, connect it to something else, set or remove a property, or remove it. The boxes for owners and targets suggest names as you type.
+3. Press the form's button. The change goes onto the **Changes** list. Make as many changes as you like, on as many things as you like.
+4. Topologue checks your changes a moment after you add them. Press **Preview** to check again. In **Changes** you see exactly which lines change, with additions in green and removals in red, and any problem the change would cause.
+5. Press **Save to files**. Topologue writes your `.topo` files and the page reloads.
+
+Saved the wrong thing? Press **Undo last save** in **Changes**. Topologue puts the files back, as long as nobody has edited them since.
+
+The **Problems** tab lists every error and warning in the workspace with its file and line. The number on the tab tells you how many there are.
+
+Your comments and layout stay as they were. Topologue changes only the lines it has to. If you edit the files in another program, the page reloads on its own, unless you have changes waiting in the list.
+
+Good to know:
+
+- **Save writes real files.** To try it safely, serve a copy. In this project, `make serve` serves a throwaway copy of the examples.
+- **Only your computer can open the page.** It listens on `127.0.0.1`, and every change needs a key that only the page knows.
+- **Topologue refuses a change that would break the workspace**, such as an owner that is not a team. It tells you why.
+- **It does not change imported workspaces.** They belong to someone else.
+- **Undo remembers one save, and only while the server runs.** If you stop it, undo with git or by hand.
+- **Press Ctrl+C in the terminal to stop.**
+
+## Learn from the examples
+
+The `examples` folder has eleven workspaces. Open any of them in the browser editor, or export them:
+
+```sh
+npm run topo -- serve examples/banking --port 5000
+npm run topo -- export examples/event-driven --format html --out output
+```
+
+| Example | What it shows | Size |
+| --- | --- | --- |
+| [starter](../examples/starter/workspace.topo) | The smallest useful workspace: a shop, a database, a payment provider and one flow. Start here. | 8 things |
+| [element-kinds](../examples/element-kinds/workspace.topo) | Every kind of thing the language knows that the others do not use: teams, roles, libraries, zones, nodes, functions and states. | 16 things |
+| [views-gallery](../examples/views-gallery/workspace.topo) | Every kind of view, and how to filter one with `include` and `exclude`. | 34 things |
+| [api-platform](../examples/api-platform/workspace.topo) | A gateway in front of services, each with an OpenAPI file, plus shared data types. | 21 things |
+| [event-driven](../examples/event-driven/workspace.topo) | Producers, a Kafka broker, consumers, a dead-letter queue and an AsyncAPI file. | 36 things |
+| [data-platform](../examples/data-platform/workspace.topo) | Sources, a lake, a warehouse and dashboards, running across zones, nodes and functions. | 38 things |
+| [acme-retail](../examples/acme-retail/workspace.topo) | A retailer with teams, contracts, a decision record, rules and an import from another organisation. | 38 things |
+| [acme-payments](../examples/acme-payments/workspace.topo) | The payments organisation that Acme Retail imports. | 8 things |
+| [banking](../examples/banking/workspace.topo) | **A whole enterprise.** Five organisations, 11 domains, 21 teams, 20 systems (three of them from the platform workspace), 13 contracts, six rules, four decisions, four flows, nine saved views and two deployments across three regions. | 172 things |
+| [banking-platform](../examples/banking-platform/workspace.topo) | Technology's own workspace, imported by `banking` as `platform`: sign-in, the gateway and monitoring. | 21 things |
+| [federated](../examples/federated/workspace.topo) | Three teams, each with their own workspace, pulled together by a root workspace. | 20 things |
+
+The **banking** example is the one to read if you work in a large company. It is split across files in the order you would read it: `org/` says who is in the company, `systems/` says what they run, `flows.topo` and `deployment.topo` say how it works and where, and `governance.topo` holds the rules and the views. The rules in it catch real mistakes. For example, only the card service may use the card vault, and calls into payments from another organisation need an agreement.
+
+A test loads every example, so none of them can go out of date.
+
+## Formats
+
+Use the name in the first column after `--format`.
+
+### For reading and sharing
+
+| Format | You get | Good for |
+| --- | --- | --- |
+| `html` | One interactive page | Exploring with others |
+| `svg` | A sharp picture for each view | Websites and wikis |
+| `png` | A bitmap picture for each view | Chat and slides |
+| `pdf` | One page for each view | Printing and sending |
+| `docx` | A Word document with pictures and lists | Reports and reviews |
+| `markdown` | A page and its pictures | A git repository |
+| `confluence` | Page source and pictures | Confluence |
+| `notion` | Markdown with Mermaid diagrams | Notion |
+
+**Confluence:** Topologue writes the files but does not publish them. Upload the pictures in `attachments` to your page. Then add the content of `page.xhtml`, which needs a way to edit the page's storage format. Your Confluence administrator can tell you how.
+
+**Notion:** import `notion.md` into your Notion workspace.
+
+### For other tools
+
+| Format | What it draws |
+| --- | --- |
+| `mermaid` | Architecture, flow, class and data diagrams |
+| `plantuml` | Flows and classes |
+| `c4plantuml` | Architecture views |
+| `structurizr`, `likec4` | Architecture models |
+| `d2`, `graphviz`, `excalidraw`, `tikz` | Any view |
+| `nomnoml` | Views and classes |
+| `pikchr`, `ditaa`, `svgbob`, `goat` | Architecture and flows |
+| `umlet` | Classes |
+| `dbml`, `erd` | Data |
+| `bpmn`, `actdiag`, `seqdiag` | Flows |
+| `blockdiag` | The inside of a system |
+| `nwdiag` | Deployments |
+| `vega`, `vegalite` | Charts of who depends on whom |
+
+### For other systems
+
+| Format | You get |
+| --- | --- |
+| `backstage` | A catalog file for Backstage |
+| `json` | Your whole model |
+| `jsonschema` | Your schemas |
+
+Data formats need at least one `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`.
+
+## When something goes wrong
+
+**`No workspace.topo found at …`**
+Check the folder name. It must contain a file called `workspace.topo`. You can also give the path of a `.topo` file.
+
+**`Cannot resolve 'shop.database'`**
+An arrow or setting points at a name that does not exist. Check the spelling and the full dotted path. Nothing is exported until you fix it.
+
+**`EADDRINUSE`, or `address already in use`**
+Another program uses that port. Run `topo serve` again with a different `--port`.
+
+**`this export writes files; add --out <dir>`**
+The format makes several files, or a file that is not text. Add `--out`.
+
+**`unknown format '…'`**
+Run `npm run topo -- --help` to see the names.
+
+**`no such view`**
+Check the view name. See [Choose what to draw](#choose-what-to-draw).
+
+**`no view of the type this format draws`**
+Your description has nothing for that format to show. For example, `nwdiag` needs a `deployment`.
+
+**`view '…' is too large for PNG`**
+Use `svg` or `pdf`, or split the view into smaller ones.
+
+**Missing views after you added one**
+Your own views replace the automatic landscape and system views. Flows, deployments and the inside of each system are still drawn. Add the others you want.
+
+## What Topologue does not do yet
+
+We would rather you know now.
+
+- **Files for other tools have not been tried in those tools.** A tool could reject a file or lay it out badly.
+- **Large diagrams can get busy.** Lines may cross, and labels may overlap. Smaller views read better.
+- **Long names are shortened** with `…` in pictures. The interactive page and SVG keep the full text in their descriptions.
+- **PNG and Word pictures use a simple block font.** PNG shows other alphabets as `?`, and so does PDF for alphabets beyond Western European. Use SVG or HTML for those.
+- **You cannot edit diagrams** and save the changes back to your description.
+- **You cannot import** diagrams from other tools.
+- **There is no `.drawio` or Visio export.**
+- **`state` and a view's `preset` are read but not used.** They do not change any picture yet.
+- **The commands are `export` and `serve`.** Your own `rule` blocks are not checked by either.
+- **The browser editor has limits.** You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
+
+The [product specification](../SPEC.md) describes what is planned, and has a table with the status of every requirement. The [README](../README.md) is a short overview of the project.
+
+## Words we use
+
+| Word | Meaning |
+| --- | --- |
+| Workspace | The folder of files that describes your world |
+| Element | Anything you name, such as a person or a system |
+| Relationship | An arrow between two elements |
+| Flow | Steps that happen in order |
+| Schema | The shape of a piece of data |
+| View | One diagram |
+| Export | Turning your description into files |

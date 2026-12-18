@@ -1,0 +1,57 @@
+external regulator "Regulator" "Receives reports and suspicious activity"
+external sanctions-list "Sanctions lists" "Published lists of restricted parties"
+
+system risk "Fraud and KYC" "Stops fraud and checks who customers are" {
+  owner meridian.risk-org.controls.fraud
+  lifecycle production
+  criticality high
+  tags [regulated]
+
+  container fraud-engine "Fraud engine" {
+    technology "Python"
+    provides api fraud-api "Fraud API" {
+      visibility partner
+    }
+  }
+  container kyc-service "KYC service" {
+    owner meridian.risk-org.controls.kyc
+    technology "Java"
+    provides api kyc-api "KYC API" {
+      openapi "../specs/kyc.openapi.yaml"
+      visibility partner
+    }
+    provides api sanctions-api "Sanctions API" {
+      visibility partner
+    }
+  }
+  datastore cases "Case files" {
+    technology "PostgreSQL"
+  }
+}
+
+system regulatory-reporting "Regulatory reporting" "Reports to the regulator" {
+  owner meridian.risk-org.reporting-domain.regreport
+  lifecycle production
+  tags [regulated]
+
+  container reporter "Report builder" {
+    technology "Python"
+  }
+  datastore report-store "Report archive" {
+    technology "Object storage"
+  }
+}
+
+risk.fraud-engine -> risk.cases "opens cases"
+risk.kyc-service -> risk.cases "records checks"
+risk.kyc-service -> sanctions-list "downloads lists" {
+  protocol https
+}
+risk.kyc-service -> regulator "reports suspicious activity"
+regulatory-reporting.reporter -> regulatory-reporting.report-store "archives reports"
+regulatory-reporting.reporter -> regulator "files reports" {
+  protocol sftp
+}
+regulatory-reporting.reporter -> data.query.query-api "reads the figures" {
+  agreement "DATA-OLA-1"
+}

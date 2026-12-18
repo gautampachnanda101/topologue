@@ -74,6 +74,9 @@ export const LIFECYCLES = ['experimental', 'production', 'deprecated', 'retired'
 export const VISIBILITIES = ['public', 'partner', 'internal', 'private'] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
 
+/** Every element kind the language knows without a workspace `vocabulary` block. */
+export const ELEMENT_KINDS: readonly string[] = BASE.map((k) => k.kind);
+
 export class Vocabulary {
   private readonly kinds = new Map<string, ElementKindInfo>();
   constructor(extra: ElementKindInfo[] = []) {

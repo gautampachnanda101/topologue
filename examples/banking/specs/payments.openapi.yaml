@@ -1,0 +1,15 @@
+openapi: 3.1.0
+info:
+  title: Payments API
+  version: 4.0.0
+paths:
+  /payments:
+    post:
+      operationId: createPayment
+      responses:
+        "201": { description: Created }
+  /payments/{id}:
+    get:
+      operationId: getPayment
+      responses:
+        "200": { description: OK }

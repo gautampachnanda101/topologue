@@ -1,0 +1,199 @@
+/** Keeps the documentation honest: its examples are read by the real parser, and its lists match the code. */
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { ELEMENT_KINDS, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
+import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
+import { run } from '../index.js';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const read = (file: string) => readFileSync(join(repo, file), 'utf8');
+const blocks = (file: string, language: string) => [...read(file).matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map((m) => m[1]!);
+
+describe('documentation examples', () => {
+  for (const file of ['docs/user-guide.md', 'docs/dsl.md']) {
+    it(`every topo snippet in ${file} parses`, () => {
+      const snippets = blocks(file, 'topo');
+      assert.ok(snippets.length > 0);
+      snippets.forEach((snippet, i) => {
+        const errors = parse(snippet, `${file}#${i + 1}`).diagnostics.filter((d) => d.severity === 'error');
+        assert.deepEqual(errors, [], `${file} snippet ${i + 1}`);
+      });
+    });
+  }
+
+  it('the user guide names every export format and every option', () => {
+    const guide = read('docs/user-guide.md');
+    for (const format of EXPORT_FORMATS) assert.ok(guide.includes(`\`${format}\``), `format ${format} is not in the user guide`);
+    for (const option of ['--format', '--view', '--out', '--port', '--help']) assert.ok(guide.includes(option), option);
+  });
+
+  it('the commands in the user guide and README are real', () => {
+    const commands = [...blocks('docs/user-guide.md', 'sh'), ...blocks('README.md', 'sh')].flatMap((b) => b.split('\n')).filter((l) => l.startsWith('npm run topo -- export') || l.startsWith('npm run topo -- serve'));
+    assert.ok(commands.length > 0);
+    for (const command of commands) {
+      const argv = command.replace('npm run topo -- ', '').replace('<format>', 'svg').replace(/<[^>]*>/g, 'x').split(/\s+/);
+      let err = '';
+      run([...argv.slice(0, 1), '/nowhere', ...argv.slice(2)], { out: () => {}, err: (t) => (err += t) });
+      assert.doesNotMatch(err, /unknown (option|format|command)/, command);
+    }
+  });
+});
+
+describe('example coverage', () => {
+  const used = { kinds: new Set<string>(), shapes: new Set<string>() };
+  const walk = (statements: Statement[]) => {
+    for (const st of statements) {
+      used.shapes.add(st.type === 'relationship' ? `relationship ${st.arrow}` : st.type === 'element' && st.provides ? 'provides' : st.type);
+      if (st.type === 'element') used.kinds.add(st.kind);
+      if ('body' in st && st.body) walk(st.body.statements);
+    }
+  };
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.topo') ? [join(dir, e.name)] : []));
+  for (const file of files(join(repo, 'examples'))) walk(parse(readFileSync(file, 'utf8')).file.statements);
+  for (const doc of ['docs/user-guide.md', 'docs/dsl.md']) for (const snippet of blocks(doc, 'topo')) walk(parse(snippet).file.statements);
+
+  it('shows every element kind in an example', () => {
+    assert.deepEqual(ELEMENT_KINDS.filter((k) => !used.kinds.has(k)), []);
+  });
+
+  it('shows every statement shape in an example', () => {
+    assert.deepEqual(['import', 'element', 'provides', 'field', 'property', 'relationship ->', 'relationship ~>'].filter((s) => !used.shapes.has(s)), []);
+  });
+});
+
+describe('every example', () => {
+  const dirs = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(repo, 'examples', e.name, 'workspace.topo'))).map((e) => e.name);
+
+  it('is found', () => {
+    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery']) assert.ok(dirs.includes(name), name);
+  });
+
+  for (const name of dirs) {
+    it(`${name} loads with no errors or warnings, draws every view, and exports in every format`, () => {
+      const model = loadWorkspace(join(repo, 'examples', name));
+      assert.deepEqual(check(model).map((d) => `${d.severity} ${d.code}: ${d.message}`), []);
+      for (const view of allViews(model)) assert.ok(view.elements.length > 0, `${name}: view '${view.id}' is empty`);
+      for (const format of EXPORT_FORMATS) assert.doesNotThrow(() => exportModel(model, format), `${name}: ${format}`);
+    });
+  }
+
+  it('draw every system, container, datastore and person somewhere', () => {
+    for (const name of dirs) {
+      const model = loadWorkspace(join(repo, 'examples', name));
+      const drawn = new Set(allViews(model).flatMap((v) => v.elements.map((e) => e.path)));
+      const missing = [...model.elements.values()].filter((e) => (e.group === 'software' || e.group === 'actor') && !e.readOnly && !drawn.has(e.path)).map((e) => `${e.kind} ${e.path}`);
+      assert.deepEqual(missing, [], `${name}: nothing draws these`);
+    }
+  });
+
+  it('together use every kind of view', () => {
+    const types = new Set(dirs.flatMap((name) => allViews(loadWorkspace(join(repo, 'examples', name))).map((v) => v.type)));
+    assert.deepEqual([...types].sort(), ['component', 'container', 'context', 'deployment', 'dynamic', 'landscape']);
+  });
+});
+
+describe('the README, the guide and the specification', () => {
+  it('only link to files that exist', () => {
+    for (const file of ['README.md', 'docs/user-guide.md', 'docs/dsl.md']) {
+      for (const [, target] of read(file).matchAll(/\]\((?!https?:|#|mailto:)([^)#\s]+)/g)) {
+        assert.ok(existsSync(resolve(repo, dirname(file), target!)), `${file} links to missing ${target}`);
+      }
+    }
+  });
+
+  it('agree on the Node version', () => {
+    const pinned = /^nodejs (\d+)\.(\d+)/m.exec(read('.tool-versions'))!;
+    assert.ok(Number(pinned[1]) > 22 || (Number(pinned[1]) === 22 && Number(pinned[2]) >= 8), '.tool-versions is older than the coverage tool needs');
+    assert.equal((JSON.parse(read('package.json')) as { engines: { node: string } }).engines.node, '>=22.8');
+    assert.match(read('README.md'), /22\.8 or later/);
+    assert.match(read('docs/user-guide.md'), /22\.8 or later/);
+    assert.match(read('AGENTS.md'), /22\.8 or later/);
+  });
+
+  it('only name make targets that exist', () => {
+    const makefile = read('Makefile');
+    const targets = new Set([...makefile.matchAll(/^([a-z-]+):/gm)].map((m) => m[1]));
+    const named = [...['README.md', 'docs/user-guide.md'].flatMap((f) => [...read(f).matchAll(/\bmake ([a-z-]+)/g)])].map((m) => m[1]!);
+    assert.ok(['serve', 'help', 'setup'].every((t) => named.includes(t)));
+    assert.deepEqual(named.filter((t) => !targets.has(t)), []);
+    for (const target of ['help', 'setup', 'init', 'check-node', 'install', 'build', 'test', 'coverage', 'check', 'demo', 'serve', 'export', 'clean', 'hooks']) assert.ok(targets.has(target), target);
+  });
+
+  it('keep the commands in the README accurate', () => {
+    const readme = read('README.md');
+    const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
+    for (const [, script] of readme.matchAll(/npm run ([a-z]+)\b/g)) assert.ok(script! in scripts, `npm run ${script}`);
+    for (const dir of ['core', 'interop', 'cli', 'mcp']) assert.ok(existsSync(join(repo, 'packages', dir)), dir);
+  });
+
+  it('give every requirement a status', () => {
+    const spec = read('SPEC.md');
+    const defined = new Set([...spec.matchAll(/^\| (FR-\d+) \| (?!Planned|Built|Verified)/gm), ...spec.matchAll(/^- \*\*(NFR-\d+) /gm)].map((m) => m[1]!));
+    const statuses = new Map([...spec.matchAll(/^\| (N?FR-\d+) \| (Planned|Built|Verified) \|/gm)].map((m) => [m[1]!, m[2]!]));
+    assert.ok(defined.size >= 40, `found only ${defined.size} requirements`);
+    assert.deepEqual([...defined].filter((id) => !statuses.has(id)), []);
+    assert.deepEqual([...statuses.keys()].filter((id) => !defined.has(id)), []);
+  });
+});
+
+describe('the browser editor in the guide', () => {
+  it('names every tab, button and form of the page', async () => {
+    const { formsHtml, panelHtml } = await import('../ui.js');
+    const guide = read('docs/user-guide.md');
+    for (const word of ['Details', 'Edit', 'Changes', 'Problems', 'Preview', 'Save to files', 'Undo last save']) assert.ok(guide.includes(`**${word}**`), `the guide does not name **${word}**`);
+    const page = panelHtml(loadWorkspace(join(repo, 'examples/starter')), false);
+    for (const word of ['Details', 'Edit', 'Changes', 'Problems', 'Preview', 'Save to files', 'Undo last save']) assert.ok(page.includes(word), `the page has no ${word}`);
+    const forms = formsHtml();
+    for (const title of ['Change the title or description', 'Rename', 'Add something inside it', 'Add a connection', 'Set a property', 'Remove a property', 'Delete this element']) assert.ok(forms.includes(title), title);
+    for (const phrase of ['change the title or description', 'rename it', 'add something inside it', 'connect it to something else', 'set or remove a property', 'remove it']) assert.ok(guide.includes(phrase), phrase);
+  });
+});
+
+describe('the pre-commit hook', () => {
+  const hook = join(repo, '.githooks/pre-commit');
+
+  it('is executable and runs the build and the tests', () => {
+    assert.ok((statSync(hook).mode & 0o111) !== 0, 'the hook must be executable');
+    const text = read('.githooks/pre-commit');
+    assert.match(text, /^#!\/bin\/sh/);
+    assert.match(text, /npm run build/);
+    assert.match(text, /npm test/);
+  });
+
+  it('is switched on by make setup and make hooks', () => {
+    const makefile = read('Makefile');
+    assert.match(makefile, /^setup: [^#\n]*\bhooks\b/m);
+    assert.match(makefile, /git config core\.hooksPath \.githooks/);
+    assert.match(read('README.md'), /pre-commit hook/);
+  });
+
+  it('stops a commit that holds a secret-looking file, and lets a clean one through to the build', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-hook-'));
+    try {
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } });
+      git('init', '-q');
+      mkdirSync(join(dir, 'bin'));
+      writeFileSync(join(dir, 'bin/npm'), '#!/bin/sh\necho "$@" >> "$PWD/npm.log"\n', { mode: 0o755 });
+      const run = () => spawnSync(hook, [], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
+
+      writeFileSync(join(dir, '.env'), 'X=1\n');
+      writeFileSync(join(dir, '.env.example'), 'X=\n');
+      git('add', '.env', '.env.example');
+      const stopped = run();
+      assert.equal(stopped.status, 1);
+      assert.match(stopped.stdout, /look like secrets[\s\S]*\.env\n/);
+      assert.doesNotMatch(stopped.stdout, /\.env\.example/);
+      assert.equal(existsSync(join(dir, 'npm.log')), false, 'nothing runs after a secret is found');
+
+      git('reset', '-q', '.env');
+      const passed = run();
+      assert.equal(passed.status, 0, passed.stderr);
+      assert.deepEqual(readFileSync(join(dir, 'npm.log'), 'utf8').trim().split('\n'), ['run build --silent', 'test --silent']);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});

@@ -1,0 +1,365 @@
+/**
+ * The pieces of the `topo serve` page that are built on the server from the model:
+ * the explorer, the details of one element, the problems list and the edit forms.
+ * Every piece of text from the workspace goes through `esc`, because workspace files are untrusted.
+ */
+import { check, ELEMENT_KINDS, LIFECYCLES, VISIBILITIES, type Element, type Model } from '@topologue/core';
+
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const GROUPS: [string, string][] = [
+  ['organisation', 'Organisation'], ['actor', 'People and outside systems'], ['software', 'Software'], ['deployment', 'Where it runs'],
+  ['behaviour', 'Behaviour'], ['governance', 'Rules, decisions and views'],
+];
+const opt = (values: readonly string[], selected?: string) => values.map((v) => `<option${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join('');
+const label = (e: Element) => e.title ?? e.id;
+const badge = (e: Element) => `<span class="kind k-${esc(String(e.group))}" title="${esc(e.kind)}">${esc(e.kind)}</span>`;
+const textOf = (model: Model, file: string) => model.files.find((f) => f.file.path === file)?.file.text;
+const lineOf = (model: Model, file: string, offset: number) => textOf(model, file)!.slice(0, offset).split('\n').length;
+const where = (model: Model, e: Element) => `${e.location.file.split('/').slice(-2).join('/')}:${lineOf(model, e.location.file, e.location.span.start)}`;
+
+/** The nearest thing, the element itself or what contains it, that a view draws as a box. */
+export function anchorOf(model: Model, path: string, drawn: ReadonlySet<string>): string | undefined {
+  for (let at = model.elements.get(path); at; at = at.parent ? model.elements.get(at.parent) : undefined) if (drawn.has(at.path)) return at.path;
+  return undefined;
+}
+
+const WHY: Record<string, string> = {
+  organisation: 'Organisations, domains and teams group the software. Views draw the systems they own, not the groups.',
+  contract: 'Contracts (APIs, events and schemas) are shown on the system that provides them, as connections.',
+  deployment: 'Deployments are drawn in the deployment view, and only when it includes them.',
+  behaviour: 'Flows have their own view, one per flow.',
+  governance: 'Rules, decisions and views are not boxes. Rules and decisions are checked and listed instead.',
+};
+
+/** The tree on the left: everything in the workspace, grouped, with a search box. */
+export function explorerHtml(model: Model, drawn: ReadonlySet<string> = new Set(model.elements.keys())): string {
+  const item = (e: Element, depth = 0): string => {
+    const kids = e.children.map((c) => model.elements.get(c)!);
+    const button = `<button class="item${drawn.has(e.path) ? '' : ' undrawn'}"${drawn.has(e.path) ? '' : ' title="Not drawn in any view"'} data-select="${esc(e.path)}">${badge(e)}<span class="name">${esc(label(e))}</span>${e.readOnly ? '<span class="lock" title="Imported: read only">imported</span>' : ''}</button>`;
+    const text = esc(`${label(e)} ${e.path} ${e.kind}`.toLowerCase());
+    if (!kids.length) return `<li data-text="${text}">${button}</li>`;
+    const open = depth < 1;
+    const chevron = `<button class="chevron" data-toggle aria-expanded="${open}" aria-label="Show or hide what is inside ${esc(label(e))}"></button>`;
+    return `<li data-text="${text}"><details${open ? ' open' : ''}><summary>${chevron}${button}</summary><ul>${kids.map((k) => item(k, depth + 1)).join('')}</ul></details></li>`;
+  };
+  const roots = [...model.elements.values()].filter((e) => !e.parent);
+  const sections = GROUPS.map(([group, title]) => {
+    const mine = roots.filter((e) => (group === 'software' ? e.group === 'software' || e.group === 'contract' : e.group === group));
+    return mine.length ? `<section><h3>${esc(title)} <span class="count">${mine.length}</span></h3><ul>${mine.map(item).join('')}</ul></section>` : '';
+  });
+  return `<input id="explorer-filter" type="search" placeholder="Filter the list" aria-label="Filter the list"><p id="filter-count" class="muted" aria-live="polite"></p>` +
+    `<p class="muted legend">Grey italics: no view draws this on its own. Click it anyway to see its details.</p>` +
+    `<div class="row"><button id="expand-all">Expand all</button><button id="collapse-all">Collapse all</button></div>${sections.join('')}`;
+}
+
+/** Every element path, for the pick-lists in the forms. */
+export function datalists(model: Model): string {
+  const all = [...model.elements.values()];
+  const options = (items: Element[]) => items.map((e) => `<option value="${esc(e.path)}">${esc(label(e))}</option>`).join('');
+  return `<datalist id="all-paths">${options(all.filter((e) => e.kind !== 'view' && e.kind !== 'rule'))}</datalist>` +
+    `<datalist id="owners">${options(all.filter((e) => e.kind === 'pod' || e.kind === 'team'))}</datalist>` +
+    `<datalist id="hints-lifecycle">${opt(LIFECYCLES)}</datalist><datalist id="hints-visibility">${opt(VISIBILITIES)}</datalist>`;
+}
+
+/** What is in the workspace and what is wrong with it, shown before anything is selected. */
+export function overviewHtml(model: Model): string {
+  const counts: Record<string, number> = {};
+  for (const e of model.elements.values()) counts[e.kind] = (counts[e.kind] ?? 0) + 1;
+  const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<tr><th scope="row">${esc(k)}</th><td>${n}</td></tr>`).join('');
+  return `<h2>${esc(model.workspace.title ?? model.workspace.id ?? 'Workspace')}</h2><p class="muted">Click a box or an item in the list to see its details, then use the Edit tab to change it.</p>` +
+    `<p>${model.elements.size} things, ${model.relationships.filter((r) => !r.flow).length} connections.</p><table><tbody>${rows}</tbody></table>`;
+}
+
+const list = (title: string, items: string[]) => (items.length ? `<h3>${esc(title)}</h3><ul class="links">${items.join('')}</ul>` : '');
+const jump = (model: Model, path: string, extra = '') => {
+  const e = model.elements.get(path);
+  return e ? `<li><button class="link" data-select="${esc(path)}">${esc(label(e))}</button>${extra}</li>` : `<li>${esc(path)}${extra}</li>`;
+};
+
+/** Everything about one element: facts, who owns it, how it connects, and the lines that define it. */
+export function elementHtml(model: Model, path: string, drawn: ReadonlySet<string> = new Set(model.elements.keys())): string | undefined {
+  const e = model.elements.get(path);
+  if (!e) return undefined;
+  const facts: [string, string | undefined][] = [
+    ['Kind', e.kind], ['Technology', e.technology], ['Lifecycle', e.lifecycle], ['Visibility', e.visibility],
+    ['Criticality', e.properties.criticality?.join(', ')], ['Workspace', e.workspace || undefined],
+  ];
+  const factRows = facts.filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v!)}</dd>`).join('');
+  const owners = [['Owner', e.owner], ['Team', e.pod], ['Domain', e.domain], ['Organisation', e.org]].filter(([, v]) => v && v !== e.path)
+    .map(([k, v]) => `<dt>${esc(k!)}</dt><dd>${model.elements.has(v!) ? `<button class="link" data-select="${esc(v!)}">${esc(label(model.elements.get(v!)!))}</button>` : esc(v!)}</dd>`).join('');
+  const inside = (p: string) => p === e.path || p.startsWith(e.path + '.');
+  const rels = model.relationships.filter((r) => !r.flow && r.source && r.target && (inside(r.source) !== inside(r.target)));
+  const arrow = (r: { async: boolean; label?: string; properties: Record<string, unknown> }) =>
+    `<span class="muted"> ${r.async ? 'asynchronously' : ''}${r.label ? ` “${esc(r.label)}”` : ''}${r.properties.agreement ? ` · agreement ${esc(String(r.properties.agreement))}` : ''}</span>`;
+  const outgoing = rels.filter((r) => inside(r.source)).map((r) => jump(model, r.target, arrow(r)));
+  const incoming = rels.filter((r) => inside(r.target)).map((r) => jump(model, r.source, arrow(r)));
+  const flows = [...new Set(model.relationships.filter((r) => r.flow && (inside(r.source) || inside(r.target))).map((r) => r.flow!))].map((f) => jump(model, f));
+  const members = e.contract?.members.length ? `<h3>Contract <span class="muted">${esc(e.contract.path)}</span></h3><ul class="plain">${e.contract.members.map((m) => `<li><code>${esc(m)}</code></li>`).join('')}</ul>` : '';
+  const children = e.children.map((c) => jump(model, c));
+  const text = textOf(model, e.location.file)!;
+  const lines = text.slice(e.location.span.start, e.location.span.end).split('\n');
+  const source = lines.slice(0, 14).join('\n') + (lines.length > 14 ? `\n… ${lines.length - 14} more lines` : '');
+  const anchor = anchorOf(model, path, drawn);
+  const anchorElement = anchor ? model.elements.get(anchor)! : undefined;
+  const placing = anchorElement === undefined
+    ? `<p class="why">There is no box for this. ${esc(WHY[String(e.group)] ?? 'No view includes it. Add it to a view in your .topo files to see it.')}</p>`
+    : anchor === path ? '' : `<p class="why">It has no box of its own. It is part of <button class="link" data-select="${esc(anchor!)}">${esc(label(anchorElement))}</button>, so <strong>Show on diagram</strong> highlights that.</p>`;
+  const lock = e.readOnly ? '<p class="why">Imported from another workspace, so it is read only here. Change it in the workspace that owns it.</p>' : '';
+  return `<div class="element"><h2>${badge(e)} ${esc(label(e))}</h2><p class="path">${esc(e.path)}${e.readOnly ? ' · imported, read only' : ''}</p>` +
+    `<p class="actions">${anchor ? `<button data-reveal data-target="${esc(anchor)}">Show on diagram</button>` : ''}${e.readOnly ? '' : '<button data-edit>Edit this</button>'}</p>` +
+    placing + lock + '</div>' +
+    (e.description ? `<p>${esc(e.description)}</p>` : '') +
+    `<dl>${factRows}${owners}</dl>` +
+    (e.tags.length ? `<p>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '') +
+    members + list('Contains', children) + list('Connects to', outgoing) + list('Used by', incoming) + list('Appears in flows', flows) +
+    `<h3>Defined at <span class="muted">${esc(where(model, e))}</span></h3><pre class="source">${esc(source)}</pre>`;
+}
+
+/** The list of errors and warnings, each with the line it is on. */
+export function problemsHtml(model: Model): string {
+  const found = check(model).filter((d) => d.severity !== 'info');
+  if (!found.length) return '<p class="ok">No problems. The workspace is clean.</p>';
+  return `<ul class="problems">${found.map((d) => {
+    const text = textOf(model, d.file);
+    const line = text === undefined ? 0 : text.slice(0, d.span.start).split('\n').length;
+    const owner = [...model.elements.values()].filter((e) => e.location.file === d.file && e.location.span.start <= d.span.start && e.location.span.end >= d.span.start).sort((a, b) => b.path.length - a.path.length)[0];
+    const show = owner ? ` <button class="link" data-select="${esc(owner.path)}">Show ${esc(label(owner))}</button>` : '';
+    return `<li class="${esc(d.severity)}"><strong>${esc(d.severity)}</strong> <code>${esc(d.code)}</code><br>${esc(d.message)}<br><span class="muted">${esc(d.file.split('/').slice(-2).join('/'))}${line ? `:${line}` : ''}</span>${show}</li>`;
+  }).join('')}</ul>`;
+}
+
+const KINDS = ELEMENT_KINDS.filter((k) => !['workspace', 'vocabulary', 'view', 'rule', 'decision'].includes(k));
+const PROPERTIES = ['owner', 'technology', 'lifecycle', 'visibility', 'criticality', 'tags', 'protocol', 'icon', 'shape', 'description'];
+
+/** The edit forms. Each one is a fold-out card that builds a single change and adds it to the list of changes. */
+export function formsHtml(): string {
+  const form = (id: string, title: string, body: string, button = 'Add to changes', open = false) =>
+    `<form data-form="${id}"><details class="card"${open ? ' open' : ''}><summary>${esc(title)}</summary>${body}<button type="submit">${esc(button)}</button></details></form>`;
+  const field = (name: string, text: string, extra = '') => `<label>${esc(text)}<input name="${name}" autocomplete="off" ${extra}></label>`;
+  return form('setTitle', 'Change the title or description', field('title', 'Title', 'id="in-title"') + field('description', 'Description', 'id="in-description"'), 'Add to changes', true) +
+    form('rename', 'Rename (change its identifier)', field('newId', 'New identifier (used in paths)', 'required pattern="[A-Za-z_][A-Za-z0-9_\\-]*"')) +
+    form('addElement', 'Add something inside it',
+      `<label>Kind<select name="kind">${opt(KINDS, 'container')}</select></label>` + field('id', 'Identifier (used in paths)', 'required pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title')) +
+    form('addRelationship', 'Add a connection',
+      field('target', 'Connects to', 'required list="all-paths"') + field('label', 'What it does, in words') + '<label class="check"><input type="checkbox" name="async"> Asynchronous (messages, events)</label>') +
+    form('setProperty', 'Set a property',
+      `<label>Property<input name="key" required list="property-names" autocomplete="off"></label><datalist id="property-names">${opt(PROPERTIES)}</datalist>` +
+      field('value', 'Value', 'id="in-value"')) +
+    form('removeProperty', 'Remove a property', field('key', 'Property', 'required list="property-names"')) +
+    form('removeElement', 'Delete this element', '<p class="muted">The element and everything inside it are taken out of the files. You see exactly which lines go before anything is saved.</p>', 'Add deletion to changes');
+}
+
+/** The explorer, the inspector and the undo button, filled in from the model. */
+export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<string> = new Set(model.elements.keys())): string {
+  const problems = check(model).filter((d) => d.severity !== 'info').length;
+  return `<aside id="explorer" aria-label="Everything in the workspace">${explorerHtml(model, drawn)}</aside>
+<aside id="inspector" aria-label="Inspector">
+<div id="banner" role="status" hidden><span id="banner-text"></span> <button id="banner-undo">Undo</button> <button id="banner-close" aria-label="Dismiss this message">Dismiss</button></div>
+<div role="tablist" id="tabs" aria-label="Inspector sections" class="tabs">
+<button role="tab" id="t-details" aria-controls="p-details" aria-selected="true" tabindex="0">Details</button>
+<button role="tab" id="t-edit" aria-controls="p-edit" aria-selected="false" tabindex="-1">Edit</button>
+<button role="tab" id="t-changes" aria-controls="p-changes" aria-selected="false" tabindex="-1">Changes <span id="staged-count" class="count">0</span></button>
+<button role="tab" id="t-problems" aria-controls="p-problems" aria-selected="false" tabindex="-1">Problems <span id="problem-count" class="count">${problems}</span></button>
+</div>
+<div id="bar" class="bar"><span id="bar-count">No changes yet</span> <button id="preview" disabled>Preview</button> <button id="save" disabled>Save to files</button> <button id="discard" disabled>Discard</button><p id="bar-hint" class="muted">Nothing to save yet. Choose something, open the Edit tab and make a change.</p></div>
+<p id="note" class="note" role="status"></p>
+<div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0" aria-live="polite">${overviewHtml(model)}</div>
+<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden><p id="edit-target" class="target">Choose something first: click a box on the diagram or an item in the list. The forms appear here.</p><div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
+<div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
+<ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
+<pre id="diff" aria-label="What will change"></pre>
+<div class="row"><button id="undo"${undoable ? '' : ' disabled'}>Undo last save (one level)</button></div>
+<p class="muted">Undo only works while this server runs, and only if the files have not been edited since.</p>
+</div>
+<div role="tabpanel" id="p-problems" aria-labelledby="t-problems" tabindex="0" hidden>${problemsHtml(model)}</div>
+</aside>
+<div id="toast" role="status" aria-live="polite"></div>`;
+}
+
+export const CSS = `
+:root{--ok:#2e7d4f;--bad:#b3261e;--warn:#8b6915}
+:root[data-theme=dark]{--ok:#6fcf97;--bad:#ff8a80;--warn:#e6c76b}
+[hidden]{display:none!important}
+main{position:relative}
+.why{background:var(--box);border-left:3px solid var(--warn);padding:6px 8px;margin:8px 0;font-size:13px}
+#explorer .legend{margin:0 10px 6px;font-size:11px}
+#inspector #bar-hint{flex:1 0 100%;margin:0}
+.skip{position:absolute;left:-9999px}.skip:focus{left:8px;top:8px;z-index:20;background:var(--paper);color:var(--ink);padding:6px 10px;border:2px solid var(--accent)}
+#explorer{order:-1;flex:none;width:270px;min-width:0;overflow-x:hidden;padding:0;border-left:0;border-right:1px solid var(--muted);display:flex;flex-direction:column;overflow:auto}
+#explorer>input{margin:10px 10px 4px;width:calc(100% - 20px);background:var(--box)}
+#explorer .row{display:flex;gap:6px;padding:0 10px 6px}
+#explorer .row button{flex:1;font-size:12px;padding:3px}
+#explorer #filter-count{margin:0 10px;min-height:1em;font-size:12px}
+#explorer section{padding:0 10px 8px}
+#explorer h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;display:flex;justify-content:space-between}
+#explorer ul{list-style:none;margin:0;padding:0 0 0 14px}
+#explorer section>ul{padding:0}
+#explorer summary{list-style:none;display:flex;align-items:center}
+#explorer summary::-webkit-details-marker{display:none}
+#explorer li[hidden],#explorer section[hidden]{display:none}
+#explorer .chevron{appearance:none;-webkit-appearance:none;flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:28px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;cursor:pointer;font-size:0}
+#explorer .chevron::before{content:'';display:block;width:0;height:0;border-style:solid;border-width:5px 0 5px 7px;border-color:transparent transparent transparent currentColor;transition:transform .12s}
+#explorer .chevron[aria-expanded=true]::before{transform:rotate(90deg)}
+#explorer summary::marker{content:''}
+li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
+.item,.link{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:0;padding:6px 4px;font-size:13px;color:inherit;background:transparent}
+.item:hover,.link:hover{background:var(--external)}
+.item.selected{background:var(--accent);color:var(--paper)}
+.link{display:inline;width:auto;color:var(--accent);text-decoration:underline;padding:0;min-height:0}
+.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kind{flex:none;font-size:9px;font-weight:700;text-transform:uppercase;padding:1px 4px;border-radius:3px;background:var(--external);color:var(--ink);border:1px solid var(--muted);letter-spacing:.03em}
+.k-organisation{border-color:#7a5c9e}.k-software{border-color:#1769aa}.k-actor{border-color:#2e7d4f}.k-contract{border-color:#c8a64b}.k-deployment{border-color:#b3261e}.k-behaviour,.k-governance{border-color:#697178}
+.lock,.count{font-size:10px;color:var(--muted)}
+#explorer .item.undrawn .name{color:var(--muted);font-style:italic}
+#inspector{width:clamp(300px,28vw,400px);padding:0;display:flex;flex-direction:column;overflow:hidden}
+#inspector .tabs{display:flex;border-bottom:1px solid var(--muted)}
+#inspector .tabs button{flex:1;border:0;border-bottom:3px solid transparent;padding:9px 4px;color:inherit}
+#inspector .tabs button[aria-selected=true]{border-bottom-color:var(--accent);background:transparent;color:var(--ink);font-weight:700}
+#inspector [role=tabpanel]{padding:14px;overflow:auto;flex:1}
+#inspector [hidden]{display:none}
+#inspector #banner{display:flex;gap:6px;align-items:center;padding:8px 14px;background:var(--external);border-bottom:1px solid var(--muted)}
+#inspector #banner-text{flex:1}
+#inspector .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--external);background:var(--box)}
+#inspector #bar-count{flex:1 0 100%;font-weight:700}
+#inspector .note{margin:0;padding:0 14px;min-height:0}
+#inspector .note:not(:empty){padding:8px 14px;border-left:3px solid var(--ok)}
+#inspector .note.bad{border-left-color:var(--bad);color:var(--bad)}
+#inspector h2{font-size:17px;margin:0 0 2px;display:flex;gap:6px;align-items:center}
+#inspector h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 4px}
+#inspector dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0}
+#inspector dt{color:var(--muted)}#inspector dd{margin:0}
+#inspector .path,.muted{color:var(--muted);font-size:12px}
+#inspector .actions{display:flex;gap:6px;margin:8px 0}
+#inspector ul.links,#inspector ul.plain,#inspector ol{padding-left:18px;margin:4px 0}
+#inspector .tag{border:1px solid var(--muted);padding:1px 7px;border-radius:10px;font-size:12px}
+#inspector pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--box);padding:8px;border:1px solid var(--external);max-height:40vh;overflow:auto}
+#inspector .card{border:1px solid var(--external);background:var(--box);padding:8px 10px;margin-bottom:8px}
+#inspector .card summary{cursor:pointer;font-weight:700;font-size:13px;min-height:24px}
+#inspector label{display:block;margin:8px 0 6px;font-size:12px;color:var(--muted)}
+#inspector label input:not([type=checkbox]),#inspector label select{display:block;width:100%;margin-top:2px;background:var(--paper);color:var(--ink);font-size:13px;padding:5px}
+#inspector .check{display:flex;gap:6px;align-items:center}
+#inspector button[type=submit],#inspector .bar #save{background:var(--accent);color:var(--paper);border-color:var(--accent)}
+#inspector button:disabled{opacity:.45;cursor:not-allowed}
+#inspector .row{display:flex;gap:6px;margin:10px 0}
+#inspector .target{background:var(--box);padding:6px 8px;border-left:3px solid var(--accent);margin:0 0 10px}
+#inspector li.error{border-left:3px solid var(--bad)}#inspector li.warning{border-left:3px solid var(--warn)}
+#inspector .problems{list-style:none;padding:0}#inspector .problems li{padding:6px 8px;margin-bottom:6px;background:var(--box)}
+.ok{color:var(--ok)}
+.add{color:var(--ok)}.del{color:var(--bad)}.hunk{color:var(--muted)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#101c24;color:#f4f1ea;padding:8px 16px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+#toast.on{opacity:1}
+#details{display:none}
+#list-toggle{display:none}
+@media (max-width:1100px){#explorer{display:none;position:absolute;left:0;top:0;bottom:0;z-index:10;background:var(--paper);box-shadow:4px 0 12px #0003}#explorer.open{display:flex}#list-toggle{display:inline-block}}
+@media (max-width:700px){#inspector{width:auto;max-height:50vh}}
+`;
+
+/** Runs in the browser: tabs, selection, the forms, the list of changes, and saving. Everything shown is set with textContent or comes from the server already escaped. */
+export const JS = `
+(()=>{
+const $=(id)=>document.getElementById(id);
+const meta=(n)=>document.querySelector('meta[name="'+n+'"]').content;
+const token=meta('topologue-token'),start=meta('topologue-version');
+const tabs=[...document.querySelectorAll('#inspector [role=tab]')];
+const store={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}},del(k){try{sessionStorage.removeItem(k)}catch{}}};
+const DESCRIBE={setTitle:(o)=>'Set title of '+o.element+(o.title?' to “'+o.title+'”':'')+(o.description?' and its description':''),rename:(o)=>'Rename '+o.element+' to '+o.newId,
+  addElement:(o)=>'Add '+o.kind+' '+o.id+(o.parent?' inside '+o.parent:''),addRelationship:(o)=>'Connect '+o.source+' '+(o.async?'~>':'->')+' '+o.target,
+  setProperty:(o)=>'Set '+o.key+' of '+o.element+' to '+o.value,removeProperty:(o)=>'Remove '+o.key+' from '+o.element,removeElement:(o)=>'Remove '+o.element};
+const HINTS={lifecycle:'hints-lifecycle',visibility:'hints-visibility',owner:'owners'};
+let selected=null,staged=[],previewed=false,version=null,timer=0,tab='t-details',leaving=false;
+const toast=(t)=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)};
+const say=(t,bad)=>{const n=$('note');n.textContent=t;n.className=bad?'note bad':'note';n.setAttribute('role',bad?'alert':'status')};
+function persist(){store.set('topologue-ui',JSON.stringify({selected,tab,staged,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0}))}
+function openTab(id){tab=id;for(const t of tabs){const on=t.id===id;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}persist()}
+tabs.forEach((t)=>{t.onclick=()=>openTab(t.id)});
+$('tabs').addEventListener('keydown',(e)=>{const i=tabs.indexOf(e.target);if(i<0)return;
+  const to={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(to===undefined)return;e.preventDefault();
+  const t=tabs[(to+tabs.length)%tabs.length];openTab(t.id);t.focus()});
+const api=async(path,body)=>{try{const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json','x-topologue-token':token},body:JSON.stringify(body)});return await r.json()}
+  catch{return{error:'The server did not answer. Your changes are still here; try again.'}}};
+function reload(){leaving=true;persist();location.reload()}
+async function choose(path,reveal){selected=path;
+  document.querySelectorAll('.item.selected').forEach((n)=>n.classList.remove('selected'));
+  document.querySelectorAll('.item').forEach((n)=>{if(n.dataset.select===path)n.classList.add('selected')});
+  $('edit-target').textContent='Changing: '+path;
+  let r=null;try{r=await fetch('/api/element?path='+encodeURIComponent(path))}catch{}
+  if(!r||!r.ok){toast('Could not load '+path+'.');return}
+  const d=await r.json();$('p-details').innerHTML=d.html;
+  $('forms').hidden=d.readOnly;$('edit-target').textContent=d.readOnly?path+' is imported, so it is read only.':'Changing: '+path;
+  $('in-title').value=d.title||'';$('in-description').value=d.description||'';
+  openTab('t-details');
+  if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}
+const setOpen=(d,open)=>{d.open=open;const c=d.querySelector('[data-toggle]');if(c)c.setAttribute('aria-expanded',String(open))};
+document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.closest('[data-toggle]');
+  if(c){e.preventDefault();const d=c.closest('details');setOpen(d,!d.open);return}
+  if(e.target.closest&&e.target.closest('[data-edit]')){openTab('t-edit');return}
+  const rv=e.target.closest&&e.target.closest('[data-reveal]');
+  if(rv){if(window.topologue&&!window.topologue.reveal(rv.dataset.target))toast('That box is not on any view.');return}
+  const b=e.target.closest&&e.target.closest('[data-select]');if(b){e.preventDefault();return choose(b.dataset.select,true)}});
+$('expand-all').onclick=()=>document.querySelectorAll('#explorer details').forEach((d)=>setOpen(d,true));
+$('collapse-all').onclick=()=>document.querySelectorAll('#explorer details').forEach((d)=>setOpen(d,false));
+$('list-toggle').onclick=()=>{const on=$('explorer').classList.toggle('open');$('list-toggle').setAttribute('aria-expanded',String(on))};
+document.addEventListener('pointerdown',(e)=>{window.__down=[e.clientX,e.clientY]},true);
+document.addEventListener('pointerup',(e)=>{const d=window.__down;if(!d||Math.abs(e.clientX-d[0])+Math.abs(e.clientY-d[1])>4)return;
+  const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');if(n)choose(n.dataset.path,false)},true);
+document.addEventListener('keydown',(e)=>{const n=e.target.closest&&e.target.closest('.node');if(n&&(e.key==='Enter'||e.key===' '))choose(n.dataset.path,false)},true);
+function applyFilter(){const q=$('explorer-filter').value.trim().toLowerCase();const items=[...document.querySelectorAll('#explorer li')];
+  if(!q){items.forEach((li)=>{li.hidden=false});document.querySelectorAll('#explorer section').forEach((s)=>{s.hidden=false});$('filter-count').textContent='';return}
+  items.forEach((li)=>{li.hidden=true});let n=0;
+  for(const li of items){if(!li.dataset.text.includes(q))continue;n++;li.hidden=false;
+    li.querySelectorAll('li').forEach((c)=>{c.hidden=false});
+    let p=li.parentElement&&li.parentElement.closest('li');
+    while(p){p.hidden=false;const d=p.querySelector('details');if(d)setOpen(d,true);p=p.parentElement&&p.parentElement.closest('li')}}
+  document.querySelectorAll('#explorer section').forEach((s)=>{s.hidden=!s.querySelector('li:not([hidden])')});
+  $('filter-count').textContent=n?n+' found':'Nothing matches.'}
+$('explorer').addEventListener('input',(e)=>{if(e.target.id!=='explorer-filter')return;applyFilter();persist()});
+document.addEventListener('input',(e)=>{const t=e.target;if(t&&t.name==='key'&&t.closest&&t.closest('[data-form=setProperty]'))$('in-value').setAttribute('list',HINTS[t.value.trim()]||'')});
+function renderStaged(){const ol=$('staged');ol.replaceChildren();
+  staged.forEach((o,i)=>{const li=document.createElement('li');li.textContent=DESCRIBE[o.op](o)+' ';const x=document.createElement('button');x.textContent='Remove';
+    x.setAttribute('aria-label','Remove this change');x.onclick=()=>{staged.splice(i,1);changed()};li.append(x);ol.append(li)});
+  const n=staged.length;$('staged-count').textContent=String(n);$('staged-empty').hidden=n>0;
+  $('bar-count').textContent=n?n+' change'+(n===1?'':'s')+' waiting':'No changes yet';
+  $('preview').disabled=!n;$('discard').disabled=!n;$('save').disabled=true;
+  $('bar-hint').textContent=n?'Checking your changes. Save turns on when the check passes.':'Nothing to save yet. Choose something, open the Edit tab and make a change.'}
+function changed(){previewed=false;$('diff').replaceChildren();say('');renderStaged();persist();clearTimeout(timer);if(staged.length)timer=setTimeout(runPreview,400)}
+function build(form){const f=Object.fromEntries(new FormData(form).entries());const g=(k)=>(f[k]||'').trim()||undefined;const el=selected||undefined;
+  switch(form.dataset.form){
+    case 'setTitle':return{op:'setTitle',element:el,title:g('title'),description:g('description')};
+    case 'rename':return{op:'rename',element:el,newId:g('newId')};
+    case 'addElement':return{op:'addElement',parent:el,kind:g('kind'),id:g('id'),title:g('title')};
+    case 'addRelationship':return{op:'addRelationship',source:el,target:g('target'),label:g('label'),async:form.elements.async.checked||undefined};
+    case 'setProperty':return{op:'setProperty',element:el,key:g('key'),value:g('value')};
+    case 'removeProperty':return{op:'removeProperty',element:el,key:g('key')};
+    default:return{op:'removeElement',element:el}}}
+document.addEventListener('submit',(e)=>{const form=e.target.closest&&e.target.closest('[data-form]');if(!form)return;e.preventDefault();
+  if(!selected&&form.dataset.form!=='addElement'){toast('Click a box or a list item first.');return}
+  staged.push(build(form));if(form.dataset.form!=='setTitle')form.reset();changed();toast('Added. '+staged.length+' waiting to be saved.')});
+function showDiff(text){const pre=$('diff');pre.replaceChildren();
+  for(const line of text.split('\\n')){const s=document.createElement('span');s.textContent=line+'\\n';
+    s.className=line.startsWith('+')&&!line.startsWith('+++')?'add':line.startsWith('-')&&!line.startsWith('---')?'del':line.startsWith('@@')?'hunk':'';pre.append(s)}}
+async function runPreview(){if(!staged.length)return;const snapshot=JSON.stringify(staged);say('Checking…');
+  const r=await api('/api/preview',{ops:staged});if(JSON.stringify(staged)!==snapshot)return;
+  if(r.error){say(r.error,true);return}
+  version=r.version;showDiff(r.diff||'');const problems=[...r.errors,...r.introduced,...r.warnings];
+  previewed=r.ok;$('save').disabled=!r.ok;$('bar-hint').textContent=r.ok?'Ready. Press Save to files to write these changes.':'Save is off because of the problems above. Change or remove the change that causes them.';
+  say(r.ok?'Preview OK: '+r.files+' file'+(r.files===1?'':'s')+' will change.'+(problems.length?' '+problems.join('; '):''):'Not saved yet: '+problems.join('; '),!r.ok)}
+$('preview').onclick=runPreview;
+$('save').onclick=async()=>{if(!previewed)return;const n=staged.length;const r=await api('/api/save',{ops:staged,version});
+  if(r.ok){staged=[];store.set('topologue-banner','Saved '+n+' change'+(n===1?'':'s')+' to '+r.files+' file'+(r.files===1?'':'s')+'.');reload()}
+  else say(r.error||'Not saved: '+[...(r.errors||[]),...(r.introduced||[])].join('; '),true)};
+$('discard').onclick=()=>{staged=[];changed()};
+async function undo(){const r=await api('/api/undo',{});if(r.ok){store.set('topologue-banner','Undone. Your files are back as they were.');reload()}else{toast(r.error);say(r.error,true)}}
+$('undo').onclick=undo;$('banner-undo').onclick=undo;$('banner-close').onclick=()=>{$('banner').hidden=true};
+window.addEventListener('beforeunload',(e)=>{if(staged.length&&!leaving){e.preventDefault();e.returnValue=''}});
+setInterval(async()=>{if(document.hidden)return;try{const r=await fetch('/api/version');if((await r.json()).version!==start&&!staged.length)reload()}catch{}},2000);
+const banner=store.get('topologue-banner');
+if(banner){store.del('topologue-banner');$('banner-text').textContent=banner;$('banner-undo').hidden=banner.startsWith('Undone');$('banner').hidden=false}
+const saved=(()=>{try{return JSON.parse(store.get('topologue-ui')||'null')}catch{return null}})();
+if(saved){staged=Array.isArray(saved.staged)?saved.staged.filter((o)=>o&&typeof o.op==='string'&&Object.hasOwn(DESCRIBE,o.op)):[];
+  $('explorer-filter').value=typeof saved.filter==='string'?saved.filter:'';applyFilter();
+  if(saved.view&&window.topologue)window.topologue.show(saved.view);
+  if(saved.selected)choose(saved.selected,false).then(()=>{if(saved.tab)openTab(saved.tab)});else if(saved.tab)openTab(saved.tab)}
+renderStaged();if(staged.length)timer=setTimeout(runPreview,400);
+})();
+`;

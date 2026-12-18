@@ -1,0 +1,92 @@
+// Technology's own workspace, imported by the bank as `platform`. It declares Technology's
+// part of the organisation chart and the shared services every channel uses.
+workspace meridian-platform "Meridian platform" {
+  version "2026.2"
+}
+
+enterprise meridian "Meridian Bank" {
+  org technology "Technology" {
+    domain platform-domain "Platform engineering" {
+      pod identity-pod "Identity" {
+        lead "@arun"
+        members ["@arun", "@bree", "@cato"]
+        channel "#identity"
+      }
+      pod edge "Edge and networking" {
+        lead "@dara"
+        members ["@dara", "@eko"]
+        channel "#edge"
+      }
+      pod observability-pod "Observability" {
+        lead "@fern"
+        members ["@fern", "@gio"]
+        channel "#observability"
+      }
+    }
+    domain data-office "Data office" {
+      pod data-engineering "Data engineering" {
+        lead "@hiro"
+        members ["@hiro", "@ida", "@jo"]
+        channel "#data-engineering"
+      }
+    }
+  }
+}
+
+person sre "Site reliability engineer" "Keeps production healthy"
+
+system identity "Identity" "Signs people in for every channel" {
+  owner meridian.technology.platform-domain.identity-pod
+  lifecycle production
+  criticality high
+  tags [regulated]
+
+  container auth-service "Authentication service" {
+    technology "Kotlin"
+    provides api auth-api "Authentication API" {
+      visibility public
+    }
+  }
+  datastore sessions "Sessions" {
+    technology "Redis"
+  }
+  datastore users "User directory" {
+    technology "LDAP"
+  }
+}
+
+system gateway "API gateway" "The front door for every request" {
+  owner meridian.technology.platform-domain.edge
+  lifecycle production
+  criticality high
+
+  container edge "Edge proxy" {
+    technology "Envoy"
+    visibility public
+    provides api edge-api "Gateway" {
+      visibility public
+    }
+  }
+}
+
+system observability "Observability" "Metrics, logs and traces" {
+  owner meridian.technology.platform-domain.observability-pod
+  lifecycle production
+
+  container collector "Telemetry collector" {
+    technology "OpenTelemetry"
+  }
+  datastore telemetry "Telemetry store" {
+    technology "ClickHouse"
+  }
+  website dashboards "Dashboards" {
+    technology "Grafana"
+  }
+}
+
+identity.auth-service -> identity.sessions "keeps sessions"
+identity.auth-service -> identity.users "looks up people"
+gateway.edge -> identity.auth-service.auth-api "checks every request"
+observability.collector -> observability.telemetry "stores telemetry"
+observability.dashboards -> observability.telemetry "reads telemetry"
+sre -> observability.dashboards "watches"
