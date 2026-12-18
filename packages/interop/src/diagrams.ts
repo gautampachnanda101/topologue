@@ -44,6 +44,9 @@ function byGroup(g: Drawable): [string | undefined, GNode[]][] {
   return loose.length ? [[undefined, loose], ...named] : named;
 }
 
+/** Plain text order, the same on every machine. */
+const byText = (a: string, b: string) => (a < b ? -1 : 1);
+
 /** Simple layered layout: a node sits one column right of its furthest predecessor. Cycles are cut. */
 function layout(g: Drawable, dx: number, dy: number, crossings?: (at: Map<string, { x: number; y: number }>) => number): Map<string, { x: number; y: number }> {
   const depth = new Map(g.nodes.map((n) => [n.id, 0]));
@@ -541,7 +544,7 @@ function matrices(model: Model, notes: MappingNote[]): Matrix[] {
   const matrix = (name: string, title: string, y: string, x: string, pairs: [string, string][]): Matrix[] => {
     if (!pairs.length) return [];
     const values = count(pairs);
-    return [{ name, title, x, y, values, labels: { x: [...new Set(values.map((v) => v.x))].sort(), y: [...new Set(values.map((v) => v.y))].sort() } }];
+    return [{ name, title, x, y, values, labels: { x: [...new Set(values.map((v) => v.x))].sort(byText), y: [...new Set(values.map((v) => v.y))].sort(byText) } }];
   };
   const label = (p: string) => {
     const e = model.elements.get(p);

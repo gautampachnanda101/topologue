@@ -1,5 +1,5 @@
 /** Vector PDF with one page per view, using the Helvetica fonts every reader has. */
-import { glyphLines } from '@topologue/core';
+import { glyphLines, tileColour } from '@topologue/core';
 import { accent, BOX, COLOURS, fit, type Scene } from './scene.js';
 
 /** Helvetica advance widths for U+0020–U+007E, in thousandths of the font size. */
@@ -18,9 +18,11 @@ function page(s: Scene): string {
   const fill = (hex: string) => out.push(`${colour(hex)} rg`);
   const stroke = (hex: string) => out.push(`${colour(hex)} RG`);
   const icon = (shape: string | undefined, x: number, y: number, size: number) => {
-    const lines = glyphLines(shape, x, y, size);
+    const lines = glyphLines(shape, x + size * 0.17, y + size * 0.17, size * 0.66);
     if (!lines) return;
-    stroke(COLOURS.muted);
+    fill(tileColour(shape!));
+    out.push(`${n(x)} ${Y(y + size)} ${n(size)} ${n(size)} re f`);
+    stroke('#ffffff');
     out.push('[] 0 d', '1.2 w', ...lines.map((l) => l.map(([px, py], i) => `${n(px)} ${Y(py)} ${i ? 'l' : 'm'}`).join(' ') + ' S'), '1.5 w');
   };
   const centred = (t: string, x: number, y: number, size: number, hex: string, bold = false, halo = false) => {
@@ -56,7 +58,7 @@ function page(s: Scene): string {
     }
     centred(fit(node.label, 24), x + BOX.w / 2, y + 30, 14, COLOURS.ink, true);
     centred(fit(detail, 32), x + BOX.w / 2, y + 52, 11, COLOURS.muted);
-    icon(node.shape, x + BOX.w - 30, y + 6, 22);
+    icon(node.shape, x + BOX.w - 32, y + 5, 24);
     if (node.rows) {
       stroke(COLOURS.muted);
       out.push('[] 0 d', '0.6 w', `${n(x + 10)} ${Y(y + 62)} m ${n(x + BOX.w - 10)} ${Y(y + 62)} l S`, '1.5 w');

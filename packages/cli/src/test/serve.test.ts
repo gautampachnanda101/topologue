@@ -50,6 +50,26 @@ const server = (workspace: string) => {
   return { call, post, handle };
 };
 
+describe('noticing a change to a spec or a decision record', () => {
+  const source = 'system s {\n  container c {\n    provides api a {\n      openapi "./a.yaml"\n    }\n  }\n}\ndecision "./d.md" {\n  affects [s]\n}\n';
+  it('gives a new version when an OpenAPI file or a decision record changes, so the page reloads', withWorkspace(source, (dir) => {
+    writeFileSync(join(dir, 'a.yaml'), 'paths: { /x: { get: {} } }');
+    writeFileSync(join(dir, 'd.md'), '# One\n');
+    const version = () => JSON.parse(server(dir).call('GET', '/api/version').body).version as string;
+    const before = version();
+    assert.equal(version(), before, 'the same files give the same version');
+    writeFileSync(join(dir, 'a.yaml'), 'paths: { /x: { get: {} }, /y: { get: {} } }');
+    const afterSpec = version();
+    assert.notEqual(afterSpec, before, 'a changed spec is noticed');
+    writeFileSync(join(dir, 'd.md'), '# Two\n');
+    assert.notEqual(version(), afterSpec, 'a changed decision record is noticed');
+  }));
+
+  it('does not mind a file that is missing', withWorkspace(source, (dir) => {
+    assert.match(JSON.parse(server(dir).call('GET', '/api/version').body).version, /^[0-9a-f]{16}$/);
+  }));
+});
+
 describe('the page', () => {
   it('is the interactive page with an edit panel and a token', withExamples((retail) => {
     const res = server(retail).call('GET', '/');

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { Server } from 'node:http';
 import { parseArgs } from 'node:util';
-import { QUIET_SHAPES, SHAPES, formatDiagnostic, loadWorkspace, placeGlyph } from '@topologue/core';
+import { QUIET_SHAPES, SHAPES, formatDiagnostic, loadWorkspace, placeGlyph, tileColour } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel, type ExportFormat } from '@topologue/interop';
 import { startServer } from './serve.js';
 
@@ -110,8 +110,8 @@ function icons(out: string | undefined, stray: string | undefined, io: Io, fail:
   const cell = 120;
   const cells = SHAPES.map((shape, i) => {
     const x = (i % 6) * cell, y = Math.floor(i / 6) * cell;
-    const lines = placeGlyph(shape, x + 36, y + 14, 48)!;
-    return `<g><g fill="none" stroke="#273f4e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${lines.map((l) => `<polyline points="${l.map((p) => p.join(',')).join(' ')}"/>`).join('')}</g><text x="${x + 60}" y="${y + 90}" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#101c24">${shape}</text></g>`;
+    const lines = placeGlyph(shape, x + 36 + 8, y + 14 + 8, 32)!;
+    return `<g><rect x="${x + 36}" y="${y + 14}" width="48" height="48" rx="8" fill="${tileColour(shape)}"/><g fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${lines.map((l) => `<polyline points="${l.map((p) => p.join(',')).join(' ')}"/>`).join('')}</g><text x="${x + 60}" y="${y + 90}" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#101c24">${shape}</text></g>`;
   });
   const rows = Math.ceil(SHAPES.length / 6);
   const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="${cell * 6}" height="${rows * cell}" viewBox="0 0 ${cell * 6} ${rows * cell}" role="img" aria-label="Every shape Topologue draws"><rect width="100%" height="100%" fill="#f4f1ea"/>${cells.join('')}</svg>\n`;

@@ -354,7 +354,7 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
       textContent: '', hidden: false, disabled: false, dataset: {}, className: '', value: '', content: 'tok', listeners, attributes, classes, open: false,
       classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), toggle: (c: string) => (classes.has(c) ? (classes.delete(c), false) : (classes.add(c), true)), contains: (c: string) => classes.has(c) },
       setAttribute: (k: string, v: string) => { attributes[k] = v; }, getAttribute: (k: string) => attributes[k] ?? '', addEventListener: (t: string, fn: (e: any) => unknown) => listeners.set(t, fn),
-      append() {}, replaceChildren() {}, reset() {}, focus() { this.focused = true; }, querySelectorAll: () => [], querySelector: () => null,
+      append() {}, after(el: Fake) { (this.placed ??= []).push(el); }, replaceChildren() {}, reset() {}, focus() { this.focused = true; }, querySelectorAll: () => [], querySelector: () => null,
     };
   };
   const byId = (id: string) => {
@@ -679,6 +679,18 @@ describe('the page script', () => {
     press('Home', 't-problems');
     assert.equal(press('x', 't-details'), false);
     assert.equal(press('ArrowRight', 'somewhere-else'), false);
+  });
+
+  it('shows the picture\'s own panel under the element details, and follows a link to another box', async () => {
+    const page = browser({ '/api/element': element });
+    assert.deepEqual(page.byId('p-details').placed, [page.byId('details')], 'the picture panel sits right after the details');
+    page.window.topologue.described('a');
+    await tick();
+    assert.equal(page.calls.filter((c) => c.url.startsWith('/api/element')).length, 1, 'another element: its details are fetched');
+    await page.select('a');
+    const before = page.calls.length;
+    page.window.topologue.described('a');
+    assert.equal(page.calls.length, before, 'the same element: nothing to fetch');
   });
 
   it('keeps the selection, the tab, the view, the filter and the changes across a reload', async () => {

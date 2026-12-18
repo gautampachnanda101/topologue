@@ -6,7 +6,7 @@
  * The server listens on 127.0.0.1 only and makes no outgoing connections.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { relative, resolve } from 'node:path';
 import { applyEdits, loadWorkspace, nodeFileSystem, type EditOp, type Model } from '@topologue/core';
@@ -76,6 +76,9 @@ export function parseOps(input: unknown): EditOp[] | string {
 const versionOf = (model: Model) => {
   const hash = createHash('sha256');
   for (const { file } of model.files) hash.update(file.path).update('\0').update(file.text).update('\0');
+  // Specs and decision records are drawn too, so a change to one of them is a change to the page.
+  const linked = [...model.elements.values()].flatMap((e) => [e.contract?.resolvedPath, e.decision?.resolvedPath]).filter((p): p is string => p !== undefined);
+  for (const path of [...new Set(linked)].sort()) hash.update(path).update('\0').update(existsSync(path) ? readFileSync(path) : 'missing').update('\0');
   return hash.digest('hex').slice(0, 16);
 };
 const errorsOf = (model: Model) => model.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code}: ${d.message}`);

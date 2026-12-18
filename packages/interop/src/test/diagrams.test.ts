@@ -130,6 +130,15 @@ describe('diagram exports', () => {
       assert.equal(t.named.focustext.textContent, '');
     });
 
+    it('has an element in the page for every id the script looks up, so no lookup comes back empty', () => {
+      const page = exportModel(retail(), 'html').files['architecture.html']!;
+      const script = page.slice(page.indexOf('<script>') + 8, page.indexOf('</script>'));
+      const wanted = [...new Set([...script.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]!))];
+      assert.ok(wanted.length > 8);
+      const missing = wanted.filter((id) => !page.slice(0, page.indexOf('<script>')).includes(`id="${id}"`));
+      assert.deepEqual(missing, []);
+    });
+
     it('can hide the overview, and remembers that', () => {
       const first = run();
       assert.equal(first.named.minimap.hidden, false);

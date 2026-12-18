@@ -1,13 +1,14 @@
 /** A self-contained, accessible SVG of a view. */
-import { glyphLines } from '@topologue/core';
+import { glyphLines, tileColour } from '@topologue/core';
 import { accent, BOX, COLOURS, fit, type Scene } from './scene.js';
 
 export const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** A small outline icon for a shape, or nothing for a shape that is not drawn. */
 const icon = (shape: string | undefined, x: number, y: number, size: number) => {
-  const lines = glyphLines(shape, x, y, size);
-  return lines ? `<g class="icon" aria-hidden="true">${lines.map((l) => `<polyline points="${l.map((p) => p.join(',')).join(' ')}"/>`).join('')}</g>` : '';
+  // A coloured tile with the picture in white, so the family of a thing shows before its picture is read.
+  const lines = glyphLines(shape, x + size * 0.17, y + size * 0.17, size * 0.66);
+  return lines ? `<g class="icon" aria-hidden="true"><rect class="tile" x="${x}" y="${y}" width="${size}" height="${size}" rx="${size / 6}" style="fill:${tileColour(shape!)};stroke:none"/>${lines.map((l) => `<polyline style="stroke:#fff;stroke-width:1.6" points="${l.map((p) => p.join(',')).join(' ')}"/>`).join('')}</g>` : '';
 };
 
 /** Lines listed inside a box, under a rule below its name. */
@@ -30,11 +31,11 @@ export function svg(s: Scene, themed?: string): string {
     `  <text class="heading" x="32" y="40">${xml(s.title)}</text>`,
     ...s.groups.map((g) => `  <g class="boundary" data-path="${xml(g.path)}"${themed ? ` tabindex="0" role="button" aria-label="${xml(g.label)}"` : ''}><title>${xml(g.label)}</title><rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}"/><rect class="hit" x="${g.x}" y="${g.y}" width="${g.width}" height="24"/><text x="${g.x + 10}" y="${g.y + 16}">${xml(g.label)}</text>${icon(g.shape, g.x + g.width - 28, g.y + 4, 20)}</g>`),
     ...s.nodes.map(({ node: n, x, y, h, detail }) =>
-      `  <g class="node${n.external ? ' external' : ''}" data-id="${n.id}" data-path="${xml(n.path)}"${themed ? ` tabindex="0" role="button" aria-label="${xml([n.label, detail].join(', '))}"` : ''}><title>${xml([n.label, detail, n.description].filter(Boolean).join('. '))}</title>` +
+      `  <g class="node${n.external ? ' external' : ''}" data-id="${n.id}" data-path="${xml(n.path)}"${themed ? ` tabindex="0" role="button" aria-label="${xml([n.label, detail].join(', '))}"${n.sections ? ` data-sections="${xml(JSON.stringify(n.sections))}"` : ''}` : ''}><title>${xml([n.label, detail, n.description].filter(Boolean).join('. '))}</title>` +
       `<rect x="${x}" y="${y}" width="${BOX.w}" height="${h}"${n.kind === 'person' ? ' rx="28"' : ''}/>` +
       (n.kind === 'person' ? '' : `<rect class="accent" x="${x + 1}" y="${y + 1}" width="5" height="${h - 2}" style="fill:${accent(n.kind)}"/>`) +
       `<text class="name" x="${x + BOX.w / 2}" y="${y + 30}">${xml(fit(n.label, 24))}</text>` +
-      `<text class="detail" x="${x + BOX.w / 2}" y="${y + 52}">${xml(fit(detail, 32))}</text>${icon(n.shape, x + BOX.w - 30, y + 6, 22)}${rows(n.rows, x, y)}</g>`),
+      `<text class="detail" x="${x + BOX.w / 2}" y="${y + 52}">${xml(fit(detail, 32))}</text>${icon(n.shape, x + BOX.w - 32, y + 5, 24)}${rows(n.rows, x, y)}</g>`),
     ...s.edges.map((e) => {
       return `  <g class="edge" data-from="${e.from}" data-to="${e.to}"><title>${xml(e.description)}</title><path d="${e.points.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`).join(' ')}"${e.async ? ' stroke-dasharray="6 4"' : ''} marker-end="url(#${id}arrow)"/>` +
         `<text class="label" x="${e.x}" y="${e.y}">${xml(fit(e.label, 34))}</text></g>`;

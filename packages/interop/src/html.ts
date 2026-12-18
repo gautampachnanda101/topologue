@@ -14,6 +14,9 @@ button{cursor:pointer}
 button[aria-selected=true]{background:#c8a64b;border-color:#c8a64b;color:#101c24}
 :focus-visible{outline:2px solid #c8a64b;outline-offset:2px}
 .spacer{flex:1}
+header>[role=tablist]{display:flex;gap:4px;flex:1 0 100%;order:5;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+[role=tablist] .catalogue{border-style:dashed}
+[role=tablist] .first-catalogue{margin-left:14px}
 [role=tablist]{display:flex;gap:4px;max-width:100%;overflow-x:auto}
 [role=tablist] button{white-space:nowrap}
 button,input{min-height:28px}
@@ -25,6 +28,8 @@ main{flex:1;display:flex;min-height:0;position:relative}
 aside{width:300px;overflow:auto;padding:16px;border-left:1px solid var(--muted);font-size:13px}
 aside h2{font-size:15px;margin:0 0 4px}
 aside li{margin-bottom:6px}
+.drill{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
+.view svg{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .node{cursor:pointer}
 .node:focus>rect:first-of-type,.node.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3}
 .dim{opacity:.18}
@@ -96,11 +101,20 @@ function select(node){if(node.classList.contains('boundary'))return selectBounda
   else v.querySelectorAll('.edge').forEach(e=>{const on=e.dataset.from===id||e.dataset.to===id;e.classList.toggle('dim',!on);
     if(on){near.add(e.dataset.from);near.add(e.dataset.to);found.push(titleOf(e))}});
   v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!near.has(n.dataset.id)));node.classList.add('selected','pulse');focused('Showing '+titleOf(node));
-  list(titleOf(node),found.length?found:['No connections in this view'])}
+  describe(node,found.length?found:['No connections in this view'])}
+function drill(title,lines,targets,parts){const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');
+  for(const t of lines){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='drill';b.textContent=t;b.onclick=()=>openBox(targets[lines.indexOf(t)]);li.append(b);ul.append(li)}parts.push(h,ul)}
+function openBox(target){const[path,label]=target.split('|');const order=[...views.keys()].filter((i)=>i!==current).concat(current);
+  for(const i of order){const n=[...views[i].querySelectorAll('.node')].find((m)=>m.dataset.path===path&&titleOf(m).startsWith(label+'.'));
+    if(n){if(i!==current)show(i);select(n);const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*3,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}}
+  return false}
+function describe(node,found){let secs=[];try{secs=JSON.parse(node.dataset.sections||'[]')}catch{}
+  if(!secs.length)return list(titleOf(node),found);const parts=[];const add=(title,lines)=>{const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');for(const t of lines){const li=document.createElement('li');li.textContent=t;ul.append(li)}parts.push(h,ul)};
+  const h=document.createElement('h2');h.textContent=titleOf(node);parts.push(h);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
 function filter(){const q=search.value.trim().toLowerCase();if(!q){status.textContent='';return overview()}
   overview();let n=0;views[current].querySelectorAll('.node').forEach(g=>{const hit=titleOf(g).toLowerCase().includes(q);g.classList.toggle('dim',!hit);if(hit)n++});
   status.textContent=n+' found'+(n?'':', try another view')}
-function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});drawMini();setBox(box());filter()}
+function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});if(tabs[i]&&tabs[i].scrollIntoView)tabs[i].scrollIntoView({inline:'nearest',block:'nearest'});drawMini();setBox(box());filter()}
 tabs.forEach((t,i)=>{t.onclick=()=>show(i);t.onkeydown=(e)=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
   if(d){const j=(i+d+tabs.length)%tabs.length;show(j);tabs[j].focus()}}});
 views.forEach(v=>{let from=null,moved=false,pinch=null;const touches=new Map();
@@ -149,20 +163,23 @@ window.topologue={show,reveal,saveBoxes,restoreBoxes,views:()=>views.length,curr
 show(0);
 `;
 
+/** Views that list a kind of thing across the whole workspace, shown after the diagrams. */
+const CATALOGUES = new Set(['data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'decision-log']);
+
 export function html(title: string, scenes: Scene[]): string {
   return [
     '<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">', `<title>${xml(title)}</title>`, `<style>${CSS}</style>`, '</head>', '<body>',
     `<header><h1>${xml(title)}</h1><span role="tablist" aria-label="Views">`,
-    ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}">${xml(s.title)}</button>`),
+    ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}"${CATALOGUES.has(s.name) ? ` class="catalogue${scenes.findIndex((o) => CATALOGUES.has(o.name)) === i ? ' first-catalogue' : ''}"` : ''}>${xml(s.title)}</button>`),
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
     '<button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme">Light / dark</button></header>',
     '<main>',
     '<div id="stage">',
     ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),
-    '<div id="focus" hidden><span id="focustext"></span><button type="button">Clear</button></div>', '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
+    '<div id="focus" hidden><span id="focustext"></span><button type="button" id="focusclear">Clear</button></div>', '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
     '<aside id="details" aria-live="polite"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
   ].join('\n') + '\n';
 }

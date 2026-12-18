@@ -23,6 +23,8 @@ export interface GNode {
   chain?: { label: string; path: string; shape?: string }[];
   /** Lines listed inside the box under its name, such as the fields of a schema. */
   rows?: string[];
+  /** Extra detail shown in the panel on the right when the box is chosen, such as an operation's parameters. */
+  sections?: { title: string; lines: string[]; /** For a line that can be opened in another view: the element path and the start of the box's name, joined by `|`. Empty for the others. */ targets?: string[] }[];
 }
 
 export interface GEdge {
@@ -248,6 +250,7 @@ export function apiCatalogue(model: Model): Drawable | undefined {
     const api = box(`api|${el.path}`, (id) => ({
       id, path: el.path, label: clean(el.title ?? el.contract!.title ?? el.id), kind: 'api', technology: `${ops.length} operation${ops.length === 1 ? '' : 's'}${el.contract!.version ? ` · v${el.contract!.version}` : ''}`,
       description: ops.map((o) => `${o.method} ${o.path}${o.summary ? `: ${o.summary}` : ''}`).join('; '), external: false, lane: '', shape: el.shape, rows,
+      sections: [{ title: 'Operations (choose one to open it)', lines: ops.map((o) => clean(`${o.method} ${o.path}${o.summary ? ` — ${o.summary}` : ''}`)), targets: ops.map((o) => clean(`${el.path}|${o.method} ${o.path}`)) }],
     }));
     const owner = model.elements.get(el.parent ?? '') ?? el;
     if (owner !== el) {
@@ -307,6 +310,24 @@ export function ruleCatalogue(model: Model): Drawable | undefined {
   return { name: 'rule-catalogue', title: 'Rules', nodes, edges, lineage: true };
 }
 
+/** What the panel on the right says about an operation, in the order Swagger UI does. */
+function operationSections(owner: { path: string; title?: string; id: string }, contract: NonNullable<Model['elements'] extends Map<string, infer V> ? V : never>['contract'] & {}, o: NonNullable<typeof contract>['operations'][number]): NonNullable<GNode['sections']> {
+  const out: NonNullable<GNode['sections']> = [];
+  const add = (title: string, lines: string[]) => { if (lines.length) out.push({ title, lines: lines.map(clean) }); };
+  const fields = (name: string) => (contract.schemas.find((s) => s.name === name)?.fields ?? []).map((f) => `${f.name}: ${f.type}${f.array ? '[]' : ''}${f.required ? ' *' : ''}`);
+  add('Summary', [o.summary ?? '', o.description ?? ''].filter(Boolean));
+  add('Operation', [o.operationId ? `operationId: ${o.operationId}` : '', o.tags.length ? `tags: ${o.tags.join(', ')}` : '', o.deprecated ? 'deprecated' : ''].filter(Boolean));
+  add('Parameters', o.parameters.map((p) => `${p.name} (${p.in}) ${p.type}${p.required ? ' *' : ''}${p.description ? `: ${p.description}` : ''}`));
+  add('Request body', o.request || o.requestType ? [`${o.requestType ?? ''} ${o.request ?? ''}`.trim(), ...(o.request ? fields(o.request) : [])] : []);
+  add('Responses', o.responses.map((r) => `${r.status} ${r.description ?? ''}${r.type || r.schema ? ` (${[r.type, r.schema].filter(Boolean).join(' ')})` : ''}`.trim()));
+  for (const name of new Set(o.responses.map((r) => r.schema).filter((s): s is string => s !== undefined))) add(`Response schema ${name}`, fields(name));
+  // The layers below: the schemas this operation uses, and above: the API it belongs to.
+  const used = [...new Set([o.request, ...o.responses.map((r) => r.schema)].filter((s): s is string => s !== undefined && contract.schemas.some((x) => x.name === s && x.fields.length)))];
+  if (used.length) out.push({ title: 'Go deeper: schemas in the data model', lines: used.map(clean), targets: used.map((s) => clean(`${owner.path}|${s}`)) });
+  out.push({ title: 'Go up: the API', lines: [clean(owner.title ?? contract.title ?? owner.id)], targets: [clean(`${owner.path}|${owner.title ?? contract.title ?? owner.id}`)] });
+  return out;
+}
+
 /**
  * The API reference as a drawing, the way Swagger UI lists it: a boundary for each API and a box for each operation,
  * coloured by method, with its summary, what it takes and what it answers.
@@ -319,6 +340,7 @@ export function apiReference(model: Model): Drawable | undefined {
       nodes.push({
         id: `n${nodes.length}`, path: el.path, label: clean(`${o.method} ${o.path}`), kind: o.method.toLowerCase(), technology: clean(o.operationId ?? ''),
         description: clean(o.summary ?? ''), external: false, lane: '', shape: 'api', chain,
+        sections: operationSections(el, el.contract!, o),
         rows: [...(o.summary ? wrap(o.summary, 28) : []), ...(o.request ? [`in: ${o.request}`] : []), ...o.responses.slice(0, 6).map((r) => `${r.status} ${r.description ?? ''}${r.schema ? ` > ${r.schema}` : ''}`.trim())].map(clean),
       });
     }

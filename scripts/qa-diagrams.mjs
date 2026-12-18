@@ -13,7 +13,7 @@ const total = { views: 0, connectors: 0, throughBoxes: 0, alongOthers: 0, crossi
 let failed = false;
 try {
   for (const example of readdirSync(join(root, 'examples'))) {
-    execFileSync('node', [join(root, 'packages/cli/dist/bin.js'), 'export', join(root, 'examples', example), '--format', 'svg', '--out', join(out, example)], { stdio: 'pipe' });
+    execFileSync(process.execPath, [join(root, 'packages/cli/dist/bin.js'), 'export', join(root, 'examples', example), '--format', 'svg', '--out', join(out, example)], { stdio: 'pipe' });
     for (const file of readdirSync(join(out, example)).filter((f) => f.endsWith('.svg'))) {
       const svg = readFileSync(join(out, example, file), 'utf8');
       const boxes = [...svg.matchAll(/<g class="node[^>]*>.*?<rect x="([\d.]+)" y="([\d.]+)" width="200" height="([\d.]+)"/g)].map((m) => ({ x: +m[1], y: +m[2], h: +m[3] }));

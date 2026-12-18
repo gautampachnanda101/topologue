@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { glyphLines, ICON_SHAPES, inferShape, placeGlyph, QUIET_SHAPES, SHAPE_GLYPHS, SHAPES, loadSources } from '../index.js';
+import { glyphLines, ICON_SHAPES, inferShape, placeGlyph, tileColour, QUIET_SHAPES, SHAPE_GLYPHS, SHAPES, loadSources } from '../index.js';
 
 const load = (source: string) => loadSources({ '/w/workspace.topo': source }, '/w/workspace.topo');
 const warnings = (source: string) => load(source).diagnostics.filter((d) => d.code === 'unknown-shape');
@@ -101,5 +101,19 @@ describe('choosing a shape from an icon name or a technology', () => {
     assert.equal(shapeOf('icon aws:ecs'), 'container');
     assert.equal(shapeOf('technology "Redis"\n    shape queue'), 'queue');
     assert.equal(shapeOf('technology "Go"'), 'service', 'nothing said, so the kind decides');
+  });
+});
+
+describe('the colour behind an icon', () => {
+  it('is the colour of the family the shape belongs to, and the same for shapes in a family', () => {
+    assert.ok(SHAPES.length >= 100);
+    for (const shape of SHAPES.filter((s) => !QUIET_SHAPES.has(s))) assert.match(tileColour(shape), /^#[0-9a-f]{6}$/);
+    assert.equal(tileColour('database'), tileColour('document-db'));
+    assert.equal(tileColour('queue'), tileColour('topic'));
+    assert.notEqual(tileColour('database'), tileColour('queue'));
+    assert.notEqual(tileColour('firewall'), tileColour('vm'));
+    assert.equal(new Set(SHAPES.map(tileColour)).size >= 10, true, 'ten families');
+    for (const shape of SHAPES.filter((s) => !QUIET_SHAPES.has(s))) assert.notEqual(tileColour(shape), '#52606b', `${shape} belongs to a family`);
+    assert.equal(tileColour('no-such-shape'), '#52606b');
   });
 });

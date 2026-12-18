@@ -83,10 +83,10 @@ describe('the API reference, as Swagger UI lists it', () => {
     assert.deepEqual(ops.map((o) => `${o.method} ${o.path}`), ['GET /orders', 'POST /orders', 'GET /health']);
     assert.equal(ops[0]!.operationId, 'listOrders');
     assert.equal(ops[0]!.summary, 'List the orders of the signed-in customer, newest first');
-    assert.deepEqual(ops[0]!.responses, [{ status: '200', description: 'OK', schema: 'Order' }]);
+    assert.deepEqual(ops[0]!.responses, [{ status: '200', description: 'OK', schema: 'Order', type: 'application/json' }]);
     assert.equal(ops[1]!.request, 'Order');
-    assert.deepEqual(ops[1]!.responses, [{ status: '201', description: 'Created', schema: 'Order' }, { status: '422' }]);
-    assert.deepEqual(ops[2], { method: 'GET', path: '/health', responses: [] });
+    assert.deepEqual(ops[1]!.responses, [{ status: '201', description: 'Created', schema: 'Order', type: 'application/json' }, { status: '422' }]);
+    assert.deepEqual(ops[2], { method: 'GET', path: '/health', tags: [], deprecated: false, parameters: [], responses: [] });
   });
 
   it('draws a box per operation, coloured by method, inside a boundary for the API', () => {
@@ -140,6 +140,8 @@ describe('the API catalogue', () => {
   });
 
   it('lets a selection follow the connectors all the way', () => {
+    const api2 = g.nodes.find((n) => n.label === 'Orders')!;
+    assert.deepEqual(api2.sections, [{ title: 'Operations (choose one to open it)', lines: ['GET /orders — List the orders of the signed-in customer, newest first', 'POST /orders', 'GET /health'], targets: ['shop.orders.orders-api|GET /orders', 'shop.orders.orders-api|POST /orders', 'shop.orders.orders-api|GET /health'] }]);
     assert.equal(g.lineage, true);
     assert.match(exportModel(model, 'html').files['architecture.html']!, /data-lineage="1"/);
   });
@@ -254,5 +256,88 @@ decision "./adr/notes.md"
     assert.ok(exportModel(model, 'svg').files['decision-log.svg']!.includes('ADR 0004'));
     assert.equal(decisionLog(load('system s')), undefined);
     assert.equal(accent('decision') !== accent('post'), true);
+  });
+});
+
+describe('what the panel on the right says about an operation', () => {
+  const spec = `openapi: 3.0.0
+paths:
+  /pets/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updatePet
+      summary: Update a pet
+      description: Replaces the pet.
+      tags: [pets, admin]
+      deprecated: true
+      parameters:
+        - { $ref: '#/components/parameters/Trace' }
+        - { name: dry, in: query, description: Do not save, schema: { type: boolean } }
+        - { name: legacy, in: header, type: string }
+        - {}
+      requestBody:
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Pet' } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/Pet' } } } }
+        "404": { description: Gone, content: { application/json: { schema: { $ref: '#/components/schemas/Missing' } } } }
+    get:
+      responses:
+        "200": { description: List, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Pet' } } } } }
+components:
+  parameters:
+    Trace: { name: X-Trace, in: header, schema: { type: string } }
+  schemas:
+    Pet:
+      required: [name]
+      properties:
+        name: { type: string }
+        tags: { type: array, items: { type: string } }
+`;
+  const model = load('system s { container c { provides api pets { openapi "./pets.yaml" } } }', { '/w/pets.yaml': spec });
+  const [put, get] = model.elements.get('s.c.pets')!.contract!.operations;
+
+  it('reads parameters from the path, the operation and shared definitions, with tags and the deprecated mark', () => {
+    assert.deepEqual(put!.parameters.map((p) => [p.name, p.in, p.type, p.required, p.description]), [
+      ['id', 'path', 'uuid', true, undefined], ['X-Trace', 'header', 'string', false, undefined], ['dry', 'query', 'boolean', false, 'Do not save'], ['legacy', 'header', 'string', false, undefined], ['', 'query', 'string', false, undefined],
+    ]);
+    assert.deepEqual([put!.tags, put!.deprecated, put!.description, put!.requestType], [['pets', 'admin'], true, 'Replaces the pet.', 'application/json']);
+    assert.deepEqual([get!.tags, get!.deprecated, get!.parameters.length], [[], false, 1]);
+    assert.equal(put!.responses[0]!.type, 'application/json');
+  });
+
+  it('lists summary, parameters, request body, responses and the schemas they use', () => {
+    const node = apiReference(model)!.nodes.find((n) => n.label === 'PUT /pets/{id}')!;
+    const by = Object.fromEntries(node.sections!.map((s) => [s.title, s.lines]));
+    assert.deepEqual(by.Summary, ['Update a pet', 'Replaces the pet.']);
+    assert.deepEqual(by.Operation, ['operationId: updatePet', 'tags: pets, admin', 'deprecated']);
+    assert.deepEqual(by.Parameters, ['id (path) uuid *', 'X-Trace (header) string', 'dry (query) boolean: Do not save', 'legacy (header) string', '(query) string']);
+    assert.deepEqual(by['Request body'], ['application/json Pet', 'name: string *', 'tags: string[]']);
+    assert.deepEqual(by.Responses, ['200 Saved (application/json Pet)', '404 Gone (application/json Missing)']);
+    assert.deepEqual(by['Response schema Pet'], ['name: string *', 'tags: string[]']);
+    assert.deepEqual(by['Go deeper: schemas in the data model'], ['Pet'], 'only schemas that have a box in the data model');
+    const deeper = node.sections!.find((x) => x.title.startsWith('Go deeper'))!, up = node.sections!.find((x) => x.title.startsWith('Go up'))!;
+    assert.deepEqual([deeper.targets, up.lines, up.targets], [['s.c.pets|Pet'], ['pets'], ['s.c.pets|pets']]);
+    const plain = apiReference(model)!.nodes.find((n) => n.label === 'GET /pets/{id}')!;
+    assert.deepEqual(plain.sections!.map((s) => s.title), ['Parameters', 'Responses', 'Response schema Pet', 'Go deeper: schemas in the data model', 'Go up: the API']);
+  });
+
+  it('is carried into the page for the panel to show, and not into plain pictures', () => {
+    const page = exportModel(model, 'html').files['architecture.html']!;
+    assert.match(page, /data-sections="[^"]*Summary/);
+    assert.doesNotMatch(exportModel(model, 'svg').files['api-reference.svg']!, /data-sections/);
+  });
+});
+
+describe('a long row of views', () => {
+  it('sits on a row of its own, scrolls, and sets the catalogues apart after the diagrams', () => {
+    const page = exportModel(load(source, files), 'html').files['architecture.html']!;
+    const tabs = [...page.matchAll(/<button role="tab" id="tab(\d+)"([^>]*)>([^<]*)<\/button>/g)].map((m) => ({ title: m[3]!, attrs: m[2]! }));
+    const catalogues = tabs.filter((t) => t.attrs.includes('class="catalogue'));
+    assert.ok(catalogues.length >= 4, 'API catalogue, API reference, event catalogue and rules');
+    assert.equal(tabs.filter((t) => t.attrs.includes('first-catalogue')).length, 1);
+    assert.equal(tabs.findIndex((t) => t.attrs.includes('first-catalogue')), tabs.length - catalogues.length, 'the catalogues come last, together');
+    assert.match(page, /header>\[role=tablist\]\{[^}]*flex:1 0 100%[^}]*overflow-x:auto/);
   });
 });

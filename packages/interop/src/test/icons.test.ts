@@ -14,7 +14,7 @@ describe('icons on the drawing', () => {
   it('draws an icon on a box from its shape, and none for a quiet shape', () => {
     const svg = exportModel(load(source), 'svg').files['v.svg'];
     assert.equal(icons(svg), 2, 'the browser and the database, not the plain container or the unknown shape');
-    assert.match(svg, /<g class="icon" aria-hidden="true"><polyline points=/);
+    assert.match(svg, /<g class="icon" aria-hidden="true"><rect class="tile"[^>]*style="fill:#[0-9a-f]{6};stroke:none"\/><polyline style="stroke:#fff;stroke-width:1.6" points=/);
     assert.match(svg, /polyline\{fill:none;stroke:/);
   });
 

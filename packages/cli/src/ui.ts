@@ -46,7 +46,7 @@ export function explorerHtml(model: Model, drawn: ReadonlySet<string> = new Set(
   const roots = [...model.elements.values()].filter((e) => !e.parent);
   const sections = GROUPS.map(([group, title]) => {
     const mine = roots.filter((e) => (group === 'software' ? e.group === 'software' || e.group === 'contract' : e.group === group));
-    return mine.length ? `<section><h3>${esc(title)} <span class="count">${mine.length}</span></h3><ul>${mine.map(item).join('')}</ul></section>` : '';
+    return mine.length ? `<section><h3>${esc(title)} <span class="count">${mine.length}</span></h3><ul>${mine.map((e) => item(e)).join('')}</ul></section>` : '';
   });
   return `<input id="explorer-filter" type="search" placeholder="Filter the list" aria-label="Filter the list"><p id="filter-count" class="muted" aria-live="polite"></p>` +
     `<p class="muted legend">Grey italics: no view draws this on its own. Click it anyway to see its details.</p>` +
@@ -249,7 +249,8 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 .add{color:var(--ok)}.del{color:var(--bad)}.hunk{color:var(--muted)}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#101c24;color:#f4f1ea;padding:8px 16px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 #toast.on{opacity:1}
-#details{display:none}
+#details{display:none;width:auto;border:0;padding:0;overflow:visible}
+#p-details:not([hidden])~#details:has(h3){display:block}
 #list-toggle{display:none}
 @media (max-width:1100px){#explorer{display:none;position:absolute;left:0;top:0;bottom:0;z-index:10;background:var(--paper);box-shadow:4px 0 12px #0003}#explorer.open{display:flex}#list-toggle{display:inline-block}}
 @media (max-width:700px){#inspector{width:auto;max-height:50vh}}
@@ -290,6 +291,9 @@ async function choose(path,reveal){selected=path;
   $('in-title').value=d.title||'';$('in-description').value=d.description||'';
   openTab('t-details');
   if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}
+/* The picture's own panel (operations, parameters, schemas, links to the next layer) is shown just under the element's details. */
+$('p-details').after($('details'));
+if(window.topologue)window.topologue.described=(p)=>{if(p!==selected)choose(p,false)};
 const setOpen=(d,open)=>{d.open=open;const c=d.querySelector('[data-toggle]');if(c)c.setAttribute('aria-expanded',String(open))};
 document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.closest('[data-toggle]');
   if(c){e.preventDefault();const d=c.closest('details');setOpen(d,!d.open);return}

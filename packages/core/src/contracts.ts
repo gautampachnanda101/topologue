@@ -91,17 +91,31 @@ const schemaOf = (holder: unknown): string | undefined => {
   return refName(obj(s).$ref) ?? refName(obj(obj(s).items).$ref);
 };
 
+/** The first content type of a request body or a response. */
+const contentType = (holder: unknown): string | undefined => Object.keys(obj(obj(holder).content))[0];
+
 /** Every operation with what it takes and what it answers. */
 function operationsOf(doc: Json): ContractOperation[] {
+  const shared = obj(obj(doc.components).parameters);
+  const parameter = (p: unknown): ContractOperation['parameters'][number] => {
+    const q = obj(obj(p).$ref ? shared[refName(obj(p).$ref)!] : p), schema = obj(q.schema);
+    return {
+      name: String(q.name ?? ''), in: String(q.in ?? 'query'), type: String(schema.format ?? schema.type ?? q.type ?? 'string'), required: q.required === true,
+      ...(typeof q.description === 'string' ? { description: q.description } : {}),
+    };
+  };
   return Object.entries(obj(doc.paths)).flatMap(([path, item]) =>
     Object.entries(obj(item)).filter(([m]) => METHODS.includes(m)).map(([method, op]): ContractOperation => {
       const o = obj(op);
+      const params = [...(Array.isArray(obj(item).parameters) ? (obj(item).parameters as unknown[]) : []), ...(Array.isArray(o.parameters) ? (o.parameters as unknown[]) : [])].map(parameter);
       return {
-        method: method.toUpperCase(), path,
+        method: method.toUpperCase(), path, tags: Array.isArray(o.tags) ? o.tags.map(String) : [], deprecated: o.deprecated === true, parameters: params,
+        ...(typeof o.description === 'string' ? { description: o.description } : {}),
+        ...(contentType(o.requestBody) ? { requestType: contentType(o.requestBody) } : {}),
         ...(typeof o.operationId === 'string' ? { operationId: o.operationId } : {}),
         ...(typeof o.summary === 'string' ? { summary: o.summary } : {}),
         ...(schemaOf(o.requestBody) ? { request: schemaOf(o.requestBody) } : {}),
-        responses: Object.entries(obj(o.responses)).map(([status, r]) => ({ status, ...(typeof obj(r).description === 'string' ? { description: obj(r).description as string } : {}), ...(schemaOf(r) ? { schema: schemaOf(r) } : {}) })),
+        responses: Object.entries(obj(o.responses)).map(([status, r]) => ({ status, ...(typeof obj(r).description === 'string' ? { description: obj(r).description as string } : {}), ...(schemaOf(r) ? { schema: schemaOf(r) } : {}), ...(contentType(r) ? { type: contentType(r) } : {}) })),
       };
     }));
 }

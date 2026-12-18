@@ -199,6 +199,129 @@ system gallery "Shapes" "One box for each shape" {
   container ledger "Ledger" {
     shape ledger
   }
+  container microservice "Microservice" {
+    shape microservice
+  }
+  container monolith "Monolith" {
+    shape monolith
+  }
+  container worker "Worker" {
+    shape worker
+  }
+  container batch-job "Batch Job" {
+    shape batch-job
+  }
+  container webhook "Webhook" {
+    shape webhook
+  }
+  container sdk "Sdk" {
+    shape sdk
+  }
+  container edge-function "Edge Function" {
+    shape edge-function
+  }
+  container bff "Bff" {
+    shape bff
+  }
+  container sidecar "Sidecar" {
+    shape sidecar
+  }
+  container service-mesh "Service Mesh" {
+    shape service-mesh
+  }
+  container dns "Dns" {
+    shape dns
+  }
+  container nat-gateway "Nat Gateway" {
+    shape nat-gateway
+  }
+  container subnet "Subnet" {
+    shape subnet
+  }
+  container peering "Peering" {
+    shape peering
+  }
+  container circuit-breaker "Circuit Breaker" {
+    shape circuit-breaker
+  }
+  container rate-limiter "Rate Limiter" {
+    shape rate-limiter
+  }
+  container lock "Lock" {
+    shape lock
+  }
+  container key "Key" {
+    shape key
+  }
+  container mfa "Mfa" {
+    shape mfa
+  }
+  container siem "Siem" {
+    shape siem
+  }
+  container ddos "Ddos" {
+    shape ddos
+  }
+  container vector-db "Vector Db" {
+    shape vector-db
+  }
+  container lakehouse "Lakehouse" {
+    shape lakehouse
+  }
+  container data-catalog "Data Catalog" {
+    shape data-catalog
+  }
+  container feature-store "Feature Store" {
+    shape feature-store
+  }
+  container llm "Llm" {
+    shape llm
+  }
+  container embedding "Embedding" {
+    shape embedding
+  }
+  container training "Training" {
+    shape training
+  }
+  container admin "Admin" {
+    shape admin
+  }
+  container bot "Bot" {
+    shape bot
+  }
+  container sensor "Sensor" {
+    shape sensor
+  }
+  container satellite "Satellite" {
+    shape satellite
+  }
+  container datacenter "Datacenter" {
+    shape datacenter
+  }
+  container bank "Bank" {
+    shape bank
+  }
+  container wallet "Wallet" {
+    shape wallet
+  }
+  container blockchain "Blockchain" {
+    shape blockchain
+  }
+  container sms "Sms" {
+    shape sms
+  }
+  container notification "Notification" {
+    shape notification
+  }
+  container dlq "Dlq" {
+    shape dlq
+  }
+  container archive "Archive" {
+    shape archive
+  }
+  container static-site "Static Site" {
+    shape static-site
+  }
 }
 
 system inferred "Shapes that were not written" "The shape comes from an icon name or a technology" {

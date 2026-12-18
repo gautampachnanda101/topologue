@@ -1,6 +1,6 @@
 /** PNG of a view, rasterised here with a built-in 5×7 font so that nothing else is needed. */
 import { deflateSync } from 'node:zlib';
-import { glyphLines } from '@topologue/core';
+import { glyphLines, tileColour } from '@topologue/core';
 import { accent, BOX, COLOURS, fit, type Scene } from './scene.js';
 
 /** Glyphs for U+0020–U+007E: five columns each, lowest bit at the top. */
@@ -67,7 +67,10 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
 
   const ink = rgb(COLOURS.ink), muted = rgb(COLOURS.muted), paper = rgb(COLOURS.paper);
   const icon = (shape: string | undefined, x: number, y: number, size: number) => {
-    for (const l of glyphLines(shape, x, y, size) ?? []) poly(l.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]), muted);
+    const lines = glyphLines(shape, x + size * 0.17, y + size * 0.17, size * 0.66);
+    if (!lines) return;
+    rect(x * SCALE, y * SCALE, size * SCALE, size * SCALE, rgb(tileColour(shape!)));
+    for (const l of lines) poly(l.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]), rgb('#ffffff'));
   };
   rect(0, 0, width, height, paper);
   text(s.title, 32 * SCALE, 24 * SCALE, 4, ink);
@@ -84,7 +87,7 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
     if (node.kind !== 'person') rect(X + 2, Y + 2, 10, H - 4, rgb(accent(node.kind)));
     centred(fit(node.label, 21), x + BOX.w / 2, y + 32, 3, ink);
     centred(fit(detail, 32), x + BOX.w / 2, y + 54, 2, muted);
-    icon(node.shape, x + BOX.w - 30, y + 6, 22);
+    icon(node.shape, x + BOX.w - 32, y + 5, 24);
     if (node.rows) {
       line(X + 20, (y + 62) * SCALE, X + W - 20, (y + 62) * SCALE, muted, 1);
       node.rows.forEach((t, i) => centred(fit(t, 30), x + 14 + textWidth(fit(t, 30), 2) / SCALE / 2, y + 80 + 16 * i, 2, ink));

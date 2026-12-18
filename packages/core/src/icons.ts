@@ -100,6 +100,68 @@ export const SHAPE_GLYPHS: Record<string, Glyph> = {
   ledger: [box(5, 3, 14, 18), [[9, 3], [9, 21]], [[12, 8], [16, 8]], [[12, 12], [16, 12]]],
 };
 
+Object.assign(SHAPE_GLYPHS, {
+  microservice: [polygon(12, 12, 9, 6), box(9, 9, 6, 6)],
+  monolith: [box(4, 3, 16, 18), [[4, 9], [20, 9]], [[4, 15], [20, 15]]],
+  worker: [polygon(12, 12, 8, 8), ellipse(12, 12, 3)],
+  'batch-job': [box(4, 4, 16, 16), [[8, 9], [16, 9]], [[8, 12], [16, 12]], [[8, 15], [13, 15]]],
+  webhook: [ellipse(8, 16, 3), ellipse(16, 16, 3), ellipse(12, 7, 3), [[12, 10], [9, 14]], [[12, 10], [15, 14]], [[11, 16], [13, 16]]],
+  sdk: [[[8, 6], [3, 12], [8, 18]], [[16, 6], [21, 12], [16, 18]], [[10, 19], [14, 5]]],
+  'edge-function': [[[8, 5], [12, 12], [8, 19]], [[12, 12], [17, 5]], [[14, 15], [21, 15]], [[19, 13], [21, 15], [19, 17]]],
+  bff: [box(3, 8, 8, 10), box(13, 4, 8, 16), [[11, 13], [13, 13]]],
+  sidecar: [box(3, 5, 12, 14), box(15, 10, 6, 6)],
+  'service-mesh': [ellipse(6, 6, 2.5), ellipse(18, 6, 2.5), ellipse(12, 18, 2.5), [[8.5, 6], [15.5, 6]], [[7, 8], [11, 16]], [[17, 8], [13, 16]]],
+  dns: [ellipse(11, 11, 7), [[4, 11], [18, 11]], arc(11, 11, 3, 7, -0.25, 0.25), arc(11, 11, 3, 7, 0.25, 0.75), [[16.5, 16.5], [21, 21]]],
+  'nat-gateway': [box(9, 6, 6, 12), [[3, 12], [9, 12]], [[15, 12], [21, 12]], [[6, 9], [9, 12], [6, 15]], [[18, 9], [21, 12], [18, 15]]],
+  subnet: [box(3, 3, 18, 18), box(7, 7, 4, 4), box(13, 7, 4, 4), box(7, 13, 4, 4), box(13, 13, 4, 4)],
+  peering: [ellipse(8, 12, 5), ellipse(16, 12, 5)],
+  'circuit-breaker': [[[3, 12], [9, 12]], [[9, 12], [14, 7]], [[15, 12], [21, 12]], ellipse(9, 12, 0.8, 0.8, 6), ellipse(15, 12, 0.8, 0.8, 6)],
+  'rate-limiter': [arc(12, 16, 9, 9, 0.5, 1, 12), [[12, 16], [17, 9]], [[3, 16], [21, 16]]],
+  lock: [box(5, 11, 14, 9), arc(12, 11, 4, 5, 0.5, 1), [[12, 14], [12, 17]]],
+  key: [ellipse(7, 12, 3.5), [[10.5, 12], [21, 12]], [[17, 12], [17, 16]], [[20, 12], [20, 15]]],
+  mfa: [box(6, 3, 12, 18), ellipse(12, 18, 1, 1, 8), [[9, 8], [11, 10], [15, 6]]],
+  siem: [ellipse(10, 10, 6), [[14.5, 14.5], [20, 20]], [[7, 10], [9, 12], [13, 8]]],
+  ddos: [[[12, 3], [20, 6], [20, 13], [12, 21], [4, 13], [4, 6], [12, 3]], [[9, 9], [15, 15]], [[15, 9], [9, 15]]],
+  'vector-db': [ellipse(12, 6, 7, 3), [[5, 6], [5, 18]], [[19, 6], [19, 18]], arc(12, 18, 7, 3, 0, 0.5), [[9, 11], [12, 14], [15, 11]]],
+  lakehouse: [[[3, 10], [12, 4], [21, 10]], box(5, 10, 14, 10), [[5, 15], [19, 15]]],
+  'data-catalog': [box(4, 3, 14, 18), [[8, 8], [14, 8]], [[8, 12], [14, 12]], ellipse(17, 17, 3), [[19, 19], [21.5, 21.5]]],
+  'feature-store': [ellipse(12, 6, 7, 3), [[5, 6], [5, 12]], [[19, 6], [19, 12]], arc(12, 12, 7, 3, 0, 0.5), box(8, 15, 8, 5)],
+  llm: [[[12, 3], [14, 10], [21, 12], [14, 14], [12, 21], [10, 14], [3, 12], [10, 10], [12, 3]]],
+  embedding: [ellipse(6, 6, 2, 2, 8), ellipse(18, 8, 2, 2, 8), ellipse(10, 17, 2, 2, 8), ellipse(19, 18, 2, 2, 8), [[8, 6.5], [16, 8]], [[7, 8], [9.5, 15]], [[12, 17], [17, 18]]],
+  training: [[[3, 20], [3, 4]], [[3, 20], [21, 20]], [[5, 16], [9, 12], [13, 14], [20, 6]]],
+  admin: [ellipse(12, 8, 3.5), [[5, 21], [5, 18], [8, 14.5], [16, 14.5], [19, 18], [19, 21]], [[9, 18], [15, 18]]],
+  bot: [box(5, 8, 14, 10), [[12, 8], [12, 4]], ellipse(12, 3.5, 1, 1, 8), ellipse(9, 13, 1.2, 1.2, 8), ellipse(15, 13, 1.2, 1.2, 8), [[9, 16], [15, 16]]],
+  sensor: [ellipse(8, 16, 2, 2, 8), arc(8, 16, 6, 6, -0.25, 0), arc(8, 16, 11, 11, -0.25, 0)],
+  satellite: [box(2, 9, 6, 6), box(16, 9, 6, 6), box(10, 10, 4, 4), [[8, 12], [10, 12]], [[14, 12], [16, 12]]],
+  datacenter: [box(5, 3, 14, 5), box(5, 9.5, 14, 5), box(5, 16, 14, 5), [[8, 5.5], [8.1, 5.5]], [[8, 12], [8.1, 12]], [[8, 18.5], [8.1, 18.5]]],
+  bank: [[[3, 9], [12, 3], [21, 9], [3, 9]], [[5, 11], [5, 18]], [[10, 11], [10, 18]], [[14, 11], [14, 18]], [[19, 11], [19, 18]], [[3, 20], [21, 20]]],
+  wallet: [box(3, 6, 18, 14), [[3, 10], [21, 10]], ellipse(17, 14.5, 1.2, 1.2, 8)],
+  blockchain: [box(2, 9, 6, 6), box(9, 9, 6, 6), box(16, 9, 6, 6)],
+  sms: [[[3, 5], [21, 5], [21, 16], [11, 16], [7, 20], [7, 16], [3, 16], [3, 5]], [[8, 10.5], [8.1, 10.5]], [[12, 10.5], [12.1, 10.5]], [[16, 10.5], [16.1, 10.5]]],
+  notification: [[[6, 17], [6, 11], [12, 5], [18, 11], [18, 17], [6, 17]], [[10, 20], [14, 20]]],
+  dlq: [box(3, 7, 18, 10), [[9, 7], [9, 17]], [[11.5, 10], [16.5, 14]], [[16.5, 10], [11.5, 14]]],
+  archive: [box(3, 4, 18, 5), box(5, 9, 14, 11), [[10, 13], [14, 13]]],
+  'static-site': [box(3, 4, 18, 16), [[3, 8], [21, 8]], [[7, 12], [17, 12]], [[7, 15], [14, 15]]],
+});
+
+/** The colour of the tile behind an icon. Shapes in the same family share one, so a diagram reads at a glance. */
+const FAMILIES: Record<string, readonly string[]> = {
+  '#c4590f': ['container', 'vm', 'function', 'server', 'k8s-cluster', 'mainframe', 'microservice', 'monolith', 'worker', 'batch-job', 'edge-function', 'bff', 'sidecar', 'service-mesh'],
+  '#3949ab': ['database', 'document-db', 'graph-db', 'time-series', 'data-warehouse', 'data-lake', 'lakehouse', 'vector-db', 'feature-store', 'data-catalog', 'search-index', 'cache', 'ledger'],
+  '#2e7d32': ['bucket', 'disk', 'file-system', 'backup', 'archive', 'registry'],
+  '#7b4fd1': ['cdn', 'load-balancer', 'api-gateway', 'network', 'router', 'switch', 'vpn', 'proxy', 'region', 'az', 'cloud', 'dns', 'nat-gateway', 'subnet', 'peering', 'circuit-breaker', 'rate-limiter', 'satellite', 'datacenter'],
+  '#b3261e': ['firewall', 'identity', 'vault', 'certificate', 'lock', 'key', 'mfa', 'siem', 'ddos'],
+  '#c2185b': ['queue', 'topic', 'event-bus', 'stream', 'webhook', 'email', 'chat', 'sms', 'notification', 'dlq'],
+  '#00796b': ['monitoring', 'logging', 'alert', 'dashboard', 'report', 'training'],
+  '#0b6fa4': ['ml-model', 'ai-agent', 'llm', 'embedding', 'bot', 'notebook'],
+  '#546e7a': ['pipeline', 'workflow', 'scheduler', 'etl', 'git-repo', 'cli', 'sdk'],
+  '#1769aa': ['browser', 'mobile', 'api', 'static-site', 'payment', 'bank', 'wallet', 'blockchain', 'iot', 'sensor', 'user-group', 'admin'],
+};
+const TILE_COLOURS: ReadonlyMap<string, string> = new Map(Object.entries(FAMILIES).flatMap(([colour, shapes]) => shapes.map((shape): [string, string] => [shape, colour])));
+
+/** The tile colour for a shape. */
+export const tileColour = (shape: string): string => TILE_COLOURS.get(shape) ?? '#52606b';
+
 
 /** Every shape name a workspace may use. */
 export const SHAPES: readonly string[] = Object.keys(SHAPE_GLYPHS);

@@ -14,7 +14,8 @@
     "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "test": "npm run build && node --test packages/*/dist/test/*.test.js",
     "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 packages/*/dist/test/*.test.js",
-    "topo": "node packages/cli/dist/bin.js"
+    "topo": "node packages/cli/dist/bin.js",
+    "e2e": "playwright test -c e2e"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

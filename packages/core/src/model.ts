@@ -49,10 +49,16 @@ export interface ContractOperation {
   path: string;
   operationId?: string;
   summary?: string;
+  description?: string;
+  tags: string[];
+  deprecated: boolean;
+  parameters: { name: string; in: string; type: string; required: boolean; description?: string }[];
+  /** The content type of the request body. */
+  requestType?: string;
   /** The schema the request body uses, if it names one. */
   request?: string;
   /** Each response code, with the schema it returns if one is named. */
-  responses: { status: string; description?: string; schema?: string }[];
+  responses: { status: string; description?: string; schema?: string; type?: string }[];
 }
 
 export interface ContractEvent {
