@@ -23,6 +23,8 @@ export interface ContractInfo {
   schemas: ContractSchema[];
   /** AsyncAPI events: one per message on a channel, with the payload fields and which way it flows. */
   events: ContractEvent[];
+  /** OpenAPI operations, in file order. */
+  operations: ContractOperation[];
   title?: string;
   version?: string;
 }
@@ -40,6 +42,17 @@ export interface ContractField {
 export interface ContractSchema {
   name: string;
   fields: ContractField[];
+}
+
+export interface ContractOperation {
+  method: string;
+  path: string;
+  operationId?: string;
+  summary?: string;
+  /** The schema the request body uses, if it names one. */
+  request?: string;
+  /** Each response code, with the schema it returns if one is named. */
+  responses: { status: string; description?: string; schema?: string }[];
 }
 
 export interface ContractEvent {

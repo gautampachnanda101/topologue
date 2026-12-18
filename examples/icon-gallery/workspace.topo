@@ -1,0 +1,239 @@
+// Every shape Topologue can draw, one container each, plus the ways to get a shape without writing one:
+// an `icon` name from a cloud or tool, or a `technology` that says what the thing is.
+workspace icon-gallery "Icon gallery" {
+  version 1
+}
+
+enterprise gallery-co "Gallery Co" {
+  org design "Design" {
+    domain icons "Icons" {
+      team drawing "Drawing team" {
+        lead "@kim"
+      }
+    }
+  }
+}
+
+system gallery "Shapes" "One box for each shape" {
+  owner gallery-co.design.icons.drawing
+  container browser "Browser" {
+    shape browser
+  }
+  container mobile "Mobile" {
+    shape mobile
+  }
+  container api "Api" {
+    shape api
+  }
+  container database "Database" {
+    shape database
+  }
+  container cache "Cache" {
+    shape cache
+  }
+  container queue "Queue" {
+    shape queue
+  }
+  container topic "Topic" {
+    shape topic
+  }
+  container event-bus "Event Bus" {
+    shape event-bus
+  }
+  container bucket "Bucket" {
+    shape bucket
+  }
+  container function "Function" {
+    shape function
+  }
+  container load-balancer "Load Balancer" {
+    shape load-balancer
+  }
+  container api-gateway "Api Gateway" {
+    shape api-gateway
+  }
+  container cdn "Cdn" {
+    shape cdn
+  }
+  container firewall "Firewall" {
+    shape firewall
+  }
+  container identity "Identity" {
+    shape identity
+  }
+  container vault "Vault" {
+    shape vault
+  }
+  container ml-model "Ml Model" {
+    shape ml-model
+  }
+  container ai-agent "Ai Agent" {
+    shape ai-agent
+  }
+  container region "Region" {
+    shape region
+  }
+  container az "Az" {
+    shape az
+  }
+  container k8s-cluster "K8s Cluster" {
+    shape k8s-cluster
+  }
+  container vm "Vm" {
+    shape vm
+  }
+  container cloud "Cloud" {
+    shape cloud
+  }
+  container search-index "Search Index" {
+    shape search-index
+  }
+  container server "Server" {
+    shape server
+  }
+  container container "Container" {
+    shape container
+  }
+  container network "Network" {
+    shape network
+  }
+  container router "Router" {
+    shape router
+  }
+  container switch "Switch" {
+    shape switch
+  }
+  container vpn "Vpn" {
+    shape vpn
+  }
+  container proxy "Proxy" {
+    shape proxy
+  }
+  container iot "Iot" {
+    shape iot
+  }
+  container mainframe "Mainframe" {
+    shape mainframe
+  }
+  container cli "Cli" {
+    shape cli
+  }
+  container disk "Disk" {
+    shape disk
+  }
+  container file-system "File System" {
+    shape file-system
+  }
+  container data-lake "Data Lake" {
+    shape data-lake
+  }
+  container data-warehouse "Data Warehouse" {
+    shape data-warehouse
+  }
+  container document-db "Document Db" {
+    shape document-db
+  }
+  container graph-db "Graph Db" {
+    shape graph-db
+  }
+  container time-series "Time Series" {
+    shape time-series
+  }
+  container backup "Backup" {
+    shape backup
+  }
+  container notebook "Notebook" {
+    shape notebook
+  }
+  container registry "Registry" {
+    shape registry
+  }
+  container stream "Stream" {
+    shape stream
+  }
+  container etl "Etl" {
+    shape etl
+  }
+  container scheduler "Scheduler" {
+    shape scheduler
+  }
+  container workflow "Workflow" {
+    shape workflow
+  }
+  container pipeline "Pipeline" {
+    shape pipeline
+  }
+  container git-repo "Git Repo" {
+    shape git-repo
+  }
+  container monitoring "Monitoring" {
+    shape monitoring
+  }
+  container logging "Logging" {
+    shape logging
+  }
+  container alert "Alert" {
+    shape alert
+  }
+  container dashboard "Dashboard" {
+    shape dashboard
+  }
+  container report "Report" {
+    shape report
+  }
+  container certificate "Certificate" {
+    shape certificate
+  }
+  container email "Email" {
+    shape email
+  }
+  container chat "Chat" {
+    shape chat
+  }
+  container user-group "User Group" {
+    shape user-group
+  }
+  container payment "Payment" {
+    shape payment
+  }
+  container ledger "Ledger" {
+    shape ledger
+  }
+}
+
+system inferred "Shapes that were not written" "The shape comes from an icon name or a technology" {
+  owner gallery-co.design.icons.drawing
+  container queue-by-icon "Orders queue" {
+    icon aws:sqs
+  }
+  container bucket-by-icon "Uploads" {
+    icon aws:s3
+  }
+  container cluster-by-icon "Cluster" {
+    icon k8s:cluster
+  }
+  container cache-by-technology "Session cache" {
+    technology "Redis 7"
+  }
+  container store-by-technology "Orders store" {
+    technology "PostgreSQL 16"
+  }
+  container written-wins "Written shape wins" {
+    technology "Redis 7"
+    shape queue
+  }
+}
+
+view shapes "All shapes" {
+  type container
+  scope gallery
+}
+
+view inferred-shapes "Shapes that were not written" {
+  type container
+  scope inferred
+}
+
+view gallery-landscape "Gallery landscape" {
+  type landscape
+}

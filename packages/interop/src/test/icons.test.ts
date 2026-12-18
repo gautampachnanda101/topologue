@@ -22,7 +22,7 @@ describe('icons on the drawing', () => {
     const files = exportModel(load(source), 'svg').files;
     const deployed = Object.entries(files).find(([name]) => /deploy|production|eu/i.test(name) || files[name].includes('class="boundary"') && files[name].includes('eu'));
     assert.ok(deployed, 'a deployment drawing exists');
-    assert.match(deployed[1], /<g class="boundary">.*<g class="icon"/);
+    assert.match(deployed[1], /<g class="boundary"[^>]*>.*<g class="icon"/);
   });
 
   it('draws the same shapes in PNG and PDF, and nothing extra without a shape', () => {

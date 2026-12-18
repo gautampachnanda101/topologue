@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { glyphLines, placeGlyph, QUIET_SHAPES, SHAPE_GLYPHS, SHAPES, loadSources } from '../index.js';
+import { glyphLines, ICON_SHAPES, inferShape, placeGlyph, QUIET_SHAPES, SHAPE_GLYPHS, SHAPES, loadSources } from '../index.js';
 
 const load = (source: string) => loadSources({ '/w/workspace.topo': source }, '/w/workspace.topo');
 const warnings = (source: string) => load(source).diagnostics.filter((d) => d.code === 'unknown-shape');
@@ -67,5 +67,39 @@ describe('the shape of an element', () => {
     const shapes = Object.fromEntries([...model.elements.values()].map((e) => [e.kind, e.shape]));
     assert.equal(shapes.datastore, 'database');
     assert.equal(shapes.deployment, 'cloud');
+  });
+});
+
+describe('choosing a shape from an icon name or a technology', () => {
+  it('maps every named icon to a shape that is drawn', () => {
+    assert.ok(SHAPES.length >= 60);
+    for (const [name, shape] of Object.entries(ICON_SHAPES)) assert.ok(SHAPES.includes(shape), `${name} -> ${shape}`);
+    for (const pack of ['aws', 'azure', 'gcp', 'k8s', 'tech']) assert.ok(Object.keys(ICON_SHAPES).some((k) => k.startsWith(`${pack}:`)), pack);
+  });
+
+  it('reads an icon name in any case and ignores dashes and spaces', () => {
+    assert.equal(inferShape('aws:ecs', undefined), 'container');
+    assert.equal(inferShape('AWS:Step-Functions', undefined), 'workflow');
+    assert.equal(inferShape('gcp:nothing', undefined), undefined, 'a name that is not in the set says nothing');
+    assert.equal(inferShape('gcp:cloud run', undefined), 'container', 'spaces are ignored');
+  });
+
+  it('falls back to words in the technology, and an icon wins over them', () => {
+    assert.equal(inferShape(undefined, 'PostgreSQL 16'), 'database');
+    assert.equal(inferShape(undefined, 'Kafka'), 'event-bus');
+    assert.equal(inferShape(undefined, 'Swift, iOS'), 'mobile');
+    assert.equal(inferShape(undefined, 'AWS S3'), 'bucket');
+    assert.equal(inferShape(undefined, 'Go, Scenarios engine'), undefined, 'short words must stand alone');
+    assert.equal(inferShape('aws:sqs', 'PostgreSQL'), 'queue');
+    assert.equal(inferShape(undefined, undefined), undefined);
+    assert.equal(inferShape('no:such', ''), undefined);
+  });
+
+  it('is used when a workspace gives no shape, and loses to a shape written in the file', () => {
+    const shapeOf = (body: string) => load(`system s {\n  container a {\n    ${body}\n  }\n}\n`).elements.get('s.a')!.shape;
+    assert.equal(shapeOf('technology "Redis"'), 'cache');
+    assert.equal(shapeOf('icon aws:ecs'), 'container');
+    assert.equal(shapeOf('technology "Redis"\n    shape queue'), 'queue');
+    assert.equal(shapeOf('technology "Go"'), 'service', 'nothing said, so the kind decides');
   });
 });

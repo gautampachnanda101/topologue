@@ -9,18 +9,20 @@ export const SPACING = { x: BOX.w + GAP_X, y: BOX.h + GAP_Y };
 export const COLOURS = { ink: '#101c24', muted: '#52606b', paper: '#f4f1ea', box: '#ffffff', external: '#eceae5' };
 /** Accent bar by kind. The kind is also written in the box, so colour is never the only signal. */
 export const accent = (kind: string): string =>
-  ({ person: '#8b6915', datastore: '#2e7d4f', queue: '#6a4c93', events: '#6a4c93', website: '#1769aa', api: '#1769aa' })[kind] ?? '#273f4e';
+  ({ person: '#8b6915', datastore: '#2e7d4f', queue: '#6a4c93', events: '#6a4c93', website: '#1769aa', api: '#1769aa', get: '#1769aa', post: '#2e7d4f', put: '#a8680a', patch: '#8a6d1d', delete: '#b3261e' })[kind] ?? '#273f4e';
 
 export interface Scene {
   name: string;
   title: string;
+  /** Selecting a box follows its connectors all the way back and on. */
+  lineage?: boolean;
   /** Text alternative: every connector, or every box if there are none. */
   description: string;
   width: number;
   height: number;
   nodes: { node: GNode; x: number; y: number; h: number; detail: string }[];
   /** Boundaries such as a system or a deployment node, around their members. */
-  groups: { label: string; shape?: string; x: number; y: number; width: number; height: number }[];
+  groups: { label: string; shape?: string; path: string; x: number; y: number; width: number; height: number }[];
   edges: {
     from: string;
     to: string;
@@ -136,8 +138,15 @@ function middle(points: [number, number][]): { x: number; y: number } {
   return best;
 }
 
+/** How many boundaries sit around the most deeply held box, less one. */
+export function nesting(g: Drawable): number {
+  return Math.max(0, ...g.nodes.map((n) => (n.chain?.length ?? 1) - 1));
+}
+
 export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): Scene {
-  const pos = new Map(g.nodes.map((n) => [n.id, { x: at.get(n.id)!.x + PAD, y: at.get(n.id)!.y + PAD + HEAD }]));
+  // Boundaries inside one another need room around the boxes, so the layout and the picture both leave it.
+  const depth = nesting(g);
+  const pos = new Map(g.nodes.map((n) => [n.id, { x: at.get(n.id)!.x + PAD + 14 * depth, y: at.get(n.id)!.y + PAD + HEAD + 20 * depth }]));
   const name = new Map(g.nodes.map((n) => [n.id, n.label]));
   const height = new Map(g.nodes.map((n) => [n.id, boxHeight(n)]));
   const routes = route(g, pos, height);
@@ -151,17 +160,26 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
     };
   });
   const all = g.nodes.map((n) => ({ ...pos.get(n.id)!, h: height.get(n.id)! }));
-  const groups = [...new Set(g.nodes.map((n) => n.group).filter((x): x is string => !!x))].map((label) => {
-    const members = g.nodes.filter((n) => n.group === label).map((n) => ({ ...pos.get(n.id)!, h: height.get(n.id)! }));
-    const x = Math.min(...members.map((p) => p.x)) - 14, y = Math.min(...members.map((p) => p.y)) - 26;
-    return { label, shape: g.nodes.find((n) => n.group === label)!.groupShape, x, y, width: Math.max(...members.map((p) => p.x)) + BOX.w + 14 - x, height: Math.max(...members.map((p) => p.y + p.h)) + 14 - y };
+  // One boundary for each element that holds boxes. An outer one also holds the boundaries inside it.
+  const held = new Map<string, { label: string; shape?: string; path: string; boxes: { x: number; y: number; h: number }[]; level: number }>();
+  for (const n of g.nodes) {
+    (n.chain ?? []).forEach((c, i, chain) => {
+      const entry = held.get(c.path) ?? held.set(c.path, { label: c.label, shape: c.shape, path: c.path, boxes: [], level: 0 }).get(c.path)!;
+      entry.boxes.push({ ...pos.get(n.id)!, h: height.get(n.id)! });
+      entry.level = Math.max(entry.level, chain.length - 1 - i);
+    });
+  }
+  const groups = [...held.values()].sort((u, v) => v.level - u.level || (u.path < v.path ? -1 : 1)).map((e) => {
+    const side = 14 + 14 * e.level, top = 26 + 20 * e.level;
+    const x = Math.min(...e.boxes.map((p) => p.x)) - side, y = Math.min(...e.boxes.map((p) => p.y)) - top;
+    return { label: e.label, shape: e.shape, path: e.path, x, y, width: Math.max(...e.boxes.map((p) => p.x)) + BOX.w + side - x, height: Math.max(...e.boxes.map((p) => p.y + p.h)) + side - y };
   });
   return {
     groups,
-    name: g.name, title: g.title,
+    name: g.name, title: g.title, ...(g.lineage ? { lineage: true } : {}),
     description: edges.length ? edges.map((e) => e.description).join('; ') : g.nodes.map((n) => n.label).join(', '),
-    width: Math.max(...all.map((p) => p.x)) + BOX.w + PAD,
-    height: Math.max(Math.max(...all.map((p) => p.y + p.h)) + PAD, ...routes.map((r) => (r.lane ?? 0) + 16)),
+    width: Math.max(...all.map((p) => p.x)) + BOX.w + PAD + 14 * depth,
+    height: Math.max(Math.max(...all.map((p) => p.y + p.h)) + PAD + 14 * depth, ...routes.map((r) => (r.lane ?? 0) + 16)),
     nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, h: height.get(node.id)!, detail: [node.kind, node.technology].filter(Boolean).join(' · ') })),
     edges,
   };

@@ -28,6 +28,12 @@ aside li{margin-bottom:6px}
 .node{cursor:pointer}
 .node:focus>rect:first-of-type,.node.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3}
 .dim{opacity:.18}
+.boundary .hit{cursor:pointer}
+.boundary:focus>rect:first-of-type,.boundary.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;fill:var(--accent);fill-opacity:.07}
+#focus{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;background:var(--accent);color:var(--paper);padding:4px 6px 4px 12px;border-radius:14px;font-size:13px;max-width:60%}
+#focus[hidden]{display:none}
+#focus button{background:transparent;border:1px solid currentColor;color:inherit;border-radius:10px;cursor:pointer;font-size:12px}
+@media (prefers-reduced-motion:no-preference){.pulse>rect:first-of-type{animation:pulse .7s ease-out 2}@keyframes pulse{0%{stroke-width:3}50%{stroke-width:11;stroke-opacity:.35}100%{stroke-width:3}}}
 #zoomlevel{font-size:13px;min-width:4ch;text-align:right}
 #stage{flex:1;min-width:0;display:flex;position:relative}
 #minimap{position:absolute;right:10px;bottom:10px;width:150px;height:96px;background:var(--box);border:1px solid var(--muted);opacity:.9}
@@ -72,12 +78,24 @@ const point=(e)=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svgO
 const list=(title,items)=>{const h=document.createElement('h2');h.textContent=title;const ul=document.createElement('ul');
   for(const t of items){const li=document.createElement('li');li.textContent=t;ul.append(li)}details.replaceChildren(h,ul)};
 const titleOf=(g)=>g.querySelector('title').textContent;
-function overview(){const v=views[current];v.querySelectorAll('.dim,.selected').forEach(n=>n.classList.remove('dim','selected'));
+const focusBar=document.getElementById('focus'),focusText=document.getElementById('focustext');
+const focused=(text)=>{focusBar.hidden=!text;focusText.textContent=text||''};
+document.getElementById('focusclear').onclick=()=>overview();
+function overview(){const v=views[current];v.querySelectorAll('.dim,.selected,.pulse').forEach(n=>n.classList.remove('dim','selected','pulse'));focused('');
   list('All connections',[...v.querySelectorAll('.edge')].map(titleOf))}
-function select(node){overview();const v=views[current],id=node.dataset.id,near=new Set([id]);const found=[];
-  v.querySelectorAll('.edge').forEach(e=>{const on=e.dataset.from===id||e.dataset.to===id;e.classList.toggle('dim',!on);
+function chainOf(v,id){const edges=[...v.querySelectorAll('.edge')],on=new Set(),near=new Set([id]),back=[],ahead=[];
+  const walk=(key,other,sink)=>{const seen=new Set([id]),todo=[id];while(todo.length){const at=todo.shift();edges.forEach(e=>{if(e.dataset[key]===at){on.add(e);sink.push(e);const o=e.dataset[other];near.add(o);if(!seen.has(o)){seen.add(o);todo.push(o)}}})}};
+  walk('to','from',back);walk('from','to',ahead);return{on,near,found:[...back.reverse().map(e=>'Comes from: '+titleOf(e)),...ahead.map(e=>'Goes to: '+titleOf(e))]}}
+function selectBoundary(g){overview();const v=views[current],r=g.querySelector('rect'),x=+r.getAttribute('x'),y=+r.getAttribute('y'),w=+r.getAttribute('width'),h=+r.getAttribute('height');
+  const inside=(n)=>{const b=n.getBBox();return b.x>=x&&b.y>=y&&b.x+b.width<=x+w&&b.y+b.height<=y+h};const held=[...v.querySelectorAll('.node')].filter(inside),ids=new Set(held.map(n=>n.dataset.id));
+  v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!ids.has(n.dataset.id)));
+  v.querySelectorAll('.edge').forEach(e=>e.classList.toggle('dim',!(ids.has(e.dataset.from)&&ids.has(e.dataset.to))));
+  g.classList.add('selected','pulse');focused('Showing '+titleOf(g));list(titleOf(g),held.length?held.map(n=>'Holds: '+titleOf(n)):['Nothing is drawn inside it'])}
+function select(node){if(node.classList.contains('boundary'))return selectBoundary(node);overview();const v=views[current],id=node.dataset.id;let near=new Set([id]),found=[];
+  if(v.querySelector('svg[data-lineage]')){const c=chainOf(v,id);near=c.near;found=c.found;v.querySelectorAll('.edge').forEach(e=>e.classList.toggle('dim',!c.on.has(e)))}
+  else v.querySelectorAll('.edge').forEach(e=>{const on=e.dataset.from===id||e.dataset.to===id;e.classList.toggle('dim',!on);
     if(on){near.add(e.dataset.from);near.add(e.dataset.to);found.push(titleOf(e))}});
-  v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!near.has(n.dataset.id)));node.classList.add('selected');
+  v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!near.has(n.dataset.id)));node.classList.add('selected','pulse');focused('Showing '+titleOf(node));
   list(titleOf(node),found.length?found:['No connections in this view'])}
 function filter(){const q=search.value.trim().toLowerCase();if(!q){status.textContent='';return overview()}
   overview();let n=0;views[current].querySelectorAll('.node').forEach(g=>{const hit=titleOf(g).toLowerCase().includes(q);g.classList.toggle('dim',!hit);if(hit)n++});
@@ -95,8 +113,8 @@ views.forEach(v=>{let from=null,moved=false,pinch=null;const touches=new Map();
     if(!from)return;const p=point(e),[x,y,w,h]=box();const dx=from[0]-p[0],dy=from[1]-p[1];
     if(Math.abs(dx)+Math.abs(dy)>w/300)moved=true;if(moved)setBox([x+dx,y+dy,w,h])};
   v.onpointercancel=(e)=>{touches.delete(e.pointerId);pinch=null;from=null};
-  v.onpointerup=(e)=>{touches.delete(e.pointerId);pinch=null;from=null;if(moved)return;const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');n?select(n):overview()};
-  v.onkeydown=(e)=>{const n=e.target.closest('.node');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(n)}}});
+  v.onpointerup=(e)=>{touches.delete(e.pointerId);pinch=null;from=null;if(moved)return;const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node,.boundary');n?select(n):overview()};
+  v.onkeydown=(e)=>{const n=e.target.closest('.node,.boundary');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(n)}}});
 const centre=(g)=>{const b=g.getBBox();return[b.x+b.width/2,b.y+b.height/2]};
 const DIRECTIONS={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 function neighbour(n,key){const[cx,cy]=centre(n),d=DIRECTIONS[key];let best=null,least=Infinity;
@@ -122,7 +140,7 @@ themeButton.onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':
   try{localStorage.setItem('topologue-theme',root.dataset.theme)}catch{}};
 search.oninput=filter;
 search.onkeydown=(e)=>{if(e.key!=='Enter')return;const hit=[...views[current].querySelectorAll('.node')].find((n)=>!n.classList.contains('dim'));if(hit&&search.value.trim()){select(hit);reveal(hit.dataset.path)}};
-function reveal(path){const at=(i)=>[...views[i].querySelectorAll('.node')].find((n)=>n.dataset.path===path);
+function reveal(path){const at=(i)=>['.node','.boundary'].map((k)=>[...views[i].querySelectorAll(k)].find((n)=>n.dataset.path===path)).find(Boolean);
   const i=at(current)?current:views.findIndex((_,j)=>at(j));if(i<0)return false;if(i!==current)show(i);const n=at(i);select(n);
   const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*5,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}
 const saveBoxes=()=>Object.fromEntries(boxes);
@@ -144,7 +162,7 @@ export function html(title: string, scenes: Scene[]): string {
     '<main>',
     '<div id="stage">',
     ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),
-    '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
+    '<div id="focus" hidden><span id="focustext"></span><button type="button">Clear</button></div>', '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
     '<aside id="details" aria-live="polite"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
   ].join('\n') + '\n';
 }

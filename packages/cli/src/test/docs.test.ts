@@ -14,6 +14,8 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const read = (file: string) => readFileSync(join(repo, file), 'utf8');
 const blocks = (file: string, language: string) => [...read(file).matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map((m) => m[1]!);
 
+const CATALOGUE_LIMIT = 20; // measured when the catalogues were added; the banking API catalogue joins many callers to many APIs
+
 describe('documentation examples', () => {
   for (const file of ['docs/user-guide.md', 'docs/dsl.md']) {
     it(`every topo snippet in ${file} parses`, () => {
@@ -70,7 +72,7 @@ describe('every example', () => {
   const dirs = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(repo, 'examples', e.name, 'workspace.topo'))).map((e) => e.name);
 
   it('is found', () => {
-    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate']) assert.ok(dirs.includes(name), name);
+    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate', 'icon-gallery']) assert.ok(dirs.includes(name), name);
   });
 
   for (const name of dirs) {
@@ -110,7 +112,7 @@ describe('shapes, the data model and the event catalogue', () => {
 
   it('the guide explains shapes, topo icons, the data model and the event catalogue', () => {
     const guide = read('docs/user-guide.md');
-    for (const text of ['### Pick a shape', 'npm run topo -- icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors']) assert.ok(guide.includes(text), text);
+    for (const text of ['### Pick a shape', 'npm run topo -- icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors', '**API reference**', '**API catalogue**', '**Rules**', 'Comes from', 'icon-gallery', 'dashed boundary']) assert.ok(guide.includes(text), text);
   });
 
   it('the guide describes what the interactive page really has', () => {
@@ -128,12 +130,17 @@ describe('shapes, the data model and the event catalogue', () => {
     assert.match(files['data-model.svg']!, /customerId: uuid \*/);
     assert.match(files['event-catalogue.svg']!, /OrderCreated/);
     assert.match(files['event-catalogue.svg']!, /order\.shipped/);
+    assert.match(files['api-reference.svg']!, /Place an order from the basket/);
+    assert.match(files['api-reference.svg']!, /POST \/orders/);
+    assert.match(files['api-catalogue.svg']!, /served by/);
+    assert.match(files['event-catalogue.svg']!, /data from/);
   });
 
-  it('no example has more crossings than it has now', () => {
+  const crossingsIn = (pick: (name: string) => boolean) => {
     let total = 0;
     for (const model of models) {
-      for (const svg of Object.values(exportModel(model, 'svg').files)) {
+      for (const [name, svg] of Object.entries(exportModel(model, 'svg').files)) {
+        if (!pick(name)) continue;
         const runs = [...svg.matchAll(/<path d="(M [^"]+)"/g)].flatMap((m, i) => {
           const pts = [...m[1]!.matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)].map((p) => [+p[1]!, +p[2]!] as const);
           return pts.slice(1).map((b, k) => ({ i, a: pts[k]!, b }));
@@ -145,7 +152,18 @@ describe('shapes, the data model and the event catalogue', () => {
         }
       }
     }
+    return total;
+  };
+  const catalogue = (name: string) => /^(api-catalogue|api-reference|event-catalogue|rule-catalogue|data-model)\.svg$/.test(name);
+
+  it('no example has more crossings than it has now', () => {
+    const total = crossingsIn((name) => !catalogue(name));
     assert.ok(total <= 90, `${total} crossings across the examples; it was 82 when this limit was set`);
+  });
+
+  it('the catalogues, which join every caller to what it calls, stay under the crossings they have now', () => {
+    const total = crossingsIn(catalogue);
+    assert.ok(total <= CATALOGUE_LIMIT, `${total} crossings across the catalogues; it was ${CATALOGUE_LIMIT} when this limit was set`);
   });
 
   it('no example draws a connector through a box', () => {

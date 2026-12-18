@@ -173,7 +173,17 @@ export function evaluate(expr: Expr, ctx: Record<string, unknown>): boolean {
 
 /** Runs every `rule` element in the model. */
 export function checkRules(model: Model): Diagnostic[] {
+  return runRules(model).diagnostics;
+}
+
+/** What each rule caught, as the elements it names: a breaking element, or the two ends of a breaking relationship. */
+export function ruleHits(model: Model): Map<string, string[]> {
+  return runRules(model).hits;
+}
+
+function runRules(model: Model): { diagnostics: Diagnostic[]; hits: Map<string, string[]> } {
   const out: Diagnostic[] = [];
+  const hits = new Map<string, string[]>();
   for (const rule of model.elements.values()) {
     if (rule.kind !== 'rule' || !rule.rule) continue;
     const r = rule.rule;
@@ -186,11 +196,13 @@ export function checkRules(model: Model): Diagnostic[] {
       out.push({ severity: 'error', code: 'invalid-rule', message: (e as Error).message, file: rule.location.file, span: rule.location.span });
       continue;
     }
-    const report = (subject: string, loc: { file: string; span: { start: number; end: number } }) =>
+    const report = (subject: string, loc: { file: string; span: { start: number; end: number } }, named: string[]) => {
+      hits.set(rule.path, [...(hits.get(rule.path) ?? []), ...named]);
       out.push({
         severity: r.severity, code: `rule:${rule.id}`, message: `${rule.title ?? rule.id}: ${subject}`, file: loc.file, span: loc.span,
         related: [{ file: rule.location.file, span: rule.location.span, message: 'rule defined here' }],
       });
+    };
     if (r.subject === 'relationship') {
       const seen = new Set<string>();
       for (const rel of model.relationships) {
@@ -202,7 +214,7 @@ export function checkRules(model: Model): Diagnostic[] {
         const hit = evaluate(where, ctx);
         if ((r.mode === 'deny' && hit) || (r.mode === 'require' && !hit)) {
           seen.add(key);
-          report(`${rel.source} → ${rel.target}`, rel.location);
+          report(`${rel.source} → ${rel.target}`, rel.location, [rel.source, rel.target]);
         }
       }
     } else {
@@ -211,11 +223,11 @@ export function checkRules(model: Model): Diagnostic[] {
         const ctx = elementAttrs(el);
         if (when && !evaluate(when, ctx)) continue;
         const hit = evaluate(where, ctx);
-        if ((r.mode === 'deny' && hit) || (r.mode === 'require' && !hit)) report(el.path, el.location);
+        if ((r.mode === 'deny' && hit) || (r.mode === 'require' && !hit)) report(el.path, el.location, [el.path]);
       }
     }
   }
-  return out;
+  return { diagnostics: out, hits };
 }
 
 /** `topo query`: elements (and relationships, prefixed `rel`) matching a condition. */

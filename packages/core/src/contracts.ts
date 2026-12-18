@@ -1,6 +1,6 @@
 import { parse as parseYaml } from 'yaml';
 import type { FileSystem } from './fs.js';
-import type { ContractEvent, ContractField, ContractInfo, ContractSchema } from './model.js';
+import type { ContractEvent, ContractField, ContractInfo, ContractOperation, ContractSchema } from './model.js';
 
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 
@@ -12,7 +12,7 @@ const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(
  * and flows can target `orders-api."POST /orders"` and be checked against the real contract.
  */
 export function loadContract(fs: FileSystem, format: ContractInfo['format'], path: string, resolvedPath: string): { info: ContractInfo; error?: string } {
-  const info: ContractInfo = { format, path, resolvedPath, loaded: false, members: [], schemas: [], events: [] };
+  const info: ContractInfo = { format, path, resolvedPath, loaded: false, members: [], schemas: [], events: [], operations: [] };
   if (!fs.exists(resolvedPath)) return { info, error: `Contract file not found: ${path}` };
   let doc: Json;
   try {
@@ -57,6 +57,7 @@ export function loadContract(fs: FileSystem, format: ContractInfo['format'], pat
   const schemas = format === 'jsonschema' ? { ...obj(doc.definitions), ...obj(doc.$defs) } : { ...obj(doc.definitions), ...obj(comps.schemas) };
   info.schemas = Object.entries(schemas).map(([name, schema]): ContractSchema => ({ name, fields: fieldsOf(schema) }));
   if (format === 'asyncapi') info.events = eventsOf(doc);
+  if (format === 'openapi') info.operations = operationsOf(doc);
   info.loaded = true;
   return { info };
 }
@@ -82,6 +83,27 @@ function fieldsOf(schema: unknown): ContractField[] {
   const own = Object.entries({ ...Object.assign({}, ...parts.map((p) => obj(p.properties))), ...obj(s.properties) }).map(([name, p]) => fieldOf(name, p, required.has(name)));
   const extended = parts.flatMap((p) => (refName(p.$ref) ? [{ name: 'extends', type: refName(p.$ref)!, array: false, required: true, ref: refName(p.$ref) }] : []));
   return [...extended, ...own];
+}
+
+/** The schema a content map points at, such as a request body or a response. */
+const schemaOf = (holder: unknown): string | undefined => {
+  const s = obj(Object.values(obj(obj(holder).content))[0]).schema;
+  return refName(obj(s).$ref) ?? refName(obj(obj(s).items).$ref);
+};
+
+/** Every operation with what it takes and what it answers. */
+function operationsOf(doc: Json): ContractOperation[] {
+  return Object.entries(obj(doc.paths)).flatMap(([path, item]) =>
+    Object.entries(obj(item)).filter(([m]) => METHODS.includes(m)).map(([method, op]): ContractOperation => {
+      const o = obj(op);
+      return {
+        method: method.toUpperCase(), path,
+        ...(typeof o.operationId === 'string' ? { operationId: o.operationId } : {}),
+        ...(typeof o.summary === 'string' ? { summary: o.summary } : {}),
+        ...(schemaOf(o.requestBody) ? { request: schemaOf(o.requestBody) } : {}),
+        responses: Object.entries(obj(o.responses)).map(([status, r]) => ({ status, ...(typeof obj(r).description === 'string' ? { description: obj(r).description as string } : {}), ...(schemaOf(r) ? { schema: schemaOf(r) } : {}) })),
+      };
+    }));
 }
 
 /** Every message on every channel, with the direction an operation gives it. AsyncAPI 3 uses `operations`; 2.x uses `publish` and `subscribe`. */

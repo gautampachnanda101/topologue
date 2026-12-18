@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { apiCatalogue, apiReference, eventCatalogue, ruleCatalogue } from '../graph.js';
+import { exportModel } from '../index.js';
+import { accent, nesting } from '../scene.js';
+import { load } from './fixture.js';
+
+const openapi = `openapi: 3.1.0
+info: { title: Orders, version: 2.0.0 }
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      summary: List the orders of the signed-in customer, newest first
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Order' } } } }
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        "422": {}
+    parameters: []
+  /health:
+    get: {}
+components:
+  schemas:
+    Order: { properties: { id: { type: string } } }
+`;
+const many = `openapi: 3.0.0
+paths:
+${Array.from({ length: 16 }, (_, i) => `  /p${i}: { get: { responses: { "200": { description: ok } } } }`).join('\n')}
+`;
+const events = `asyncapi: 3.0.0
+channels:
+  created: { address: order.created, messages: { Created: { payload: { properties: { orderId: { type: string } } } } } }
+operations:
+  publishCreated: { action: send, channel: { $ref: '#/channels/created' } }
+`;
+const source = `system shop {
+  container orders {
+    provides api orders-api { openapi "./orders.yaml" }
+    provides api admin-api { openapi "./many.yaml" }
+    provides events order-events { asyncapi "./events.yaml" }
+  }
+  container web
+  datastore orders-db "Orders DB"
+  container big { provides api big-api { openapi "./many.yaml" } }
+  container lonely
+  datastore audit-db
+  container reader
+}
+shop.orders -> shop.orders-db "stores"
+shop.web -> shop.orders.orders-api."POST /orders" "places an order"
+shop.reader -> shop.orders.orders-api "reads"
+shop.reader -> shop.orders.admin-api
+shop.reader ~> shop.orders.order-events "reads"
+rule orders-have-owner "Orders need an owner" {
+  require element when kind == container where owner exists
+  severity warning
+}
+rule no-web-to-db "The web never calls a database" {
+  deny relationship where target.kind == datastore
+  severity error
+}
+rule bare {
+  deny element where kind == nothing
+  severity info
+}
+rule fine "Always fine" {
+  deny element where kind == nothing
+  severity info
+}
+`;
+const files = { '/w/orders.yaml': openapi, '/w/many.yaml': many, '/w/events.yaml': events };
+
+describe('the API reference, as Swagger UI lists it', () => {
+  const model = load(source, files);
+
+  it('reads each operation with its summary, what it takes and what it answers', () => {
+    const ops = model.elements.get('shop.orders.orders-api')!.contract!.operations;
+    assert.deepEqual(ops.map((o) => `${o.method} ${o.path}`), ['GET /orders', 'POST /orders', 'GET /health']);
+    assert.equal(ops[0]!.operationId, 'listOrders');
+    assert.equal(ops[0]!.summary, 'List the orders of the signed-in customer, newest first');
+    assert.deepEqual(ops[0]!.responses, [{ status: '200', description: 'OK', schema: 'Order' }]);
+    assert.equal(ops[1]!.request, 'Order');
+    assert.deepEqual(ops[1]!.responses, [{ status: '201', description: 'Created', schema: 'Order' }, { status: '422' }]);
+    assert.deepEqual(ops[2], { method: 'GET', path: '/health', responses: [] });
+  });
+
+  it('draws a box per operation, coloured by method, inside a boundary for the API', () => {
+    const g = apiReference(model)!;
+    const post = g.nodes.find((n) => n.label === 'POST /orders')!;
+    assert.equal(post.kind, 'post');
+    assert.equal(post.chain![0]!.label, 'Orders', 'named after the title in the file');
+    assert.deepEqual(post.rows, ['in: Order', '201 Created > Order', '422']);
+    const list = g.nodes.find((n) => n.label === 'GET /orders')!;
+    assert.deepEqual(list.rows, ['List the orders of the', 'signed-in customer, newest', 'first', '200 OK > Order']);
+    assert.notEqual(accent('get'), accent('post'));
+    assert.notEqual(accent('delete'), accent('put'));
+    assert.equal(nesting(g), 0);
+  });
+
+  it('is a view of its own in the page and in SVG, and not when there is no operation', () => {
+    assert.ok(exportModel(model, 'svg').files['api-reference.svg']!.includes('POST /orders'));
+    assert.equal(apiReference(load('system s { container c }')), undefined);
+    assert.equal(exportModel(load('system s { container c }'), 'svg').files['api-reference.svg'], undefined);
+  });
+});
+
+describe('the API catalogue', () => {
+  const model = load(source, files);
+  const g = apiCatalogue(model)!;
+  const name = (id: string) => g.nodes.find((n) => n.id === id)!.label;
+  const edges = g.edges.map((e) => `${name(e.from)} > ${name(e.to)}: ${e.label}`);
+
+  it('joins callers to the API, the API to the container that serves it, and that to its datastore', () => {
+    assert.ok(edges.includes('web > Orders: POST /orders'));
+    assert.ok(edges.includes('Orders > orders: served by'));
+    assert.ok(edges.some((e) => e.endsWith(': stores in')));
+    assert.ok(edges.includes('reader > Orders: reads'));
+    assert.ok(edges.includes('reader > admin-api: calls'), 'a call with no member or label says calls');
+    assert.equal(edges.filter((e) => e.endsWith(': stores in')).length, 1, 'two APIs of one container share its datastore');
+  });
+
+  it('lists the operations in the box and counts the ones it cannot fit', () => {
+    const api = g.nodes.find((n) => n.label === 'Orders')!;
+    assert.deepEqual(api.rows, ['GET /orders > 200', 'POST /orders > 201,422', 'GET /health']);
+    assert.equal(api.technology, '3 operations · v2.0.0');
+    const big = g.nodes.find((n) => n.label === 'big-api')!;
+    assert.equal(big.rows!.length, 15);
+    assert.equal(big.rows![14], '… and 2 more');
+    assert.equal(big.technology, '16 operations');
+    const one = apiCatalogue(load('system s { container c { provides api a { openapi "./one.yaml" } } }', { '/w/one.yaml': 'paths: { /x: { get: {} } }' }))!;
+    assert.equal(one.nodes[0]!.technology, '1 operation');
+    assert.equal(apiCatalogue(load('system s { container c }')), undefined);
+    const solo = apiCatalogue(load('api solo { openapi "./one.yaml" }', { '/w/one.yaml': 'paths: { /x: { get: {} } }' }))!;
+    assert.deepEqual([solo.nodes.map((n) => n.label), solo.edges], [['solo'], []], 'an API with no container has nothing to be served by');
+  });
+
+  it('lets a selection follow the connectors all the way', () => {
+    assert.equal(g.lineage, true);
+    assert.match(exportModel(model, 'html').files['architecture.html']!, /data-lineage="1"/);
+  });
+});
+
+describe('where an event comes from', () => {
+  it('joins the datastore behind the publisher to it, and the publisher to the event and to those who read it', () => {
+    const g = eventCatalogue(load(source, files))!;
+    const name = (id: string) => g.nodes.find((n) => n.id === id)!.label;
+    const edges = g.edges.map((e) => `${name(e.from)} > ${name(e.to)}: ${e.label}`);
+    assert.ok(edges.includes('Orders DB > orders: data from'));
+    assert.ok(edges.includes('orders > Created: publishes'));
+    assert.ok(edges.includes('Created > reader: consumes'));
+    assert.equal(g.lineage, true);
+  });
+});
+
+describe('the rules, drawn', () => {
+  const model = load(source, files);
+  const g = ruleCatalogue(model)!;
+
+  it('shows each rule with what it says and how many things break it', () => {
+    const rule = g.nodes.find((n) => n.label === 'orders-have-owner')!;
+    assert.equal(rule.kind, 'rule');
+    assert.equal(rule.technology, 'warning · require element');
+    assert.deepEqual(rule.rows!.slice(0, 2), ['Orders need an owner', '']);
+    assert.ok(rule.rows!.some((r) => r.startsWith('when kind')));
+    assert.match(rule.rows![rule.rows!.length - 1]!, /breaking it$/);
+    assert.equal(g.nodes.find((n) => n.label === 'fine')!.rows!.at(-1), 'nothing breaks it');
+    assert.equal(g.nodes.find((n) => n.label === 'no-web-to-db')!.technology, 'error · deny link');
+  });
+
+  it('joins a rule to each element that breaks it, once', () => {
+    const name = (id: string) => g.nodes.find((n) => n.id === id)!.label;
+    const broken = g.edges.map((e) => `${name(e.from)} > ${name(e.to)}`);
+    assert.ok(broken.includes('no-web-to-db > orders'), broken.join(', '));
+    assert.ok(broken.includes('no-web-to-db > Orders DB'));
+    assert.equal(new Set(broken).size, broken.length);
+  });
+
+  it('is left out when there are no rules, and appears in exports when there are', () => {
+    assert.equal(ruleCatalogue(load('system s { container c }')), undefined);
+    assert.ok(exportModel(model, 'svg').files['rule-catalogue.svg']!.includes('no-web-to-db'));
+  });
+});
+
+describe('boundaries inside one another', () => {
+  const model = load(`system s { container c
+ container d }
+deployment prod "Prod" {
+  region r1 "North" {
+    zone z1 "Zone A" {
+      cluster k1 "Main" { run s.c }
+    }
+  }
+  region r2 "South" {
+    run s.c
+    zone z2 "Zone B" { run s.d }
+  }
+}
+`);
+
+  it('give every level a clickable boundary of its own, with room around the boxes', () => {
+    const svg = exportModel(model, 'svg').files['prod.svg']!;
+    for (const path of ['prod.r1', 'prod.r1.z1', 'prod.r1.z1.k1', 'prod.r2', 'prod.r2.z2']) assert.match(svg, new RegExp(`class="boundary" data-path="${path.replace(/\./g, '\\.')}"`));
+    const html = exportModel(model, 'html').files['architecture.html']!;
+    assert.match(html, /<g class="boundary" data-path="prod\.r1\.z1" tabindex="0" role="button" aria-label="Zone A">/);
+    const groups = [...svg.matchAll(/class="boundary" data-path="([^"]+)"><title>[^<]*<\/title><rect x="(-?[\d.]+)" y="(-?[\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+      .map((m) => ({ path: m[1]!, x: +m[2]!, y: +m[3]!, w: +m[4]!, h: +m[5]! }));
+    const by = (p: string) => groups.find((g) => g.path === p)!;
+    const inside = (a: typeof groups[number], b: typeof groups[number]) => a.x > b.x && a.y > b.y && a.x + a.w < b.x + b.w && a.y + a.h < b.y + b.h;
+    assert.ok(inside(by('prod.r1.z1'), by('prod.r1')) && inside(by('prod.r1.z1.k1'), by('prod.r1.z1')));
+    assert.ok(groups.every((g) => g.x >= 0 && g.y >= 0), 'nothing is drawn off the left or top of the picture');
+    const size = svg.match(/<svg[^>]* width="(\d+)" height="(\d+)"/)!;
+    assert.ok(groups.every((g) => g.x + g.w <= +size[1]! && g.y + g.h <= +size[2]!), 'nothing is drawn off the right or bottom');
+  });
+});

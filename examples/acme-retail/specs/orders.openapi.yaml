@@ -6,21 +6,38 @@ paths:
   /orders:
     get:
       operationId: listOrders
+      summary: List the orders of the signed-in customer
       responses:
-        "200": { description: OK }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Order' } }
     post:
       operationId: createOrder
+      summary: Place an order from the basket
       requestBody:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/NewOrder' }
       responses:
-        "201": { description: Created }
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        "422": { description: Basket is not valid }
   /orders/{id}:
     get:
       operationId: getOrder
+      summary: Read one order
       responses:
-        "200": { description: OK }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        "404": { description: No such order }
 components:
   schemas:
     Money:

@@ -266,7 +266,7 @@ npm run topo -- icons --out shapes
 
 The second command also writes `shapes/icons.svg`, a sheet that shows each one. The icons are Topologue's own line drawings. People, systems, services and components have no icon, because the box already says what they are. If you write a shape that does not exist, you get a warning that suggests the closest names.
 
-Topologue does not include cloud vendors' own logos. `icon aws:ecs` is read and kept, but nothing is drawn for it yet.
+Topologue does not include cloud vendors' own logos. You can still write the name you know: `icon aws:sqs` draws the queue shape, `icon k8s:cluster` the cluster shape. If you give no shape, Topologue also reads words in `technology`, so `technology "Redis 7"` draws a cache. A `shape` you write always wins. The [icon-gallery](../examples/icon-gallery/workspace.topo) example draws every shape and shows each of these ways.
 
 ### Show where it runs
 
@@ -282,6 +282,8 @@ deployment production "Production" {
   }
 }
 ```
+
+In the picture, each region, zone, cluster and node is a dashed boundary around what runs inside it, nested the way you wrote them. Click the title bar of a boundary, or choose it under **Where it runs** in the browser editor, and it lights up, everything outside it fades, and the list on the right says what it holds.
 
 ### Leave yourself notes
 
@@ -339,14 +341,19 @@ Lines run at right angles, in the gaps between columns. A line that has to pass 
 
 ### Look at your data and your events
 
-When your workspace has data or events, two more views are drawn for the whole workspace. They are not tied to a `scope`, and `--view` does not select them.
+When your workspace has data, APIs, events or rules, more views are drawn for the whole workspace. They are not tied to a `scope`, and `--view` does not select them.
 
 - **Data model** has a box for every schema. Each box lists its fields, up to fourteen, then counts the rest. `#` marks the key, `>` marks a field that points at another schema, `*` marks a required field, and a line joins the two schemas. It uses your `schema` blocks and the schemas in the OpenAPI, AsyncAPI and JSON Schema files that your elements point to. A box from a file is named after its schema, and its second line says where it came from, such as `openapi · orders-api`.
-- **Event catalogue** has a box for every event in your AsyncAPI files, with its channel and the fields of its message. The element that provides the file publishes the event (or consumes it, if the file says `receive`). Anything with a `~>` relationship to the events element consumes it. Add a message name after the element, such as `shop.orders.order-events."OrderShipped"`, to consume only that event.
+- **Event catalogue** has a box for every event in your AsyncAPI files, with its channel and the fields of its message. The element that provides the file publishes the event (or consumes it, if the file says `receive`). Anything with a `~>` relationship to the events element consumes it. Add a message name after the element, such as `shop.orders.order-events."OrderShipped"`, to consume only that event. A datastore that the publishing container uses is joined to it as `data from`, so you can see where the data of an event comes from. **Select an event and every box and line upstream and downstream of it stays lit**, and the list on the right says `Comes from` and `Goes to`.
+- **API reference** lists your OpenAPI operations the way Swagger UI does: a boundary for each API and a box for each operation, coloured by method (`GET` blue, `POST` green, `PUT` amber, `DELETE` red). A box shows the summary, the schema the request takes (`in:`) and each response code with its description and schema.
+- **API catalogue** shows each API with its operations, the elements that call it (the line says which operation), the container that serves it, and the datastores behind that container. Selecting a box follows the chain the same way.
+- **Rules** has a box for every `rule`, saying what it denies or requires, its severity, and how many things break it. A line runs from the rule to each element that breaks it.
 
-Both views appear in the browser editor, the interactive page, the images, the PDF, the Word file and the documents. See [acme-retail](../examples/acme-retail/workspace.topo) for both.
+Flows are drawn as numbered `dynamic` views. A `state` is read, but no view draws it yet.
 
-Limits: for a schema built with `allOf`, the fields of inline parts are merged, and a part that is a `$ref` is listed as `extends`. `oneOf`, `anyOf` and payloads in Avro or Protobuf are not drawn. OpenAPI operations are not drawn in the data model; they are listed as members you can point relationships at.
+All of them appear in the browser editor, the interactive page, the images, the PDF, the Word file and the documents. See [acme-retail](../examples/acme-retail/workspace.topo) for both.
+
+Limits: for a schema built with `allOf`, the fields of inline parts are merged, and a part that is a `$ref` is listed as `extends`. `oneOf`, `anyOf` and payloads in Avro or Protobuf are not drawn. Operations are not drawn in the data model; they are in the API reference and catalogue. Request parameters, headers and security schemes are not drawn.
 
 ## Export your work
 
@@ -402,7 +409,8 @@ Export the `html` format and open `architecture.html`. It is a single file, so y
 | --- | --- | --- |
 | Change view | Click a tab | Tab to the tabs, then the left and right arrows |
 | See what connects to a box | Click it | Tab to it, then press Enter |
-| Clear the selection | Click the background | Escape |
+| Clear the selection | Click the background, or **Clear** on the label at the top left of the diagram | Escape |
+| See what a boundary holds | Click its title bar | Tab to it, then press Enter |
 | Zoom | Scroll, pinch with two fingers, or the + and − buttons | `+` and `-` |
 | Move around | Drag, or click or drag in the small overview at the bottom right of the diagram | Arrow keys |
 | Go to the next box | Click it | With a box focused, the arrow keys move to the nearest box in that direction |
@@ -462,7 +470,7 @@ Good to know:
 
 ## Learn from the examples
 
-The `examples` folder has twelve workspaces. Open any of them in the browser editor, or export them:
+The `examples` folder has thirteen workspaces. Open any of them in the browser editor, or export them:
 
 ```sh
 npm run topo -- serve examples/banking --port 5000
@@ -481,6 +489,7 @@ npm run topo -- export examples/event-driven --format html --out output
 | [acme-payments](../examples/acme-payments/workspace.topo) | The payments organisation that Acme Retail imports. | 8 things |
 | [banking](../examples/banking/workspace.topo) | **A whole enterprise.** Five organisations, 11 domains, 21 teams, 20 systems (three of them from the platform workspace), 13 contracts, six rules, four decisions, four flows, nine saved views and two deployments across three regions. | 172 things |
 | [banking-platform](../examples/banking-platform/workspace.topo) | Technology's own workspace, imported by `banking` as `platform`: sign-in, the gateway and monitoring. | 21 things |
+| [icon-gallery](../examples/icon-gallery/workspace.topo) | Every shape Topologue draws, one box each, and the shapes picked from an `icon` name or a `technology`. | 70 things |
 | [cloud-estate](../examples/cloud-estate/workspace.topo) | A storefront on a cloud, with an icon for every kind of building block, and two deployments across regions, zones and clusters. | 39 things |
 | [federated](../examples/federated/workspace.topo) | Three teams, each with their own workspace, pulled together by a root workspace. | 20 things |
 

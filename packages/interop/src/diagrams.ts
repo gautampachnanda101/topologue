@@ -3,11 +3,11 @@ import { allViews, type Model } from '@topologue/core';
 import { asciiArt } from './ascii.js';
 import { confluence, docx, markdown, notion } from './documents.js';
 import { html } from './html.js';
-import { clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode, type Graph } from './graph.js';
+import { apiCatalogue, apiReference, ruleCatalogue, clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode, type Graph } from './graph.js';
 import { mermaidForView } from './c4text.js';
 import { pdf } from './pdf.js';
 import { png } from './png.js';
-import { BOX, boxHeight, crossings, scene, SPACING, type Scene } from './scene.js';
+import { BOX, boxHeight, crossings, nesting, scene, SPACING, type Scene } from './scene.js';
 import { svg } from './svg.js';
 import type { ExportResult, MappingNote } from './types.js';
 
@@ -28,11 +28,20 @@ const lines = (xs: string[]) => xs.join('\n') + '\n';
 
 const stepLabel = (e: { step?: number; label: string }) => (e.step ? `${e.step}. ` : '') + e.label;
 
-/** Nodes in boundary order: ungrouped first, then each group. */
+/** Nodes in boundary order: ungrouped first, then each boundary, with boundaries inside one another kept together. */
 function byGroup(g: Drawable): [string | undefined, GNode[]][] {
+  const key = (n: GNode) => (n.chain?.length ? n.chain[n.chain.length - 1]!.path : n.group);
   const out = new Map<string | undefined, GNode[]>([[undefined, []]]);
-  for (const n of g.nodes) (out.get(n.group) ?? out.set(n.group, []).get(n.group)!).push(n);
-  return [...out].filter(([, ns]) => ns.length);
+  for (const n of g.nodes) (out.get(key(n)) ?? out.set(key(n), []).get(key(n))!).push(n);
+  const parts = (k: string | undefined) => k!.split('.');
+  const before = (a: string | undefined, b: string | undefined) => {
+    const [x, y] = [parts(a), parts(b)];
+    for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
+    return x.length - y.length;
+  };
+  const loose = out.get(undefined)!;
+  const named = [...out].filter(([k, ns]) => k !== undefined && ns.length).sort(([a], [b]) => before(a, b));
+  return loose.length ? [[undefined, loose], ...named] : named;
 }
 
 /** Simple layered layout: a node sits one column right of its furthest predecessor. Cycles are cut. */
@@ -51,6 +60,11 @@ function layout(g: Drawable, dx: number, dy: number, crossings?: (at: Map<string
     const out = g.edges.filter((e) => e.from === n.id);
     if (out.length && !g.edges.some((e) => e.to === n.id)) depth.set(n.id, Math.max(0, Math.min(...out.map((e) => depth.get(e.to)!)) - 1));
   }
+  // With no connectors at all, a long list is laid out as a grid instead of one tall column.
+  if (!g.edges.length && g.nodes.length > 8) {
+    const rows = Math.ceil(Math.sqrt(g.nodes.length));
+    g.nodes.forEach((n, i) => depth.set(n.id, Math.floor(i / rows)));
+  }
   const columns = [...new Set(depth.values())].sort((a, b) => a - b);
   /** Room for a box and the gap under it; a tall box takes more. */
   const step = (n: GNode) => dy + boxHeight(n) - BOX.h;
@@ -65,7 +79,7 @@ function layout(g: Drawable, dx: number, dy: number, crossings?: (at: Map<string
       (cells.get(c) ?? cells.set(c, []).get(c)!).push(n);
     }
     bands.push({ top, cells });
-    top += Math.max(...[...cells.values()].map((m) => m.reduce((sum, n) => sum + step(n), 0))) + 36;
+    top += Math.max(...[...cells.values()].map((m) => m.reduce((sum, n) => sum + step(n), 0))) + 36 + 20 * nesting(g);
   }
   const place = () => {
     for (const { top: t, cells } of bands) {
@@ -120,7 +134,7 @@ function svgViews(model: Model, viewId: string | undefined, notes: MappingNote[]
 const scenes = (model: Model, viewId: string | undefined, notes: MappingNote[]): Scene[] => {
   const arranged = (g: Drawable) => scene(g, layout(g, SPACING.x, SPACING.y, (at) => crossings(scene(g, at))));
   const drawn = graphs(model, viewId, notes, () => true).map(arranged);
-  const extra = viewId ? [] : [dataModel(model), eventCatalogue(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
+  const extra = viewId ? [] : [dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
   return [...drawn, ...extra.map(arranged)];
 };
 

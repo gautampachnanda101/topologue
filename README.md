@@ -39,7 +39,7 @@ This opens a throwaway copy of the examples at http://127.0.0.1:4321/. A list of
 
 - [User guide](./docs/user-guide.md): a friendly walk-through, from the first diagram to every format.
 - [Topo language reference](./docs/dsl.md): the complete syntax.
-- [Examples](./examples): twelve workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
+- [Examples](./examples): thirteen workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
 - [Product specification](./SPEC.md): what we are building and how far along it is.
 
 ## What is in the repository

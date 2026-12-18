@@ -8,7 +8,7 @@ import {
 } from './model.js';
 import { parse } from './parser.js';
 import { parseCondition } from './rules.js';
-import { SHAPES, SHAPE_GLYPHS } from './icons.js';
+import { SHAPES, SHAPE_GLYPHS, inferShape } from './icons.js';
 import { KNOWN_PROPERTIES, VISIBILITIES, Vocabulary, type ElementGroup, type ElementKindInfo, type Visibility } from './vocabulary.js';
 
 export interface LoadOptions {
@@ -402,7 +402,7 @@ class Builder {
         const { info, error } = loadContract(this.fs, key, first.value, resolved);
         el.contract = info;
         if (error) this.diag('error', 'missing-contract-file', error, lf.file.path, first.span);
-      } else el.contract = { format: key, path: first.value, resolvedPath: resolved, loaded: false, members: [], schemas: [], events: [] };
+      } else el.contract = { format: key, path: first.value, resolvedPath: resolved, loaded: false, members: [], schemas: [], events: [], operations: [] };
     }
     const values = st.values.map(valueJSON);
     if (values.length === 1 && Array.isArray(values[0])) el.properties[key] = values[0] as PropValue[];
@@ -509,7 +509,7 @@ class Builder {
       const icon = el.properties.icon?.[0];
       if (icon !== undefined) el.icon = String(icon).replace(/^(\w+)\./, '$1:');
       const shape = el.properties.shape?.[0];
-      el.shape = shape !== undefined ? String(shape) : DEFAULT_SHAPES[el.kind];
+      el.shape = shape !== undefined ? String(shape) : inferShape(el.icon, el.technology) ?? DEFAULT_SHAPES[el.kind];
       if (shape !== undefined && !Object.hasOwn(SHAPE_GLYPHS, el.shape)) {
         const close = SHAPES.filter((s) => levenshtein(s, el.shape!) <= 3).slice(0, 3);
         this.diag('warning', 'unknown-shape', `'${el.shape}' is not a shape Topologue draws${close.length ? ` (did you mean ${close.map((s) => `'${s}'`).join(', ')}?)` : ''}; the shapes are ${SHAPES.join(', ')}`, el.location.file, el.location.span);

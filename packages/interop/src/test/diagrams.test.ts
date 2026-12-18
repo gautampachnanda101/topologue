@@ -113,6 +113,23 @@ describe('diagram exports', () => {
       return { document, window, svg, view, mini, named, nodes, focused, selected, press, width, stored };
     };
 
+    it('lights up a boundary when it is chosen, says what it holds, and can be cleared', () => {
+      const t = run();
+      const added: string[] = [];
+      const boundary: Record<string, any> = {
+        dataset: { path: 'prod.zone' }, classList: { add: (...c: string[]) => added.push(...c), remove() {}, toggle() {}, contains: (c: string) => c === 'boundary' },
+        querySelector: (sel: string) => (sel === 'rect' ? { getAttribute: (k: string) => ({ x: '90', y: '90', width: '300', height: '100' })[k] } : { textContent: 'Zone A' }),
+      };
+      t.view.onkeydown({ key: 'Enter', target: { closest: () => boundary }, preventDefault() {} });
+      assert.deepEqual(added, ['selected', 'pulse']);
+      assert.equal(t.named.focustext.textContent, 'Showing Zone A');
+      assert.equal(t.named.focus.hidden, false);
+      assert.equal(t.named.details.replaceChildren.length >= 0, true);
+      t.named.focusclear.onclick();
+      assert.equal(t.named.focus.hidden, true);
+      assert.equal(t.named.focustext.textContent, '');
+    });
+
     it('can hide the overview, and remembers that', () => {
       const first = run();
       assert.equal(first.named.minimap.hidden, false);

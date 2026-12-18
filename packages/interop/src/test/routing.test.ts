@@ -141,3 +141,14 @@ describe('the data model view', () => {
     assert.ok(!('data-model.svg' in exportModel(model, 'svg', { view: 'v' }).files));
   });
 });
+
+describe('boxes with no connectors', () => {
+  it('are laid out as a grid when there are many, and in one column when there are few', () => {
+    const some = (n: number) => `system s {\n${Array.from({ length: n }, (_, i) => `  container c${i}`).join('\n')}\n}\nview v "V" {\n  type container\n  scope s\n}\n`;
+    const size = (n: number) => { const m = exportModel(load(some(n)), 'svg').files['v.svg']!.match(/<svg[^>]* width="(\d+)" height="(\d+)"/)!; return [+m[1]!, +m[2]!]; };
+    const [fewW, fewH] = size(4), [manyW, manyH] = size(30);
+    assert.ok(fewW < 300, 'four boxes stay in one column');
+    assert.ok(manyW > 3 * fewW, 'thirty boxes spread over several columns');
+    assert.ok(manyH < 30 * (fewH / 4), 'and are not one tall column');
+  });
+});
