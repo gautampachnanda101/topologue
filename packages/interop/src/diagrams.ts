@@ -77,7 +77,7 @@ function layout(g: Drawable, dx: number, dy: number): Map<string, { x: number; y
   };
   place();
   // Put each box level with the boxes it is connected to, which untangles most crossings.
-  for (let pass = 0; pass < 4; pass++) {
+  for (let pass = 0; pass < 12; pass++) {
     for (const { cells } of bands) {
       for (const [c, ns] of [...cells].sort((a, b) => (pass % 2 ? b[0] - a[0] : a[0] - b[0]))) {
         const centre = (n: GNode) => {
