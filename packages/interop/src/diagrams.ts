@@ -7,7 +7,7 @@ import { clean, dataModel, entities, eventCatalogue, graphs, type Entity, type D
 import { mermaidForView } from './c4text.js';
 import { pdf } from './pdf.js';
 import { png } from './png.js';
-import { BOX, boxHeight, scene, SPACING, type Scene } from './scene.js';
+import { BOX, boxHeight, crossings, scene, SPACING, type Scene } from './scene.js';
 import { svg } from './svg.js';
 import type { ExportResult, MappingNote } from './types.js';
 
@@ -36,7 +36,7 @@ function byGroup(g: Drawable): [string | undefined, GNode[]][] {
 }
 
 /** Simple layered layout: a node sits one column right of its furthest predecessor. Cycles are cut. */
-function layout(g: Drawable, dx: number, dy: number): Map<string, { x: number; y: number }> {
+function layout(g: Drawable, dx: number, dy: number, crossings?: (at: Map<string, { x: number; y: number }>) => number): Map<string, { x: number; y: number }> {
   const depth = new Map(g.nodes.map((n) => [n.id, 0]));
   for (let i = 1; i < g.nodes.length; i++) {
     let moved = false;
@@ -91,6 +91,23 @@ function layout(g: Drawable, dx: number, dy: number): Map<string, { x: number; y
       }
     }
   }
+  // Then try swapping neighbours, keeping a swap only if the drawn connectors cross less.
+  if (crossings) {
+    let best = crossings(out);
+    for (let round = 0; round < 3; round++) {
+      for (const { cells } of bands) {
+        for (const ns of cells.values()) {
+          for (let i = 0; i + 1 < ns.length; i++) {
+            [ns[i], ns[i + 1]] = [ns[i + 1]!, ns[i]!];
+            place();
+            const now = crossings(out);
+            if (now < best) best = now;
+            else { [ns[i], ns[i + 1]] = [ns[i + 1]!, ns[i]!]; place(); }
+          }
+        }
+      }
+    }
+  }
   return out;
 }
 
@@ -101,9 +118,10 @@ function svgViews(model: Model, viewId: string | undefined, notes: MappingNote[]
 }
 
 const scenes = (model: Model, viewId: string | undefined, notes: MappingNote[]): Scene[] => {
-  const drawn = graphs(model, viewId, notes, () => true).map((g) => scene(g, layout(g, SPACING.x, SPACING.y)));
+  const arranged = (g: Drawable) => scene(g, layout(g, SPACING.x, SPACING.y, (at) => crossings(scene(g, at))));
+  const drawn = graphs(model, viewId, notes, () => true).map(arranged);
   const extra = viewId ? [] : [dataModel(model), eventCatalogue(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
-  return [...drawn, ...extra.map((x) => scene(x, layout(x, SPACING.x, SPACING.y)))];
+  return [...drawn, ...extra.map(arranged)];
 };
 
 // ---- Images and documents -------------------------------------------------------------------

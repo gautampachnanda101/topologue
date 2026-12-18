@@ -335,7 +335,7 @@ The status is **Planned**, **Built** or **Verified**. *Built* means code, tests,
 | ID | Status | What exists today |
 |---|---|---|
 | FR-1 | Planned | Part built: Topo workspaces load OpenAPI, AsyncAPI and JSON Schema files, list their members, and read their schemas (fields, `$ref` inside one file, `allOf`) and AsyncAPI events (2.x and 3.x). The workspace draws a **Data model** and an **Event catalogue** view from them, in every picture format and in the browser editor. Not built: references between files, `oneOf`/`anyOf`, polymorphism, recursion, Avro and Protobuf payloads, a graph of OpenAPI operations, and any timing (NFR-1) or browser check of these views. |
-| FR-2 | Planned | Part built: the interactive HTML export has zoom and pan. Its code and file content are tested; it has not been opened in a browser. |
+| FR-2 | Planned | Part built: the interactive HTML export has zoom and pan, a zoom readout, a minimap you can click and drag, two-finger pinch zoom, and arrow-key movement between boxes. Pan and zoom survive a reload in the browser editor. Not built: zoom to selection, semantic zoom, links that include the view position. Tested with scripted stubs; it has not been opened in a browser. |
 | FR-3 | Planned | Part built: the interactive HTML export has search. Same caveat as FR-2. No find-all-usages. |
 | FR-4 | Planned | Nothing built. |
 | FR-5 | Planned | Nothing built. |

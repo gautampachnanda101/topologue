@@ -270,7 +270,7 @@ const HINTS={lifecycle:'hints-lifecycle',visibility:'hints-visibility',owner:'ow
 let selected=null,staged=[],previewed=false,version=null,timer=0,tab='t-details',leaving=false;
 const toast=(t)=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)};
 const say=(t,bad)=>{const n=$('note');n.textContent=t;n.className=bad?'note bad':'note';n.setAttribute('role',bad?'alert':'status')};
-function persist(){store.set('topologue-ui',JSON.stringify({selected,tab,staged,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0}))}
+function persist(){store.set('topologue-ui',JSON.stringify({selected,tab,staged,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0,boxes:window.topologue?window.topologue.saveBoxes():{}}))}
 function openTab(id){tab=id;for(const t of tabs){const on=t.id===id;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}persist()}
 tabs.forEach((t)=>{t.onclick=()=>openTab(t.id)});
 $('tabs').addEventListener('keydown',(e)=>{const i=tabs.indexOf(e.target);if(i<0)return;
@@ -359,6 +359,7 @@ const saved=(()=>{try{return JSON.parse(store.get('topologue-ui')||'null')}catch
 if(saved){staged=Array.isArray(saved.staged)?saved.staged.filter((o)=>o&&typeof o.op==='string'&&Object.hasOwn(DESCRIBE,o.op)):[];
   $('explorer-filter').value=typeof saved.filter==='string'?saved.filter:'';applyFilter();
   if(saved.view&&window.topologue)window.topologue.show(saved.view);
+  if(saved.boxes&&window.topologue)window.topologue.restoreBoxes(saved.boxes);
   if(saved.selected)choose(saved.selected,false).then(()=>{if(saved.tab)openTab(saved.tab)});else if(saved.tab)openTab(saved.tab)}
 renderStaged();if(staged.length)timer=setTimeout(runPreview,400);
 })();

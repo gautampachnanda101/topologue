@@ -166,3 +166,19 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
     edges,
   };
 }
+
+/** How many times one connector crosses another in a drawing. */
+export function crossings(s: Scene): number {
+  const runs = s.edges.flatMap((e, i) => e.points.slice(1).map((b, k) => ({ i, a: e.points[k]!, b })));
+  let n = 0;
+  for (const p of runs) {
+    for (const q of runs) {
+      if (p.i >= q.i) continue;
+      const pFlat = p.a[1] === p.b[1], qFlat = q.a[1] === q.b[1];
+      if (pFlat === qFlat) continue;
+      const [h, v] = pFlat ? [p, q] : [q, p];
+      if (v.a[0] > Math.min(h.a[0], h.b[0]) && v.a[0] < Math.max(h.a[0], h.b[0]) && h.a[1] > Math.min(v.a[1], v.b[1]) && h.a[1] < Math.max(v.a[1], v.b[1])) n++;
+    }
+  }
+  return n;
+}

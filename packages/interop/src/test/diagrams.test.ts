@@ -53,11 +53,11 @@ describe('diagram exports', () => {
     const named: Record<string, Record<string, any>> = {};
     const byId = (id: string) => (named[id] ??= el());
     const document: Record<string, any> = {
-      querySelectorAll: (sel: string) => (sel === '.view' ? [view] : []), getElementById: byId, createElement: () => el(),
+      querySelectorAll: (sel: string) => (sel === '.view' ? [view] : []), getElementById: byId, createElement: () => el(), createElementNS: () => el(),
       documentElement: el({ dataset: {} }),
     };
     const window: Record<string, any> = {};
-    new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: () => null, setItem() {} }, () => ({ matches: false }), class {});
+    new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: () => null, setItem() {} }, () => ({ matches: false }), class { x = 0; y = 0; matrixTransform() { return { x: this.x, y: this.y }; } });
     let prevented = 0;
     const press = (key: string, target: Record<string, unknown>) => { document.onkeydown({ key, target, preventDefault: () => prevented++ }); return prevented; };
     assert.equal(press('-', { closest: () => ({}), getAttribute: () => null }), 0, 'typing in a field is left alone');
@@ -75,6 +75,122 @@ describe('diagram exports', () => {
     assert.equal(byId('theme').attrs['aria-pressed'], 'false');
     byId('theme').onclick();
     assert.equal(byId('theme').attrs['aria-pressed'], 'true');
+  });
+
+  describe('the interactive page on a canvas of several boxes', () => {
+    const run = () => {
+      const page = exportModel(retail(), 'html').files['architecture.html']!;
+      const script = page.slice(page.indexOf('<script>') + 8, page.indexOf('</script>'));
+      const el = (extra: Record<string, unknown> = {}): Record<string, any> => ({
+        textContent: '', value: '', hidden: false, dataset: {}, attrs: {} as Record<string, string>,
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        setAttribute(k: string, v: string) { this.attrs[k] = v; }, getAttribute: () => '1000', append() {}, replaceChildren() {}, querySelectorAll: () => [],
+        addEventListener() {}, setPointerCapture() {}, ...extra,
+      });
+      const focused: string[] = [], selected: string[] = [];
+      const at = (id: string, x: number, y: number) => {
+        const node: Record<string, any> = el({
+          dataset: { id, path: id }, classList: { add: (c: string) => { if (c === 'selected') selected.push(id); }, remove() {}, toggle() {}, contains: () => false }, getBBox: () => ({ x, y, width: 100, height: 50 }), querySelector: () => ({ textContent: id }),
+          focus: () => focused.push(id), closest: (sel: string) => (sel === '.node' ? node : null),
+        });
+        return node;
+      };
+      const nodes = { a: at('a', 100, 100), b: at('b', 500, 110), c: at('c', 110, 400), far: at('far', 5000, 100) };
+      const svg = el({ getScreenCTM: () => ({ inverse: () => ({}) }) });
+      const view = el({ querySelector: () => svg, querySelectorAll: (sel: string) => (sel === '.node' ? Object.values(nodes) : []) });
+      const mini = el({ getScreenCTM: () => ({ inverse: () => ({}) }), replaceChildren(...kids: unknown[]) { this.kids = kids; } });
+      const named: Record<string, Record<string, any>> = { mini };
+      const document: Record<string, any> = {
+        querySelectorAll: (sel: string) => (sel === '.view' ? [view] : []), getElementById: (id: string) => (named[id] ??= el()),
+        createElement: () => el(), createElementNS: (_: string, tag: string) => el({ tag }), documentElement: el({ dataset: {} }),
+      };
+      const window: Record<string, any> = {};
+      class Point { constructor(public x: number, public y: number) {} matrixTransform() { return { x: this.x, y: this.y }; } }
+      new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: () => null, setItem() {} }, () => ({ matches: false }), Point);
+      const press = (key: string, target: Record<string, unknown>) => document.onkeydown({ key, target, preventDefault() {} });
+      const width = () => Number(svg.attrs.viewBox.split(' ')[2]);
+      return { document, window, svg, view, mini, named, nodes, focused, selected, press, width };
+    };
+
+    it('shows how far it is zoomed, and fits again', () => {
+      const { named, press, nodes, width } = run();
+      assert.equal(named.zoomlevel.textContent, '100%');
+      press('+', nodes.a);
+      assert.equal(named.zoomlevel.textContent, '120%');
+      assert.ok(width() < 1000);
+      named.fit.onclick();
+      assert.equal(named.zoomlevel.textContent, '100%');
+      named.out.onclick();
+      assert.equal(named.zoomlevel.textContent, '83%');
+    });
+
+    it('draws a minimap with a box for each box and the visible part, and moves the view when it is clicked or dragged', () => {
+      const { mini, svg, width } = run();
+      assert.equal(mini.attrs.viewBox, '0 0 1000 1000');
+      assert.equal(mini.kids.length, 5, 'four boxes and the visible part');
+      assert.deepEqual(mini.kids.map((k: Record<string, any>) => k.attrs.class), ['m-node', 'm-node', 'm-node', 'm-node', 'm-view']);
+      assert.equal(mini.kids[4].attrs.width, 1000);
+      mini.onpointermove({ pointerId: 1, clientX: 1, clientY: 1 });
+      assert.equal(svg.attrs.viewBox, '0 0 1000 1000', 'moving without pressing does nothing');
+      mini.onpointerdown({ pointerId: 1, clientX: 600, clientY: 700 });
+      assert.equal(svg.attrs.viewBox, '100 200 1000 1000');
+      mini.onpointermove({ pointerId: 1, clientX: 500, clientY: 500 });
+      assert.equal(svg.attrs.viewBox, '0 0 1000 1000');
+      assert.equal(mini.kids[4].attrs.x, 0);
+      mini.onpointerup();
+      mini.onpointermove({ pointerId: 1, clientX: 900, clientY: 900 });
+      assert.equal(svg.attrs.viewBox, '0 0 1000 1000', 'after letting go it stays put');
+      assert.equal(width(), 1000);
+    });
+
+    it('zooms with two fingers and does not select a box when they lift', () => {
+      const { view, width, named, selected } = run();
+      view.onpointerdown({ pointerId: 1, clientX: 400, clientY: 500 });
+      view.onpointerdown({ pointerId: 2, clientX: 500, clientY: 500 });
+      view.onpointermove({ pointerId: 2, clientX: 600, clientY: 500 });
+      assert.equal(width(), 500, 'fingers twice as far apart: twice as close');
+      assert.equal(named.zoomlevel.textContent, '200%');
+      view.onpointermove({ pointerId: 2, clientX: 600, clientY: 500 });
+      view.onpointerup({ pointerId: 2 });
+      view.onpointermove({ pointerId: 1, clientX: 300, clientY: 500 });
+      view.onpointerup({ pointerId: 1, clientX: 300, clientY: 500 });
+      assert.deepEqual(selected, []);
+      view.onpointerdown({ pointerId: 3, clientX: 1, clientY: 1 });
+      view.onpointercancel({ pointerId: 3 });
+      view.onpointermove({ pointerId: 3, clientX: 50, clientY: 50 });
+      assert.equal(width(), 500, 'a cancelled touch does not move the view');
+    });
+
+    it('hands over where it is panned and zoomed, and takes it back, ignoring anything that does not fit', () => {
+      const { window, press, nodes, svg, named } = run();
+      press('+', nodes.a);
+      const saved = window.topologue.saveBoxes();
+      assert.deepEqual(Object.keys(saved), ['0']);
+      assert.equal(saved[0].length, 4);
+      named.fit.onclick();
+      assert.equal(svg.attrs.viewBox, '0 0 1000 1000');
+      window.topologue.restoreBoxes({ 0: [100, 100, 500, 500], 7: [1, 2, 3, 4], x: 'no' });
+      assert.equal(svg.attrs.viewBox, '100 100 500 500');
+      assert.equal(named.zoomlevel.textContent, '200%');
+      window.topologue.restoreBoxes({ 0: [1, 2, 3], 1: 'nope' });
+      assert.equal(svg.attrs.viewBox, '100 100 500 500', 'a box that is not four numbers is ignored');
+      window.topologue.restoreBoxes({ 0: [1, 2, 3, NaN] });
+      assert.equal(svg.attrs.viewBox, '100 100 500 500');
+    });
+
+    it('moves focus between boxes with the arrow keys, and pans for one that is out of sight', () => {
+      const { nodes, focused, press, svg } = run();
+      press('ArrowRight', nodes.a);
+      press('ArrowDown', nodes.a);
+      press('ArrowLeft', nodes.b);
+      press('ArrowUp', nodes.c);
+      assert.deepEqual(focused, ['b', 'c', 'a', 'a']);
+      press('ArrowLeft', nodes.a);
+      assert.deepEqual(focused, ['b', 'c', 'a', 'a'], 'nothing to the left: focus stays');
+      press('ArrowRight', nodes.b);
+      assert.deepEqual(focused.slice(-1), ['far']);
+      assert.notEqual(svg.attrs.viewBox, '0 0 1000 1000', 'the view moved to the box that was out of sight');
+    });
   });
 
   it('labels the page search for what it does', () => {

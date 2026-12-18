@@ -380,7 +380,7 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
     querySelectorAll: (selector: string) => (selector.includes('role=tab') ? ['details', 'edit', 'changes', 'problems'].map((n) => byId(`t-${n}`)) : lists[selector] ?? []),
     addEventListener: (type: string, fn: (e: any) => unknown) => handlers.set(type, fn),
   };
-  const windowObject: Record<string, any> = { topologue: { reveal: (p: string) => (revealed.push(p), p !== 'nowhere'), show: (n: number) => revealed.push(`view ${n}`), current: () => 2 }, addEventListener: (t: string, fn: (e: any) => unknown) => windowHandlers.set(t, fn) };
+  const windowObject: Record<string, any> = { topologue: { reveal: (p: string) => (revealed.push(p), p !== 'nowhere'), show: (n: number) => revealed.push(`view ${n}`), current: () => 2, saveBoxes: () => ({ 2: [10, 20, 300, 200] }), restoreBoxes: (b: unknown) => revealed.push(`boxes ${JSON.stringify(b)}`) }, addEventListener: (t: string, fn: (e: any) => unknown) => windowHandlers.set(t, fn) };
   const context = {
     document,
     window: windowObject,
@@ -690,6 +690,7 @@ describe('the page script', () => {
     const saved = JSON.parse(page.session.get('topologue-ui')!) as Record<string, unknown>;
     assert.deepEqual([saved.selected, saved.tab, saved.view], ['a', 't-changes', 2]);
     assert.deepEqual(saved.staged, [{ op: 'removeElement', element: 'a' }]);
+    assert.deepEqual(saved.boxes, { 2: [10, 20, 300, 200] }, 'pan and zoom are kept across a reload');
 
     const again = browser({ '/api/element': element }, { session: { 'topologue-ui': JSON.stringify({ ...saved, filter: 'shop' }) } });
     await tick();
@@ -699,6 +700,7 @@ describe('the page script', () => {
     assert.equal(again.byId('edit-target').textContent, 'Changing: a');
     assert.equal(again.byId('p-changes').hidden, false);
     assert.ok(again.revealed.includes('view 2'));
+    assert.ok(again.revealed.includes('boxes {"2":[10,20,300,200]}'), 'pan and zoom come back');
     assert.equal(again.timers.length, 1, 'the restored changes are checked again');
   });
 

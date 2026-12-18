@@ -18,7 +18,7 @@ button[aria-selected=true]{background:#c8a64b;border-color:#c8a64b;color:#101c24
 [role=tablist] button{white-space:nowrap}
 button,input{min-height:28px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-main{flex:1;display:flex;min-height:0}
+main{flex:1;display:flex;min-height:0;position:relative}
 .view{flex:1;min-width:0;overflow:hidden;cursor:grab;touch-action:none}
 .view svg{width:100%;height:100%;display:block}
 .view[hidden]{display:none}
@@ -28,7 +28,12 @@ aside li{margin-bottom:6px}
 .node{cursor:pointer}
 .node:focus>rect:first-of-type,.node.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3}
 .dim{opacity:.18}
-@media (max-width:700px){main{flex-direction:column}aside{width:auto;max-height:35vh;border-left:0;border-top:1px solid var(--muted)}}
+#zoomlevel{font-size:13px;min-width:4ch;text-align:right}
+#minimap{position:absolute;left:12px;bottom:12px;width:190px;height:120px;background:var(--box);border:1px solid var(--muted);opacity:.94}
+#mini{width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
+.m-node{fill:var(--muted);opacity:.55}
+.m-view{fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:6;vector-effect:non-scaling-stroke}
+@media (max-width:700px){#minimap{display:none}main{flex-direction:column}aside{width:auto;max-height:35vh;border-left:0;border-top:1px solid var(--muted)}}
 `;
 
 const JS = `
@@ -38,7 +43,22 @@ let current=0;
 const boxes=new Map();
 const svgOf=()=>views[current].querySelector('svg');
 const full=(s)=>[0,0,+s.getAttribute('width'),+s.getAttribute('height')];
-const setBox=(b)=>{boxes.set(current,b);svgOf().setAttribute('viewBox',b.join(' '))};
+const mini=document.getElementById('mini'),zoomLevel=document.getElementById('zoomlevel');
+let viewport=null;
+const setBox=(b)=>{boxes.set(current,b);svgOf().setAttribute('viewBox',b.join(' '));
+  zoomLevel.textContent=Math.round(full(svgOf())[2]/b[2]*100)+'%';
+  if(viewport){viewport.setAttribute('x',b[0]);viewport.setAttribute('y',b[1]);viewport.setAttribute('width',b[2]);viewport.setAttribute('height',b[3])}};
+const NS='http://www.w3.org/2000/svg';
+const rect=(attrs)=>{const r=document.createElementNS(NS,'rect');for(const k in attrs)r.setAttribute(k,attrs[k]);return r};
+function drawMini(){const f=full(svgOf());mini.setAttribute('viewBox',f.join(' '));
+  const kids=[...views[current].querySelectorAll('.node')].map((n)=>{const b=n.getBBox();return rect({class:'m-node',x:b.x,y:b.y,width:b.width,height:b.height})});
+  viewport=rect({class:'m-view'});mini.replaceChildren(...kids,viewport)}
+const miniPoint=(e)=>new DOMPoint(e.clientX,e.clientY).matrixTransform(mini.getScreenCTM().inverse());
+const centreOn=(p)=>{const[,,w,h]=box();setBox([p.x-w/2,p.y-h/2,w,h])};
+let dragging=false;
+mini.onpointerdown=(e)=>{dragging=true;mini.setPointerCapture(e.pointerId);centreOn(miniPoint(e))};
+mini.onpointermove=(e)=>{if(dragging)centreOn(miniPoint(e))};
+mini.onpointerup=()=>{dragging=false};
 const box=()=>boxes.get(current)||full(svgOf());
 const zoom=(f,cx,cy)=>{const[x,y,w,h]=box();const px=cx===undefined?x+w/2:cx,py=cy===undefined?y+h/2:cy;
   const max=full(svgOf())[2]*4;if((f>1&&w>max)||(f<1&&w<150))return;setBox([px-(px-x)*f,py-(py-y)*f,w*f,h*f])};
@@ -57,17 +77,32 @@ function select(node){overview();const v=views[current],id=node.dataset.id,near=
 function filter(){const q=search.value.trim().toLowerCase();if(!q){status.textContent='';return overview()}
   overview();let n=0;views[current].querySelectorAll('.node').forEach(g=>{const hit=titleOf(g).toLowerCase().includes(q);g.classList.toggle('dim',!hit);if(hit)n++});
   status.textContent=n+' found'+(n?'':', try another view')}
-function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});setBox(box());filter()}
+function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});drawMini();setBox(box());filter()}
 tabs.forEach((t,i)=>{t.onclick=()=>show(i);t.onkeydown=(e)=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
   if(d){const j=(i+d+tabs.length)%tabs.length;show(j);tabs[j].focus()}}});
-views.forEach(v=>{let from=null,moved=false;
+views.forEach(v=>{let from=null,moved=false,pinch=null;const touches=new Map();
+  const spread=()=>{const[a,b]=[...touches.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
   v.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:1/1.1,...point(e))},{passive:false});
-  v.onpointerdown=(e)=>{from=point(e);moved=false;v.setPointerCapture(e.pointerId)};
-  v.onpointermove=(e)=>{if(!from)return;const p=point(e),[x,y,w,h]=box();const dx=from[0]-p[0],dy=from[1]-p[1];
+  v.onpointerdown=(e)=>{touches.set(e.pointerId,[e.clientX,e.clientY]);v.setPointerCapture(e.pointerId);
+    if(touches.size===2){from=null;moved=true;pinch=spread()}else{from=point(e);moved=false}};
+  v.onpointermove=(e)=>{if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY]);
+    if(touches.size===2){const d=spread(),[a,b]=[...touches.values()];if(pinch&&d>0)zoom(pinch/d,...point({clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2}));pinch=d;return}
+    if(!from)return;const p=point(e),[x,y,w,h]=box();const dx=from[0]-p[0],dy=from[1]-p[1];
     if(Math.abs(dx)+Math.abs(dy)>w/300)moved=true;if(moved)setBox([x+dx,y+dy,w,h])};
-  v.onpointerup=(e)=>{from=null;if(moved)return;const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');n?select(n):overview()};
+  v.onpointercancel=(e)=>{touches.delete(e.pointerId);pinch=null;from=null};
+  v.onpointerup=(e)=>{touches.delete(e.pointerId);pinch=null;from=null;if(moved)return;const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');n?select(n):overview()};
   v.onkeydown=(e)=>{const n=e.target.closest('.node');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(n)}}});
+const centre=(g)=>{const b=g.getBBox();return[b.x+b.width/2,b.y+b.height/2]};
+const DIRECTIONS={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+function neighbour(n,key){const[cx,cy]=centre(n),d=DIRECTIONS[key];let best=null,least=Infinity;
+  for(const m of views[current].querySelectorAll('.node')){if(m===n)continue;const[x,y]=centre(m),dx=x-cx,dy=y-cy;
+    const along=dx*d[0]+dy*d[1],across=Math.abs(dx*d[1])+Math.abs(dy*d[0]);
+    if(along<=0||across>along*2)continue;if(along+across*2<least){least=along+across*2;best=m}}
+  return best}
+function keepInView(n){const[x,y]=centre(n),[bx,by,w,h]=box();if(x<bx||x>bx+w||y<by||y>by+h)setBox([x-w/2,y-h/2,w,h])}
 document.onkeydown=(e)=>{if(e.target===search||(e.target.closest&&e.target.closest('input,select,textarea,[contenteditable],[role=tab]'))||e.ctrlKey||e.metaKey||e.altKey||e.target.getAttribute('role')==='tab')return;
+  const here=e.target.closest&&e.target.closest('.node');
+  if(here&&DIRECTIONS[e.key]){const next=neighbour(here,e.key);if(next){next.focus();keepInView(next)}e.preventDefault();return}
   const moves={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]};
   if(e.key==='+'||e.key==='=')zoom(1/1.2);else if(e.key==='-')zoom(1.2);else if(e.key==='0')setBox(full(svgOf()));
   else if(e.key==='Escape')overview();else if(e.key==='/'){search.focus()}else if(moves[e.key])pan(...moves[e.key]);else return;e.preventDefault()};
@@ -85,7 +120,9 @@ search.onkeydown=(e)=>{if(e.key!=='Enter')return;const hit=[...views[current].qu
 function reveal(path){const at=(i)=>[...views[i].querySelectorAll('.node')].find((n)=>n.dataset.path===path);
   const i=at(current)?current:views.findIndex((_,j)=>at(j));if(i<0)return false;if(i!==current)show(i);const n=at(i);select(n);
   const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*5,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}
-window.topologue={show,reveal,views:()=>views.length,current:()=>current};
+const saveBoxes=()=>Object.fromEntries(boxes);
+const restoreBoxes=(saved)=>{for(const k in saved){const b=saved[k];if(+k<views.length&&Array.isArray(b)&&b.length===4&&b.every(Number.isFinite))boxes.set(+k,b)}setBox(box())};
+window.topologue={show,reveal,saveBoxes,restoreBoxes,views:()=>views.length,current:()=>current};
 show(0);
 `;
 
@@ -98,9 +135,10 @@ export function html(title: string, scenes: Scene[]): string {
     ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}">${xml(s.title)}</button>`),
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
-    '<button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="theme">Light / dark</button></header>',
+    '<button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="theme">Light / dark</button></header>',
     '<main>',
     ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),
+    '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>',
     '<aside id="details" aria-live="polite"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
   ].join('\n') + '\n';
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { dataModel, type Drawable } from '../graph.js';
 import { exportModel } from '../index.js';
-import { BOX, scene, type Scene } from '../scene.js';
+import { BOX, crossings, scene, type Scene } from '../scene.js';
 import { load } from './fixture.js';
 
 const node = (id: string, label = id): Drawable['nodes'][number] =>
@@ -89,6 +89,22 @@ describe('connector routing', () => {
     const ys = s.edges.flatMap((e) => [e.points[0][1], e.points[e.points.length - 1][1]]);
     assert.equal(new Set(ys).size, 4);
     assertTidy(s);
+  });
+
+  it('counts the places where one connector crosses another', () => {
+    const crossed = draw({ a: [0, 0], b: [0, 1], c: [1, 0], d: [1, 1] }, [edge('a', 'd'), edge('b', 'c')]);
+    assert.equal(crossings(crossed), 1);
+    const apart = draw({ a: [0, 0], b: [0, 1], c: [1, 0], d: [1, 1] }, [edge('a', 'c'), edge('b', 'd')]);
+    assert.equal(crossings(apart), 0);
+    assert.equal(crossings(draw({ a: [0, 0] }, [])), 0);
+  });
+
+  it('orders boxes so that two connectors that could cross do not', () => {
+    const model = load('system s {\n  container a\n  container b\n  container c\n  container d\n}\ns.a -> s.d "x"\ns.b -> s.c "y"\nview v {\n  type container\n  scope s\n}\n');
+    const svg = exportModel(model, 'svg').files['v.svg'];
+    const rows = [...svg.matchAll(/<g class="node[^>]*><title>([a-d])[^<]*<\/title><rect x="([\d.]+)" y="([\d.]+)"/g)].map((m) => `${m[1]}${m[2]},${m[3]}`);
+    const y = (id: string) => +rows.find((r) => r.startsWith(id))!.split(',')[1];
+    assert.equal((y('a') - y('b')) * (y('d') - y('c')) > 0, true, 'a and d sit on the same side as b and c');
   });
 
   it('draws the same connectors for the same model every time', () => {

@@ -113,12 +113,39 @@ describe('shapes, the data model and the event catalogue', () => {
     for (const text of ['### Pick a shape', 'npm run topo -- icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors']) assert.ok(guide.includes(text), text);
   });
 
+  it('the guide describes what the interactive page really has', () => {
+    const guide = read('docs/user-guide.md');
+    const page = exportModel(loadWorkspace(join(repo, 'examples/starter')), 'html').files['architecture.html']!;
+    for (const [words, markup] of [['small overview at the bottom left', 'id="minimap"'], ['number between the zoom buttons', 'id="zoomlevel"'], ['pinch with two fingers', 'onpointercancel'], ['arrow keys move to the nearest box', 'neighbour'], ['your pan and zoom', 'saveBoxes']] as const) {
+      assert.ok(guide.includes(words), words);
+      assert.ok(page.includes(markup), markup);
+    }
+  });
+
   it('acme-retail draws both views from its OpenAPI and AsyncAPI files', () => {
     const files = exportModel(loadWorkspace(join(repo, 'examples/acme-retail')), 'svg').files;
     assert.match(files['data-model.svg']!, /orders-api/);
     assert.match(files['data-model.svg']!, /customerId: uuid \*/);
     assert.match(files['event-catalogue.svg']!, /OrderCreated/);
     assert.match(files['event-catalogue.svg']!, /order\.shipped/);
+  });
+
+  it('no example has more crossings than it has now', () => {
+    let total = 0;
+    for (const model of models) {
+      for (const svg of Object.values(exportModel(model, 'svg').files)) {
+        const runs = [...svg.matchAll(/<path d="(M [^"]+)"/g)].flatMap((m, i) => {
+          const pts = [...m[1]!.matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)].map((p) => [+p[1]!, +p[2]!] as const);
+          return pts.slice(1).map((b, k) => ({ i, a: pts[k]!, b }));
+        });
+        for (const p of runs) for (const q of runs) {
+          if (p.i >= q.i || (p.a[1] === p.b[1]) === (q.a[1] === q.b[1])) continue;
+          const [h, v] = p.a[1] === p.b[1] ? [p, q] : [q, p];
+          if (v.a[0] > Math.min(h.a[0], h.b[0]) && v.a[0] < Math.max(h.a[0], h.b[0]) && h.a[1] > Math.min(v.a[1], v.b[1]) && h.a[1] < Math.max(v.a[1], v.b[1])) total++;
+        }
+      }
+    }
+    assert.ok(total <= 90, `${total} crossings across the examples; it was 82 when this limit was set`);
   });
 
   it('no example draws a connector through a box', () => {
