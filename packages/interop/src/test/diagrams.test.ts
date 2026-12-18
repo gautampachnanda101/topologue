@@ -78,7 +78,7 @@ describe('diagram exports', () => {
   });
 
   describe('the interactive page on a canvas of several boxes', () => {
-    const run = () => {
+    const run = (preset: [string, string][] = []) => {
       const page = exportModel(retail(), 'html').files['architecture.html']!;
       const script = page.slice(page.indexOf('<script>') + 8, page.indexOf('</script>'));
       const el = (extra: Record<string, unknown> = {}): Record<string, any> => ({
@@ -106,11 +106,35 @@ describe('diagram exports', () => {
       };
       const window: Record<string, any> = {};
       class Point { constructor(public x: number, public y: number) {} matrixTransform() { return { x: this.x, y: this.y }; } }
-      new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: () => null, setItem() {} }, () => ({ matches: false }), Point);
+      const stored = new Map<string, string>(preset);
+      new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v) }, () => ({ matches: false }), Point);
       const press = (key: string, target: Record<string, unknown>) => document.onkeydown({ key, target, preventDefault() {} });
       const width = () => Number(svg.attrs.viewBox.split(' ')[2]);
-      return { document, window, svg, view, mini, named, nodes, focused, selected, press, width };
+      return { document, window, svg, view, mini, named, nodes, focused, selected, press, width, stored };
     };
+
+    it('can hide the overview, and remembers that', () => {
+      const first = run();
+      assert.equal(first.named.minimap.hidden, false);
+      assert.equal(first.named.overview.attrs['aria-pressed'], 'true');
+      first.named.overview.onclick();
+      assert.equal(first.named.minimap.hidden, true);
+      assert.equal(first.named.overview.attrs['aria-pressed'], 'false');
+      assert.equal(first.stored.get('topologue-overview'), 'off');
+      const later = run([['topologue-overview', 'off']]);
+      assert.equal(later.named.minimap.hidden, true, 'it stays hidden next time');
+      later.named.overview.onclick();
+      assert.equal(later.named.minimap.hidden, false);
+      assert.equal(later.stored.get('topologue-overview'), 'on');
+    });
+
+    it('keeps the overview inside the area of the diagram, so it never covers the lists beside it', () => {
+      const page = exportModel(retail(), 'html').files['architecture.html']!;
+      const stage = page.slice(page.indexOf('<div id="stage">'), page.indexOf('<aside'));
+      assert.match(stage, /id="view0"/);
+      assert.match(stage, /id="minimap"/);
+      assert.match(page, /#minimap\{position:absolute;right:10px;bottom:10px;width:150px/);
+    });
 
     it('shows how far it is zoomed, and fits again', () => {
       const { named, press, nodes, width } = run();

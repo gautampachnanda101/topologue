@@ -116,7 +116,7 @@ describe('shapes, the data model and the event catalogue', () => {
   it('the guide describes what the interactive page really has', () => {
     const guide = read('docs/user-guide.md');
     const page = exportModel(loadWorkspace(join(repo, 'examples/starter')), 'html').files['architecture.html']!;
-    for (const [words, markup] of [['small overview at the bottom left', 'id="minimap"'], ['number between the zoom buttons', 'id="zoomlevel"'], ['pinch with two fingers', 'onpointercancel'], ['arrow keys move to the nearest box', 'neighbour'], ['your pan and zoom', 'saveBoxes']] as const) {
+    for (const [words, markup] of [['small overview at the bottom right of the diagram', 'id="minimap"'], ['**Overview** button hides it', 'id="overview"'], ['number between the zoom buttons', 'id="zoomlevel"'], ['pinch with two fingers', 'onpointercancel'], ['arrow keys move to the nearest box', 'neighbour'], ['your pan and zoom', 'saveBoxes']] as const) {
       assert.ok(guide.includes(words), words);
       assert.ok(page.includes(markup), markup);
     }

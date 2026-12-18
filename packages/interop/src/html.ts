@@ -29,10 +29,11 @@ aside li{margin-bottom:6px}
 .node:focus>rect:first-of-type,.node.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3}
 .dim{opacity:.18}
 #zoomlevel{font-size:13px;min-width:4ch;text-align:right}
-#minimap{position:absolute;left:12px;bottom:12px;width:190px;height:120px;background:var(--box);border:1px solid var(--muted);opacity:.94}
+#stage{flex:1;min-width:0;display:flex;position:relative}
+#minimap{position:absolute;right:10px;bottom:10px;width:150px;height:96px;background:var(--box);border:1px solid var(--muted);opacity:.9}
 #mini{width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
 .m-node{fill:var(--muted);opacity:.55}
-.m-view{fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:6;vector-effect:non-scaling-stroke}
+.m-view{fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke}
 @media (max-width:700px){#minimap{display:none}main{flex-direction:column}aside{width:auto;max-height:35vh;border-left:0;border-top:1px solid var(--muted)}}
 `;
 
@@ -55,6 +56,10 @@ function drawMini(){const f=full(svgOf());mini.setAttribute('viewBox',f.join(' '
   viewport=rect({class:'m-view'});mini.replaceChildren(...kids,viewport)}
 const miniPoint=(e)=>new DOMPoint(e.clientX,e.clientY).matrixTransform(mini.getScreenCTM().inverse());
 const centreOn=(p)=>{const[,,w,h]=box();setBox([p.x-w/2,p.y-h/2,w,h])};
+const minimap=document.getElementById('minimap'),overviewButton=document.getElementById('overview');
+const showOverview=(on)=>{minimap.hidden=!on;overviewButton.setAttribute('aria-pressed',String(on));try{localStorage.setItem('topologue-overview',on?'on':'off')}catch{}};
+overviewButton.onclick=()=>showOverview(minimap.hidden);
+showOverview((()=>{try{return localStorage.getItem('topologue-overview')!=='off'}catch{return true}})());
 let dragging=false;
 mini.onpointerdown=(e)=>{dragging=true;mini.setPointerCapture(e.pointerId);centreOn(miniPoint(e))};
 mini.onpointermove=(e)=>{if(dragging)centreOn(miniPoint(e))};
@@ -135,10 +140,11 @@ export function html(title: string, scenes: Scene[]): string {
     ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}">${xml(s.title)}</button>`),
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
-    '<button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="theme">Light / dark</button></header>',
+    '<button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme">Light / dark</button></header>',
     '<main>',
+    '<div id="stage">',
     ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),
-    '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>',
+    '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
     '<aside id="details" aria-live="polite"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
   ].join('\n') + '\n';
 }

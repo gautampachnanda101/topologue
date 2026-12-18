@@ -404,12 +404,12 @@ Export the `html` format and open `architecture.html`. It is a single file, so y
 | See what connects to a box | Click it | Tab to it, then press Enter |
 | Clear the selection | Click the background | Escape |
 | Zoom | Scroll, pinch with two fingers, or the + and − buttons | `+` and `-` |
-| Move around | Drag, or click or drag in the small overview at the bottom left | Arrow keys |
+| Move around | Drag, or click or drag in the small overview at the bottom right of the diagram | Arrow keys |
 | Go to the next box | Click it | With a box focused, the arrow keys move to the nearest box in that direction |
 | Fit everything on screen | The **Fit** button | `0` |
 | Search | The search box | `/` |
 
-The panel on the side lists every connection in words. The number between the zoom buttons shows how far you are zoomed in. The small overview at the bottom left shows the whole drawing with the part you can see outlined. It is hidden on narrow screens. The **Light / dark** button changes the colours.
+The panel on the side lists every connection in words. The number between the zoom buttons shows how far you are zoomed in. The small overview at the bottom right of the diagram shows the whole drawing with the part you can see outlined. The **Overview** button hides it, and the page remembers your choice. It is always hidden on narrow screens. The **Light / dark** button changes the colours.
 
 In the browser editor, saving a change reloads the page. It keeps your selection, tab, filter, view and your pan and zoom, so you stay where you were.
 
