@@ -7,6 +7,8 @@ import {
   type Element, type LoadedFile, type Model, type PropValue, type RefUse, type Relationship, type WorkspaceInfo,
 } from './model.js';
 import { parse } from './parser.js';
+import { parseCondition } from './rules.js';
+import { SHAPES, SHAPE_GLYPHS, inferShape } from './icons.js';
 import { KNOWN_PROPERTIES, VISIBILITIES, Vocabulary, type ElementGroup, type ElementKindInfo, type Visibility } from './vocabulary.js';
 
 export interface LoadOptions {
@@ -18,7 +20,7 @@ export interface LoadOptions {
 const DEFAULT_SHAPES: Record<string, string> = {
   person: 'person', external: 'system', system: 'system', container: 'service', component: 'component',
   website: 'browser', library: 'component', datastore: 'database', queue: 'queue', api: 'api', events: 'topic',
-  region: 'region', zone: 'az', cluster: 'k8s-cluster', node: 'vm', database: 'database', function: 'function',
+  region: 'region', zone: 'az', cluster: 'k8s-cluster', node: 'vm', database: 'database', function: 'function', deployment: 'cloud',
 };
 
 /** Loads a workspace from a directory (containing `workspace.topo`) or a single `.topo` file. */
@@ -163,6 +165,9 @@ interface PendingRef {
   apply: (resolved: string | undefined, member?: string) => void;
 }
 
+const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment'];
+const SCOPED_VIEWS = new Set(['context', 'container', 'component', 'dynamic']);
+
 class Builder {
   readonly elements = new Map<string, Element>();
   readonly relationships: Relationship[] = [];
@@ -255,7 +260,7 @@ class Builder {
     };
     if (kind === 'decision' && st.title) {
       const resolvedPath = this.fs.resolve(lf.dir, st.title);
-      el.decision = { path: st.title, resolvedPath, found: false, affects: [] };
+      el.decision = { path: st.title, resolvedPath, found: false, deciders: [], affects: [] };
       el.title = undefined;
       this.readDecision(el, lf, st);
     }
@@ -269,9 +274,6 @@ class Builder {
     parentForChildren?.children.push(path);
     if (st.provides && !CONTRACT_KINDS.has(kind)) this.diag('warning', 'provides-non-contract', `'provides' is meant for contracts (api, events, schema), not '${kind}'`, lf.file.path, st.kindSpan);
     if (st.body) this.visitStatements(lf, st.body.statements, path, path, el);
-    if (context?.kind === 'deployment' || ['region', 'zone', 'cluster', 'node', 'database', 'function'].includes(context?.kind ?? '')) {
-      // nested deployment nodes are fine
-    }
   }
 
   private readDecision(el: Element, lf: LoadedFile, st: ElementStatement) {
@@ -288,7 +290,9 @@ class Builder {
       d.status = m('status');
       d.date = m('date');
       d.title = m('title');
+      d.deciders = (m('deciders') ?? '').replace(/^\[|\]$/g, '').split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
     }
+    d.summary = /^##\s*Decision\s*\n+([^\n#][^\n]*)/im.exec(text)?.[1]?.trim();
     d.title ??= /^#\s+(.+)$/m.exec(text)?.[1]?.trim();
     d.status ??= /^##\s*Status\s*\n+\s*([^\n]+)/im.exec(text)?.[1]?.trim();
     el.title = d.title;
@@ -334,7 +338,8 @@ class Builder {
           return;
         }
         const replicas = st.named.find((n) => n.name === 'replicas');
-        const placement = { node: el.path, element: '', replicas: replicas?.value.type === 'number' ? replicas.value.value : undefined, location: { file: lf.file.path, span: st.span } };
+        const text = (name: string) => { const v = st.named.find((n) => n.name === name)?.value; return v?.type === 'string' ? v.value : undefined; };
+        const placement = { node: el.path, element: '', replicas: replicas?.value.type === 'number' ? replicas.value.value : undefined, scaling: text('scaling'), size: text('size'), location: { file: lf.file.path, span: st.span } };
         this.placements.push(placement);
         this.pending.push({ file: lf.file.path, ref: first.ref, scope: lf.prefix, prefix: lf.prefix, role: 'run', apply: (p) => (placement.element = p ?? '') });
         return;
@@ -366,6 +371,10 @@ class Builder {
       case 'severity':
         if (el.kind === 'rule') {
           const sev = valueText(first) as 'error' | 'warning' | 'info';
+          if (!['error', 'warning', 'info'].includes(sev)) {
+            this.diag('error', 'invalid-rule', 'severity must be error, warning or info', lf.file.path, st.span);
+            return;
+          }
           if (el.rule) el.rule.severity = sev;
           else el.rule = { mode: 'deny', subject: 'relationship', where: 'false', severity: sev };
           el.properties.severity = [sev];
@@ -382,7 +391,9 @@ class Builder {
       case 'type':
       case 'preset':
         if (el.view) {
-          el.view[key] = valueText(first) ?? '';
+          const value = valueText(first) ?? '';
+          if (key === 'type' && !VIEW_TYPES.includes(value)) this.diag('error', 'invalid-view-type', `view type must be one of ${VIEW_TYPES.join(', ')}`, lf.file.path, st.span);
+          else el.view[key] = value;
           return;
         }
         break;
@@ -394,7 +405,7 @@ class Builder {
         const { info, error } = loadContract(this.fs, key, first.value, resolved);
         el.contract = info;
         if (error) this.diag('error', 'missing-contract-file', error, lf.file.path, first.span);
-      } else el.contract = { format: key, path: first.value, resolvedPath: resolved, loaded: false, members: [] };
+      } else el.contract = { format: key, path: first.value, resolvedPath: resolved, loaded: false, members: [], schemas: [], events: [], operations: [] };
     }
     const values = st.values.map(valueJSON);
     if (values.length === 1 && Array.isArray(values[0])) el.properties[key] = values[0] as PropValue[];
@@ -432,7 +443,7 @@ class Builder {
     return {};
   }
 
-  resolveAll(files: LoadedFile[]) {
+  resolveAll() {
     for (const pr of this.pending) {
       const { path, member } = this.resolve(pr.ref, pr.scope);
       this.refs.push({ file: pr.file, ref: pr.ref, scope: pr.scope, role: pr.role, resolved: path, member });
@@ -449,7 +460,6 @@ class Builder {
       }
       pr.apply(path, member);
     }
-    void files;
     this.relationships.forEach((r, i) => (r.id = `${r.source}${r.async ? '~>' : '->'}${r.target}${r.member ? `#${r.member}` : ''}${r.flow ? `@${r.flow}:${r.step}` : ''}#${i}`));
   }
 
@@ -472,7 +482,7 @@ class Builder {
   derive() {
     const byPath = this.elements;
     const ancestorOfKind = (path: string | undefined, kinds: string[]): string | undefined => {
-      for (let p = path; p; p = byPath.get(p)?.parent) if (kinds.includes(byPath.get(p)?.kind ?? '')) return p;
+      for (let p = path; p; p = byPath.get(p)!.parent) if (kinds.includes(byPath.get(p)!.kind)) return p;
       return undefined;
     };
     // Order by depth so parents are derived before children.
@@ -502,7 +512,22 @@ class Builder {
       const icon = el.properties.icon?.[0];
       if (icon !== undefined) el.icon = String(icon).replace(/^(\w+)\./, '$1:');
       const shape = el.properties.shape?.[0];
-      el.shape = shape !== undefined ? String(shape) : DEFAULT_SHAPES[el.kind];
+      el.shape = shape !== undefined ? String(shape) : inferShape(el.icon, el.technology) ?? DEFAULT_SHAPES[el.kind];
+      if (shape !== undefined && !Object.hasOwn(SHAPE_GLYPHS, el.shape)) {
+        const close = SHAPES.filter((s) => levenshtein(s, el.shape!) <= 3).slice(0, 3);
+        this.diag('warning', 'unknown-shape', `'${el.shape}' is not a shape Topologue draws${close.length ? ` (did you mean ${close.map((s) => `'${s}'`).join(', ')}?)` : ''}; the shapes are ${SHAPES.join(', ')}`, el.location.file, el.location.span);
+      }
+    }
+    for (const el of ordered) {
+      if (!el.view) continue;
+      if (!el.view.scope && SCOPED_VIEWS.has(el.view.type)) this.diag('warning', 'view-without-scope', `a ${el.view.type} view draws nothing without 'scope'`, el.location.file, el.location.span);
+      for (const condition of [...el.view.include, ...el.view.exclude]) {
+        try {
+          parseCondition(condition);
+        } catch (e) {
+          this.diag('error', 'invalid-condition', (e as Error).message, el.location.file, el.location.span);
+        }
+      }
     }
     // Missing owners: report only at the top of each unowned subtree.
     for (const el of ordered) {
@@ -532,7 +557,7 @@ function buildModel(files: LoadedFile[], workspace: WorkspaceInfo, diagnostics: 
   const b = new Builder(diagnostics, vocabulary, fs, readContracts);
   // Org structure first, so software in any file can reference pods declared anywhere.
   for (const lf of files) b.visitFile(lf);
-  b.resolveAll(files);
+  b.resolveAll();
   b.derive();
   const model: Model = { workspace, elements: b.elements, relationships: b.relationships, placements: b.placements, refs: b.refs, files, diagnostics };
   builtInChecks(model);
@@ -547,7 +572,7 @@ function builtInChecks(model: Model): void {
   for (const r of model.relationships) {
     const s = elements.get(r.source);
     const t = elements.get(r.target);
-    if (!s || !t) continue;
+    if (!s || !t || r.flow) continue;
     if (r.member && t.contract?.loaded && !t.contract.members.includes(r.member)) {
       diagnostics.push({ severity: 'warning', code: 'unknown-contract-member', message: `'${r.member}' is not in ${t.contract.path}`, file: r.location.file, span: r.location.span });
     }

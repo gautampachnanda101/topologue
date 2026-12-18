@@ -1,0 +1,104 @@
+// An API platform: a gateway in front of services, each with an OpenAPI contract and shared data types.
+workspace api-platform "Pet shop API platform" {
+  version "5.0"
+}
+
+team api-team "API team" {
+  lead "@quinn"
+}
+team pets-team "Pets team" {
+  lead "@ravi"
+}
+team orders-team "Orders team" {
+  lead "@sasha"
+}
+
+person developer "App developer" "Builds apps on the API"
+external idp "Identity provider" "Signs people in and issues tokens"
+
+system platform "API platform" "One front door for every service" {
+  owner api-team
+  lifecycle production
+
+  container gateway "API gateway" {
+    technology "Envoy"
+  }
+  container pets "Pets service" {
+    owner pets-team
+    technology "Go"
+    provides api pets-api "Pets API" {
+      openapi "./specs/pets.openapi.yaml"
+      visibility public
+    }
+  }
+  container orders "Orders service" {
+    owner orders-team
+    technology "Java"
+    provides api orders-api "Orders API" {
+      openapi "./specs/orders.openapi.yaml"
+      visibility public
+    }
+  }
+  container portal "Developer portal" {
+    technology "Docusaurus"
+  }
+  datastore pets-db "Pets database" {
+    owner pets-team
+    technology "PostgreSQL"
+  }
+  datastore orders-db "Orders database" {
+    owner orders-team
+    technology "MySQL"
+  }
+}
+
+schema Money "An amount of money" {
+  amount: decimal required
+  currency: string required pattern="^[A-Z]{3}$"
+}
+
+schema Pet "An animal for sale" {
+  id: uuid required
+  name: string required
+  species: string required
+  price: Money required
+  tags: string[]
+}
+
+schema Order "A purchase" {
+  id: uuid required
+  pet: Pet required
+  total: Money required
+  status: string required
+}
+
+developer -> platform.gateway "calls the API" {
+  protocol https
+}
+developer -> platform.portal "reads the docs"
+platform.gateway -> idp "checks tokens"
+platform.gateway -> platform.pets.pets-api."GET /pets" "routes pet requests"
+platform.gateway -> platform.orders.orders-api."POST /orders" "routes order requests"
+platform.pets -> platform.pets-db "reads and writes"
+platform.orders -> platform.orders-db "reads and writes"
+platform.orders -> platform.pets.pets-api."GET /pets/{id}" "looks up the pet being bought"
+
+flow buy-a-pet "Buy a pet" {
+  developer -> platform.gateway "POST /orders"
+  platform.gateway -> idp "checks the token"
+  platform.gateway -> platform.orders.orders-api."POST /orders" "forwards the order"
+  platform.orders -> platform.pets.pets-api."GET /pets/{id}" "finds the pet"
+  platform.orders -> platform.orders-db "saves the order"
+}
+
+view overview "Overview" {
+  type landscape
+}
+view platform-inside "Platform: inside" {
+  type container
+  scope platform
+}
+view buy-steps "Buying a pet" {
+  type dynamic
+  scope buy-a-pet
+}

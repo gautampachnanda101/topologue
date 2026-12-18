@@ -30,7 +30,7 @@ Both directions are available on three **first-class surfaces** with identical c
 
 - **G1 Spec → visual.** Render OpenAPI 3.0/3.1, AsyncAPI 2.x/3.x and JSON Schema (draft-07, 2019-09, 2020-12) as one interactive schema graph, including cross-document links.
 - **G2 Visual → spec.** Every edit made visually becomes a validated, minimal, format-preserving patch to the source files, with a diff and impact preview before saving.
-- **G3 Diagram tools, both directions.** Export to and import from draw.io, Visio (and through it Lucidchart and Miro), Excalidraw, Mermaid, PlantUML, Structurizr and LikeC4 from the first releases.
+- **G3 Diagram tools, both directions.** Export to and import from draw.io, Visio (and through it Lucidchart and Miro), Excalidraw, Mermaid, PlantUML, Structurizr and LikeC4 from the first releases. These languages are covered too (Section 7.1): Nomnoml, UMlet, DBML, Erd, BPMN, ActDiag, SeqDiag, BlockDiag, NwDiag, Pikchr, TikZ, Ditaa, Svgbob, GoAT, Vega, Vega-Lite, Lini, PacketDiag, Bytefield, RackDiag, Symbolator, WaveDrom and WireViz.
 - **G4 C4, derived and editable.** C4 views generated from specs and the Backstage catalog, zoomable down to individual schema fields, with visual edits flowing back to specs or an overrides file.
 - **G5 AI assistants as first-class.** Every capability in both directions is available in every mainstream AI assistant through one self-contained MCP package, in the same release as the visual app.
 - **G6 Backstage, self-contained.** One Backstage plugin that needs no other plugins.
@@ -130,10 +130,43 @@ These are deliberately out of scope because they're neither spec → visual nor 
 | Mermaid `erDiagram` | ✅ (ER views) | ✅ best-effort → schemas |
 | **ADR Markdown** (MADR 2–4, Nygard, adr-tools, log4brains, Y-statements; with or without front matter) | ✅ timelines, decision graphs, badges | ✅ create/update ADRs, format-preserving |
 | D2, Graphviz DOT, GraphML | ✅ | ❌ (export only) |
-| SVG, PNG, PDF | ✅ with accessible SVG titles | ❌ |
+| SVG, PNG, PDF | ✅ drawn by Topologue itself, with accessible SVG titles | ❌ |
+| Interactive HTML (one self-contained file) | ✅ view tabs, zoom, pan, search, connection tracing, light and dark | ❌ |
+| Word (`.docx`), Markdown | ✅ one document with every view and a text list of its connections | ❌ |
+| Confluence (storage format plus image attachments), Notion (Markdown with Mermaid) | ✅ files to import; publishing through their APIs is not included | ❌ |
 | Lucid Standard Import JSON, Miro REST API | ✅ opt-in push with the user's own token | via `.vsdx` |
 
 Roadmap formats (GraphQL SDL, Protobuf, Avro as standalone inputs) only after v1, and only if usage data asks for them.
+
+### 7.1 Additional diagram languages
+
+These 23 languages are required in addition to the formats in the table above. All of them must render: a diagram written by hand in that language displays in Topologue. Model views export as SVG, drawn by Topologue itself (FR-36). Drawing hand-written diagrams in these languages is not built. **Export** means Topologue generates that language from the model. None of them can be imported.
+
+| Language | Export from the model | Export status |
+|---|---|---|
+| Nomnoml | Class, C4 | Built, not yet checked in a renderer |
+| UMlet | Class | Built, not yet checked in a renderer |
+| DBML | ER | Built, not yet checked in a renderer |
+| Erd | ER | Built, not yet checked in a renderer |
+| BPMN | Flows | Built, not yet checked in a renderer |
+| ActDiag | Flows, with swimlanes by team | Built, not yet checked in a renderer |
+| SeqDiag | Sequence | Built, not yet checked in a renderer |
+| BlockDiag | C4 container and component | Built, not yet checked in a renderer |
+| NwDiag | Deployment | Built, not yet checked in a renderer |
+| Pikchr | C4 and flows | Built, not yet checked in a renderer |
+| TikZ | Any graph view | Built, not yet checked in a renderer |
+| Ditaa | C4 and flows, as ASCII art | Built, not yet checked in a renderer |
+| Svgbob | C4 and flows, as ASCII art | Built, not yet checked in a renderer |
+| GoAT | C4 and flows, as ASCII art | Built, not yet checked in a renderer |
+| Vega | Dependency matrix, schema-reuse heatmap | Built, not yet checked in a renderer |
+| Vega-Lite | Dependency matrix, schema-reuse heatmap | Built, not yet checked in a renderer |
+| Lini | None (not yet assessed) | Not applicable |
+| PacketDiag | None (the model has no byte layouts) | Not applicable |
+| Bytefield | None (the model has no byte layouts) | Not applicable |
+| RackDiag | None (the model has no rack positions) | Not applicable |
+| Symbolator | None (hardware components) | Not applicable |
+| WaveDrom | None (hardware timing) | Not applicable |
+| WireViz | None (physical wiring) | Not applicable |
 
 ## 8. Architecture
 
@@ -245,6 +278,8 @@ TypeScript throughout. React for the UI, wrapped as a Web Component for embeddin
 | FR-17 | **Lossless round-trip import:** a diagram exported by Topologue and then edited in draw.io, Visio, Lucidchart or Miro (via `.vsdx`) is re-imported by matching shape metadata. Renamed boxes, added or removed property rows, new and deleted connectors become edit operations (FR-11 preview). If the spec has changed since export, a three-way merge flags conflicts. Layout changes made in the tool are kept for the next export. |
 | FR-18 | **Best-effort import of any diagram:** Mermaid `classDiagram`, PlantUML class, `.drawio`, `.vsdx` and `.excalidraw` drawn by anyone are mapped to a **draft** (boxes → schemas, rows → properties, arrows → references, inheritance → `allOf`). Each element shows a confidence level, and unmapped items (unknown types, ambiguous arrows) are listed for the user to resolve. Nothing is merged without review. |
 | FR-19 | **Opt-in push** to Lucidchart (Standard Import) and Miro (REST API), using the user's own token, creating a new document or board. |
+| FR-35 | **Additional diagram languages:** every language in Section 7.1 renders, and every language with a listed view exports from the model, under the same determinism rules as FR-16. Where a language can't express something in a view, the export reports what was approximated or dropped. |
+| FR-36 | **Native rendering:** Topologue renders diagrams itself, with no rendering server and no network access. Model views are drawn by its own renderer. Hand-written diagrams in the languages of Section 7.1 are drawn by libraries bundled with Topologue. |
 
 ### Architecture (C4)
 
@@ -289,9 +324,61 @@ TypeScript throughout. React for the UI, wrapped as a Web Component for embeddin
 - **NFR-4 Local-first:** everything works offline against local files. No Topologue backend exists or is needed.
 - **NFR-5 Surface parity:** every capability is implemented once in `core` and exposed in the visual app, MCP and Backstage in the same release. A feature on only one surface blocks the release.
 - **NFR-6 Zero external plugin dependencies:** no Topologue package needs another plugin, extension, MCP server or service. CI installs each package into a clean host to prove it.
-- **NFR-7 Security:** spec and diagram content is untrusted input. It's sanitised when rendered and marked as data in AI tool output. Write operations always need user confirmation. Tokens for Lucid, Miro or SCM are never logged or included in output.
+- **NFR-7 Security:** spec and diagram content is untrusted input. It's sanitised when rendered and marked as data in AI tool output. Write operations always need user confirmation. Tokens for Lucid, Miro or SCM are never logged or included in output. Bundled renderers can't read files or fetch URLs.
 - **NFR-8 Licensing:** all packages are open source under one licence (decide MIT vs Apache-2.0 in Phase 0), with no feature gating.
 - **NFR-9 Backstage compatibility:** tested against the last 6 monthly Backstage releases on both frontend systems, using only documented extension points.
+
+### Status of each requirement
+
+The status is **Planned**, **Built** or **Verified**. *Built* means code, tests, an example and user documentation all exist. *Verified* means the real tool or renderer accepted the output. A part-built requirement stays *Planned*, and the last column says what exists. `packages/cli/src/test/docs.test.ts` fails if a requirement is missing from this table.
+
+| ID | Status | What exists today |
+|---|---|---|
+| FR-1 | Planned | Part built: Topo workspaces load OpenAPI, AsyncAPI and JSON Schema files, list their members, and read their schemas (fields, `$ref` inside one file, `allOf`) and AsyncAPI events (2.x and 3.x). The workspace draws a **Data model**, an **Event catalogue** (with the datastore behind each publisher and a lit chain from source to consumers), an **API reference** (one box per operation, Swagger-style), an **API catalogue** (callers, API, serving container, datastore) and a **Rules** view from them, in every picture format and in the browser editor. Not built: references between files, `oneOf`/`anyOf`, polymorphism, recursion, Avro and Protobuf payloads, request parameters and security schemes, drawing a `state` (it has no transitions in the language), and any timing (NFR-1) or browser check of these views. |
+| FR-2 | Planned | Part built: the interactive HTML export has zoom and pan, a zoom readout, a minimap you can click and drag, two-finger pinch zoom, and arrow-key movement between boxes. Pan and zoom survive a reload in the browser editor. Not built: zoom to selection, semantic zoom, links that include the view position. Tested with scripted stubs; it has not been opened in a browser. |
+| FR-3 | Planned | Part built: the interactive HTML export has search. Same caveat as FR-2. No find-all-usages. |
+| FR-4 | Planned | Nothing built. |
+| FR-5 | Planned | Nothing built. |
+| FR-6 | Planned | Nothing built. |
+| FR-7 | Planned | Part built: a unified text diff of edits. No model diff or impact analysis. |
+| FR-8 | Planned | Part built: Topo errors carry file and character span. No spec files, line numbers or JSON pointers. |
+| FR-9 | Planned | Part built: typed edit operations on Topo sources (`applyEdits`), and `topo serve`, a browser editor with an explorer, details, edit forms, a list of pending changes, problems and undo, for Topo sources. Its server and page script are tested with scripted checks; it has not been tried by hand in a browser. No drag-and-drop, no schema edits. |
+| FR-10 | Planned | Part built: rename with references updated, in Topo sources only. |
+| FR-11 | Planned | Part built: every edit returns a unified diff, and `topo serve` shows it, coloured, with any new errors before it writes, for several changes at once. No impact summary. |
+| FR-12 | Planned | Part built: Topo edits change only the bytes needed and the formatter keeps comments. Nothing for OpenAPI or AsyncAPI files. |
+| FR-13 | Planned | Nothing built. |
+| FR-14 | Planned | Part built: the `topo serve` Edit tab has a form for each edit operation (title, rename, add, connect, set or remove a property, remove), for Topo sources only. |
+| FR-15 | Planned | Part built: `topo export` writes every view of a workspace in every format. No current-view state, filters or diff highlighting. |
+| FR-16 | Planned | Part built: exports are deterministic and tested. No `topo check`. |
+| FR-17 | Planned | Nothing built. |
+| FR-18 | Planned | Part built: Backstage catalog YAML imports into Topo. No diagram import. |
+| FR-19 | Planned | Nothing built. |
+| FR-35 | Planned | Part built: 16 of the 23 languages export from the model (the other 7 are not applicable). Hand-written diagrams are not rendered. Exports are not checked in the real tools. |
+| FR-36 | Planned | Part built: the model's views are drawn by Topologue's own SVG, PNG and PDF writers with no network. Hand-written diagrams are not drawn. |
+| FR-20 | Planned | Part built: C4-style views are computed from a Topo model, and a Backstage catalog imports into Topo. Views are not derived from a live catalog. |
+| FR-21 | Planned | Nothing built. |
+| FR-22 | Planned | Part built: edit operations on Topo sources. No overrides file. |
+| FR-23 | Planned | Part built: Structurizr and LikeC4 export. No import, and not checked in those tools. |
+| FR-24 | Planned | `packages/mcp` has no source yet. |
+| FR-25 | Planned | `packages/mcp` has no source yet. |
+| FR-26 | Planned | `packages/mcp` has no source yet. |
+| FR-27 | Planned | Nothing built. |
+| FR-28 | Planned | Nothing built. |
+| FR-29 | Planned | Part built: landscape, context, container, component, dynamic and deployment views. The other types in Section 13.2 are not. |
+| FR-30 | Planned | Part built: a view's `preset` is read and stored. Nothing recognises or applies a style. |
+| FR-31 | Planned | Part built: a `decision` element reads title and status from one Markdown file. No discovery or other ADR formats. |
+| FR-32 | Planned | Nothing built. |
+| FR-33 | Planned | Part built: `affects` links a decision to elements. No suggested links. |
+| FR-34 | Planned | Nothing built. |
+| NFR-1 | Planned | Not measured. |
+| NFR-2 | Planned | Not measured. |
+| NFR-3 | Planned | Part built: the formatter is idempotent on the examples. Byte-identical no-op writes are not tested. |
+| NFR-4 | Planned | Part built: the exports use no network. `topo serve` listens on 127.0.0.1 only and makes no outgoing connection. No test enforces the absence of outgoing calls. |
+| NFR-5 | Planned | One surface exists (the CLI). |
+| NFR-6 | Planned | Not tested. |
+| NFR-7 | Planned | Part built: every export escapes spec and workspace text, and edits refuse input that would inject statements. Tested for the formats built. |
+| NFR-8 | Planned | No licence chosen. |
+| NFR-9 | Planned | Nothing built. |
 
 ## 11. Surfaces
 
@@ -429,6 +516,8 @@ Detection only suggests a preset; the user can always choose another, and the ch
 
 ### 13.5 Shapes and icons
 
+> **Status:** part built. Topologue's own icon set (106 shapes, drawn as coloured tiles in ten families), the `shape` property, the `unknown-shape` warning and `topo icons` are built and drawn in SVG, PNG, PDF and the interactive page. `icon pack:name` is built for `aws`, `azure`, `gcp`, `k8s` and `tech`: several hundred cloud service names map to the nearest of Topologue's own shapes, and any other service of those clouds gets a shape from the words in its name or a plain cloud. The drawings are Topologue's own, not the vendors' artwork. Vendors' official icon files, custom packs, `topo icons add`, `topo.lock` and mappings to other tools' icon libraries (draw.io, Lucid, Miro) are planned and do not exist.
+
 Architecture diagrams are only useful if people recognise what's on them. Topologue supports a standard library of software shapes and the major cloud icon sets, in every view, export and surface.
 
 **Built-in shape library** (drawn by Topologue, Apache-2.0, works offline, adapts to light/dark and to the GOV.UK theme):
@@ -491,10 +580,10 @@ The default theme matches the [homebrew-tap site](https://gautampachnanda101.git
 | Phase | Release | Spec → visual | Visual → spec | Surfaces |
 |---|---|---|---|---|
 | **0** | v0.1 | IR + source map; OpenAPI 3.x and JSON Schema; graph and tree views (FR-1–4, FR-6, FR-8); Mermaid, `.drawio`, SVG export | `writer` with the round-trip guarantee (NFR-3); no user-facing editing yet | Local app; VS Code preview; MCP read tools; Claude Code plugin |
-| **1** | v0.3 | Diff and impact (FR-7); `.vsdx`, PlantUML, Excalidraw export; deterministic exports and `check` (FR-16) | Graph editing, refactors, preview, save (FR-9–14) | MCP `propose_edit`/`apply_edit` on Claude Code, VS Code/Copilot, Cursor; accessibility manual gate begins |
+| **1** | v0.3 | Diff and impact (FR-7); `.vsdx`, PlantUML, Excalidraw export; deterministic exports and `check` (FR-16); native rendering (FR-36); D2 and GraphViz export | Graph editing, refactors, preview, save (FR-9–14) | MCP `propose_edit`/`apply_edit` on Claude Code, VS Code/Copilot, Cursor; accessibility manual gate begins |
 | **2** | v0.5 | AsyncAPI; cross-document linking (FR-5); ER, class and API surface views (FR-29); **read and visualise ADRs** (FR-31–33) | Lossless round-trip import (FR-17); Mermaid/PlantUML class import (FR-18) | JetBrains; ChatGPT/Claude connectors; `import_diagram` |
-| **3** | v0.8 | Derived C4 (FR-20, FR-21); C4 export; sequence, event-flow and state views; architecture-style presets (FR-30) | C4 edits flow back (FR-22); Structurizr/LikeC4 import (FR-23); draft ADRs from changes and edit ADR status/links (FR-34); sequence/ER import from Mermaid; best-effort `.drawio`/`.vsdx`/`.excalidraw` import (FR-18) | Backstage plugin (FR-27, FR-28) |
-| **4** | v1.0 | Lucid/Miro push (FR-19); performance at scale (NFR-1); deployment view, DSM, change timeline | Cross-level impact on C4 | Full certified host list (FR-26); `theme-govuk`; published benchmarks (Section 17) |
+| **3** | v0.8 | Derived C4 (FR-20, FR-21); C4 export; sequence, event-flow and state views; architecture-style presets (FR-30); remaining flow, sequence and C4 exports in Section 7.1 | C4 edits flow back (FR-22); Structurizr/LikeC4 import (FR-23); draft ADRs from changes and edit ADR status/links (FR-34); sequence/ER import from Mermaid; best-effort `.drawio`/`.vsdx`/`.excalidraw` import (FR-18) | Backstage plugin (FR-27, FR-28) |
+| **4** | v1.0 | Lucid/Miro push (FR-19); performance at scale (NFR-1); deployment view, DSM, change timeline; all Section 7.1 exports complete (FR-35) | Cross-level impact on C4 | Full certified host list (FR-26); `theme-govuk`; published benchmarks (Section 17) |
 
 Every phase ships to all surfaces available at that point (NFR-5). Each phase starts with prototypes of its new flows, under the same rule as Gate 0.
 

@@ -1,0 +1,54 @@
+system accounts "Accounts" "Balances, transactions and statements" {
+  owner meridian.retail-bank.accounts.current-accounts
+  lifecycle production
+  criticality high
+  tags [regulated]
+
+  container accounts-service "Accounts service" {
+    technology "Java"
+    provides api accounts-api "Accounts API" {
+      openapi "../specs/accounts.openapi.yaml"
+      visibility partner
+    }
+    provides events account-events "Account events" {
+      asyncapi "../specs/account-events.asyncapi.yaml"
+      visibility partner
+    }
+    component balances "Balance calculator"
+    component statements "Statement builder"
+  }
+  container interest "Interest engine" {
+    owner meridian.retail-bank.accounts.savings
+    technology "Java"
+  }
+  datastore ledger "Account ledger" {
+    technology "Oracle"
+    criticality high
+  }
+  datastore statements-store "Statement archive" {
+    technology "Object storage"
+  }
+}
+
+system onboarding "Onboarding" "Opens new accounts" {
+  owner meridian.retail-bank.accounts.onboarding
+  lifecycle production
+
+  container onboarding-service "Onboarding service" {
+    technology "Java"
+  }
+  datastore applications "Applications" {
+    technology "PostgreSQL"
+  }
+}
+
+accounts.accounts-service -> accounts.ledger "reads and writes"
+accounts.accounts-service -> accounts.statements-store "archives statements"
+accounts.accounts-service.balances -> accounts.ledger "sums the ledger"
+accounts.interest -> accounts.accounts-service.accounts-api "posts interest"
+accounts.accounts-service ~> accounts.accounts-service.account-events "publishes changes"
+onboarding.onboarding-service -> onboarding.applications "saves applications"
+onboarding.onboarding-service -> accounts.accounts-service.accounts-api "creates the account"
+onboarding.onboarding-service -> risk.kyc-service.kyc-api "checks identity" {
+  agreement "KYC-OLA-2"
+}

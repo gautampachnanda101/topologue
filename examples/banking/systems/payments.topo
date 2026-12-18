@@ -1,0 +1,98 @@
+external card-scheme "Card scheme" "The network that moves card payments"
+external swift "SWIFT network" "Carries international payments"
+external payment-rail "Faster payments rail" "The national instant payments network"
+
+system payments "Faster payments" "Instant transfers inside the country" {
+  owner meridian.payments-org.transfers.faster-payments
+  lifecycle production
+  criticality high
+  tags [regulated, pci]
+
+  container faster-service "Faster payments service" {
+    technology "Go"
+    provides api payments-api "Payments API" {
+      openapi "../specs/payments.openapi.yaml"
+      visibility partner
+    }
+    provides events payment-events "Payment events" {
+      asyncapi "../specs/payment-events.asyncapi.yaml"
+      visibility partner
+    }
+  }
+  queue payment-queue "Payment queue" {
+    technology "Kafka"
+  }
+  datastore payments-db "Payments database" {
+    technology "CockroachDB"
+  }
+}
+
+system international "International payments" "Payments to other countries" {
+  owner meridian.payments-org.transfers.international
+  lifecycle production
+  tags [regulated]
+
+  container international-service "International payments service" {
+    technology "Java"
+    provides api international-api "International API" {
+      visibility partner
+    }
+  }
+  datastore fx-rates "FX rates" {
+    technology "Redis"
+  }
+}
+
+system cards "Card issuing" "Issues cards and authorises purchases" {
+  owner meridian.payments-org.cards-domain.issuing
+  lifecycle production
+  criticality high
+  tags [pci]
+
+  container card-service "Card service" {
+    technology "Java"
+  }
+  datastore card-vault "Card vault" {
+    technology "HSM-backed store"
+    visibility private
+  }
+}
+
+system acquiring "Card acquiring" "Takes card payments for merchants" {
+  owner meridian.payments-org.cards-domain.acquiring
+  lifecycle production
+  tags [pci]
+
+  container acquirer "Acquirer gateway" {
+    technology "C"
+  }
+  datastore settlements "Settlements" {
+    technology "Oracle"
+  }
+}
+
+payments.faster-service -> payments.payment-queue "queues payments"
+payments.faster-service -> payments.payments-db "records payments"
+payments.faster-service -> payment-rail "sends instant payments" {
+  protocol iso20022
+}
+payments.faster-service -> risk.fraud-engine.fraud-api "screens every payment" {
+  agreement "FRAUD-OLA-1"
+}
+payments.faster-service -> accounts.accounts-service.accounts-api "moves the balance" {
+  agreement "ACC-OLA-2"
+}
+international.international-service -> international.fx-rates "reads rates"
+international.international-service -> swift "sends messages" {
+  protocol swift-mt
+}
+international.international-service -> risk.kyc-service.sanctions-api "screens payments" {
+  agreement "SANCTIONS-OLA-3"
+}
+cards.card-service -> cards.card-vault "stores card details"
+cards.card-service -> card-scheme "authorises purchases"
+cards.card-service -> risk.fraud-engine.fraud-api "scores purchases" {
+  agreement "FRAUD-OLA-1"
+}
+acquiring.acquirer -> acquiring.settlements "records settlements"
+acquiring.acquirer -> card-scheme "clears transactions"

@@ -1,0 +1,64 @@
+# Agent rules
+
+These rules apply to every change in this repository.
+
+## Commands
+
+Run from the repository root. Coverage thresholds need Node.js 22.8 or later.
+
+```sh
+npm ci
+npm run build       # type-check and build core, interop and cli
+npm run coverage    # tests; fails below 100% lines, branches or functions
+npm run topo -- export examples/acme-retail --format all --out "$(mktemp -d)"
+```
+
+Coverage lists only files that a test loads, so every source file needs a test that loads it.
+`packages/mcp` has no `src` yet and is not part of the build.
+
+## Rule 1: 100% test coverage
+
+- Lines, branches and functions must all be 100%.
+- Test behaviour and output, not only that code ran.
+- Do not lower a threshold, exclude a file or add a coverage-ignore comment to pass.
+- Tests live in `packages/<name>/src/test/`, as in `packages/cli/src/test/cli.test.ts`.
+
+## Rule 2: 100% example coverage
+
+- Every user-facing feature has a runnable example in `examples/` or `docs/user-guide.md`.
+- This covers every command, option, export format, element kind and statement shape.
+- A test runs or loads each example, so an example cannot go stale.
+
+## Rule 3: 100% feature coverage
+
+- A feature is done when it has code, tests, an example and user documentation.
+- Each export format in `DIAGRAM_FORMATS` and `EXPORT_FORMATS` has a test of its content.
+- Record the status of each requirement in `SPEC.md` truthfully: planned, built or verified.
+- "Verified" for a diagram format means its real tool or renderer accepted the output.
+- Do not document a planned feature as if it works.
+
+## Rule 4: zero known bugs
+
+- A known bug is fixed before new feature work starts.
+- Every fix starts with a test that fails for the bug.
+- Do not skip, delete or weaken a test to get a pass.
+- Treat a wrong document, a failing build and a failing example as bugs.
+- If you cannot fix a bug you found, stop and tell the user. Do not work around it silently.
+
+## Until the codebase meets these rules
+
+- New and changed code is 100% covered and has its example.
+- Overall coverage must not go down.
+- Report the gap honestly. Never claim 100% without the command's output.
+
+## Boundaries
+
+- Treat spec, workspace and diagram content as untrusted; escape it in every output format.
+- Exports stay deterministic: the same model gives the same bytes.
+- Do not add a runtime dependency or a network call without the user's approval.
+- Never commit secrets, tokens, credentials or personal data.
+- Commit or push only when the user asks.
+
+## Verification
+
+Run `npm run build`, `npm run coverage` and the example export above. Report what passed, what failed and what you could not run.

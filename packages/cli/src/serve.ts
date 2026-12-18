@@ -1,0 +1,213 @@
+/**
+ * `topo serve`: a small web page on this machine for looking at a workspace and changing it.
+ *
+ * The page is the interactive HTML export plus an edit panel. Every change goes through
+ * `applyEdits`, is shown as a diff first, and is written only when you press Save.
+ * The server listens on 127.0.0.1 only and makes no outgoing connections.
+ */
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { relative, resolve } from 'node:path';
+import { applyEdits, loadWorkspace, nodeFileSystem, type EditOp, type Model } from '@topologue/core';
+import { exportModel } from '@topologue/interop';
+import { CSS, JS, anchorOf, elementHtml, panelHtml } from './ui.js';
+
+/** The paths of every element that is drawn as a box in some view of the page. */
+const drawnPaths = (page: string | undefined) => new Set([...(page ?? '').matchAll(/ data-path="([^"]*)"/g)].map((m) => m[1]!));
+
+export interface Req {
+  method: string;
+  url: string;
+  headers: Record<string, string | undefined>;
+  body: string;
+}
+
+export interface Res {
+  status: number;
+  type: string;
+  body: string;
+}
+
+/** The most a request body may hold. Larger requests are refused. */
+export const MAX_BODY = 65536;
+const MAX_OPS = 50;
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const text = (status: number, body: string, type = 'text/plain; charset=utf-8'): Res => ({ status, type, body });
+const json = (status: number, value: unknown): Res => text(status, JSON.stringify(value), 'application/json');
+
+/** Puts `insertion` just before the one place `marker` appears. */
+export function insertBefore(doc: string, marker: string, insertion: string): string {
+  const parts = doc.split(marker);
+  if (parts.length !== 2) throw new Error(`expected exactly one ${marker} in the page`);
+  return parts[0] + insertion + marker + parts[1];
+}
+
+/** What each kind of edit may contain. Anything else in a request is refused. */
+const SHAPES: Record<string, { fields: string[]; required: number }> = {
+  addElement: { fields: ['kind', 'id', 'parent', 'title', 'description'], required: 2 },
+  addView: { fields: ['id', 'type', 'scope', 'title'], required: 2 },
+  addRelationship: { fields: ['source', 'target', 'label', 'flow', 'async'], required: 2 },
+  setProperty: { fields: ['element', 'key', 'value'], required: 3 },
+  removeProperty: { fields: ['element', 'key'], required: 2 },
+  removeElement: { fields: ['element'], required: 1 },
+  rename: { fields: ['element', 'newId'], required: 2 },
+  setTitle: { fields: ['element', 'title', 'description'], required: 1 },
+};
+
+/** Checks edits that arrived as JSON. Returns the edits, or the reason they were refused. */
+export function parseOps(input: unknown): EditOp[] | string {
+  if (!Array.isArray(input) || input.length === 0) return 'ops must be a list of edits';
+  if (input.length > MAX_OPS) return `at most ${MAX_OPS} edits at a time`;
+  const ops: EditOp[] = [];
+  for (const raw of input as unknown[]) {
+    const op = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+    const name = typeof op.op === 'string' && Object.hasOwn(SHAPES, op.op) ? op.op : undefined;
+    if (!name) return 'unknown edit';
+    const { fields, required } = SHAPES[name]!;
+    const given = Object.keys(op).filter((k) => k !== 'op');
+    if (given.some((k) => !fields.includes(k) || typeof op[k] !== (k === 'async' ? 'boolean' : 'string'))) return `${name}: only ${fields.join(', ')} are allowed, as text (async is true or false)`;
+    if (fields.slice(0, required).some((k) => !op[k])) return `${name} needs ${fields.slice(0, required).join(' and ')}`;
+    ops.push(op as unknown as EditOp);
+  }
+  return ops;
+}
+
+const versionOf = (model: Model) => {
+  const hash = createHash('sha256');
+  for (const { file } of model.files) hash.update(file.path).update('\0').update(file.text).update('\0');
+  // Specs and decision records are drawn too, so a change to one of them is a change to the page. The paths are unique, so two never compare equal.
+  const linked = [...model.elements.values()].flatMap((e) => [e.contract?.resolvedPath, e.decision?.resolvedPath]).filter((p): p is string => p !== undefined);
+  for (const path of [...new Set(linked)].sort((a, b) => (a < b ? -1 : 1))) hash.update(path).update('\0').update(existsSync(path) ? readFileSync(path) : 'missing').update('\0');
+  return hash.digest('hex').slice(0, 16);
+};
+const errorsOf = (model: Model) => model.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code}: ${d.message}`);
+
+const message = (title: string, body: string, version: string) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'">` +
+  `<title>${esc(title)}</title><meta name="topologue-version" content="${version}"><style>body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;color:#101c24;background:#f4f1ea}li{margin:.4rem 0}</style></head><body><h1>${esc(title)}</h1>${body}<p>Waiting for file changes (checking every 2 seconds).</p>` +
+  `<script>setInterval(async()=>{try{const r=await fetch('/api/version');if((await r.json()).version!==${JSON.stringify(version)})location.reload()}catch{}},2000)</script></body></html>`;
+
+/** Handles one request. Everything the server does is decided here, so it can be tested without a network. */
+export function createHandler(options: { workspace: string; token: string; port: number }): (req: Req) => Res {
+  const root = resolve(options.workspace);
+  const hosts = new Set([`127.0.0.1:${options.port}`, `localhost:${options.port}`]);
+  const token = Buffer.from(options.token);
+  const load = () => loadWorkspace(root);
+  /** What the last save wrote and what it replaced, so it can be undone. Lives only as long as the server. */
+  let last: { before: Map<string, string>; after: Map<string, string> } | undefined;
+
+  const page = (): Res => {
+    const model = load();
+    const version = versionOf(model);
+    const errors = errorsOf(model);
+    if (errors.length) return text(200, message('This workspace has errors', `<p>Fix them in your files. This page reloads when you save.</p><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`, version), 'text/html; charset=utf-8');
+    const doc = exportModel(model, 'html').files['architecture.html'];
+    if (doc === undefined) return text(200, message('Nothing to draw yet', '<p>Add a system, a person or a flow to your workspace. This page reloads when you save.</p>', version), 'text/html; charset=utf-8');
+    let out = doc.replace("default-src 'none';", "default-src 'none'; connect-src 'self';");
+    out = insertBefore(out, '</head>', `<meta name="topologue-token" content="${options.token}"><meta name="topologue-version" content="${version}">`);
+    out = insertBefore(out, '</head>', `<style>${CSS}</style>`);
+    out = insertBefore(out, '<main>', '<a class="skip" href="#inspector">Skip to the inspector</a>\n');
+    out = insertBefore(out, '<span class="spacer"></span>', '<button id="list-toggle" aria-controls="explorer" aria-expanded="false">List</button>');
+    out = insertBefore(out, '</main>', panelHtml(model, last !== undefined, drawnPaths(doc)));
+    out = insertBefore(out, '</body>', `<script>${JS}</script>\n`);
+    return text(200, out, 'text/html; charset=utf-8');
+  };
+
+  const edit = (req: Req, save: boolean): Res => {
+    if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return json(415, { error: 'Send JSON.' });
+    if (req.body.length > MAX_BODY) return json(413, { error: 'Request too large.' });
+    let input: { ops?: unknown; version?: unknown };
+    try {
+      input = JSON.parse(req.body) as typeof input;
+    } catch {
+      return json(400, { error: 'Invalid JSON.' });
+    }
+    const ops = parseOps(input?.ops);
+    if (typeof ops === 'string') return json(400, { error: ops });
+
+    const model = load();
+    const version = versionOf(model);
+    if (save && input.version !== version) return json(409, { error: 'The files changed since the preview. Preview again.' });
+    const result = applyEdits(model, ops);
+    const original = new Map(model.files.map((f) => [f.file.path, f.file.text]));
+    const changed = Object.entries(result.files).filter(([file, content]) => content !== original.get(file));
+    const errors = result.errors.filter((e) => !e.startsWith('Warning: '));
+    const warnings = result.errors.filter((e) => e.startsWith('Warning: '));
+    if (!errors.length && !changed.length) errors.push('Nothing to change.');
+    const after = loadWorkspace(root, { fs: { ...nodeFileSystem, readFile: (p) => result.files[p] ?? nodeFileSystem.readFile(p) } });
+    const before = new Set(errorsOf(model));
+    const introduced = errorsOf(after).filter((e) => !before.has(e));
+    const ok = !errors.length && !introduced.length;
+    const report = { ok, version, diff: result.diff, errors, warnings, introduced, files: changed.length };
+    if (!save) return json(200, report);
+    if (!ok) return json(422, report);
+    for (const [file, content] of changed) writeFileSync(file, content);
+    last = { before: new Map(changed.map(([file]) => [file, original.get(file)!])), after: new Map(changed) };
+    return json(200, { ...report, version: versionOf(load()) });
+  };
+
+  const authorised = (req: Req) => {
+    const given = Buffer.from(req.headers['x-topologue-token'] ?? '');
+    return given.length === token.length && timingSafeEqual(given, token);
+  };
+
+  const undo = (req: Req): Res => {
+    if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
+    if (!last) return json(409, { error: 'Nothing to undo.' });
+    for (const [file, content] of last.after) {
+      if (readFileSync(file, 'utf8') !== content) {
+        const names = [...last.after].filter(([f, c]) => readFileSync(f, 'utf8') !== c).map(([f]) => relative(root, f)).join(', ');
+        return json(409, { error: `These files changed after that save, so it is not undone: ${names}. Undo it by hand.` });
+      }
+    }
+    for (const [file, content] of last.before) writeFileSync(file, content);
+    last = undefined;
+    return json(200, { ok: true, version: versionOf(load()) });
+  };
+
+  const element = (url: string): Res => {
+    const path = new URLSearchParams(url.split('?')[1] ?? '').get('path') ?? '';
+    const model = load();
+    const drawn = drawnPaths(exportModel(model, 'html').files['architecture.html']);
+    const html = elementHtml(model, path, drawn);
+    if (html === undefined) return json(404, { error: 'No such element.' });
+    const e = model.elements.get(path)!;
+    return json(200, { html, anchor: anchorOf(model, path, drawn) ?? null, readOnly: e.readOnly, title: e.title ?? '', description: e.description ?? '' });
+  };
+
+  return (req) => {
+    if (!hosts.has(req.headers.host ?? '')) return text(403, 'Forbidden host');
+    const path = req.url.split('?')[0];
+    if (req.method === 'GET' && path === '/') return page();
+    if (req.method === 'GET' && path === '/api/version') return json(200, { version: versionOf(load()) });
+    if (req.method === 'GET' && path === '/api/element') return element(req.url);
+    if (req.method === 'POST' && path === '/api/undo') return undo(req);
+    if (req.method === 'POST' && (path === '/api/preview' || path === '/api/save')) return edit(req, path === '/api/save');
+    return text(404, 'Not found');
+  };
+}
+
+/** Starts listening on 127.0.0.1. The address is `http://127.0.0.1:<port>/`. */
+export function startServer(options: { workspace: string; port: number }): { server: Server; url: string } {
+  const handler = createHandler({ ...options, token: randomBytes(16).toString('hex') });
+  const server = createServer((request, response) => {
+    let body = '';
+    request.setEncoding('utf8');
+    request.on('data', (chunk: string) => {
+      if (body.length <= MAX_BODY) body += chunk;
+    });
+    request.on('end', () => {
+      const headers = Object.fromEntries(Object.entries(request.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : v]));
+      const res = handler({ method: request.method!, url: request.url!, headers, body });
+      response.writeHead(res.status, {
+        'content-type': res.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
+      });
+      response.end(res.body);
+    });
+  });
+  server.listen(options.port, '127.0.0.1');
+  return { server, url: `http://127.0.0.1:${options.port}/` };
+}

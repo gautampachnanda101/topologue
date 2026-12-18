@@ -64,7 +64,7 @@ export const KNOWN_PROPERTIES = new Set([
   'lead', 'members', 'channel', 'version', 'openapi', 'asyncapi', 'jsonschema', 'run', 'affects',
   'protocol', 'criticality', 'agreement', 'data', 'async', 'pattern', 'severity', 'deny', 'require',
   'type', 'scope', 'preset', 'include', 'exclude', 'element', 'description', 'replicas', 'status',
-  'capability', 'layer', 'icon', 'shape', 'icons',
+  'capability', 'layer', 'icon', 'shape', 'icons', 'provider',
 ]);
 
 /** Properties whose value is a raw expression (kept as source text, parsed by the rules engine). */
@@ -73,6 +73,9 @@ export const RAW_PROPERTIES = new Set(['deny', 'require', 'include', 'exclude'])
 export const LIFECYCLES = ['experimental', 'production', 'deprecated', 'retired'] as const;
 export const VISIBILITIES = ['public', 'partner', 'internal', 'private'] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
+
+/** Every element kind the language knows without a workspace `vocabulary` block. */
+export const ELEMENT_KINDS: readonly string[] = BASE.map((k) => k.kind);
 
 export class Vocabulary {
   private readonly kinds = new Map<string, ElementKindInfo>();

@@ -1,4 +1,5 @@
 import { allViews, computeView, CONTRACT_KINDS, ORG_KINDS, SOFTWARE_KINDS, toJSON, type ComputedView, type Element, type Model } from '@topologue/core';
+import { clean } from './graph.js';
 import type { ExportResult, MappingNote } from './types.js';
 
 const q = (s: string | undefined) => '"' + (s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ') + '"';
@@ -53,7 +54,6 @@ export function toStructurizr(model: Model): ExportResult {
   const els = model.elements;
   const out: string[] = [];
   out.push(`workspace ${q(model.workspace.title ?? model.workspace.id ?? 'Workspace')} ${q('Exported from Topologue')} {`, '', '  !identifiers hierarchical', '', '  model {');
-  const id = (e: Element) => sid(e.path);
   // C4 element for any path: contracts collapse into their provider
   const c4 = (p: string): Element | undefined => {
     const e = els.get(p);
@@ -62,28 +62,29 @@ export function toStructurizr(model: Model): ExportResult {
     return e;
   };
   // group top-level systems by owning org
-  const tops = [...els.values()].filter((e) => (e.kind === 'system' || e.kind === 'external' || e.kind === 'person') && !e.parent);
+  const outermost = (e: Element) => !e.parent || ORG_KINDS.has(els.get(e.parent)!.kind);
+  const tops = [...els.values()].filter((e) => (e.kind === 'system' || e.kind === 'external' || e.kind === 'person') && outermost(e));
+  const emitted = new Set<string>();
   const byOrg = new Map<string, Element[]>();
   for (const e of tops) {
     const k = e.org && e.kind !== 'person' ? e.org : '';
     (byOrg.get(k) ?? byOrg.set(k, []).get(k)!).push(e);
   }
   const elementLines = (e: Element, ind: string): string[] => {
-    const lines: string[] = [];
+    emitted.add(e.path);
     const tags = [...e.tags];
-    if (e.kind === 'datastore') tags.push('Database');
-    if (e.kind === 'queue') tags.push('Queue');
     if (e.kind === 'external') tags.push('External');
     if (e.icon) tags.push(`icon:${e.icon}`);
     const tagStr = tags.length ? ' ' + q(tags.join(',')) : '';
     // Structurizr identifiers are local in hierarchical mode
     const local = sid(e.id).replace(/\./g, '_');
     if (e.kind === 'person') return [`${ind}${local} = person ${q(e.title ?? e.id)} ${q(e.description)}${tagStr}`];
-    if (e.kind === 'system' || e.kind === 'external') {
+    const lines: string[] = [];
       lines.push(`${ind}${local} = softwareSystem ${q(e.title ?? e.id)} ${q(e.description)}${tagStr} {`);
       for (const c of e.children.map((p) => els.get(p)!).filter((c) => SOFTWARE_KINDS.has(c.kind) && c.kind !== 'component')) {
+        emitted.add(c.path);
         lines.push(`${ind}  ${sid(c.id).replace(/\./g, '_')} = container ${q(c.title ?? c.id)} ${q(c.description)} ${q(c.technology)}${(() => { const t = [...c.tags]; if (c.kind === 'datastore') t.push('Database'); if (c.kind === 'queue') t.push('Queue'); if (c.icon) t.push(`icon:${c.icon}`); return t.length ? ' ' + q(t.join(',')) : ''; })()} {`);
-        for (const comp of c.children.map((p) => els.get(p)!).filter((x) => x.kind === 'component')) lines.push(`${ind}    ${sid(comp.id).replace(/\./g, '_')} = component ${q(comp.title ?? comp.id)} ${q(comp.description)} ${q(comp.technology)}`);
+        for (const comp of c.children.map((p) => els.get(p)!).filter((x) => x.kind === 'component')) emitted.add(comp.path), lines.push(`${ind}    ${sid(comp.id).replace(/\./g, '_')} = component ${q(comp.title ?? comp.id)} ${q(comp.description)} ${q(comp.technology)}`);
         for (const contract of c.children.map((p) => els.get(p)!).filter((x) => CONTRACT_KINDS.has(x.kind))) {
           notes.push({ level: 'approximated', item: contract.path, message: 'contracts have no Structurizr element; relationships to it target its container and keep the contract name in the description' });
         }
@@ -91,8 +92,6 @@ export function toStructurizr(model: Model): ExportResult {
       }
       lines.push(`${ind}}`);
       return lines;
-    }
-    return lines;
   };
   for (const [org, list] of [...byOrg.entries()].sort()) {
     const orgEl = org ? els.get(org) : undefined;
@@ -109,13 +108,18 @@ export function toStructurizr(model: Model): ExportResult {
     }
     return chain.join('.');
   };
+  for (const e of els.values()) {
+    if (SOFTWARE_KINDS.has(e.kind) && !emitted.has(e.path)) {
+      notes.push({ level: 'dropped', item: e.path, message: 'Structurizr has no place for this element here; it and its relationships are left out' });
+    }
+  }
   out.push('');
   const seen = new Set<string>();
   for (const r of model.relationships) {
     if (r.flow) continue;
     const s = c4(r.source);
     const t = c4(r.target);
-    if (!s || !t || s === t) continue;
+    if (!s || !t || s === t || !emitted.has(s.path) || !emitted.has(t.path)) continue;
     const key = `${s.path}|${t.path}|${r.label}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -131,7 +135,7 @@ export function toStructurizr(model: Model): ExportResult {
       out.push(`${ind}deploymentNode ${q(n.title ?? n.id)} ${q(n.description)} ${q(n.kind)} {`);
       for (const p of model.placements.filter((p) => p.node === n.path)) {
         const e = els.get(p.element);
-        if (!e) continue;
+        if (!e || !emitted.has(e.path)) continue;
         if (p.replicas && p.replicas > 1) notes.push({ level: 'approximated', item: `${p.element}@${n.path}`, message: `replicas=${p.replicas} exported as a single containerInstance` });
         out.push(`${ind}  containerInstance ${ref(e)}`);
       }
@@ -154,7 +158,7 @@ export function toStructurizr(model: Model): ExportResult {
       for (const e of v.edges) {
         const s = c4(e.source);
         const t = c4(e.target);
-        if (s && t && s !== t) out.push(`      ${ref(s)} -> ${ref(t)} ${q(e.label)}`);
+        if (s && t && s !== t && emitted.has(s.path) && emitted.has(t.path)) out.push(`      ${ref(s)} -> ${ref(t)} ${q(e.label)}`);
       }
       out.push('      autoLayout lr', '    }');
     } else if (v.type === 'deployment' && scope) out.push(`    deployment * ${sid(scope.id)} ${vid} ${q(v.title)} {`, '      include *', '      autoLayout lr', '    }');
@@ -190,9 +194,10 @@ export function toLikeC4(model: Model): ExportResult {
     for (const k of kids) emit(k, ind + '  ');
     lines.push(`${ind}}`);
   };
-  const top = [...els.values()].filter((e) => !e.parent && !ORG_KINDS.has(e.kind));
+  const top = [...els.values()].filter((e) => !ORG_KINDS.has(e.kind) && (!e.parent || ORG_KINDS.has(els.get(e.parent)!.kind)));
   for (const e of top) emit(e, '  ');
-  const fqn = (p: string) => p.split('.').map(lid).join('.');
+  /** Organisation units aren't elements in LikeC4, so they're left out of qualified names. */
+  const fqn = (p: string) => p.split('.').filter((_, i, all) => !ORG_KINDS.has(els.get(all.slice(0, i + 1).join('.'))?.kind ?? '')).map(lid).join('.');
   const rels: string[] = [];
   const seen = new Set<string>();
   for (const r of model.relationships) {
@@ -229,19 +234,20 @@ export function toLikeC4(model: Model): ExportResult {
 
 export function mermaidForView(model: Model, v: ComputedView): string {
   const els = model.elements;
-  const m = (s?: string) => (s ?? '').replace(/"/g, "'");
+  // One line per label: a newline in a title would add lines to the diagram.
+  const m = (s?: string) => clean(s).replace(/"/g, "'");
   if (v.type === 'dynamic') {
     const lines = ['sequenceDiagram', `  title ${m(v.title)}`];
     const parts = new Set<string>();
     for (const e of v.edges) for (const p of [e.source, e.target]) if (!parts.has(p)) {
       parts.add(p);
       const el = els.get(p);
-      lines.push(`  ${el?.kind === 'person' ? 'actor' : 'participant'} ${flat(p)} as ${m(el?.title ?? el?.id ?? p)}`);
+      lines.push(`  ${el!.kind === 'person' ? 'actor' : 'participant'} ${flat(p)} as ${m(el!.title ?? el!.id)}`);
     }
     for (const e of v.edges) lines.push(`  ${flat(e.source)}${e.async ? '-)' : '->>'}${flat(e.target)}: ${e.step ? e.step + '. ' : ''}${m(e.label)}`);
     return lines.join('\n') + '\n';
   }
-  const header = { landscape: 'C4Context', context: 'C4Context', container: 'C4Container', component: 'C4Component', deployment: 'C4Deployment' }[v.type] ?? 'C4Context';
+  const header = { landscape: 'C4Context', context: 'C4Context', container: 'C4Container', component: 'C4Component', deployment: 'C4Deployment' }[v.type];
   const lines = [header, `  title ${m(v.title)}`];
   const node = (e: Element, ind = '  ') => {
     const n = flat(e.path);
@@ -276,9 +282,8 @@ export function toMermaid(model: Model, viewId?: string): ExportResult {
   if (viewId && !views.length) {
     const scope = model.elements.get(viewId);
     if (scope?.kind === 'system') views.push(computeView(model, { type: 'container', scope: scope.path }));
-    else if (scope?.kind === 'flow') views.push(computeView(model, { type: 'dynamic', scope: scope.path, title: scope.title }));
   }
   const files: Record<string, string> = {};
   for (const v of views) files[`${sid(v.id).replace(/\./g, '_')}.mmd`] = mermaidForView(model, v);
-  return { files, notes: viewId && !views.length ? [{ level: 'info', item: viewId, message: 'no such view, system or flow' }] : [] };
+  return { files, notes: viewId && !views.length ? [{ level: 'info', item: viewId, message: 'no such view or system' }] : [] };
 }

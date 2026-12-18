@@ -1,0 +1,223 @@
+/** One self-contained, offline page for exploring every view. */
+import type { Scene } from './scene.js';
+import { svg, xml } from './svg.js';
+
+const CSS = `
+:root{color-scheme:light;--paper:#f4f1ea;--box:#fbf9f4;--external:#eceae3;--ink:#101c24;--muted:#5f676e;--accent:#8b6915}
+:root[data-theme=dark]{color-scheme:dark;--paper:#10171c;--box:#19232a;--external:#22343d;--ink:#edf2f5;--muted:#8f989e;--accent:#d7ba68}
+*{box-sizing:border-box}
+body{margin:0;display:flex;flex-direction:column;height:100vh;background:var(--paper);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#101c24;color:#f4f1ea}
+h1{font-size:16px;margin:0 16px 0 0}
+button,input{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #8f989e;background:transparent;color:inherit}
+button{cursor:pointer}
+button[aria-selected=true]{background:#c8a64b;border-color:#c8a64b;color:#101c24}
+:focus-visible{outline:2px solid #c8a64b;outline-offset:2px}
+.spacer{flex:1}
+header>[role=tablist]{display:flex;gap:4px;flex:1 0 100%;order:5;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+[role=tablist] .catalogue{border-style:dashed}
+[role=tablist] .first-catalogue{margin-left:14px}
+[role=tablist]{display:flex;gap:4px;max-width:100%;overflow-x:auto}
+[role=tablist] button{white-space:nowrap}
+button,input{min-height:28px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+main{flex:1;display:flex;min-height:0;position:relative}
+.view{flex:1;min-width:0;overflow:hidden;cursor:grab;touch-action:none}
+.view svg{width:100%;height:100%;display:block}
+.view[hidden]{display:none}
+aside{width:300px;overflow:auto;padding:16px;border-left:1px solid var(--muted);font-size:13px}
+aside h2{font-size:15px;margin:0 0 4px}
+aside li{margin-bottom:6px}
+.views{position:relative}
+#viewmenu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;width:340px;max-width:90vw;max-height:60vh;overflow:auto;background:var(--box);color:var(--ink);border:1px solid var(--muted);padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#viewmenu[hidden]{display:none}
+#viewfilter{width:100%;color:var(--ink);border-color:var(--muted)}
+#viewlist{list-style:none;margin:6px 0 0;padding:0}
+#viewlist [role=option]{padding:6px 8px;cursor:pointer;border-radius:3px}
+#viewlist [role=option][aria-selected=true]{font-weight:700}
+#viewlist [role=option].active{background:var(--accent);color:var(--paper)}
+#viewlist .group{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 8px 2px}
+#viewlist [hidden]{display:none}
+.drill{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
+.view svg{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.node{cursor:pointer}
+.node:focus>rect:first-of-type,.node.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3}
+.dim{opacity:.18}
+.boundary .hit{cursor:pointer}
+.boundary:focus>rect:first-of-type,.boundary.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;fill:var(--accent);fill-opacity:.07}
+#focus{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;background:var(--accent);color:var(--paper);padding:4px 6px 4px 12px;border-radius:14px;font-size:13px;max-width:60%}
+#focus[hidden]{display:none}
+#focus button{background:transparent;border:1px solid currentColor;color:inherit;border-radius:10px;cursor:pointer;font-size:12px}
+@media (prefers-reduced-motion:no-preference){.pulse>rect:first-of-type{animation:pulse .7s ease-out 2}@keyframes pulse{0%{stroke-width:3}50%{stroke-width:11;stroke-opacity:.35}100%{stroke-width:3}}}
+#zoomlevel{font-size:13px;min-width:4ch;text-align:right}
+#stage{flex:1;min-width:0;display:flex;position:relative}
+#minimap{position:absolute;right:10px;bottom:10px;width:150px;height:96px;background:var(--box);border:1px solid var(--muted);opacity:.9}
+#mini{width:100%;height:100%;display:block;cursor:pointer;touch-action:none}
+.m-node{fill:var(--muted);opacity:.55}
+.m-view{fill:var(--accent);fill-opacity:.2;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke}
+@media (max-width:700px){#minimap{display:none}main{flex-direction:column}aside{width:auto;max-height:35vh;border-left:0;border-top:1px solid var(--muted)}}
+`;
+
+const JS = `
+const views=[...document.querySelectorAll('.view')],tabs=[...document.querySelectorAll('[role=tab]')];
+const search=document.getElementById('search'),details=document.getElementById('details'),status=document.getElementById('status');
+let current=0;
+const boxes=new Map();
+const svgOf=()=>views[current].querySelector('svg');
+const full=(s)=>[0,0,+s.getAttribute('width'),+s.getAttribute('height')];
+const mini=document.getElementById('mini'),zoomLevel=document.getElementById('zoomlevel');
+let viewport=null;
+const setBox=(b)=>{boxes.set(current,b);svgOf().setAttribute('viewBox',b.join(' '));
+  zoomLevel.textContent=Math.round(full(svgOf())[2]/b[2]*100)+'%';
+  if(viewport){viewport.setAttribute('x',b[0]);viewport.setAttribute('y',b[1]);viewport.setAttribute('width',b[2]);viewport.setAttribute('height',b[3])}};
+const NS='http://www.w3.org/2000/svg';
+const rect=(attrs)=>{const r=document.createElementNS(NS,'rect');for(const k in attrs)r.setAttribute(k,attrs[k]);return r};
+function drawMini(){const f=full(svgOf());mini.setAttribute('viewBox',f.join(' '));
+  const kids=[...views[current].querySelectorAll('.node')].map((n)=>{const b=n.getBBox();return rect({class:'m-node',x:b.x,y:b.y,width:b.width,height:b.height})});
+  viewport=rect({class:'m-view'});mini.replaceChildren(...kids,viewport)}
+const miniPoint=(e)=>new DOMPoint(e.clientX,e.clientY).matrixTransform(mini.getScreenCTM().inverse());
+const centreOn=(p)=>{const[,,w,h]=box();setBox([p.x-w/2,p.y-h/2,w,h])};
+const minimap=document.getElementById('minimap'),overviewButton=document.getElementById('overview');
+const showOverview=(on)=>{minimap.hidden=!on;overviewButton.setAttribute('aria-pressed',String(on));try{localStorage.setItem('topologue-overview',on?'on':'off')}catch{}};
+overviewButton.onclick=()=>showOverview(minimap.hidden);
+showOverview((()=>{try{return localStorage.getItem('topologue-overview')!=='off'}catch{return true}})());
+let dragging=false;
+mini.onpointerdown=(e)=>{dragging=true;mini.setPointerCapture(e.pointerId);centreOn(miniPoint(e))};
+mini.onpointermove=(e)=>{if(dragging)centreOn(miniPoint(e))};
+mini.onpointerup=()=>{dragging=false};
+const box=()=>boxes.get(current)||full(svgOf());
+const zoom=(f,cx,cy)=>{const[x,y,w,h]=box();const px=cx===undefined?x+w/2:cx,py=cy===undefined?y+h/2:cy;
+  const max=full(svgOf())[2]*4;if((f>1&&w>max)||(f<1&&w<150))return;setBox([px-(px-x)*f,py-(py-y)*f,w*f,h*f])};
+const pan=(dx,dy)=>{const[x,y,w,h]=box();setBox([x+dx*w,y+dy*h,w,h])};
+const point=(e)=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svgOf().getScreenCTM().inverse());return[p.x,p.y]};
+const list=(title,items)=>{const h=document.createElement('h2');h.textContent=title;const ul=document.createElement('ul');
+  for(const t of items){const li=document.createElement('li');li.textContent=t;ul.append(li)}details.replaceChildren(h,ul)};
+const titleOf=(g)=>g.querySelector('title').textContent;
+const focusBar=document.getElementById('focus'),focusText=document.getElementById('focustext');
+const focused=(text)=>{focusBar.hidden=!text;focusText.textContent=text||''};
+document.getElementById('focusclear').onclick=()=>overview();
+function overview(){const v=views[current];v.querySelectorAll('.dim,.selected,.pulse').forEach(n=>n.classList.remove('dim','selected','pulse'));focused('');
+  list('All connections',[...v.querySelectorAll('.edge')].map(titleOf))}
+function chainOf(v,id){const edges=[...v.querySelectorAll('.edge')],on=new Set(),near=new Set([id]),back=[],ahead=[];
+  const walk=(key,other,sink)=>{const seen=new Set([id]),todo=[id];while(todo.length){const at=todo.shift();edges.forEach(e=>{if(e.dataset[key]===at){on.add(e);sink.push(e);const o=e.dataset[other];near.add(o);if(!seen.has(o)){seen.add(o);todo.push(o)}}})}};
+  walk('to','from',back);walk('from','to',ahead);return{on,near,found:[...back.reverse().map(e=>'Comes from: '+titleOf(e)),...ahead.map(e=>'Goes to: '+titleOf(e))]}}
+function selectBoundary(g){overview();const v=views[current],r=g.querySelector('rect'),x=+r.getAttribute('x'),y=+r.getAttribute('y'),w=+r.getAttribute('width'),h=+r.getAttribute('height');
+  const inside=(n)=>{const b=n.getBBox();return b.x>=x&&b.y>=y&&b.x+b.width<=x+w&&b.y+b.height<=y+h};const held=[...v.querySelectorAll('.node')].filter(inside),ids=new Set(held.map(n=>n.dataset.id));
+  v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!ids.has(n.dataset.id)));
+  v.querySelectorAll('.edge').forEach(e=>e.classList.toggle('dim',!(ids.has(e.dataset.from)&&ids.has(e.dataset.to))));
+  g.classList.add('selected','pulse');focused('Showing '+titleOf(g));list(titleOf(g),held.length?held.map(n=>'Holds: '+titleOf(n)):['Nothing is drawn inside it'])}
+function select(node){if(node.classList.contains('boundary'))return selectBoundary(node);overview();const v=views[current],id=node.dataset.id;let near=new Set([id]),found=[];
+  if(v.querySelector('svg[data-lineage]')){const c=chainOf(v,id);near=c.near;found=c.found;v.querySelectorAll('.edge').forEach(e=>e.classList.toggle('dim',!c.on.has(e)))}
+  else v.querySelectorAll('.edge').forEach(e=>{const on=e.dataset.from===id||e.dataset.to===id;e.classList.toggle('dim',!on);
+    if(on){near.add(e.dataset.from);near.add(e.dataset.to);found.push(titleOf(e))}});
+  v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!near.has(n.dataset.id)));node.classList.add('selected','pulse');focused('Showing '+titleOf(node));
+  describe(node,found.length?found:['No connections in this view'])}
+function drill(title,lines,targets,parts){const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');
+  for(const t of lines){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='drill';b.textContent=t;b.onclick=()=>openBox(targets[lines.indexOf(t)]);li.append(b);ul.append(li)}parts.push(h,ul)}
+function openBox(target){const[path,label]=target.split('|');const order=[...views.keys()].filter((i)=>i!==current).concat(current);
+  for(const i of order){const n=[...views[i].querySelectorAll('.node')].find((m)=>m.dataset.path===path&&titleOf(m).startsWith(label+'.'));
+    if(n){if(i!==current)show(i);select(n);const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*3,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}}
+  return false}
+function describe(node,found){let secs=[];try{secs=JSON.parse(node.dataset.sections||'[]')}catch{}
+  if(!secs.length)return list(titleOf(node),found);const parts=[];const add=(title,lines)=>{const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');for(const t of lines){const li=document.createElement('li');li.textContent=t;ul.append(li)}parts.push(h,ul)};
+  const h=document.createElement('h2');h.textContent=titleOf(node);parts.push(h);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
+function filter(){const q=search.value.trim().toLowerCase();if(!q){status.textContent='';return overview()}
+  overview();let n=0;views[current].querySelectorAll('.node').forEach(g=>{const hit=titleOf(g).toLowerCase().includes(q);g.classList.toggle('dim',!hit);if(hit)n++});
+  status.textContent=n+' found'+(n?'':', try another view')}
+function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});if(tabs[i]&&tabs[i].scrollIntoView)tabs[i].scrollIntoView({inline:'nearest',block:'nearest'});drawMini();setBox(box());filter()}
+tabs.forEach((t,i)=>{t.onclick=()=>show(i);t.onkeydown=(e)=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+  if(d){const j=(i+d+tabs.length)%tabs.length;show(j);tabs[j].focus()}}});
+/* The Views menu: every view in one searchable list, for when the row of tabs is too long to scan. */
+const viewBtn=document.getElementById('viewsbtn'),viewMenu=document.getElementById('viewmenu'),viewFilter=document.getElementById('viewfilter'),viewEmpty=document.getElementById('viewempty'),opts=[...document.querySelectorAll('#viewlist [role=option]')],groups=[...document.querySelectorAll('#viewlist .group')];
+const visibleOpts=()=>opts.filter(o=>!o.hidden);
+const mark=(o)=>{opts.forEach(x=>x.classList.toggle('active',x===o));if(o){viewFilter.setAttribute('aria-activedescendant',o.id);if(o.scrollIntoView)o.scrollIntoView({block:'nearest'})}else viewFilter.removeAttribute('aria-activedescendant')};
+function fillMenu(){const q=viewFilter.value.trim().toLowerCase();opts.forEach(o=>{o.hidden=!!q&&!o.textContent.toLowerCase().includes(q);o.setAttribute('aria-selected',String(+o.dataset.i===current))});
+  groups.forEach(g=>{g.hidden=!opts.some(o=>o.dataset.group===g.dataset.group&&!o.hidden)});
+  const v=visibleOpts();mark(v.find(o=>+o.dataset.i===current)||v[0]);viewEmpty.hidden=v.length>0}
+function menuOpen(on){viewMenu.hidden=!on;viewBtn.setAttribute('aria-expanded',String(on));if(on){viewFilter.value='';fillMenu();viewFilter.focus()}else viewBtn.focus()}
+const chooseView=(i)=>{show(i);menuOpen(false)};
+viewBtn.onclick=()=>menuOpen(viewMenu.hidden);
+viewFilter.oninput=fillMenu;
+viewFilter.onkeydown=(e)=>{const v=visibleOpts(),at=v.findIndex(o=>o.classList.contains('active'));
+  if(e.key==='ArrowDown'){e.preventDefault();mark(v[Math.min(at+1,v.length-1)])}
+  else if(e.key==='ArrowUp'){e.preventDefault();mark(v[Math.max(at-1,0)])}
+  else if(e.key==='Enter'){e.preventDefault();if(v[at])chooseView(+v[at].dataset.i)}
+  else if(e.key==='Escape'){e.preventDefault();menuOpen(false)}};
+opts.forEach(o=>{o.onclick=()=>chooseView(+o.dataset.i)});
+document.onpointerdown=(e)=>{if(!viewMenu.hidden&&!e.target.closest('.views'))menuOpen(false)};
+views.forEach(v=>{let from=null,moved=false,pinch=null;const touches=new Map();
+  const spread=()=>{const[a,b]=[...touches.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+  v.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:1/1.1,...point(e))},{passive:false});
+  v.onpointerdown=(e)=>{touches.set(e.pointerId,[e.clientX,e.clientY]);v.setPointerCapture(e.pointerId);
+    if(touches.size===2){from=null;moved=true;pinch=spread()}else{from=point(e);moved=false}};
+  v.onpointermove=(e)=>{if(touches.has(e.pointerId))touches.set(e.pointerId,[e.clientX,e.clientY]);
+    if(touches.size===2){const d=spread(),[a,b]=[...touches.values()];if(pinch&&d>0)zoom(pinch/d,...point({clientX:(a[0]+b[0])/2,clientY:(a[1]+b[1])/2}));pinch=d;return}
+    if(!from)return;const p=point(e),[x,y,w,h]=box();const dx=from[0]-p[0],dy=from[1]-p[1];
+    if(Math.abs(dx)+Math.abs(dy)>w/300)moved=true;if(moved)setBox([x+dx,y+dy,w,h])};
+  v.onpointercancel=(e)=>{touches.delete(e.pointerId);pinch=null;from=null};
+  v.onpointerup=(e)=>{touches.delete(e.pointerId);pinch=null;from=null;if(moved)return;const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node,.boundary');n?select(n):overview()};
+  v.onkeydown=(e)=>{const n=e.target.closest('.node,.boundary');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(n)}}});
+const centre=(g)=>{const b=g.getBBox();return[b.x+b.width/2,b.y+b.height/2]};
+const DIRECTIONS={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+function neighbour(n,key){const[cx,cy]=centre(n),d=DIRECTIONS[key];let best=null,least=Infinity;
+  for(const m of views[current].querySelectorAll('.node')){if(m===n)continue;const[x,y]=centre(m),dx=x-cx,dy=y-cy;
+    const along=dx*d[0]+dy*d[1],across=Math.abs(dx*d[1])+Math.abs(dy*d[0]);
+    if(along<=0||across>along*2)continue;if(along+across*2<least){least=along+across*2;best=m}}
+  return best}
+function keepInView(n){const[x,y]=centre(n),[bx,by,w,h]=box();if(x<bx||x>bx+w||y<by||y>by+h)setBox([x-w/2,y-h/2,w,h])}
+document.onkeydown=(e)=>{if(e.target===search||(e.target.closest&&e.target.closest('input,select,textarea,[contenteditable],[role=tab]'))||e.ctrlKey||e.metaKey||e.altKey||e.target.getAttribute('role')==='tab')return;
+  const here=e.target.closest&&e.target.closest('.node');
+  if(here&&DIRECTIONS[e.key]){const next=neighbour(here,e.key);if(next){next.focus();keepInView(next)}e.preventDefault();return}
+  const moves={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]};
+  if(e.key==='+'||e.key==='=')zoom(1/1.2);else if(e.key==='-')zoom(1.2);else if(e.key==='0')setBox(full(svgOf()));
+  else if(e.key==='Escape')overview();else if(e.key==='/'){search.focus()}else if(moves[e.key])pan(...moves[e.key]);else return;e.preventDefault()};
+document.getElementById('in').onclick=()=>zoom(1/1.2);
+document.getElementById('out').onclick=()=>zoom(1.2);
+document.getElementById('fit').onclick=()=>setBox(full(svgOf()));
+const root=document.documentElement;
+const stored=(()=>{try{return localStorage.getItem('topologue-theme')}catch{return null}})();
+root.dataset.theme=stored||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+const themeButton=document.getElementById('theme');themeButton.setAttribute('aria-pressed',String(root.dataset.theme==='dark'));
+themeButton.onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';themeButton.setAttribute('aria-pressed',String(root.dataset.theme==='dark'));
+  try{localStorage.setItem('topologue-theme',root.dataset.theme)}catch{}};
+search.oninput=filter;
+search.onkeydown=(e)=>{if(e.key!=='Enter')return;const hit=[...views[current].querySelectorAll('.node')].find((n)=>!n.classList.contains('dim'));if(hit&&search.value.trim()){select(hit);reveal(hit.dataset.path)}};
+function reveal(path){const at=(i)=>['.node','.boundary'].map((k)=>[...views[i].querySelectorAll(k)].find((n)=>n.dataset.path===path)).find(Boolean);
+  const i=at(current)?current:views.findIndex((_,j)=>at(j));if(i<0)return false;if(i!==current)show(i);const n=at(i);select(n);
+  const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*5,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}
+const saveBoxes=()=>Object.fromEntries(boxes);
+const restoreBoxes=(saved)=>{for(const k in saved){const b=saved[k];if(+k<views.length&&Array.isArray(b)&&b.length===4&&b.every(Number.isFinite))boxes.set(+k,b)}setBox(box())};
+window.topologue={show,reveal,saveBoxes,restoreBoxes,views:()=>views.length,current:()=>current};
+show(0);
+`;
+
+/** Views that list a kind of thing across the whole workspace, shown after the diagrams. */
+const CATALOGUES = new Set(['data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'decision-log']);
+
+/** A button that opens one searchable list of every view. It works the same with the mouse and the keyboard. */
+function viewsMenu(scenes: Scene[]): string {
+  const option = (s: Scene, i: number) => `<li role="option" id="opt${i}" data-i="${i}" data-group="${CATALOGUES.has(s.name) ? 'catalogues' : 'diagrams'}" aria-selected="false">${xml(s.title)}</li>`;
+  const part = (name: string, label: string, catalogue: boolean) =>
+    `<li role="presentation" class="group" data-group="${name}">${label}</li>` + scenes.map((s, i) => (CATALOGUES.has(s.name) === catalogue ? option(s, i) : '')).join('');
+  return `<span class="views"><button type="button" id="viewsbtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="viewmenu">Views (${scenes.length}) ▾</button>` +
+    `<div id="viewmenu" hidden><input id="viewfilter" type="search" role="combobox" aria-expanded="true" aria-controls="viewlist" aria-autocomplete="list" aria-label="Find a view" placeholder="Find a view" autocomplete="off">` +
+    `<ul id="viewlist" role="listbox" aria-label="Views">${part('diagrams', 'Diagrams', false)}${part('catalogues', 'Catalogues', true)}<li role="presentation" id="viewempty" hidden>No view matches.</li></ul></div></span>`;
+}
+
+export function html(title: string, scenes: Scene[]): string {
+  return [
+    '<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">`,
+    '<meta name="viewport" content="width=device-width, initial-scale=1">', `<title>${xml(title)}</title>`, `<style>${CSS}</style>`, '</head>', '<body>',
+    `<header><h1>${xml(title)}</h1>`, viewsMenu(scenes), '<span role="tablist" aria-label="Views">',
+    ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}"${CATALOGUES.has(s.name) ? ` class="catalogue${scenes.findIndex((o) => CATALOGUES.has(o.name)) === i ? ' first-catalogue' : ''}"` : ''}>${xml(s.title)}</button>`),
+    '</span><span class="spacer"></span>',
+    '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
+    '<button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme">Light / dark</button></header>',
+    '<main>',
+    '<div id="stage">',
+    ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),
+    '<div id="focus" hidden><span id="focustext"></span><button type="button" id="focusclear">Clear</button></div>', '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
+    '<aside id="details" aria-live="polite"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
+  ].join('\n') + '\n';
+}

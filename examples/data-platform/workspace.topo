@@ -1,0 +1,147 @@
+// A data platform: sources, a lake, a warehouse, dashboards and the clouds they run on.
+workspace data-platform "Data platform" {
+  version "2026.1"
+}
+
+enterprise dataco "DataCo" {
+  org analytics "Analytics" {
+    domain engineering "Data engineering" {
+      pod pipelines "Pipelines pod" {
+        lead "@june"
+      }
+      pod warehouse-pod "Warehouse pod" {
+        lead "@kofi"
+      }
+    }
+    domain insight "Insight" {
+      pod reporting "Reporting pod" {
+        lead "@lena"
+      }
+    }
+  }
+}
+
+person analyst "Analyst" "Explores data and builds reports"
+external crm "CRM" "Where sales records customers"
+external payments-feed "Payments feed" "Nightly export from the payment provider"
+
+system ingestion "Ingestion" "Brings data in from other systems" {
+  owner dataco.analytics.engineering.pipelines
+  lifecycle production
+
+  container crm-sync "CRM sync" {
+    technology "Python"
+  }
+  container feed-loader "Feed loader" {
+    technology "Python"
+  }
+  queue landing "Landing queue" {
+    technology "Kinesis"
+  }
+}
+
+system lake "Data lake" "Raw and cleaned files" {
+  owner dataco.analytics.engineering.pipelines
+  lifecycle production
+
+  datastore raw "Raw zone" {
+    technology "S3"
+  }
+  datastore clean "Clean zone" {
+    technology "S3"
+  }
+  container cleaner "Cleaning jobs" {
+    technology "Spark"
+  }
+}
+
+system warehouse "Warehouse" "Modelled tables for reporting" {
+  owner dataco.analytics.engineering.warehouse-pod
+  lifecycle production
+
+  container modeller "dbt models" {
+    technology "dbt"
+  }
+  datastore tables "Warehouse tables" {
+    technology "Snowflake"
+  }
+  provides api query "Query API" {
+    visibility internal
+  }
+}
+
+system dashboards "Dashboards" "What analysts look at" {
+  owner dataco.analytics.insight.reporting
+  lifecycle production
+
+  website explorer "Dashboard site" {
+    technology "Superset"
+  }
+}
+
+crm -> ingestion.crm-sync "is read by"
+payments-feed -> ingestion.feed-loader "is read by"
+ingestion.crm-sync ~> ingestion.landing "publishes records"
+ingestion.feed-loader ~> ingestion.landing "publishes records"
+ingestion.landing ~> lake.raw "lands as files"
+lake.cleaner -> lake.raw "reads"
+lake.cleaner -> lake.clean "writes"
+warehouse.modeller -> lake.clean "reads"
+warehouse.modeller -> warehouse.tables "builds"
+dashboards.explorer -> warehouse.query "asks"
+analyst -> dashboards.explorer "explores"
+
+flow nightly "Nightly refresh" {
+  crm -> ingestion.crm-sync "export is picked up"
+  ingestion.crm-sync ~> ingestion.landing "publishes records"
+  ingestion.landing ~> lake.raw "lands as files"
+  lake.cleaner -> lake.clean "cleans"
+  warehouse.modeller -> warehouse.tables "rebuilds tables"
+}
+
+deployment cloud "Cloud" {
+  region us-east "US East" {
+    zone a "Zone A" {
+      node batch "Batch cluster" {
+        run ingestion.crm-sync
+        run ingestion.feed-loader
+        run lake.cleaner replicas=4
+        run warehouse.modeller
+      }
+      function loader "Landing trigger" {
+        run ingestion.landing
+      }
+    }
+    zone b "Zone B" {
+      node web "Web nodes" {
+        run dashboards.explorer replicas=2
+      }
+    }
+    database store "Managed storage" {
+      run lake.raw
+      run lake.clean
+      run warehouse.tables
+    }
+  }
+}
+
+rule no-direct-warehouse-writes "Only the warehouse models write warehouse tables" {
+  deny relationship where target.id == tables and source.system != warehouse
+  severity error
+}
+
+view landscape "Landscape" {
+  type landscape
+}
+view lake-inside "Lake: inside" {
+  type container
+  scope lake
+}
+view nightly-steps "Nightly refresh" {
+  type dynamic
+  scope nightly
+}
+view cloud-map "Where it runs" {
+  type deployment
+  scope cloud
+}

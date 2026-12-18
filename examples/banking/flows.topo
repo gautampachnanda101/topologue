@@ -1,0 +1,34 @@
+flow send-money "Customer sends money" {
+  customer -> mobile-app.app "taps Send"
+  mobile-app.app -> mobile-app.bff "submits the payment"
+  mobile-app.bff -> platform.identity.auth-service.auth-api "checks the session"
+  mobile-app.bff -> payments.faster-service.payments-api "creates the payment"
+  payments.faster-service -> risk.fraud-engine.fraud-api "screens the payment"
+  payments.faster-service -> accounts.accounts-service.accounts-api "moves the balance"
+  payments.faster-service -> payment-rail "sends it on the rail"
+  payments.faster-service ~> payments.faster-service.payment-events "announces the payment"
+}
+
+flow open-account "Customer opens an account" {
+  adviser -> branch-tools.console "starts an application"
+  branch-tools.console -> onboarding.onboarding-service "submits the application"
+  onboarding.onboarding-service -> risk.kyc-service.kyc-api "checks identity"
+  risk.kyc-service -> sanctions-list "checks the sanctions lists"
+  onboarding.onboarding-service -> onboarding.applications "saves the application"
+  onboarding.onboarding-service -> accounts.accounts-service.accounts-api "opens the account"
+  accounts.accounts-service ~> accounts.accounts-service.account-events "announces the new account"
+}
+
+flow card-purchase "Card purchase" {
+  customer -> cards.card-service "pays with a card"
+  cards.card-service -> cards.card-vault "reads the card"
+  cards.card-service -> risk.fraud-engine.fraud-api "scores the purchase"
+  cards.card-service -> card-scheme "asks for authorisation"
+}
+
+flow monthly-report "Monthly regulatory report" {
+  regulatory-reporting.reporter -> data.query.query-api "asks for the figures"
+  data.query -> data.warehouse "reads the tables"
+  regulatory-reporting.reporter -> regulatory-reporting.report-store "archives the report"
+  regulatory-reporting.reporter -> regulator "files the report"
+}

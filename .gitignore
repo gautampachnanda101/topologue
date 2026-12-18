@@ -5,3 +5,7 @@ dist/
 .DS_Store
 qa/node_modules/
 qa/out/
+.demo/
+output/
+e2e/report/
+e2e/test-results/

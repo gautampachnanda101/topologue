@@ -1,0 +1,62 @@
+system business-banking "Business banking" "Accounts and tools for small firms" {
+  owner meridian.business-bank.sme.business-accounts
+  lifecycle production
+  tags [customer-facing, regulated]
+
+  container business-service "Business accounts service" {
+    technology "Java"
+    provides api business-api "Business API" {
+      openapi "../specs/business.openapi.yaml"
+      visibility partner
+    }
+  }
+  datastore business-db "Business database" {
+    technology "PostgreSQL"
+  }
+}
+
+system invoicing-tool "Invoicing" "Send and track invoices" {
+  owner meridian.business-bank.sme.invoicing
+  lifecycle experimental
+
+  container invoice-service "Invoice service" {
+    technology "Go"
+  }
+  datastore invoice-db "Invoice store" {
+    technology "MongoDB"
+  }
+}
+
+system treasury-platform "Treasury" "Cash management for corporate clients" {
+  owner meridian.business-bank.corporate.treasury
+  lifecycle production
+  criticality high
+
+  container cash-pool "Cash pooling" {
+    technology "Java"
+  }
+  container fx-desk "FX pricing" {
+    technology "C++"
+  }
+  datastore positions "Positions" {
+    technology "kdb+"
+  }
+}
+
+business-banking.business-service -> business-banking.business-db "reads and writes"
+business-banking.business-service -> accounts.accounts-service.accounts-api "uses personal accounts" {
+  agreement "ACC-OLA-1"
+}
+business-banking.business-service -> payments.faster-service.payments-api "sends business payments" {
+  agreement "PAY-OLA-5"
+}
+invoicing-tool.invoice-service -> invoicing-tool.invoice-db "saves invoices"
+invoicing-tool.invoice-service -> business-banking.business-service.business-api "reads account details"
+invoicing-tool.invoice-service -> payments.faster-service.payments-api "collects payments" {
+  agreement "PAY-OLA-5"
+}
+treasury-platform.cash-pool -> treasury-platform.positions "reads positions"
+treasury-platform.fx-desk -> treasury-platform.positions "updates positions"
+treasury-platform.cash-pool -> international.international-service.international-api "moves money abroad" {
+  agreement "PAY-OLA-6"
+}

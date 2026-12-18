@@ -138,7 +138,7 @@ rule datastores-stay-in-domain "Datastores are only used inside their own domain
 view shop-containers "Shop: containers" {
   type container
   scope shop
-  preset event-driven
+  preset event-driven   // recorded, not applied yet (FR-30)
 }
 ```
 
@@ -236,16 +236,12 @@ queue order-queue "Order queue" {
 }
 ```
 
-- `shape` takes a built-in shape name (see the spec, Section 13.5): `person`, `browser`, `mobile`, `service`, `function`, `database`, `cache`, `queue`, `topic`, `event-bus`, `bucket`, `load-balancer`, `api-gateway`, `cdn`, `firewall`, `identity`, `vault`, `ml-model`, `ai-agent` and so on. Each kind has a default (`datastore` → `database`, `queue` → `queue`, `person` → `person`).
-- `icon` takes `pack:name`, where the pack is `aws`, `azure`, `gcp`, `k8s`, `tech` or a custom pack declared in the workspace:
-
-```topo
-workspace acme-retail {
-  icons acme from "./icons"     // a folder of SVGs plus icons.json (names, licence)
-}
-```
-
-- Unknown icons are warnings (`unknown-icon`) listing the closest matches. Missing packs are warnings suggesting `topo icons add <pack>`.
+- `shape` takes one of the shapes Topologue draws. Run `topo icons` to list them: `person`, `system`, `service`, `component`, `browser`, `mobile`, `api`, `database`, `cache`, `queue`, `topic`, `event-bus`, `bucket`, `function`, `load-balancer`, `api-gateway`, `cdn`, `firewall`, `identity`, `vault`, `ml-model`, `ai-agent`, `region`, `az`, `k8s-cluster`, `vm`, `cloud`, `search-index`, `server`, `container`, `network`, `router`, `switch`, `vpn`, `proxy`, `iot`, `mainframe`, `cli`, `disk`, `file-system`, `data-lake`, `data-warehouse`, `document-db`, `graph-db`, `time-series`, `backup`, `notebook`, `registry`, `stream`, `etl`, `scheduler`, `workflow`, `pipeline`, `git-repo`, `monitoring`, `logging`, `alert`, `dashboard`, `report`, `certificate`, `email`, `chat`, `user-group`, `payment`, `ledger`, `microservice`, `monolith`, `worker`, `batch-job`, `webhook`, `sdk`, `edge-function`, `bff`, `sidecar`, `service-mesh`, `dns`, `nat-gateway`, `subnet`, `peering`, `circuit-breaker`, `rate-limiter`, `lock`, `key`, `mfa`, `siem`, `ddos`, `vector-db`, `lakehouse`, `data-catalog`, `feature-store`, `llm`, `embedding`, `training`, `admin`, `bot`, `sensor`, `satellite`, `datacenter`, `bank`, `wallet`, `blockchain`, `sms`, `notification`, `dlq`, `archive`, `static-site`. Each kind has a default (`datastore` → `database`, `queue` → `queue`, a deployment node → `cloud`). The icon is drawn in the corner of the box, or on the boundary of a deployment node. `person`, `system`, `service` and `component` have no icon, because the kind says it.
+- `provider` on a deployment or a node names the cloud (`aws`, `azure`, `gcp`, …); the nearest one wins and it is written on the outermost boundary. `run` takes `replicas=3`, `scaling="2-10 on cpu"` and `size="m5.large"`, shown under the box.
+- A `shape` that is not in the list is a warning (`unknown-shape`) that names the closest shapes.
+- The icons are Topologue's own line drawings (`packages/core/src/icons.ts`). `topo icons --out <dir>` writes `icons.svg`, a sheet showing all of them.
+- `icon aws:name`, `icon azure:name` and `icon gcp:name` take any service of that cloud: several hundred are known by name, and the rest get a shape from the words in the name or a plain cloud.
+- `icon pack:name` stands for one of Topologue's own shapes when the name is one of the well-known ones from the `aws`, `azure`, `gcp`, `k8s` and `tech` sets (`icon aws:sqs` draws `queue`). Only the name is borrowed; the drawing is Topologue's own, not the vendor's logo. If there is no `shape`, the shape comes from the `icon`, then from words in `technology` (`Redis` draws `cache`), then from the kind. A `shape` you write always wins. The `unknown-icon` warning, custom packs, vendor logos and `topo icons add` are planned (SPEC.md §13.5) and do not exist.
 
 ## 4. Scoping and references
 
@@ -297,7 +293,7 @@ The default is `internal`. Relationships that break visibility are errors (`visi
 
 ## 7. Rules (architecture fitness functions)
 
-```topo
+```text
 rule <id> "<description>" {
   deny relationship where <condition>     // or: require element where <condition>
   severity error | warning | info
@@ -328,7 +324,7 @@ rule <id> "<description>" {
 - `topo validate <workspace>`: parse, resolve and run built-in rules.
 - `topo check <workspace>`: validate plus custom rules; non-zero exit on errors (for CI).
 - `topo fmt <files>`: canonical formatting, preserving comments; `--check` for CI.
-- `topo export <workspace> --format backstage|structurizr|likec4|mermaid|json|jsonschema [--view <id>] [--out <dir>]`.
+- `topo export [workspace] --format <format>[,<format>…]|all [--view <id>] [--out <dir>]`: write diagrams and documents. `topo --help` lists the formats.
 - `topo import --from backstage <catalog files> [--out <file>]`.
 - `topo query <workspace> <expression>`: the rule condition language, used as a query.
 - `topo edit <workspace> --ops <ops.json> [--write]`: apply typed edit operations as minimal text patches. Prints a unified diff; writes files only with `--write`.

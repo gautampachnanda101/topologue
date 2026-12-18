@@ -25,7 +25,15 @@ export type Value =
   | { type: 'number'; value: number; raw: string; span: Span }
   | { type: 'bool'; value: boolean; span: Span }
   | { type: 'ref'; ref: Ref; span: Span }
-  | { type: 'list'; items: Value[]; span: Span };
+  | { type: 'list'; items: Value[]; comments?: ListComment[]; span: Span };
+
+/** A comment inside a list: `before` counts the items ahead of it. */
+export interface ListComment {
+  before: number;
+  /** True when it sits on the same line as what precedes it. */
+  sameLine: boolean;
+  text: string;
+}
 
 export interface NamedArg {
   name: string;
@@ -66,6 +74,9 @@ export interface ElementStatement extends StatementBase {
   provides: boolean;
   id?: string;
   idSpan?: Span;
+  /** Where the title and description strings are written, when they are. */
+  titleSpan?: Span;
+  descriptionSpan?: Span;
   title?: string;
   description?: string;
   values: Value[];

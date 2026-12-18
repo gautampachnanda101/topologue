@@ -1,0 +1,60 @@
+deployment production "Production" {
+  region london "London (primary)" {
+    zone london-a "Zone A" {
+      cluster channels-a "Channels cluster" {
+        run mobile-app.bff replicas=6
+        run web-banking.web-bff replicas=4
+        run branch-tools.console replicas=2
+      }
+      cluster core-a "Core cluster" {
+        run accounts.accounts-service replicas=8
+        run accounts.interest replicas=2
+        run onboarding.onboarding-service replicas=3
+        run payments.faster-service replicas=10
+        run international.international-service replicas=4
+        run cards.card-service replicas=6
+        run risk.fraud-engine replicas=6
+        run risk.kyc-service replicas=3
+      }
+    }
+    zone london-b "Zone B" {
+      cluster core-b "Core cluster (second zone)" {
+        run accounts.accounts-service replicas=8
+        run payments.faster-service replicas=10
+        run risk.fraud-engine replicas=6
+      }
+    }
+    database london-db "Managed databases" {
+      run accounts.ledger
+      run payments.payments-db
+      run risk.cases
+    }
+  }
+  region frankfurt "Frankfurt (disaster recovery)" {
+    zone frankfurt-a "Zone A" {
+      cluster dr "Standby cluster" {
+        run accounts.accounts-service replicas=4
+        run payments.faster-service replicas=4
+      }
+    }
+    database frankfurt-db "Replicated databases" {
+      run accounts.ledger
+      run payments.payments-db
+    }
+  }
+}
+
+deployment analytics-cloud "Analytics cloud" {
+  region dublin "Dublin" {
+    node spark "Spark pool" {
+      run data.warehouse-loader replicas=6
+      run regulatory-reporting.reporter
+    }
+    node trino "Query pool" {
+      run data.query replicas=3
+    }
+    database snowflake "Warehouse" {
+      run data.warehouse
+    }
+  }
+}

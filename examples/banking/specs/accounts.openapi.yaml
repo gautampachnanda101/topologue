@@ -1,0 +1,30 @@
+openapi: 3.1.0
+info:
+  title: Accounts API
+  version: 3.1.0
+paths:
+  /accounts:
+    get:
+      operationId: listAccounts
+      responses:
+        "200": { description: OK }
+    post:
+      operationId: openAccount
+      responses:
+        "201": { description: Created }
+  /accounts/{id}:
+    get:
+      operationId: getAccount
+      responses:
+        "200": { description: OK }
+  /accounts/{id}/transactions:
+    get:
+      operationId: listTransactions
+      responses:
+        "200": { description: OK }
+components:
+  schemas:
+    Account:
+      type: object
+      properties:
+        id: { type: string, format: uuid }

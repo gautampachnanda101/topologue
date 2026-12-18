@@ -1,0 +1,143 @@
+// Every kind of view, and how to filter them. Export this workspace and open each tab.
+workspace views-gallery "Views gallery" {
+  version "1.0"
+}
+
+enterprise gallery-co "Gallery Co" {
+  org gallery-org "Gallery" {
+    domain shop-domain "Shop" {
+      pod storefront "Storefront pod" {
+        lead "@sam"
+      }
+      pod back-office "Back office pod" {
+        lead "@tess"
+      }
+    }
+  }
+}
+
+person buyer "Buyer"
+person clerk "Clerk"
+external courier "Courier" "Delivers parcels"
+
+system store "Store" "The shop" {
+  owner gallery-co.gallery-org.shop-domain.storefront
+  lifecycle production
+  tags [customer-facing]
+
+  website site "Website" {
+    technology "Vue"
+  }
+  container catalogue "Catalogue" {
+    technology "Go"
+    component search "Search"
+    component pricing "Pricing"
+  }
+  container checkout "Checkout" {
+    technology "Java"
+    provides api checkout-api "Checkout API"
+  }
+  datastore products "Product database" {
+    technology "PostgreSQL"
+  }
+  queue orders-queue "Orders queue" {
+    technology "SQS"
+  }
+}
+
+system warehouse "Warehouse" "Packs and ships" {
+  owner gallery-co.gallery-org.shop-domain.back-office
+  lifecycle production
+  tags [internal-tool]
+
+  container picker "Picker" {
+    technology "Rust"
+  }
+  datastore stock "Stock database" {
+    technology "MySQL"
+  }
+}
+
+buyer -> store.site "shops"
+clerk -> warehouse.picker "packs orders"
+store.site -> store.catalogue "searches"
+store.site -> store.checkout.checkout-api "pays"
+store.catalogue -> store.products "reads"
+store.catalogue.search -> store.products "queries"
+store.catalogue.pricing -> store.products "reads prices"
+store.checkout ~> store.orders-queue "queues the order"
+store.orders-queue ~> warehouse.picker "hands over the order"
+warehouse.picker -> warehouse.stock "reserves stock"
+warehouse.picker -> courier "books the courier"
+
+flow order "Order to door" {
+  buyer -> store.site "pays"
+  store.site -> store.checkout.checkout-api "submits"
+  store.checkout ~> store.orders-queue "queues"
+  store.orders-queue ~> warehouse.picker "delivers"
+  warehouse.picker -> courier "ships"
+}
+
+deployment live "Live" {
+  region eu "Europe" {
+    cluster main "Main cluster" {
+      run store.catalogue replicas=3
+      run store.checkout replicas=2
+      run warehouse.picker
+    }
+    database db "Databases" {
+      run store.products
+      run warehouse.stock
+    }
+  }
+}
+
+// 1. Landscape: everyone and every system.
+view all "1. The whole landscape" {
+  type landscape
+}
+
+// 2. Context: one system and what touches it.
+view store-context "2. Store in context" {
+  type context
+  scope store
+}
+
+// 3. Containers: the parts of one system.
+view store-parts "3. Inside the store" {
+  type container
+  scope store
+}
+
+// 4. Components: the parts of one container.
+view catalogue-parts "4. Inside the catalogue" {
+  type component
+  scope store.catalogue
+}
+
+// 5. Dynamic: one flow, step by step.
+view order-steps "5. An order, step by step" {
+  type dynamic
+  scope order
+}
+
+// 6. Deployment: where things run.
+view where-it-runs "6. Where it runs" {
+  type deployment
+  scope live
+}
+
+// 7 and 8. Filters: keep only some things, or hide some things.
+view only-people-and-systems "7. People and systems only" {
+  type landscape
+  include kind in [person, system]
+}
+view without-people "8. Without people" {
+  type landscape
+  exclude kind == person
+}
+view customer-facing "9. Only what customers touch" {
+  type container
+  scope store
+  include tags contains customer-facing or kind == website
+}

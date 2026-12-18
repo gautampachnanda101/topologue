@@ -1,0 +1,289 @@
+/** Keeps the documentation honest: its examples are read by the real parser, and its lists match the code. */
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { ELEMENT_KINDS, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
+import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
+import { run } from '../index.js';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const read = (file: string) => readFileSync(join(repo, file), 'utf8');
+const blocks = (file: string, language: string) => [...read(file).matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map((m) => m[1]!);
+
+const CATALOGUE_LIMIT = 21; // measured when the catalogues were added; the banking API catalogue joins many callers to many APIs
+
+describe('documentation examples', () => {
+  for (const file of ['docs/user-guide.md', 'docs/dsl.md']) {
+    it(`every topo snippet in ${file} parses`, () => {
+      const snippets = blocks(file, 'topo');
+      assert.ok(snippets.length > 0);
+      snippets.forEach((snippet, i) => {
+        const errors = parse(snippet, `${file}#${i + 1}`).diagnostics.filter((d) => d.severity === 'error');
+        assert.deepEqual(errors, [], `${file} snippet ${i + 1}`);
+      });
+    });
+  }
+
+  it('the user guide names every export format and every option', () => {
+    const guide = read('docs/user-guide.md');
+    for (const format of EXPORT_FORMATS) assert.ok(guide.includes(`\`${format}\``), `format ${format} is not in the user guide`);
+    for (const option of ['--format', '--view', '--out', '--port', '--help']) assert.ok(guide.includes(option), option);
+  });
+
+  it('the commands in the user guide and README are real', () => {
+    const commands = [...blocks('docs/user-guide.md', 'sh'), ...blocks('README.md', 'sh')].flatMap((b) => b.split('\n')).filter((l) => l.startsWith('npm run topo -- export') || l.startsWith('npm run topo -- serve'));
+    assert.ok(commands.length > 0);
+    for (const command of commands) {
+      const argv = command.replace('npm run topo -- ', '').replace('<format>', 'svg').replace(/<[^>]*>/g, 'x').split(/\s+/);
+      let err = '';
+      run([...argv.slice(0, 1), '/nowhere', ...argv.slice(2)], { out: () => {}, err: (t) => (err += t) });
+      assert.doesNotMatch(err, /unknown (option|format|command)/, command);
+    }
+  });
+});
+
+describe('example coverage', () => {
+  const used = { kinds: new Set<string>(), shapes: new Set<string>() };
+  const walk = (statements: Statement[]) => {
+    for (const st of statements) {
+      used.shapes.add(st.type === 'relationship' ? `relationship ${st.arrow}` : st.type === 'element' && st.provides ? 'provides' : st.type);
+      if (st.type === 'element') used.kinds.add(st.kind);
+      if ('body' in st && st.body) walk(st.body.statements);
+    }
+  };
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.topo') ? [join(dir, e.name)] : []));
+  for (const file of files(join(repo, 'examples'))) walk(parse(readFileSync(file, 'utf8')).file.statements);
+  for (const doc of ['docs/user-guide.md', 'docs/dsl.md']) for (const snippet of blocks(doc, 'topo')) walk(parse(snippet).file.statements);
+
+  it('shows every element kind in an example', () => {
+    assert.deepEqual(ELEMENT_KINDS.filter((k) => !used.kinds.has(k)), []);
+  });
+
+  it('shows every statement shape in an example', () => {
+    assert.deepEqual(['import', 'element', 'provides', 'field', 'property', 'relationship ->', 'relationship ~>'].filter((s) => !used.shapes.has(s)), []);
+  });
+});
+
+describe('every example', () => {
+  const dirs = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(repo, 'examples', e.name, 'workspace.topo'))).map((e) => e.name);
+
+  it('is found', () => {
+    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate', 'icon-gallery']) assert.ok(dirs.includes(name), name);
+  });
+
+  for (const name of dirs) {
+    it(`${name} loads with no errors or warnings, draws every view, and exports in every format`, () => {
+      const model = loadWorkspace(join(repo, 'examples', name));
+      assert.deepEqual(check(model).map((d) => `${d.severity} ${d.code}: ${d.message}`), []);
+      for (const view of allViews(model)) assert.ok(view.elements.length > 0, `${name}: view '${view.id}' is empty`);
+      for (const format of EXPORT_FORMATS) assert.doesNotThrow(() => exportModel(model, format), `${name}: ${format}`);
+    });
+  }
+
+  it('draw every system, container, datastore and person somewhere', () => {
+    for (const name of dirs) {
+      const model = loadWorkspace(join(repo, 'examples', name));
+      const drawn = new Set(allViews(model).flatMap((v) => v.elements.map((e) => e.path)));
+      const missing = [...model.elements.values()].filter((e) => (e.group === 'software' || e.group === 'actor') && !e.readOnly && !drawn.has(e.path)).map((e) => `${e.kind} ${e.path}`);
+      assert.deepEqual(missing, [], `${name}: nothing draws these`);
+    }
+  });
+
+  it('together use every kind of view', () => {
+    const types = new Set(dirs.flatMap((name) => allViews(loadWorkspace(join(repo, 'examples', name))).map((v) => v.type)));
+    assert.deepEqual([...types].sort(), ['component', 'container', 'context', 'deployment', 'dynamic', 'landscape']);
+  });
+});
+
+describe('shapes, the data model and the event catalogue', () => {
+  const names = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  const models = names.map((name) => loadWorkspace(join(repo, 'examples', name)));
+
+  it('every shape that has an icon is used by an example, and is named in the DSL reference', () => {
+    const used = new Set(models.flatMap((m) => [...m.elements.values()].map((e) => e.shape)));
+    assert.deepEqual(SHAPES.filter((s) => !QUIET_SHAPES.has(s) && !used.has(s)), []);
+    const dsl = read('docs/dsl.md');
+    assert.deepEqual(SHAPES.filter((s) => !dsl.includes(`\`${s}\``)), []);
+  });
+
+  it('the guide explains shapes, topo icons, the data model and the event catalogue', () => {
+    const guide = read('docs/user-guide.md');
+    for (const text of ['### Pick a shape', 'npm run topo -- icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors', '**API reference**', '**API catalogue**', '**Rules**', '**Decisions**', 'Comes from', 'icon-gallery', 'dashed boundary']) assert.ok(guide.includes(text), text);
+  });
+
+  it('the guide describes what the interactive page really has', () => {
+    const guide = read('docs/user-guide.md');
+    const page = exportModel(loadWorkspace(join(repo, 'examples/starter')), 'html').files['architecture.html']!;
+    for (const [words, markup] of [['small overview at the bottom right of the diagram', 'id="minimap"'], ['**Overview** button hides it', 'id="overview"'], ['number between the zoom buttons', 'id="zoomlevel"'], ['pinch with two fingers', 'onpointercancel'], ['arrow keys move to the nearest box', 'neighbour'], ['your pan and zoom', 'saveBoxes']] as const) {
+      assert.ok(guide.includes(words), words);
+      assert.ok(page.includes(markup), markup);
+    }
+  });
+
+  it('acme-retail draws both views from its OpenAPI and AsyncAPI files', () => {
+    const files = exportModel(loadWorkspace(join(repo, 'examples/acme-retail')), 'svg').files;
+    assert.match(files['data-model.svg']!, /orders-api/);
+    assert.match(files['data-model.svg']!, /customerId: uuid \*/);
+    assert.match(files['event-catalogue.svg']!, /OrderCreated/);
+    assert.match(files['event-catalogue.svg']!, /order\.shipped/);
+    assert.match(files['api-reference.svg']!, /Place an order from the basket/);
+    assert.match(files['api-reference.svg']!, /POST \/orders/);
+    assert.match(files['api-catalogue.svg']!, /served by/);
+    assert.match(files['decision-log.svg']!, /ADR 0004/);
+    assert.match(files['decision-log.svg']!, /Publish order events to Kafka/);
+    assert.match(files['event-catalogue.svg']!, /data from/);
+  });
+
+  const crossingsIn = (pick: (name: string) => boolean) => {
+    let total = 0;
+    for (const model of models) {
+      for (const [name, svg] of Object.entries(exportModel(model, 'svg').files)) {
+        if (!pick(name)) continue;
+        const runs = [...svg.matchAll(/<path d="(M [^"]+)"/g)].flatMap((m, i) => {
+          const pts = [...m[1]!.matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)].map((p) => [+p[1]!, +p[2]!] as const);
+          return pts.slice(1).map((b, k) => ({ i, a: pts[k]!, b }));
+        });
+        for (const p of runs) for (const q of runs) {
+          if (p.i >= q.i || (p.a[1] === p.b[1]) === (q.a[1] === q.b[1])) continue;
+          const [h, v] = p.a[1] === p.b[1] ? [p, q] : [q, p];
+          if (v.a[0] > Math.min(h.a[0], h.b[0]) && v.a[0] < Math.max(h.a[0], h.b[0]) && h.a[1] > Math.min(v.a[1], v.b[1]) && h.a[1] < Math.max(v.a[1], v.b[1])) total++;
+        }
+      }
+    }
+    return total;
+  };
+  const catalogue = (name: string) => /^(api-catalogue|api-reference|event-catalogue|rule-catalogue|decision-log|data-model)\.svg$/.test(name);
+
+  it('no example has more crossings than it has now', () => {
+    const total = crossingsIn((name) => !catalogue(name));
+    assert.ok(total <= 90, `${total} crossings across the examples; it was 82 when this limit was set`);
+  });
+
+  it('the catalogues, which join every caller to what it calls, stay under the crossings they have now', () => {
+    const total = crossingsIn(catalogue);
+    assert.ok(total <= CATALOGUE_LIMIT, `${total} crossings across the catalogues; it was ${CATALOGUE_LIMIT} when this limit was set`);
+  });
+
+  it('no example draws a connector through a box', () => {
+    for (const [i, model] of models.entries()) {
+      for (const [file, svg] of Object.entries(exportModel(model, 'svg').files)) {
+        const boxes = [...svg.matchAll(/<g class="node[^>]*>.*?<rect x="([\d.]+)" y="([\d.]+)" width="200" height="([\d.]+)"/g)].map((m) => ({ x: +m[1]!, y: +m[2]!, h: +m[3]! }));
+        for (const [, d] of svg.matchAll(/<path d="(M [^"]+)"/g)) {
+          const points = [...d!.matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)].map((p) => [+p[1]!, +p[2]!] as const);
+          for (let k = 1; k < points.length; k++) {
+            const [a, b] = [points[k - 1]!, points[k]!];
+            for (const box of boxes) {
+              const through = Math.max(a[0], b[0]) > box.x + 0.5 && Math.min(a[0], b[0]) < box.x + 199.5 && Math.max(a[1], b[1]) > box.y + 0.5 && Math.min(a[1], b[1]) < box.y + box.h - 0.5;
+              assert.ok(!through, `${names[i]}/${file}: a connector runs through a box`);
+            }
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('the README, the guide and the specification', () => {
+  it('only link to files that exist', () => {
+    for (const file of ['README.md', 'docs/user-guide.md', 'docs/dsl.md']) {
+      for (const [, target] of read(file).matchAll(/\]\((?!https?:|#|mailto:)([^)#\s]+)/g)) {
+        assert.ok(existsSync(resolve(repo, dirname(file), target!)), `${file} links to missing ${target}`);
+      }
+    }
+  });
+
+  it('agree on the Node version', () => {
+    const pinned = /^nodejs (\d+)\.(\d+)/m.exec(read('.tool-versions'))!;
+    assert.ok(Number(pinned[1]) > 22 || (Number(pinned[1]) === 22 && Number(pinned[2]) >= 8), '.tool-versions is older than the coverage tool needs');
+    assert.equal((JSON.parse(read('package.json')) as { engines: { node: string } }).engines.node, '>=22.8');
+    assert.match(read('README.md'), /22\.8 or later/);
+    assert.match(read('docs/user-guide.md'), /22\.8 or later/);
+    assert.match(read('AGENTS.md'), /22\.8 or later/);
+  });
+
+  it('only name make targets that exist', () => {
+    const makefile = read('Makefile');
+    const targets = new Set([...makefile.matchAll(/^([a-z-]+):/gm)].map((m) => m[1]));
+    const named = [...['README.md', 'docs/user-guide.md'].flatMap((f) => [...read(f).matchAll(/\bmake ([a-z-]+)/g)])].map((m) => m[1]!);
+    assert.ok(['serve', 'help', 'setup'].every((t) => named.includes(t)));
+    assert.deepEqual(named.filter((t) => !targets.has(t)), []);
+    for (const target of ['help', 'setup', 'init', 'check-node', 'install', 'build', 'test', 'coverage', 'check', 'demo', 'serve', 'export', 'clean', 'hooks']) assert.ok(targets.has(target), target);
+  });
+
+  it('keep the commands in the README accurate', () => {
+    const readme = read('README.md');
+    const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
+    for (const [, script] of readme.matchAll(/npm run ([a-z]+)\b/g)) assert.ok(script! in scripts, `npm run ${script}`);
+    for (const dir of ['core', 'interop', 'cli', 'mcp']) assert.ok(existsSync(join(repo, 'packages', dir)), dir);
+  });
+
+  it('give every requirement a status', () => {
+    const spec = read('SPEC.md');
+    const defined = new Set([...spec.matchAll(/^\| (FR-\d+) \| (?!Planned|Built|Verified)/gm), ...spec.matchAll(/^- \*\*(NFR-\d+) /gm)].map((m) => m[1]!));
+    const statuses = new Map([...spec.matchAll(/^\| (N?FR-\d+) \| (Planned|Built|Verified) \|/gm)].map((m) => [m[1]!, m[2]!]));
+    assert.ok(defined.size >= 40, `found only ${defined.size} requirements`);
+    assert.deepEqual([...defined].filter((id) => !statuses.has(id)), []);
+    assert.deepEqual([...statuses.keys()].filter((id) => !defined.has(id)), []);
+  });
+});
+
+describe('the browser editor in the guide', () => {
+  it('names every tab, button and form of the page', async () => {
+    const { formsHtml, panelHtml } = await import('../ui.js');
+    const guide = read('docs/user-guide.md');
+    for (const word of ['Details', 'Edit', 'Changes', 'Problems', 'Preview', 'Save to files', 'Undo last save']) assert.ok(guide.includes(`**${word}**`), `the guide does not name **${word}**`);
+    const page = panelHtml(loadWorkspace(join(repo, 'examples/starter')), false);
+    for (const word of ['Details', 'Edit', 'Changes', 'Problems', 'Preview', 'Save to files', 'Undo last save']) assert.ok(page.includes(word), `the page has no ${word}`);
+    const forms = formsHtml();
+    for (const title of ['Change the title or description', 'Rename', 'Add something inside it', 'Add a connection', 'Set a property', 'Remove a property', 'Delete this element']) assert.ok(forms.includes(title), title);
+    for (const phrase of ['change the title or description', 'rename it', 'add something inside it', 'connect it to something else', 'set or remove a property', 'remove it']) assert.ok(guide.includes(phrase), phrase);
+  });
+});
+
+describe('the pre-commit hook', () => {
+  const hook = join(repo, '.githooks/pre-commit');
+
+  it('is executable and runs the build and the tests', () => {
+    assert.ok((statSync(hook).mode & 0o111) !== 0, 'the hook must be executable');
+    const text = read('.githooks/pre-commit');
+    assert.match(text, /^#!\/bin\/sh/);
+    assert.match(text, /npm run build/);
+    assert.match(text, /npm test/);
+  });
+
+  it('is switched on by make setup and make hooks', () => {
+    const makefile = read('Makefile');
+    assert.match(makefile, /^setup: [^#\n]*\bhooks\b/m);
+    assert.match(makefile, /git config core\.hooksPath \.githooks/);
+    assert.match(read('README.md'), /pre-commit hook/);
+  });
+
+  it('stops a commit that holds a secret-looking file, and lets a clean one through to the build', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-hook-'));
+    try {
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } });
+      git('init', '-q');
+      mkdirSync(join(dir, 'bin'));
+      writeFileSync(join(dir, 'bin/npm'), '#!/bin/sh\necho "$@" >> "$PWD/npm.log"\n', { mode: 0o755 });
+      const run = () => spawnSync(hook, [], { cwd: dir, encoding: 'utf8', env: { ...process.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` } });
+
+      writeFileSync(join(dir, '.env'), 'X=1\n');
+      writeFileSync(join(dir, '.env.example'), 'X=\n');
+      git('add', '.env', '.env.example');
+      const stopped = run();
+      assert.equal(stopped.status, 1);
+      assert.match(stopped.stdout, /look like secrets[\s\S]*\.env\n/);
+      assert.doesNotMatch(stopped.stdout, /\.env\.example/);
+      assert.equal(existsSync(join(dir, 'npm.log')), false, 'nothing runs after a secret is found');
+
+      git('reset', '-q', '.env');
+      const passed = run();
+      assert.equal(passed.status, 0, passed.stderr);
+      assert.deepEqual(readFileSync(join(dir, 'npm.log'), 'utf8').trim().split('\n'), ['run build --silent', 'test --silent']);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});

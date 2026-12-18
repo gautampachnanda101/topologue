@@ -1,5 +1,5 @@
 import type {
-  Block, Comment, ElementStatement, FieldStatement, ImportStatement, NamedArg, PropertyStatement,
+  Block, Comment, ElementStatement, FieldStatement, ImportStatement, ListComment, NamedArg, PropertyStatement,
   Ref, RefSegment, RelationshipStatement, SourceFile, Statement, Value,
 } from './ast.js';
 import { refText } from './ast.js';
@@ -16,20 +16,46 @@ class ParseError extends Error {}
  */
 export function parse(text: string, path = '<input>', vocabulary: Vocabulary = defaultVocabulary()): { file: SourceFile; diagnostics: Diagnostic[] } {
   const { tokens, diagnostics } = lex(text, path);
-  const p = new Parser(tokens, text, path, vocabulary, diagnostics);
+  const p = new Parser(setAsideInlineComments(tokens), text, path, vocabulary, diagnostics);
   const { statements, dangling } = p.statements(false);
   return { file: { path, text, statements, danglingComments: dangling }, diagnostics };
 }
 
+/** A comment in the middle of a line, set aside so the parser never sees it. */
+interface InlineComment extends Comment {
+  taken?: boolean;
+}
+
+/**
+ * Block comments that sit in the middle of a statement are removed from the token stream
+ * (lists keep theirs). They are returned in `inline` and re-attached to their statement.
+ */
+function setAsideInlineComments(tokens: Token[]): Token[] & { inline: InlineComment[] } {
+  const kept: Token[] & { inline: InlineComment[] } = Object.assign([] as Token[], { inline: [] as InlineComment[] });
+  let depth = 0;
+  tokens.forEach((t, i) => {
+    if (t.type === 'lbracket') depth++;
+    if (t.type === 'rbracket') depth--;
+    const next = tokens[i + 1]!;
+    const midLine = t.type === 'comment' && t.text.startsWith('/*') && depth === 0 && next.type !== 'newline' && next.type !== 'eof';
+    if (midLine) kept.inline.push({ text: t.text, span: { start: t.start, end: t.end }, trailing: false });
+    else kept.push(t);
+  });
+  return kept;
+}
+
 class Parser {
+  private readonly inline: InlineComment[];
   private i = 0;
   constructor(
-    private readonly tokens: Token[],
+    private readonly tokens: Token[] & { inline: InlineComment[] },
     private readonly text: string,
     private readonly path: string,
     private readonly vocab: Vocabulary,
     private readonly diagnostics: Diagnostic[],
-  ) {}
+  ) {
+    this.inline = tokens.inline;
+  }
 
   private peek(offset = 0): Token {
     return this.tokens[Math.min(this.i + offset, this.tokens.length - 1)]!;
@@ -105,7 +131,9 @@ class Parser {
       const startIndex = this.i;
       try {
         const st = this.statement();
-        st.leading = pending;
+        const inside = this.inline.filter((c) => !c.taken && c.span.start >= this.tokens[startIndex]!.start && c.span.end <= this.tokens[this.i - 1]!.end);
+        inside.forEach((c) => (c.taken = true));
+        st.leading = [...pending, ...inside.map(({ taken, ...c }) => c)];
         st.blankBefore = blankBefore;
         // trailing comment on the same line
         if (this.at('comment')) {
@@ -145,7 +173,7 @@ class Parser {
       if (this.looksLikeRelationship()) return this.relationship();
       if (t.type === 'ident') return this.property();
     }
-    this.fail(t, `Unexpected '${t.text || t.type}'`);
+    this.fail(t, `Unexpected '${t.text}'`);
   }
 
   /** A statement is a relationship if a ref is followed by -> or ~>. */
@@ -184,8 +212,18 @@ class Parser {
     }
     let title: string | undefined;
     let description: string | undefined;
-    if (this.at('string')) title = this.next().value;
-    if (this.at('string')) description = this.next().value;
+    let titleSpan;
+    let descriptionSpan;
+    if (this.at('string')) {
+      const t = this.next();
+      title = t.value;
+      titleSpan = { start: t.start, end: t.end };
+    }
+    if (this.at('string')) {
+      const t = this.next();
+      description = t.value;
+      descriptionSpan = { start: t.start, end: t.end };
+    }
     const { values, named } = this.argsUntilLineEnd();
     let headerEnd = this.tokens[this.i - 1]!.end;
     let body: Block | undefined;
@@ -193,7 +231,7 @@ class Parser {
     const end = body ? body.close + 1 : headerEnd;
     return {
       type: 'element', kind: kindTok.value, kindSpan: { start: kindTok.start, end: kindTok.end }, provides: false,
-      id, idSpan, title, description, values, named, body, headerEnd,
+      id, idSpan, title, titleSpan, description, descriptionSpan, values, named, body, headerEnd,
       span: { start: kindTok.start, end }, leading: [], blankBefore: false,
     };
   }
@@ -257,7 +295,7 @@ class Parser {
     const rawEnd = this.tokens[this.i - 1]!.end;
     let body: Block | undefined;
     if (this.at('lbrace')) body = this.block();
-    const end = body ? body.close + 1 : Math.max(key.end, rawEnd);
+    const end = body ? body.close + 1 : rawEnd;
     return {
       type: 'property', key: key.value, keySpan: { start: key.start, end: key.end }, values, named,
       raw: this.text.slice(rawStart, Math.max(rawStart, rawEnd)).trim(), rawSpan: { start: rawStart, end: Math.max(rawStart, rawEnd) },
@@ -301,10 +339,14 @@ class Parser {
         // pack:name values (icons), e.g. `icon aws:lambda`
         if (this.peek(1).type === 'colon' && !this.peek(1).spaceBefore && this.peek(2).type === 'ident' && !this.peek(2).spaceBefore) {
           const a = this.next();
-          this.next();
-          const b = this.next();
+          let name = a.value;
+          let b = a;
+          do {
+            this.next();
+            b = this.next();
+            name += `:${b.value}`;
+          } while (this.peek().type === 'colon' && !this.peek().spaceBefore && this.peek(1).type === 'ident' && !this.peek(1).spaceBefore);
           const span = { start: a.start, end: b.end };
-          const name = `${a.value}:${b.value}`;
           return { type: 'ref', ref: { segments: [{ name, quoted: false, span }], text: name, span }, span };
         }
         const ref = this.ref();
@@ -318,12 +360,19 @@ class Parser {
   private list(): Value {
     const open = this.next();
     const items: Value[] = [];
+    const comments: ListComment[] = [];
+    let sameLine = true;
     const skipNl = () => {
-      while (this.at('newline') || this.at('comment')) this.next();
+      while (this.at('newline') || this.at('comment')) {
+        const t = this.next();
+        if (t.type === 'newline') sameLine = false;
+        else comments.push({ before: items.length, sameLine, text: t.text });
+      }
     };
     skipNl();
     while (!this.at('rbracket')) {
       items.push(this.value());
+      sameLine = true;
       skipNl();
       if (this.at('comma')) {
         this.next();
@@ -333,7 +382,7 @@ class Parser {
       if (!this.at('rbracket')) this.fail(this.peek(), "Expected ',' or ']' in list");
     }
     const close = this.next();
-    return { type: 'list', items, span: { start: open.start, end: close.end } };
+    return { type: 'list', items, comments: comments.length ? comments : undefined, span: { start: open.start, end: close.end } };
   }
 
   private ref(): Ref {

@@ -1,0 +1,52 @@
+system mortgages-platform "Mortgages" "Applications, valuations and offers" {
+  owner meridian.retail-bank.lending.mortgages
+  lifecycle production
+  tags [regulated]
+
+  container mortgage-service "Mortgage service" {
+    technology "Java"
+  }
+  container valuation "Valuation connector" {
+    technology "Java"
+  }
+  datastore mortgage-db "Mortgage database" {
+    technology "PostgreSQL"
+  }
+}
+
+system loans "Personal loans" "Instant loan decisions" {
+  owner meridian.retail-bank.lending.personal-loans
+  lifecycle production
+  tags [regulated]
+
+  container loan-service "Loan service" {
+    technology "Kotlin"
+  }
+  container decisioning "Decision engine" {
+    technology "Python"
+  }
+  datastore loan-db "Loan database" {
+    technology "PostgreSQL"
+  }
+}
+
+external valuer "Property valuer" "Values houses for mortgage offers"
+external credit-bureau "Credit bureau" "Provides credit scores"
+
+mortgages-platform.mortgage-service -> mortgages-platform.mortgage-db "reads and writes"
+mortgages-platform.mortgage-service -> mortgages-platform.valuation "asks for valuations"
+mortgages-platform.valuation -> valuer "orders valuations" {
+  protocol https
+}
+mortgages-platform.mortgage-service -> accounts.accounts-service.accounts-api "opens the mortgage account"
+mortgages-platform.mortgage-service -> risk.kyc-service.kyc-api "checks identity" {
+  agreement "KYC-OLA-2"
+}
+loans.loan-service -> loans.decisioning "asks for a decision"
+loans.decisioning -> credit-bureau "fetches the score" {
+  protocol https
+}
+loans.loan-service -> loans.loan-db "reads and writes"
+loans.loan-service -> risk.fraud-engine.fraud-api "screens applications" {
+  agreement "FRAUD-OLA-1"
+}

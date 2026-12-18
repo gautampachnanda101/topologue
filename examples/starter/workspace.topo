@@ -1,0 +1,40 @@
+// Starter: the smallest useful workspace. Start here, then open the other examples.
+workspace starter "A tiny online shop"
+
+team shop-team "Shop team" {
+  lead "@sam"
+}
+
+person customer "Customer" "Someone who buys things"
+
+system shop "Online shop" "Sells things to customers" {
+  owner shop-team
+
+  website web "Website" {
+    technology "React"
+  }
+  container api "Shop API" {
+    technology "Node.js"
+  }
+  datastore db "Shop database" {
+    technology "PostgreSQL"
+  }
+}
+
+external payments "Payment provider" "Takes card payments"
+
+customer -> shop.web "browses and buys"
+shop.web -> shop.api "calls" {
+  protocol https
+}
+shop.api -> shop.db "reads and writes"
+shop.api -> payments "takes payment" {
+  protocol https
+}
+
+flow checkout "Checkout" {
+  customer -> shop.web "pays for the basket"
+  shop.web -> shop.api "sends the order"
+  shop.api -> payments "charges the card"
+  shop.api -> shop.db "saves the order"
+}

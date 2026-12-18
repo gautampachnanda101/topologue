@@ -1,0 +1,30 @@
+openapi: 3.1.0
+info:
+  title: Pets API
+  version: 2.3.0
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      responses:
+        "200": { description: OK }
+    post:
+      operationId: addPet
+      responses:
+        "201": { description: Created }
+  /pets/{id}:
+    get:
+      operationId: getPet
+      responses:
+        "200": { description: OK }
+    delete:
+      operationId: removePet
+      responses:
+        "204": { description: Removed }
+components:
+  schemas:
+    Pet:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }

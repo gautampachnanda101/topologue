@@ -1,0 +1,213 @@
+/** Geometry of a view. SVG, PNG and PDF all draw from this, so they match. */
+import { QUIET_SHAPES } from '@topologue/core';
+import type { Drawable, GNode } from './graph.js';
+
+export const BOX = { w: 200, h: 72 };
+const GAP_X = 180, GAP_Y = 48, PAD = 32, HEAD = 48;
+/** A box is as tall as the lines listed in it. */
+export const boxHeight = (n: { rows?: string[] }): number => (n.rows ? 80 + 16 * n.rows.length : BOX.h);
+export const SPACING = { x: BOX.w + GAP_X, y: BOX.h + GAP_Y };
+export const COLOURS = { ink: '#101c24', muted: '#52606b', paper: '#f4f1ea', box: '#ffffff', external: '#eceae5' };
+/** Accent bar by kind. The kind is also written in the box, so colour is never the only signal. */
+export const accent = (kind: string): string =>
+  ({ person: '#8b6915', datastore: '#2e7d4f', queue: '#6a4c93', events: '#6a4c93', website: '#1769aa', api: '#1769aa', get: '#1769aa', post: '#2e7d4f', put: '#a8680a', patch: '#8a6d1d', delete: '#b3261e', decision: '#a8680a', rule: '#b3261e' })[kind] ?? '#273f4e';
+
+export interface Scene {
+  name: string;
+  title: string;
+  /** Selecting a box follows its connectors all the way back and on. */
+  lineage?: boolean;
+  /** Text alternative: every connector, or every box if there are none. */
+  description: string;
+  width: number;
+  height: number;
+  nodes: { node: GNode; x: number; y: number; h: number; detail: string }[];
+  /** Boundaries such as a system or a deployment node, around their members. */
+  groups: { label: string; shape?: string; path: string; x: number; y: number; width: number; height: number }[];
+  edges: {
+    from: string;
+    to: string;
+    /** Corners of the connector, from the source box to the target box. Every segment is horizontal or vertical. */
+    points: [number, number][];
+    /** 1 if the arrowhead points right, -1 if left. */
+    direction: 1 | -1;
+    async: boolean;
+    label: string;
+    x: number;
+    y: number;
+    description: string;
+  }[];
+}
+
+export const fit = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
+
+/** Which gaps between columns a connector uses, and which side of each box it leaves and enters. */
+interface Plan { i: number; from: string; to: string; out: number; into: number; srcRight: boolean; dstRight: boolean; between: [number, number]; y1: number; y2: number; lane?: number }
+
+/**
+ * Orthogonal routing. A connector leaves a box, runs down the gap beside its column and, if it skips
+ * columns, travels along a lane between rows, so it never crosses a box. Ends are spread along the
+ * box edge, and each connector gets its own lane and its own place in the gap.
+ */
+function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: Map<string, number>): { points: [number, number][]; lane?: number }[] {
+  const xs = [...new Set([...pos.values()].map((p) => p.x))].sort((a, b) => a - b);
+  const col = (id: string) => xs.indexOf(pos.get(id)!.x);
+  const plans: Plan[] = g.edges.map((e, i) => {
+    const a = col(e.from), b = col(e.to);
+    const out = b >= a ? a : a - 1, into = b > a ? b - 1 : b;
+    return { i, from: e.from, to: e.to, out, into, srcRight: b >= a, dstRight: b <= a, between: [Math.min(a, b) + 1, Math.max(a, b) - 1], y1: 0, y2: 0 };
+  });
+  // Spread the ends along the side of a box, in the order of where the other end is.
+  const ends = new Map<string, { plan: Plan; end: 1 | 2; other: number }[]>();
+  for (const p of plans) {
+    const a = pos.get(p.from)!, b = pos.get(p.to)!;
+    for (const [id, end, right, other] of [[p.from, 1, p.srcRight, b.y], [p.to, 2, p.dstRight, a.y]] as const) {
+      const key = `${id}|${right ? 'r' : 'l'}`;
+      (ends.get(key) ?? ends.set(key, []).get(key)!).push({ plan: p, end, other });
+    }
+  }
+  const placed: { gap: number; onRight: boolean; top: number; high: number; set: (y: number) => void; y: number }[] = [];
+  for (const [key, list] of ends) {
+    const id = key.slice(0, key.lastIndexOf('|')), onRight = key.endsWith('|r'), top = pos.get(id)!.y, high = height.get(id)!;
+    list.sort((u, v) => u.other - v.other || u.plan.i - v.plan.i || u.end - v.end);
+    list.forEach((u, k) => {
+      const prop = u.end === 1 ? 'y1' : 'y2', y = top + (high * (k + 1)) / (list.length + 1);
+      u.plan[prop] = y;
+      placed.push({ gap: onRight ? col(id) : col(id) - 1, onRight, top, high, y, set: (v) => { u.plan[prop] = v; } });
+    });
+  }
+  // Two ends level with each other across a gap would run along each other: move the left-hand one.
+  const settled: typeof placed = placed.filter((p) => p.onRight);
+  for (const l of placed.filter((p) => !p.onRight)) {
+    const clash = (y: number) => settled.some((o) => o.gap === l.gap && Math.abs(o.y - y) < 4);
+    const near = [0, 4, -4, 8, -8, 12, -12, 16, -16].map((d) => l.y + d).filter((y) => y > l.top + 3 && y < l.top + l.high - 3);
+    l.y = [...near.filter((y) => !clash(y)), l.y][0];
+    l.set(l.y);
+    settled.push(l);
+  }
+  const left = (c: number) => xs[c] + BOX.w, right = (c: number) => xs[c + 1];
+  const boxes = g.nodes.map((n) => ({ ...pos.get(n.id)!, c: col(n.id), h: height.get(n.id)! }));
+  const lanes: { y: number; from: number; to: number }[] = [];
+  const bottom = Math.max(...boxes.map((b) => b.y + b.h));
+  const top = Math.min(...boxes.map((b) => b.y));
+  for (const p of plans) {
+    if (p.out === p.into) continue;
+    const [lo, hi] = p.between;
+    const inTheWay = boxes.filter((b) => b.c >= lo && b.c <= hi);
+    const from = left(Math.min(p.out, p.into)), to = right(Math.max(p.out, p.into));
+    const clear = (y: number) => !inTheWay.some((b) => y > b.y - 4 && y < b.y + b.h + 4) && !lanes.some((l) => Math.abs(l.y - y) < 9 && l.from < to && from < l.to);
+    const free = (y: number) => clear(y) && !plans.some((q) => Math.abs(q.y1 - y) < 5 || Math.abs(q.y2 - y) < 5);
+    if (p.y1 === p.y2 && clear(p.y1)) continue;
+    const candidates: number[] = [];
+    for (let k = 0; k < 4; k++) for (const b of inTheWay) candidates.push(b.y - 18 - 10 * k, b.y + b.h + 18 + 10 * k);
+    for (let k = 0; k <= plans.length; k++) candidates.push(bottom + 18 + 10 * k, top - 18 - 10 * k);
+    const mid = (p.y1 + p.y2) / 2;
+    const y = candidates.filter((c) => c >= 56 && free(c)).sort((u, v) => Math.abs(u - mid) - Math.abs(v - mid) || u - v)[0];
+    lanes.push({ y, from, to });
+    p.lane = y;
+  }
+  // Give each connector its own place in a gap. Downward runs go first, the lowest start nearest the boxes.
+  const slots = new Map<number, { plan: Plan; end: 1 | 2; from: number; to: number }[]>();
+  for (const p of plans) {
+    if (p.out !== p.into && p.lane === undefined) continue; // runs straight across, in no gap
+    const hop = p.lane ?? p.y2;
+    const runs = p.out === p.into ? [[1, p.out, p.y1, p.y2]] : [[1, p.out, p.y1, hop], [2, p.into, hop, p.y2]];
+    for (const [end, c, a, b] of runs as [1 | 2, number, number, number][]) (slots.get(c) ?? slots.set(c, []).get(c)!).push({ plan: p, end, from: a, to: b });
+  }
+  const at = new Map<string, number>();
+  for (const [c, list] of slots) {
+    list.sort((u, v) => Number(u.to < u.from) - Number(v.to < v.from) || (u.to < u.from ? u.from - v.from : v.from - u.from));
+    const step = list.length > 1 ? Math.min(16, (GAP_X - 40) / (list.length - 1)) : 0;
+    list.forEach((u, k) => at.set(`${u.plan.i}.${u.end}`, left(c) + GAP_X / 2 + (k - (list.length - 1) / 2) * step));
+  }
+  return plans.map((p) => {
+    const x1 = p.srcRight ? left(col(p.from)) : xs[col(p.from)], x2 = p.dstRight ? left(col(p.to)) : xs[col(p.to)];
+    if (p.out !== p.into && p.lane === undefined) return { points: [[x1, p.y1], [x2, p.y2]] };
+    if (p.out === p.into) { const c = at.get(`${p.i}.1`)!; return { points: [[x1, p.y1], [c, p.y1], [c, p.y2], [x2, p.y2]] }; }
+    const c1 = at.get(`${p.i}.1`)!, c2 = at.get(`${p.i}.2`)!;
+    return { points: [[x1, p.y1], [c1, p.y1], [c1, p.lane!], [c2, p.lane!], [c2, p.y2], [x2, p.y2]], lane: p.lane };
+  });
+}
+
+/** The middle of the longest straight run, where the label goes. */
+function middle(points: [number, number][]): { x: number; y: number } {
+  let best = { x: 0, y: 0, len: -1 };
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], [bx, by] = points[i], len = Math.abs(bx - ax) + Math.abs(by - ay);
+    if (len > best.len) best = { x: (ax + bx) / 2, y: (ay + by) / 2 + (ay === by ? -6 : 4), len };
+  }
+  return best;
+}
+
+/** How many boundaries sit around the most deeply held box, less one. */
+export function nesting(g: Drawable): number {
+  return Math.max(0, ...g.nodes.map((n) => (n.chain?.length ?? 1) - 1));
+}
+
+/** What a box is made of, when the kind alone does not say: a function, a VM, a load balancer. */
+const IMPLIED: Record<string, string> = { datastore: 'database', queue: 'queue', api: 'api', events: 'topic', website: 'browser' };
+/** Names that read better than the shape's, and the word that makes saying it again pointless. */
+const TYPE_NAMES: Record<string, [string, string]> = { az: ['availability zone', 'zone'], 'k8s-cluster': ['Kubernetes cluster', 'cluster'], vm: ['virtual machine', 'node'] };
+export function typeOf(shape: string | undefined, kind: string, label = ''): string {
+  if (shape === undefined || QUIET_SHAPES.has(shape) || IMPLIED[kind] === shape || shape === kind) return '';
+  const plain = shape.replace(/-/g, ' '), [name, said] = TYPE_NAMES[shape] ?? [plain, plain];
+  return label.toLowerCase().includes(said) ? '' : name;
+}
+
+export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): Scene {
+  // Boundaries inside one another need room around the boxes, so the layout and the picture both leave it.
+  const depth = nesting(g);
+  const pos = new Map(g.nodes.map((n) => [n.id, { x: at.get(n.id)!.x + PAD + 14 * depth, y: at.get(n.id)!.y + PAD + HEAD + 20 * depth }]));
+  const name = new Map(g.nodes.map((n) => [n.id, n.label]));
+  const height = new Map(g.nodes.map((n) => [n.id, boxHeight(n)]));
+  const routes = route(g, pos, height);
+  const edges: Scene['edges'] = g.edges.map((e, i) => {
+    const { points } = routes[i], step = e.step ? `${e.step}. ` : '';
+    const px = points[points.length - 2][0], qx = points[points.length - 1][0];
+    return {
+      from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async,
+      label: step + e.label, ...middle(points),
+      description: `${step}${name.get(e.from)} to ${name.get(e.to)}: ${e.label}${e.async ? ' (asynchronous)' : ''}`,
+    };
+  });
+  const all = g.nodes.map((n) => ({ ...pos.get(n.id)!, h: height.get(n.id)! }));
+  // One boundary for each element that holds boxes. An outer one also holds the boundaries inside it.
+  const held = new Map<string, { label: string; shape?: string; path: string; boxes: { x: number; y: number; h: number }[]; level: number }>();
+  for (const n of g.nodes) {
+    (n.chain ?? []).forEach((c, i, chain) => {
+      const entry = held.get(c.path) ?? held.set(c.path, { label: c.label, shape: c.shape, path: c.path, boxes: [], level: 0 }).get(c.path)!;
+      entry.boxes.push({ ...pos.get(n.id)!, h: height.get(n.id)! });
+      entry.level = Math.max(entry.level, chain.length - 1 - i);
+    });
+  }
+  const groups = [...held.values()].sort((u, v) => v.level - u.level || (u.path < v.path ? -1 : 1)).map((e) => {
+    const side = 14 + 14 * e.level, top = 26 + 20 * e.level;
+    const x = Math.min(...e.boxes.map((p) => p.x)) - side, y = Math.min(...e.boxes.map((p) => p.y)) - top;
+    return { label: [e.label, typeOf(e.shape, '', e.label)].filter(Boolean).join(' · '), shape: e.shape, path: e.path, x, y, width: Math.max(...e.boxes.map((p) => p.x)) + BOX.w + side - x, height: Math.max(...e.boxes.map((p) => p.y + p.h)) + side - y };
+  });
+  return {
+    groups,
+    name: g.name, title: g.title, ...(g.lineage ? { lineage: true } : {}),
+    description: edges.length ? edges.map((e) => e.description).join('; ') : g.nodes.map((n) => n.label).join(', '),
+    width: Math.max(...all.map((p) => p.x)) + BOX.w + PAD + 14 * depth,
+    height: Math.max(Math.max(...all.map((p) => p.y + p.h)) + PAD + 14 * depth, ...routes.map((r) => (r.lane ?? 0) + 16)),
+    nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, h: height.get(node.id)!, detail: [node.kind, typeOf(node.shape, node.kind), node.technology, node.capacity].filter(Boolean).join(' · ') })),
+    edges,
+  };
+}
+
+/** How many times one connector crosses another in a drawing. */
+export function crossings(s: Scene): number {
+  const runs = s.edges.flatMap((e, i) => e.points.slice(1).map((b, k) => ({ i, a: e.points[k]!, b })));
+  let n = 0;
+  for (const p of runs) {
+    for (const q of runs) {
+      if (p.i >= q.i) continue;
+      const pFlat = p.a[1] === p.b[1], qFlat = q.a[1] === q.b[1];
+      if (pFlat === qFlat) continue;
+      const [h, v] = pFlat ? [p, q] : [q, p];
+      if (v.a[0] > Math.min(h.a[0], h.b[0]) && v.a[0] < Math.max(h.a[0], h.b[0]) && h.a[1] > Math.min(v.a[1], v.b[1]) && h.a[1] < Math.max(v.a[1], v.b[1])) n++;
+    }
+  }
+  return n;
+}

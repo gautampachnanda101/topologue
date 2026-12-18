@@ -19,8 +19,54 @@ export interface ContractInfo {
   loaded: boolean;
   /** Operations ("POST /orders"), operationIds, channels, messages, schema names. */
   members: string[];
+  /** Schemas with their fields: OpenAPI and AsyncAPI `components.schemas`, JSON Schema `$defs`. */
+  schemas: ContractSchema[];
+  /** AsyncAPI events: one per message on a channel, with the payload fields and which way it flows. */
+  events: ContractEvent[];
+  /** OpenAPI operations, in file order. */
+  operations: ContractOperation[];
   title?: string;
   version?: string;
+}
+
+export interface ContractField {
+  name: string;
+  /** The format if there is one (`uuid`, `date-time`), otherwise the type. */
+  type: string;
+  array: boolean;
+  required: boolean;
+  /** Name of another schema in the same contract that this field refers to. */
+  ref?: string;
+}
+
+export interface ContractSchema {
+  name: string;
+  fields: ContractField[];
+}
+
+export interface ContractOperation {
+  method: string;
+  path: string;
+  operationId?: string;
+  summary?: string;
+  description?: string;
+  tags: string[];
+  deprecated: boolean;
+  parameters: { name: string; in: string; type: string; required: boolean; description?: string }[];
+  /** The content type of the request body. */
+  requestType?: string;
+  /** The schema the request body uses, if it names one. */
+  request?: string;
+  /** Each response code, with the schema it returns if one is named. */
+  responses: { status: string; description?: string; schema?: string; type?: string }[];
+}
+
+export interface ContractEvent {
+  channel: string;
+  message: string;
+  /** `send`: the element publishes it. `receive`: the element consumes it. */
+  action: 'send' | 'receive';
+  payload: ContractField[];
 }
 
 export interface FieldInfo {
@@ -54,6 +100,9 @@ export interface DecisionInfo {
   title?: string;
   status?: string;
   date?: string;
+  /** The first paragraph under `## Decision`. */
+  summary?: string;
+  deciders: string[];
   affects: string[];
 }
 
@@ -122,6 +171,10 @@ export interface Placement {
   node: string;
   element: string;
   replicas?: number;
+  /** How it scales, as written: `2-10 on cpu`. */
+  scaling?: string;
+  /** The size of what it runs on, as written: `m5.large`. */
+  size?: string;
   location: Location;
 }
 
@@ -202,6 +255,6 @@ export function toJSON(model: Model): object {
       properties: Object.keys(r.properties).length ? r.properties : undefined, flow: r.flow, step: r.step,
       source_location: { file: r.location.file, start: r.location.span.start, end: r.location.span.end },
     })),
-    placements: model.placements.map((p) => ({ node: p.node, element: p.element, replicas: p.replicas })),
+    placements: model.placements.map((p) => ({ node: p.node, element: p.element, replicas: p.replicas, scaling: p.scaling, size: p.size })),
   };
 }

@@ -7,13 +7,35 @@ channels:
     address: order.created
     messages:
       OrderCreated:
-        payload: { type: object }
+        payload: { $ref: '#/components/schemas/OrderCreatedPayload' }
   orderShipped:
     address: order.shipped
     messages:
       OrderShipped:
-        payload: { type: object }
+        payload:
+          type: object
+          required: [orderId, carrier, trackingNumber]
+          properties:
+            orderId: { type: string, format: uuid }
+            carrier: { type: string }
+            trackingNumber: { type: string }
+            shippedAt: { type: string, format: date-time }
 operations:
   publishOrderCreated:
     action: send
     channel: { $ref: '#/channels/orderCreated' }
+  publishOrderShipped:
+    action: send
+    channel: { $ref: '#/channels/orderShipped' }
+components:
+  schemas:
+    OrderCreatedPayload:
+      type: object
+      required: [orderId, customerId, total, placedAt]
+      properties:
+        orderId: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        total: { type: number, format: decimal }
+        currency: { type: string }
+        lineCount: { type: integer }
+        placedAt: { type: string, format: date-time }

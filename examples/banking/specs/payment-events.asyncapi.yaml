@@ -1,0 +1,19 @@
+asyncapi: 3.0.0
+info:
+  title: Payment events
+  version: 2.0.0
+channels:
+  paymentSent:
+    address: payment.sent
+    messages:
+      PaymentSent:
+        payload: { type: object }
+  paymentFailed:
+    address: payment.failed
+    messages:
+      PaymentFailed:
+        payload: { type: object }
+operations:
+  publishPaymentSent:
+    action: send
+    channel: { $ref: '#/channels/paymentSent' }

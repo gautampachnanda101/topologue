@@ -1,0 +1,31 @@
+// The billing team's workspace. It depends on the platform and on the orders team.
+workspace billing-team "Billing team" {
+  import platform from "../platform"
+  import orders from "../team-orders"
+}
+
+enterprise fed "Federated Co" {
+  org engineering "Engineering" {
+    domain finance "Finance" {
+      pod billing-pod "Billing pod" {
+        lead "@bo"
+      }
+    }
+  }
+}
+
+system billing "Billing" "Sends invoices" {
+  owner fed.engineering.finance.billing-pod
+  lifecycle production
+
+  container invoicer "Invoicer" {
+    technology "Python"
+  }
+  datastore invoices "Invoices" {
+    technology "PostgreSQL"
+  }
+}
+
+billing.invoicer -> billing.invoices "saves invoices"
+platform.messaging.broker ~> billing.invoicer "delivers order events"
+billing.invoicer -> orders.orders.orders-api "reads order details"

@@ -1,0 +1,80 @@
+// Rules every team must follow, and the views that show the bank at each level.
+
+rule pci-needs-owner "Anything tagged pci must have an owner" {
+  require element when tags contains pci where owner exists
+  severity error
+}
+
+rule production-needs-owner "Production software must have an owner" {
+  require element when lifecycle == production where owner exists
+  severity error
+}
+
+rule card-vault-is-private "Only the card service may use the card vault" {
+  deny relationship where target.id == card-vault and source.id != card-service
+  severity error
+}
+
+rule no-shared-databases "A database is used by one system only" {
+  deny relationship where target.kind == datastore and source.system != target.system
+  severity error
+}
+
+rule experimental-not-regulated "Experimental software is not on regulated paths" {
+  deny relationship when source.lifecycle == experimental where target.tags contains regulated
+  severity warning
+}
+
+rule payments-need-agreements "Calls into payments from other organisations need an agreement" {
+  require relationship when target.system == payments and source.org != target.org where agreement exists
+  severity error
+}
+
+decision "./docs/adr/0001-kafka-for-payment-events.md" {
+  affects [payments.faster-service, payments.faster-service.payment-events]
+}
+decision "./docs/adr/0002-two-region-active-passive.md" {
+  affects [accounts.accounts-service, payments.faster-service]
+}
+decision "./docs/adr/0003-fraud-screening-is-synchronous.md" {
+  affects [risk.fraud-engine, payments.faster-service]
+}
+decision "./docs/adr/0004-platform-owns-identity.md" {
+  affects [platform.identity.auth-service]
+}
+
+view bank-landscape "The whole bank" {
+  type landscape
+}
+view retail-accounts "Accounts: inside" {
+  type container
+  scope accounts
+}
+view payments-inside "Faster payments: inside" {
+  type container
+  scope payments
+}
+view risk-inside "Risk: inside" {
+  type container
+  scope risk
+}
+view accounts-context "Accounts: who uses it" {
+  type context
+  scope accounts
+}
+view accounts-components "Accounts service: parts" {
+  type component
+  scope accounts.accounts-service
+}
+view send-money-steps "Sending money, step by step" {
+  type dynamic
+  scope send-money
+}
+view open-account-steps "Opening an account, step by step" {
+  type dynamic
+  scope open-account
+}
+view prod "Production" {
+  type deployment
+  scope production
+}

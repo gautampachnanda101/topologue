@@ -1,0 +1,173 @@
+// Cloud estate: every icon Topologue draws, on a small platform that runs in two clouds.
+// Boxes get an icon from their kind (a datastore is a database) or from `shape`.
+// Deployment boundaries (cloud, region, zone, cluster, node) get one too.
+workspace cloud-estate "Cloud estate" {
+  version 1
+}
+
+enterprise estate "Estate Co" {
+  org engineering "Engineering" {
+    domain platform "Platform" {
+      team edge "Edge team" {
+        lead "@kim"
+      }
+      team data "Data team" {
+        lead "@lee"
+      }
+    }
+  }
+}
+
+person shopper "Shopper"
+external cloud-provider "Cloud providers" "Where the estate runs"
+
+system storefront "Storefront" "The public shop and its services" {
+  owner estate.engineering.platform.edge
+
+  container cdn "CDN" {
+    shape cdn
+    technology "Edge cache"
+  }
+  container firewall "Web firewall" {
+    shape firewall
+  }
+  container balancer "Load balancer" {
+    shape load-balancer
+  }
+  container gateway "API gateway" {
+    shape api-gateway
+  }
+  website web "Web shop" {
+    technology "Next.js"
+  }
+  container app "Mobile app" {
+    shape mobile
+  }
+  container identity "Identity" {
+    shape identity
+  }
+  container vault "Secrets vault" {
+    shape vault
+  }
+  container orders "Orders service" {
+    technology "Go"
+  }
+  container nightly "Nightly report" {
+    shape function
+  }
+  datastore orders-db "Orders DB" {
+    technology "PostgreSQL"
+    owner estate.engineering.platform.data
+  }
+  datastore cache "Session cache" {
+    shape cache
+    technology "Redis"
+  }
+  datastore media "Product images" {
+    shape bucket
+  }
+  datastore search "Search index" {
+    shape search-index
+  }
+  queue order-queue "Order queue"
+  container events "Event bus" {
+    shape event-bus
+  }
+  container recommendations "Recommendations" {
+    shape ml-model
+    technology "Python"
+  }
+  container assistant "Shopping assistant" {
+    shape ai-agent
+  }
+}
+
+shopper -> storefront.cdn "browses"
+shopper -> storefront.app "shops on the phone"
+storefront.cdn -> storefront.firewall "forwards"
+storefront.firewall -> storefront.balancer "allows"
+storefront.balancer -> storefront.web "spreads load"
+storefront.web -> storefront.gateway "calls"
+storefront.app -> storefront.gateway "calls"
+storefront.gateway -> storefront.identity "checks tokens"
+storefront.gateway -> storefront.orders "places orders"
+storefront.gateway -> storefront.recommendations "asks for ideas"
+storefront.gateway -> storefront.assistant "chats"
+storefront.orders -> storefront.orders-db "reads and writes"
+storefront.orders -> storefront.cache "keeps sessions"
+storefront.orders -> storefront.vault "fetches keys"
+storefront.orders ~> storefront.order-queue "queues orders"
+storefront.orders ~> storefront.events "announces orders"
+storefront.web -> storefront.media "shows pictures"
+storefront.recommendations -> storefront.search "finds products"
+storefront.nightly -> storefront.orders-db "reads"
+
+deployment production "Production on cloud A" {
+  provider aws
+  region north "North region" {
+    zone north-a "Zone A" {
+      cluster main "Main cluster" {
+        node pool-1 "Node pool 1" {
+          run storefront.orders replicas=3 scaling="3-12 on cpu" size="m5.large"
+          run storefront.web replicas=2 scaling="2-6 on requests" size="m5.medium"
+        }
+      }
+      database primary "Primary database" {
+        run storefront.orders-db
+      }
+      function report "Report function" {
+        run storefront.nightly
+      }
+    }
+  }
+}
+
+deployment recovery "Recovery on cloud B" {
+  provider gcp
+  region south "South region" {
+    zone south-a "Zone A" {
+      cluster standby "Standby cluster" {
+        node pool-2 "Node pool 2" {
+          run storefront.orders replicas=1 scaling="scales to 3 on failover" size="e2-standard-4"
+          run storefront.web
+        }
+      }
+      database replica "Replica database" {
+        run storefront.orders-db
+      }
+    }
+  }
+}
+
+// Cloud services by name: `icon provider:service` picks the shape. Any service of aws, azure or gcp works,
+// listed or not; one that Topologue does not know by name is drawn from the words in it, or as a cloud.
+system analytics "Analytics on three clouds" "Services named after what each cloud calls them" {
+  owner estate.engineering.platform.data
+  container ingest "Ingest" {
+    icon aws:kinesis-data-firehose
+  }
+  container steps "Order flow" {
+    icon aws:step-functions
+  }
+  container events "Event router" {
+    icon azure:event-grid
+  }
+  datastore documents "Documents" {
+    icon azure:cosmos-db
+  }
+  datastore warehouse "Warehouse" {
+    icon gcp:bigquery
+  }
+  container runner "Jobs" {
+    icon gcp:cloud-run
+  }
+  container newest "A service added last month" {
+    icon aws:brand-new-queue-service
+  }
+  analytics.ingest -> analytics.steps "starts"
+  analytics.steps -> analytics.events "publishes"
+  analytics.events -> analytics.documents "stores"
+  analytics.events -> analytics.runner "triggers"
+  analytics.runner -> analytics.warehouse "loads"
+  analytics.steps -> analytics.newest "queues"
+}

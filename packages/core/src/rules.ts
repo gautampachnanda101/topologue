@@ -34,6 +34,7 @@ function tokenize(src: string): Tok[] {
       let j = i + 1;
       let v = '';
       while (j < src.length && src[j] !== c) { v += src[j] === '\\' ? src[++j] : src[j]; j++; }
+      if (j >= src.length) throw new Error(`Unclosed string in condition '${src}'`);
       out.push({ t: 'str', v });
       i = j + 1;
       continue;
@@ -104,15 +105,16 @@ export function parseCondition(src: string): Expr {
     if (t && t.t === 'kw' && t.v === 'exists') { eat(); return { type: 'exists', operand: left }; }
     return { type: 'truthy', operand: left };
   };
-  const not = (): Expr => (peek()?.v === 'not' ? (eat(), { type: 'not', expr: not() }) : cmp());
+  const keyword = (v: string) => peek()?.t === 'kw' && peek()!.v === v;
+  const not = (): Expr => (keyword('not') ? (eat(), { type: 'not', expr: not() }) : cmp());
   const and = (): Expr => {
     let l = not();
-    while (peek()?.v === 'and') { eat(); l = { type: 'and', left: l, right: not() }; }
+    while (keyword('and')) { eat(); l = { type: 'and', left: l, right: not() }; }
     return l;
   };
   const or = (): Expr => {
     let l = and();
-    while (peek()?.v === 'or') { eat(); l = { type: 'or', left: l, right: and() }; }
+    while (keyword('or')) { eat(); l = { type: 'or', left: l, right: and() }; }
     return l;
   };
   const e = or();
@@ -139,7 +141,7 @@ export function relationshipAttrs(model: Model, r: Relationship): Record<string,
   };
 }
 
-const lastSeg = (v: unknown) => (typeof v === 'string' ? v.split('.').pop() : v);
+const lastSeg = (v: string) => v.split('.').pop();
 const eq = (a: unknown, b: unknown) => a === b || (typeof a === 'string' && typeof b === 'string' && (lastSeg(a) === b || a === lastSeg(b)));
 
 export function evaluate(expr: Expr, ctx: Record<string, unknown>): boolean {
@@ -171,7 +173,17 @@ export function evaluate(expr: Expr, ctx: Record<string, unknown>): boolean {
 
 /** Runs every `rule` element in the model. */
 export function checkRules(model: Model): Diagnostic[] {
+  return runRules(model).diagnostics;
+}
+
+/** What each rule caught, as the elements it names: a breaking element, or the two ends of a breaking relationship. */
+export function ruleHits(model: Model): Map<string, string[]> {
+  return runRules(model).hits;
+}
+
+function runRules(model: Model): { diagnostics: Diagnostic[]; hits: Map<string, string[]> } {
   const out: Diagnostic[] = [];
+  const hits = new Map<string, string[]>();
   for (const rule of model.elements.values()) {
     if (rule.kind !== 'rule' || !rule.rule) continue;
     const r = rule.rule;
@@ -184,15 +196,17 @@ export function checkRules(model: Model): Diagnostic[] {
       out.push({ severity: 'error', code: 'invalid-rule', message: (e as Error).message, file: rule.location.file, span: rule.location.span });
       continue;
     }
-    const report = (subject: string, loc: { file: string; span: { start: number; end: number } }) =>
+    const report = (subject: string, loc: { file: string; span: { start: number; end: number } }, named: string[]) => {
+      hits.set(rule.path, [...(hits.get(rule.path) ?? []), ...named]);
       out.push({
         severity: r.severity, code: `rule:${rule.id}`, message: `${rule.title ?? rule.id}: ${subject}`, file: loc.file, span: loc.span,
         related: [{ file: rule.location.file, span: rule.location.span, message: 'rule defined here' }],
       });
+    };
     if (r.subject === 'relationship') {
       const seen = new Set<string>();
       for (const rel of model.relationships) {
-        if (!rel.source || !rel.target) continue;
+        if (!rel.source || !rel.target || rel.flow) continue;
         const key = `${rel.source}|${rel.target}`;
         if (seen.has(key)) continue;
         const ctx = relationshipAttrs(model, rel);
@@ -200,7 +214,7 @@ export function checkRules(model: Model): Diagnostic[] {
         const hit = evaluate(where, ctx);
         if ((r.mode === 'deny' && hit) || (r.mode === 'require' && !hit)) {
           seen.add(key);
-          report(`${rel.source} → ${rel.target}`, rel.location);
+          report(`${rel.source} → ${rel.target}`, rel.location, [rel.source, rel.target]);
         }
       }
     } else {
@@ -209,11 +223,11 @@ export function checkRules(model: Model): Diagnostic[] {
         const ctx = elementAttrs(el);
         if (when && !evaluate(when, ctx)) continue;
         const hit = evaluate(where, ctx);
-        if ((r.mode === 'deny' && hit) || (r.mode === 'require' && !hit)) report(el.path, el.location);
+        if ((r.mode === 'deny' && hit) || (r.mode === 'require' && !hit)) report(el.path, el.location, [el.path]);
       }
     }
   }
-  return out;
+  return { diagnostics: out, hits };
 }
 
 /** `topo query`: elements (and relationships, prefixed `rel`) matching a condition. */

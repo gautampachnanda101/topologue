@@ -1,0 +1,130 @@
+person editor "Editor" "Uploads and publishes video"
+person viewer "Viewer" "Watches video"
+external cdn "Content delivery network" "Serves video files worldwide"
+
+system ingest "Ingest" "Accepts uploads and announces them" {
+  owner streamco.media.streaming.ingest
+  lifecycle production
+
+  container upload-api "Upload API" {
+    technology "Go"
+    provides api uploads "Uploads API" {
+      visibility internal
+    }
+  }
+  container transcoder "Transcoder" {
+    technology "Rust"
+    icon aws:lambda
+  }
+  datastore originals "Original files" {
+    technology "Object storage"
+  }
+}
+
+system bus "Event bus" "Kafka topics that carry every event" {
+  owner streamco.media.streaming.delivery
+  lifecycle production
+
+  queue video-uploaded "video.uploaded" {
+    technology "Kafka topic"
+  }
+  queue video-ready "video.ready" {
+    technology "Kafka topic"
+  }
+  queue dead-letter "Dead letters" {
+    technology "Kafka topic"
+  }
+  provides events video-events "Video events" {
+    asyncapi "./specs/video-events.asyncapi.yaml"
+    visibility internal
+  }
+}
+
+system playback "Playback" "Decides what each viewer can watch" {
+  owner streamco.media.streaming.delivery
+  lifecycle production
+
+  website player "Player" {
+    technology "TypeScript"
+  }
+  container catalogue "Catalogue service" {
+    technology "Kotlin"
+  }
+  container entitlements "Entitlements service" {
+    technology "Kotlin"
+  }
+  datastore catalogue-db "Catalogue database" {
+    technology "Cassandra"
+  }
+}
+
+system insights "Insights" "Counts plays and finds trends" {
+  owner streamco.media.streaming.insights
+  lifecycle experimental
+
+  container aggregator "Play aggregator" {
+    technology "Flink"
+  }
+  datastore warehouse "Play warehouse" {
+    technology "ClickHouse"
+  }
+}
+
+editor -> ingest.upload-api "uploads video" {
+  protocol https
+}
+ingest.upload-api -> ingest.originals "stores the file"
+ingest.upload-api ~> bus.video-uploaded "announces the upload"
+bus.video-uploaded ~> ingest.transcoder "starts transcoding"
+ingest.transcoder -> ingest.originals "reads the file"
+ingest.transcoder ~> bus.video-ready "announces that the video is ready"
+bus.video-ready ~> playback.catalogue "adds it to the catalogue"
+bus.video-ready ~> bus.dead-letter "parks events nobody could read"
+playback.catalogue -> playback.catalogue-db "saves the entry"
+viewer -> playback.player "watches"
+playback.player -> playback.catalogue "asks what is available" {
+  protocol https
+}
+playback.player -> playback.entitlements "asks whether the viewer may watch"
+playback.player -> cdn "streams video"
+bus.video-ready ~> insights.aggregator "counts new videos"
+insights.aggregator -> insights.warehouse "writes totals"
+
+flow publish "Publish a video" {
+  editor -> ingest.upload-api "uploads the file"
+  ingest.upload-api ~> bus.video-uploaded "announces the upload"
+  bus.video-uploaded ~> ingest.transcoder "starts transcoding"
+  ingest.transcoder ~> bus.video-ready "announces it is ready"
+  bus.video-ready ~> playback.catalogue "adds it to the catalogue"
+}
+
+deployment production "Production" {
+  region eu-central "EU Central" {
+    cluster main "Kubernetes" {
+      run ingest.upload-api replicas=3
+      run ingest.transcoder replicas=8
+      run playback.catalogue replicas=4
+      run playback.entitlements replicas=2
+      run insights.aggregator replicas=2
+    }
+    database cassandra "Cassandra ring" {
+      run playback.catalogue-db
+    }
+  }
+}
+
+view overview "Everything" {
+  type landscape
+}
+view ingest-inside "Ingest: inside" {
+  type container
+  scope ingest
+}
+view playback-inside "Playback: inside" {
+  type container
+  scope playback
+}
+view publish-steps "Publishing, step by step" {
+  type dynamic
+  scope publish
+}

@@ -1,0 +1,46 @@
+// Element kinds tour: one small workspace that uses every kind the guide does not already show.
+workspace element-kinds "Every element kind" {
+  version 1
+}
+
+enterprise tour "Tour Group" {
+  org tour-org "Tour Org" {
+    domain platform "Platform" {
+      team platform-team "Platform team" {
+        lead "@sam"
+      }
+      role on-call "On-call engineer"
+    }
+  }
+}
+
+person customer "Customer"
+external bank "The bank"
+
+system portal "Customer portal" {
+  owner tour.tour-org.platform.platform-team
+  library ui-kit "UI kit"
+  container api "Portal API" {
+    owner tour.tour-org.platform.platform-team
+  }
+}
+
+customer -> portal "uses"
+portal.api -> bank "settles payments"
+portal.api -> portal.ui-kit "uses"
+
+// A state machine. The language knows `state`, but no view or export draws it yet.
+state order-lifecycle "Order lifecycle"
+
+deployment production "Production" {
+  region eu-west "EU West" {
+    zone eu-west-1a "Zone A" {
+      node web-1 "Web node" {
+        run portal.api replicas=2
+      }
+      function nightly "Nightly job" {
+        run portal.ui-kit
+      }
+    }
+  }
+}
