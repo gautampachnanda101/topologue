@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { apiCatalogue, apiReference, eventCatalogue, ruleCatalogue } from '../graph.js';
+import { apiCatalogue, apiReference, decisionLog, eventCatalogue, ruleCatalogue } from '../graph.js';
 import { exportModel } from '../index.js';
 import { accent, nesting } from '../scene.js';
 import { load } from './fixture.js';
@@ -215,5 +215,44 @@ deployment prod "Prod" {
     assert.ok(groups.every((g) => g.x >= 0 && g.y >= 0), 'nothing is drawn off the left or top of the picture');
     const size = svg.match(/<svg[^>]* width="(\d+)" height="(\d+)"/)!;
     assert.ok(groups.every((g) => g.x + g.w <= +size[1]! && g.y + g.h <= +size[2]!), 'nothing is drawn off the right or bottom');
+  });
+});
+
+describe('the decisions, drawn', () => {
+  const adr = '---\nstatus: accepted\ndate: 2026-03-14\ndeciders: ["@alice", "@eve"]\n---\n# Use Kafka for order events\n\n## Context\nReplay.\n\n## Decision\nPublish order events to Kafka topics.\n\nMore.\n';
+  const source = `system shop {
+  container orders
+  container web
+}
+decision "./adr/0004-kafka.md" { affects [shop.orders, shop.web] }
+decision "./adr/0005-plain.md" { affects [shop.orders] }
+decision "./adr/0006-missing.md"
+decision "./adr/notes.md"
+`;
+  const model = load(source, { '/w/adr/0004-kafka.md': adr, '/w/adr/0005-plain.md': '# Plain\n' });
+
+  it('reads who decided and what was decided', () => {
+    const d = model.elements.get('adr-0004-kafka')!.decision!;
+    assert.deepEqual(d.deciders, ['@alice', '@eve']);
+    assert.equal(d.summary, 'Publish order events to Kafka topics.');
+    assert.deepEqual(model.elements.get('adr-0005-plain')!.decision!.deciders, []);
+    assert.equal(model.elements.get('adr-0005-plain')!.decision!.summary, undefined);
+  });
+
+  it('draws a box per decision, joined to what it affects, and says when the record is missing', () => {
+    const g = decisionLog(model)!;
+    const kafka = g.nodes.find((n) => n.label === 'ADR 0004')!;
+    assert.equal(kafka.technology, 'accepted · 2026-03-14');
+    assert.deepEqual(kafka.rows, ['Use Kafka for order events', '', 'Publish order events to', 'Kafka topics.', 'by @alice, @eve']);
+    assert.equal(g.nodes.find((n) => n.label === 'ADR 0005')!.technology, '');
+    assert.equal(g.nodes.find((n) => n.label === 'ADR 0006')!.technology, 'record not found');
+    assert.ok(g.nodes.some((n) => n.label === 'adr-notes'), 'a record without a number keeps its name');
+    const name = (id: string) => g.nodes.find((n) => n.id === id)!.label;
+    const edges = g.edges.map((e) => `${name(e.from)} > ${name(e.to)}`);
+    assert.deepEqual(edges, ['ADR 0004 > orders', 'ADR 0004 > web', 'ADR 0005 > orders']);
+    assert.equal(g.lineage, true);
+    assert.ok(exportModel(model, 'svg').files['decision-log.svg']!.includes('ADR 0004'));
+    assert.equal(decisionLog(load('system s')), undefined);
+    assert.equal(accent('decision') !== accent('post'), true);
   });
 });

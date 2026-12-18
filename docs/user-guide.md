@@ -347,6 +347,7 @@ When your workspace has data, APIs, events or rules, more views are drawn for th
 - **Event catalogue** has a box for every event in your AsyncAPI files, with its channel and the fields of its message. The element that provides the file publishes the event (or consumes it, if the file says `receive`). Anything with a `~>` relationship to the events element consumes it. Add a message name after the element, such as `shop.orders.order-events."OrderShipped"`, to consume only that event. A datastore that the publishing container uses is joined to it as `data from`, so you can see where the data of an event comes from. **Select an event and every box and line upstream and downstream of it stays lit**, and the list on the right says `Comes from` and `Goes to`.
 - **API reference** lists your OpenAPI operations the way Swagger UI does: a boundary for each API and a box for each operation, coloured by method (`GET` blue, `POST` green, `PUT` amber, `DELETE` red). A box shows the summary, the schema the request takes (`in:`) and each response code with its description and schema.
 - **API catalogue** shows each API with its operations, the elements that call it (the line says which operation), the container that serves it, and the datastores behind that container. Selecting a box follows the chain the same way.
+- **Decisions** has a box for every `decision`, with its title, status, date, who decided and what was decided (the first paragraph under `## Decision` in the record), joined to each element it `affects`. Select an element to see the decisions that touch it.
 - **Rules** has a box for every `rule`, saying what it denies or requires, its severity, and how many things break it. A line runs from the rule to each element that breaks it.
 
 Flows are drawn as numbered `dynamic` views. A `state` is read, but no view draws it yet.
@@ -441,7 +442,7 @@ The page has three parts:
 - **In the middle, the diagram.** Use the tabs at the top to change view, the mouse wheel to zoom, and drag to move around.
 - **On the right, the inspector.** It has four tabs: **Details**, **Edit**, **Changes** and **Problems**.
 
-Some things are not drawn in any view, such as organisations, contracts, decisions and rules. They appear in the list in grey italics, and **Show on diagram** is switched off for them. You can still look at them and edit them.
+Some things are not drawn in any view, such as organisations and contracts. They appear in the list in grey italics, and **Show on diagram** is switched off for them. You can still look at them and edit them.
 
 To look at something, click a box or an item in the list. **Details** shows its title, what it is, who owns it, what it connects to, what uses it, the flows it appears in, and the lines of the file that define it. Click any name in those lists to jump to it.
 

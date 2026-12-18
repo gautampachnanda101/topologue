@@ -94,6 +94,9 @@ export interface DecisionInfo {
   title?: string;
   status?: string;
   date?: string;
+  /** The first paragraph under `## Decision`. */
+  summary?: string;
+  deciders: string[];
   affects: string[];
 }
 

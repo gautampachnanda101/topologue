@@ -9,7 +9,7 @@ export const SPACING = { x: BOX.w + GAP_X, y: BOX.h + GAP_Y };
 export const COLOURS = { ink: '#101c24', muted: '#52606b', paper: '#f4f1ea', box: '#ffffff', external: '#eceae5' };
 /** Accent bar by kind. The kind is also written in the box, so colour is never the only signal. */
 export const accent = (kind: string): string =>
-  ({ person: '#8b6915', datastore: '#2e7d4f', queue: '#6a4c93', events: '#6a4c93', website: '#1769aa', api: '#1769aa', get: '#1769aa', post: '#2e7d4f', put: '#a8680a', patch: '#8a6d1d', delete: '#b3261e' })[kind] ?? '#273f4e';
+  ({ person: '#8b6915', datastore: '#2e7d4f', queue: '#6a4c93', events: '#6a4c93', website: '#1769aa', api: '#1769aa', get: '#1769aa', post: '#2e7d4f', put: '#a8680a', patch: '#8a6d1d', delete: '#b3261e', decision: '#a8680a', rule: '#b3261e' })[kind] ?? '#273f4e';
 
 export interface Scene {
   name: string;

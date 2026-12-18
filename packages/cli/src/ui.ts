@@ -29,7 +29,7 @@ const WHY: Record<string, string> = {
   contract: 'Contracts (APIs, events and schemas) are shown on the system that provides them, as connections.',
   deployment: 'Deployments are drawn in the deployment view, and only when it includes them.',
   behaviour: 'Flows have their own view, one per flow.',
-  governance: 'Rules, decisions and views are not boxes. Rules and decisions are checked and listed instead.',
+  governance: 'Rules and decisions are drawn in the Rules and Decisions views. Views are not boxes.',
 };
 
 /** The tree on the left: everything in the workspace, grouped, with a search box. */

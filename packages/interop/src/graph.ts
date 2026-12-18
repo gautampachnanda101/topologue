@@ -325,3 +325,32 @@ export function apiReference(model: Model): Drawable | undefined {
   }
   return nodes.length ? { name: 'api-reference', title: 'API reference', nodes, edges: [] } : undefined;
 }
+
+/**
+ * The decisions as a drawing: one box per decision record with its status, date, deciders and what it decided,
+ * joined to each element it affects.
+ */
+export function decisionLog(model: Model): Drawable | undefined {
+  const decisions = [...model.elements.values()].filter((e) => e.kind === 'decision' && e.decision);
+  if (!decisions.length) return undefined;
+  const nodes: GNode[] = [], edges: GEdge[] = [], index = new Map<string, string>();
+  const element = (path: string) => {
+    if (!index.has(path)) {
+      const e = model.elements.get(path)!;
+      index.set(path, `n${nodes.length}`);
+      nodes.push({ id: index.get(path)!, path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape });
+    }
+    return index.get(path)!;
+  };
+  for (const el of decisions) {
+    const d = el.decision!;
+    const id = `n${nodes.length}`;
+    nodes.push({
+      id, path: el.path, label: clean(/^adr-(\d+)/.exec(el.id)?.[1] ? `ADR ${/^adr-(\d+)/.exec(el.id)![1]}` : el.id), kind: 'decision', technology: d.found ? [d.status, d.date].filter(Boolean).join(' · ') : 'record not found',
+      description: clean(d.summary ?? ''), external: false, lane: '', shape: 'ledger',
+      rows: [...(d.title ? [...wrap(d.title, 28), ''] : []), ...(d.summary ? wrap(d.summary, 28).slice(0, 5) : []), ...(d.deciders.length ? [`by ${d.deciders.join(', ')}`] : [])].map(clean),
+    });
+    for (const path of d.affects) edges.push({ from: id, to: element(path), label: 'affects', async: false });
+  }
+  return { name: 'decision-log', title: 'Decisions', nodes, edges, lineage: true };
+}

@@ -251,7 +251,7 @@ describe('the explorer and details, after the review', () => {
         assert.ok(reason, `${e.path} says why it has no box`);
         said.add(reason);
       }
-      for (const start of ['Organisations, domains', 'Contracts (APIs', 'Deployments are', 'Flows have', 'Rules, decisions']) assert.ok([...said].some((r) => r.startsWith(start)), start);
+      for (const start of ['Organisations, domains', 'Contracts (APIs', 'Deployments are', 'Flows have', 'Rules and decisions']) assert.ok([...said].some((r) => r.startsWith(start)), start);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 

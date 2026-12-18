@@ -260,7 +260,7 @@ class Builder {
     };
     if (kind === 'decision' && st.title) {
       const resolvedPath = this.fs.resolve(lf.dir, st.title);
-      el.decision = { path: st.title, resolvedPath, found: false, affects: [] };
+      el.decision = { path: st.title, resolvedPath, found: false, deciders: [], affects: [] };
       el.title = undefined;
       this.readDecision(el, lf, st);
     }
@@ -290,7 +290,9 @@ class Builder {
       d.status = m('status');
       d.date = m('date');
       d.title = m('title');
+      d.deciders = (m('deciders') ?? '').replace(/^\[|\]$/g, '').split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
     }
+    d.summary = /^##\s*Decision\s*\n+([^\n#][^\n]*)/im.exec(text)?.[1]?.trim();
     d.title ??= /^#\s+(.+)$/m.exec(text)?.[1]?.trim();
     d.status ??= /^##\s*Status\s*\n+\s*([^\n]+)/im.exec(text)?.[1]?.trim();
     el.title = d.title;

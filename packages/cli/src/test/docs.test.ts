@@ -14,7 +14,7 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const read = (file: string) => readFileSync(join(repo, file), 'utf8');
 const blocks = (file: string, language: string) => [...read(file).matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map((m) => m[1]!);
 
-const CATALOGUE_LIMIT = 20; // measured when the catalogues were added; the banking API catalogue joins many callers to many APIs
+const CATALOGUE_LIMIT = 21; // measured when the catalogues were added; the banking API catalogue joins many callers to many APIs
 
 describe('documentation examples', () => {
   for (const file of ['docs/user-guide.md', 'docs/dsl.md']) {
@@ -112,7 +112,7 @@ describe('shapes, the data model and the event catalogue', () => {
 
   it('the guide explains shapes, topo icons, the data model and the event catalogue', () => {
     const guide = read('docs/user-guide.md');
-    for (const text of ['### Pick a shape', 'npm run topo -- icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors', '**API reference**', '**API catalogue**', '**Rules**', 'Comes from', 'icon-gallery', 'dashed boundary']) assert.ok(guide.includes(text), text);
+    for (const text of ['### Pick a shape', 'npm run topo -- icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors', '**API reference**', '**API catalogue**', '**Rules**', '**Decisions**', 'Comes from', 'icon-gallery', 'dashed boundary']) assert.ok(guide.includes(text), text);
   });
 
   it('the guide describes what the interactive page really has', () => {
@@ -133,6 +133,8 @@ describe('shapes, the data model and the event catalogue', () => {
     assert.match(files['api-reference.svg']!, /Place an order from the basket/);
     assert.match(files['api-reference.svg']!, /POST \/orders/);
     assert.match(files['api-catalogue.svg']!, /served by/);
+    assert.match(files['decision-log.svg']!, /ADR 0004/);
+    assert.match(files['decision-log.svg']!, /Publish order events to Kafka/);
     assert.match(files['event-catalogue.svg']!, /data from/);
   });
 
@@ -154,7 +156,7 @@ describe('shapes, the data model and the event catalogue', () => {
     }
     return total;
   };
-  const catalogue = (name: string) => /^(api-catalogue|api-reference|event-catalogue|rule-catalogue|data-model)\.svg$/.test(name);
+  const catalogue = (name: string) => /^(api-catalogue|api-reference|event-catalogue|rule-catalogue|decision-log|data-model)\.svg$/.test(name);
 
   it('no example has more crossings than it has now', () => {
     const total = crossingsIn((name) => !catalogue(name));
