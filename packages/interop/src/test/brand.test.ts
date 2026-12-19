@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { loadSources } from '@topologue/core';
 import { exportModel } from '../index.js';
 
@@ -10,8 +13,9 @@ describe('Topologue branding on the page', () => {
     const header = page.match(/<header>(.*?)<h1>/s)![1]!;
     assert.match(header, /class="brand"/);
     assert.match(header, /aria-label="Topologue"/);
-    assert.match(header, /<svg viewBox="0 0 24 24"/);
-    assert.match(header, />Topologue</);
+    assert.match(header, /<svg viewBox="0 0 64 64"/);
+    assert.match(header, /<b>Topo<i>logue<\/i><\/b>/);
+    assert.match(header, /<small>Architecture as text<\/small>/);
     assert.match(page, /<h1>[^<]*<\/h1>/);
   });
 
@@ -22,5 +26,11 @@ describe('Topologue branding on the page', () => {
     assert.match(svg, /#c8a64b/);
     assert.match(page, /img-src data:/);
     assert.doesNotMatch(page, /https?:\/\/(?!www\.w3\.org)/);
+  });
+
+  it('uses the same mark on the docs site, the README and the page', () => {
+    const logo = readFileSync(join(resolve(dirname(fileURLToPath(import.meta.url)), '../../../..'), 'docs/assets/logo.svg'), 'utf8');
+    const inner = (svg: string) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+    assert.equal(inner(logo), inner(page.match(/<span class="brand"[^>]*>(<svg.*?<\/svg>)/s)![1]!));
   });
 });
