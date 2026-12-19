@@ -314,6 +314,18 @@ describe('the workflow files', () => {
   }
 });
 
+describe('the docs build installs only locked packages', () => {
+  it('pins every package in docs-requirements.txt, with hashes, and the workflow demands them', () => {
+    const lock = read('docs-requirements.lock');
+    for (const line of read('docs-requirements.txt').split('\n').filter((l) => /==/.test(l))) {
+      assert.ok(lock.includes(line.trim() + ' \\\n    --hash=sha256:'), `${line} is locked with hashes`);
+    }
+    const unhashed = lock.split('\n').filter((l) => /^[a-z0-9-]+==/.test(l) && !l.endsWith('\\'));
+    assert.deepEqual(unhashed, []);
+    assert.match(read('.github/workflows/docs.yml'), /pip install --require-hashes --only-binary=:all: -r docs-requirements\.lock/);
+  });
+});
+
 describe('the pre-push hook', () => {
   it('is executable and runs the build and the same coverage gate as the pull request', () => {
     assert.ok((statSync(join(repo, '.githooks/pre-push')).mode & 0o111) !== 0, 'the hook must be executable');
