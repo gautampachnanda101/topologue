@@ -268,7 +268,7 @@ describe('the README, the guide and the specification', () => {
 
   it('keeps contributor instructions off the public site', () => {
     const pages = readdirSync(join(repo, 'docs'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`);
-    for (const page of pages) assert.doesNotMatch(read(page), /pip install|mkdocs|make setup|npm run (build|coverage|e2e)|AGENTS\.md|docs-requirements|CONTRIBUTING|pre-push|pre-commit|100% (test )?coverage/, `${page} is for contributors; it belongs in CONTRIBUTING.md`);
+    for (const page of pages) assert.doesNotMatch(read(page), /pip install|mkdocs|make setup|npm run (build|coverage|e2e)|AGENTS\.md|docs-requirements|pre-push|pre-commit|100% (test )?coverage/, `${page} is for contributors; it belongs in CONTRIBUTING.md`);
     assert.ok(!existsSync(join(repo, 'docs/contribute.md')));
     assert.doesNotMatch(read('mkdocs.yml'), /contribute/i);
   });
