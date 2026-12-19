@@ -3,7 +3,7 @@ import { allViews, type Model } from '@topologue/core';
 import { asciiArt } from './ascii.js';
 import { confluence, docx, markdown, notion } from './documents.js';
 import { html } from './html.js';
-import { apiCatalogue, apiReference, decisionLog, layerView, ruleCatalogue, clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode } from './graph.js';
+import { apiCatalogue, apiReference, decisionLog, layerView, ruleCatalogue, teamTopology, clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode } from './graph.js';
 import { mermaidForView } from './c4text.js';
 import { pdf } from './pdf.js';
 import { png } from './png.js';
@@ -203,7 +203,7 @@ function svgViews(model: Model, viewId: string | undefined, notes: MappingNote[]
 const scenes = (model: Model, viewId: string | undefined, notes: MappingNote[]): Scene[] => {
   const arranged = (g: Drawable) => scene(g, layout(g, SPACING.x, SPACING.y, (at) => crossings(scene(g, at))));
   const drawn = graphs(model, viewId, notes, () => true).map(arranged);
-  const extra = viewId ? [] : [layerView(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
+  const extra = viewId ? [] : [layerView(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), teamTopology(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
   return [...drawn, ...extra.map(arranged)];
 };
 
