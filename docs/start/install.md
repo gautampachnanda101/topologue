@@ -10,7 +10,7 @@ Topologue is one program, `topo`. It draws on your own computer and never needs 
 ## Get the program
 
 !!! honest "No release is published yet"
-    The commands below work from the first release, `v0.1.0`, which has not been cut yet. The release workflow, the Homebrew formula, the Scoop manifest and the npm package are written and tested in CI, but nothing has been published. Until then, [build it from the source](#build-it-from-the-source).
+    The commands below work from the first release, `v0.1.0`, which has not been published yet. Until then you can build the program from its source; [CONTRIBUTING.md](https://github.com/gautampachnanda101/topologue/blob/main/CONTRIBUTING.md) has the steps.
 
 Pick the one that suits your computer.
 
@@ -39,21 +39,11 @@ Pick the one that suits your computer.
 
     This installs one script with no other packages.
 
+    Early builds are marked `alpha`, `beta` or `rc`. They are not offered by Homebrew or Scoop. To try one, run `npm install --global @gpachnanda/topologue@alpha`, or download it from the GitHub releases page.
+
 === "Download the file"
 
     Each release on [GitHub](https://github.com/gautampachnanda101/topologue/releases) has one archive for each system: `topo_Darwin_arm64.tar.gz`, `topo_Darwin_x86_64.tar.gz`, `topo_Linux_arm64.tar.gz`, `topo_Linux_x86_64.tar.gz` and `topo_Windows_x86_64.zip`, and a `checksums.txt` file. Unpack the archive and put `topo` somewhere on your path.
-
-## Build it from the source
-
-You need Node.js 22.8 or newer and a copy of the project. Open a terminal in the project folder and run:
-
-```sh
-npm ci
-npm run build
-npm link -w packages/cli
-```
-
-This installs what Topologue needs, builds it, and puts `topo` on your path so it works from any folder.
 
 ## Check that it works
 
@@ -77,11 +67,11 @@ You should see the version, then a short description of every command and a list
 | --- | --- |
 | `node: command not found` | Install Node.js 22.8 or newer from [nodejs.org](https://nodejs.org/). |
 | A message about the Node.js version | Switch to 22.8 or newer. Version managers such as asdf and nvm both work. |
-| `topo: command not found` | Run `npm link -w packages/cli` again from the project folder, then open a new terminal. |
+| `topo: command not found` | Open a new terminal, so your path is read again. If that does not help, check that the folder the installer used is on your path. |
 | `address already in use` | Another program has port 4321. Add `--port 5000` (or any free port) to the command. |
 
 `topo home --init` creates `~/.topo`, where `topo` keeps your settings, a copy of the examples and your own workspaces.
 
-More fixes are on the [FAQ](../guides/faq.md). To work on Topologue itself, see [Contribute](../contribute.md).
+More fixes are on the [FAQ](../guides/faq.md).
 
 Next: [write your first workspace](first-workspace.md).

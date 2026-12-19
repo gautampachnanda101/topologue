@@ -16,7 +16,6 @@ We would rather you know now.
 - The browser editor for `.topo` files.
 - Backstage import, and Structurizr and LikeC4 export.
 - Several hundred AWS, Azure and Google Cloud service names, and your own icon folder.
-- 100% test coverage on lines, branches and functions.
 
 ## Not checked yet
 

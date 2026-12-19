@@ -266,13 +266,20 @@ describe('the README, the guide and the specification', () => {
     assert.match(read('AGENTS.md'), /22\.8 or later/);
   });
 
+  it('keeps contributor instructions off the public site', () => {
+    const pages = readdirSync(join(repo, 'docs'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`);
+    for (const page of pages) assert.doesNotMatch(read(page), /pip install|mkdocs|make setup|npm run (build|coverage|e2e)|AGENTS\.md|docs-requirements|pre-push|pre-commit|100% (test )?coverage/, `${page} is for contributors; it belongs in CONTRIBUTING.md`);
+    assert.ok(!existsSync(join(repo, 'docs/contribute.md')));
+    assert.doesNotMatch(read('mkdocs.yml'), /contribute/i);
+  });
+
   it('only name make targets that exist, and never in the pages an end user reads', () => {
     const makefile = read('Makefile');
     const targets = new Set([...makefile.matchAll(/^([a-z-]+):/gm)].map((m) => m[1]));
-    const named = [...['README.md', 'docs/contribute.md'].flatMap((f) => [...read(f).matchAll(/(?:`|^)make ([a-z-]+)/gm)])].map((m) => m[1]!);
+    const named = [...['README.md', 'CONTRIBUTING.md'].flatMap((f) => [...read(f).matchAll(/(?:`|^)make ([a-z-]+)/gm)])].map((m) => m[1]!);
     assert.deepEqual(named.filter((t) => !targets.has(t)), []);
     for (const target of ['help', 'setup', 'init', 'check-node', 'install', 'build', 'test', 'coverage', 'check', 'demo', 'serve', 'export', 'clean', 'hooks', 'kit']) assert.ok(targets.has(target), target);
-    const contributor = new Set(['README.md', 'docs/contribute.md']);
+    const contributor = new Set(['README.md']);
     for (const file of [...readdirSync(join(repo, 'docs'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`), 'agent-kit/README.md', 'agent-kit/steering.md']) {
       if (contributor.has(file)) continue;
       assert.doesNotMatch(read(file), /`make [a-z-]+|^make [a-z-]+|npm run topo/m, `${file} sends an end user to make or npm run`);
@@ -440,8 +447,10 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /gautampachnanda101\/homebrew-tap/);
     assert.match(release, /gautampachnanda101\/scoop-bucket/);
     const install = read('docs/start/install.md');
-    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global @gpachnanda/topologue', 'npm link -w packages/cli']) assert.ok(install.includes(line), line);
+    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global @gpachnanda/topologue']) assert.ok(install.includes(line), line);
     assert.match(install, /No release is published yet/, 'the page does not claim a release that does not exist');
+    assert.ok(install.includes('npm install --global @gpachnanda/topologue@alpha'), 'the page says how to try a pre-release');
+    assert.match(read('CONTRIBUTING.md'), /Trusted Publisher[^]*no npm token is stored/, 'the release steps say how npm is set up');
   });
 
   it('pins every package in docs-requirements.txt, with hashes, and the workflow demands them', () => {
@@ -468,7 +477,7 @@ describe('the pre-push hook', () => {
   it('is described where the hooks are switched on', () => {
     assert.match(read('Makefile'), /pre-push/);
     assert.match(read('README.md'), /pre-push hook/);
-    assert.match(read('docs/contribute.md'), /pre-push check/);
+    assert.match(read('CONTRIBUTING.md'), /pre-push check/);
   });
 });
 

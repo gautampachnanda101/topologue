@@ -97,7 +97,6 @@ nav:
       - Complete user guide: user-guide.md
       - What is built and what is planned: reference/status.md
       - Glossary: reference/glossary.md
-  - Contribute: contribute.md
 
 plugins:
   - search
