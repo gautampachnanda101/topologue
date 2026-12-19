@@ -127,6 +127,16 @@ describe('every cloud service by name', () => {
     }
   });
 
+  it('knows the other clouds and platforms too, each with a shape that exists', () => {
+    const least = { oracle: 100, ibm: 90, alibaba: 120, tencent: 90, huawei: 100, cloudflare: 60, digitalocean: 45, akamai: 45, hetzner: 20, ovh: 35, scaleway: 40, heroku: 25, vultr: 20, kubernetes: 50, openshift: 25, vmware: 30, snowflake: 35, databricks: 35 };
+    for (const [provider, n] of Object.entries(least)) assert.ok(Object.keys(SERVICE_SHAPES).filter((k) => k.startsWith(`${provider}:`)).length >= n, provider);
+    for (const [icon, shape] of [['oracle:Autonomous Database', 'database'], ['ibm:Code Engine', 'container'], ['alibaba:Function Compute', 'function'], ['tencent:TKE', 'k8s-cluster'], ['huawei:OBS', 'bucket'], ['cloudflare:Workers', 'edge-function'], ['digitalocean:Droplet', 'vm'], ['akamai:Linode', 'vm'], ['hetzner:Cloud Server', 'vm'], ['ovh:Object Storage', 'bucket'], ['scaleway:Kapsule', 'k8s-cluster'], ['heroku:Dyno', 'container'], ['vultr:VKE', 'k8s-cluster'], ['kubernetes:Ingress', 'api-gateway'], ['openshift:Route', 'api-gateway'], ['vmware:vSAN', 'disk'], ['snowflake:Warehouse', 'data-warehouse'], ['databricks:Unity Catalog', 'data-catalog']] as const) {
+      assert.equal(inferShape(icon, undefined), shape, icon);
+    }
+    assert.equal(serviceShape('cloudflare:Brand New Queue Thing'), 'queue');
+    assert.equal(serviceShape('oracle:Quantum Widget'), 'cloud');
+  });
+
   it('finds a service however it is spelled', () => {
     for (const [icon, shape] of [['aws:Step Functions', 'workflow'], ['aws:step-functions', 'workflow'], ['azure:Cosmos DB', 'document-db'], ['azure:Key Vault', 'vault'], ['gcp:Cloud Run', 'container'], ['gcp:BigQuery', 'data-warehouse'], ['aws:Lambda', 'function']]) {
       assert.equal(inferShape(icon, undefined), shape, icon);

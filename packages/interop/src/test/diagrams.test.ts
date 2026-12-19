@@ -33,7 +33,7 @@ describe('diagram exports', () => {
   it('writes a self-contained interactive page', () => {
     const page = exportModel(retail(), 'html').files['architecture.html']!;
     assert.match(page, /Content-Security-Policy" content="default-src 'none'/);
-    assert.doesNotMatch(page, /<(script|link|img)[^>]+(src|href)=/);
+    assert.doesNotMatch(page, /<(script|link|img)[^>]+(src|href)="(?!data:)/); // the tab icon is data, never a file or a URL
     new Function(page.slice(page.indexOf('<script>') + 8, page.indexOf('</script>')));
     const ids = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length, 'duplicate ids');
@@ -45,7 +45,7 @@ describe('diagram exports', () => {
     const el = (extra: Record<string, unknown> = {}): Record<string, any> => ({
       textContent: '', value: '', hidden: false, dataset: {}, attrs: {} as Record<string, string>,
       classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-      setAttribute(k: string, v: string) { this.attrs[k] = v; }, getAttribute: () => '100', append() {}, replaceChildren() {}, querySelectorAll: () => [], addEventListener() {}, ...extra,
+      setAttribute(k: string, v: string) { this.attrs[k] = v; }, getAttribute: () => '100', append() {}, replaceChildren() {}, querySelectorAll: () => [], querySelector: () => el(), addEventListener() {}, ...extra,
     });
     const svg = el({ getScreenCTM: () => ({ inverse: () => ({}) }) });
     const node = el({ dataset: { path: 'shop.web', id: 'n1' }, getBBox: () => ({ x: 100, y: 100, width: 10, height: 10 }), querySelector: () => ({ textContent: 'Web' }) });
@@ -56,7 +56,7 @@ describe('diagram exports', () => {
       querySelectorAll: (sel: string) => (sel === '.view' ? [view] : []), getElementById: byId, createElement: () => el(), createElementNS: () => el(),
       documentElement: el({ dataset: {} }),
     };
-    const window: Record<string, any> = {};
+    const window: Record<string, any> = { location: { hash: '' }, history: { pushState() {}, replaceState() {} }, addEventListener() {} };
     new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: () => null, setItem() {} }, () => ({ matches: false }), class { x = 0; y = 0; matrixTransform() { return { x: this.x, y: this.y }; } });
     let prevented = 0;
     const press = (key: string, target: Record<string, unknown>) => { document.onkeydown({ key, target, preventDefault: () => prevented++ }); return prevented; };
@@ -84,7 +84,7 @@ describe('diagram exports', () => {
       const el = (extra: Record<string, unknown> = {}): Record<string, any> => ({
         textContent: '', value: '', hidden: false, dataset: {}, attrs: {} as Record<string, string>,
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-        setAttribute(k: string, v: string) { this.attrs[k] = v; }, getAttribute: () => '1000', append() {}, replaceChildren() {}, querySelectorAll: () => [],
+        setAttribute(k: string, v: string) { this.attrs[k] = v; }, getAttribute: () => '1000', append() {}, replaceChildren() {}, querySelectorAll: () => [], querySelector: () => el(),
         addEventListener() {}, setPointerCapture() {}, ...extra,
       });
       const focused: string[] = [], selected: string[] = [];
@@ -104,7 +104,7 @@ describe('diagram exports', () => {
         querySelectorAll: (sel: string) => (sel === '.view' ? [view] : []), getElementById: (id: string) => (named[id] ??= el()),
         createElement: () => el(), createElementNS: (_: string, tag: string) => el({ tag }), documentElement: el({ dataset: {} }),
       };
-      const window: Record<string, any> = {};
+      const window: Record<string, any> = { location: { hash: '' }, history: { pushState() {}, replaceState() {} }, addEventListener() {} };
       class Point { constructor(public x: number, public y: number) {} matrixTransform() { return { x: this.x, y: this.y }; } }
       const stored = new Map<string, string>(preset);
       new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v) }, () => ({ matches: false }), Point);
@@ -112,6 +112,24 @@ describe('diagram exports', () => {
       const width = () => Number(svg.attrs.viewBox.split(' ')[2]);
       return { document, window, svg, view, mini, named, nodes, focused, selected, press, width, stored };
     };
+
+    it('frames the chosen box when you ask to zoom to it, and does nothing when nothing is chosen', () => {
+      const t = run();
+      const before = t.svg.attrs.viewBox;
+      t.view.querySelector = (sel: string) => (sel === '.node.selected,.boundary.selected' ? null : t.svg);
+      t.named.focuszoom.onclick();
+      assert.equal(t.svg.attrs.viewBox, before, 'nothing chosen, nothing moves');
+      t.view.querySelector = (sel: string) => (sel === '.node.selected,.boundary.selected' ? t.nodes.far : t.svg);
+      t.named.focuszoom.onclick();
+      const [x, y, w, h] = t.svg.attrs.viewBox.split(' ').map(Number) as [number, number, number, number];
+      assert.ok(x < 5000 && x + w > 5100 && y < 100 && y + h > 150, 'the whole box is in view');
+      assert.ok(Math.abs(w / h - 1) < 0.01, 'the shape of the picture is kept');
+      assert.ok(w < 1000, 'and it is closer than the whole picture');
+      t.nodes.far.getBBox = () => ({ x: 5000, y: 100, width: 800, height: 60 });
+      t.named.focuszoom.onclick();
+      const wide = t.svg.attrs.viewBox.split(' ').map(Number) as [number, number, number, number];
+      assert.ok(Math.abs(wide[2] / wide[3] - 1) < 0.01 && wide[2] >= 880, 'a wide box sets the width');
+    });
 
     it('lights up a boundary when it is chosen, says what it holds, and can be cleared', () => {
       const t = run();
@@ -250,7 +268,7 @@ describe('diagram exports', () => {
       const el = (extra: Record<string, unknown> = {}): Record<string, any> => ({
         textContent: '', value: '', hidden: false, dataset: {}, attrs: {} as Record<string, string>, active: false,
         classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-        setAttribute(k: string, v: string) { this.attrs[k] = v; }, removeAttribute(k: string) { delete this.attrs[k]; }, getAttribute: () => '100', append() {}, replaceChildren() {}, querySelectorAll: () => [], addEventListener() {},
+        setAttribute(k: string, v: string) { this.attrs[k] = v; }, removeAttribute(k: string) { delete this.attrs[k]; }, getAttribute: () => '100', append() {}, replaceChildren() {}, querySelectorAll: () => [], querySelector: () => el(), addEventListener() {},
         focus() { focusedOn = this.name; }, ...extra,
       });
       let focusedOn = '';
@@ -270,7 +288,7 @@ describe('diagram exports', () => {
         querySelectorAll: (sel: string) => (sel === '.view' ? views : sel === '#viewlist [role=option]' ? options : sel === '#viewlist .group' ? groups : []),
         getElementById: byId, createElement: () => el(), createElementNS: () => el(), documentElement: el({ dataset: {} }),
       };
-      const window: Record<string, any> = {};
+      const window: Record<string, any> = { location: { hash: '' }, history: { pushState() {}, replaceState() {} }, addEventListener() {} };
       new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: () => null, setItem() {} }, () => ({ matches: false }), class { x = 0; y = 0; matrixTransform() { return { x: this.x, y: this.y }; } });
       byId('viewmenu').hidden = true;
       const key = (k: string) => { let prevented = false; byId('viewfilter').onkeydown({ key: k, preventDefault: () => { prevented = true; } }); return prevented; };

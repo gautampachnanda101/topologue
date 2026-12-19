@@ -3,7 +3,7 @@ import { allViews, type Model } from '@topologue/core';
 import { asciiArt } from './ascii.js';
 import { confluence, docx, markdown, notion } from './documents.js';
 import { html } from './html.js';
-import { apiCatalogue, apiReference, decisionLog, ruleCatalogue, clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode, type Graph } from './graph.js';
+import { apiCatalogue, apiReference, decisionLog, layerView, ruleCatalogue, clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode } from './graph.js';
 import { mermaidForView } from './c4text.js';
 import { pdf } from './pdf.js';
 import { png } from './png.js';
@@ -30,7 +30,7 @@ const stepLabel = (e: { step?: number; label: string }) => (e.step ? `${e.step}.
 
 /** Nodes in boundary order: ungrouped first, then each boundary, with boundaries inside one another kept together. */
 function byGroup(g: Drawable): [string | undefined, GNode[]][] {
-  const key = (n: GNode) => (n.chain?.length ? n.chain[n.chain.length - 1]!.path : n.group);
+  const key = (n: GNode) => (n.chain?.length ? n.chain.at(-1)!.path : n.group);
   const out = new Map<string | undefined, GNode[]>([[undefined, []]]);
   for (const n of g.nodes) (out.get(key(n)) ?? out.set(key(n), []).get(key(n))!).push(n);
   const parts = (k: string | undefined) => k!.split('.');
@@ -68,12 +68,21 @@ function layout(g: Drawable, dx: number, dy: number, crossings?: (at: Map<string
     const rows = Math.ceil(Math.sqrt(g.nodes.length));
     g.nodes.forEach((n, i) => depth.set(n.id, Math.floor(i / rows)));
   }
+  // Architecture layers: each layer is a band, and its boxes go side by side in it, five to a row.
+  if (g.layered) {
+    const seen = new Map<string | undefined, number>();
+    for (const n of g.nodes) {
+      const key = n.chain?.at(-1)?.path, at = seen.get(key) ?? 0;
+      seen.set(key, at + 1);
+      depth.set(n.id, at % 5);
+    }
+  }
   const columns = [...new Set(depth.values())].sort((a, b) => a - b);
   /** Room for a box and the gap under it; a tall box takes more. */
   const step = (n: GNode) => dy + boxHeight(n) - BOX.h;
   // Each boundary gets its own horizontal band, so it can't enclose an outsider.
   const out = new Map<string, { x: number; y: number }>();
-  const bands: { top: number; cells: Map<number, GNode[]> }[] = [];
+  const bands: { top: number; cap: number; cells: Map<number, GNode[]> }[] = [];
   let top = 0;
   for (const [, members] of byGroup(g)) {
     const cells = new Map<number, GNode[]>();
@@ -81,8 +90,10 @@ function layout(g: Drawable, dx: number, dy: number, crossings?: (at: Map<string
       const c = columns.indexOf(depth.get(n.id)!);
       (cells.get(c) ?? cells.set(c, []).get(c)!).push(n);
     }
-    bands.push({ top, cells });
-    top += Math.max(...[...cells.values()].map((m) => m.reduce((sum, n) => sum + step(n), 0))) + 36 + 20 * nesting(g);
+    const cap = Math.max(...[...cells.values()].map((m) => m.reduce((sum, n) => sum + step(n), 0)));
+    for (const c of columns.keys()) if (!cells.has(c)) cells.set(c, []);
+    bands.push({ top, cap, cells });
+    top += cap + 36 + 20 * nesting(g);
   }
   const place = () => {
     for (const { top: t, cells } of bands) {
@@ -108,22 +119,77 @@ function layout(g: Drawable, dx: number, dy: number, crossings?: (at: Map<string
       }
     }
   }
-  // Then try swapping neighbours, keeping a swap only if the drawn connectors cross less.
-  if (crossings) {
-    let best = crossings(out);
-    for (let round = 0; round < 3; round++) {
-      for (const { cells } of bands) {
-        for (const ns of cells.values()) {
-          for (let i = 0; i + 1 < ns.length; i++) {
-            [ns[i], ns[i + 1]] = [ns[i + 1]!, ns[i]!];
+  // Then try moving one box to another place in its column, keeping a move only if the drawn connectors cross less. Go on until nothing helps.
+  // Do it from three starting orders (as they are, turned round, and by name) and keep whichever crosses least.
+  if (crossings && g.edges.length) {
+    const all = bands.flatMap(({ cells }) => [...cells.values()]);
+    const improve = (): number => {
+      let best = crossings(out);
+      for (let round = 0; round < 12; round++) {
+        const before = best;
+        for (const ns of all) {
+          for (let i = 0; i < ns.length; i++) {
+            const original = [...ns];
+            let chosen = original;
+            for (let j = 0; j < original.length; j++) {
+              if (j === i) continue;
+              const trial = original.filter((_, k) => k !== i);
+              trial.splice(j, 0, original[i]!);
+              ns.splice(0, ns.length, ...trial);
+              place();
+              const now = crossings(out);
+              if (now < best) { best = now; chosen = trial; }
+            }
+            ns.splice(0, ns.length, ...chosen);
             place();
-            const now = crossings(out);
-            if (now < best) best = now;
-            else { [ns[i], ns[i + 1]] = [ns[i + 1]!, ns[i]!]; place(); }
           }
         }
+        // A box may also move to another column of its band, if there is room and the connectors then cross less.
+        for (const band of bands) {
+          for (const [c, ns] of band.cells) {
+            for (let i = ns.length - 1; i >= 0; i--) {
+              const n = ns[i]!;
+              for (const [c2, other] of band.cells) {
+                if (c2 === c || other.reduce((sum, m) => sum + step(m), 0) + step(n) > band.cap) continue;
+                ns.splice(i, 1);
+                other.push(n);
+                place();
+                const now = crossings(out);
+                if (now < best) { best = now; break; }
+                other.pop();
+                ns.splice(i, 0, n);
+                place();
+              }
+            }
+          }
+        }
+        if (best === before) break;
       }
+      return best;
+    };
+    const given = all.map((ns) => [...ns]);
+    let winner: GNode[][] | undefined, fewest = Infinity;
+    // The shuffles come from a fixed formula, so the same workspace always gives the same drawing.
+    let seed = 12345;
+    const shuffled = (list: GNode[]) => {
+      const out = [...list];
+      for (let i = out.length - 1; i > 0; i--) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        const j = seed % (i + 1);
+        [out[i], out[j]] = [out[j]!, out[i]!];
+      }
+      return out;
+    };
+    // A big drawing costs more to try, so it gets fewer tries; a drawing with no crossings needs no more.
+    const tries = g.nodes.length > 12 ? 3 : 10;
+    for (let k = 0; k < tries && fewest > 0; k++) {
+      all.forEach((ns, i) => ns.splice(0, ns.length, ...(k === 0 ? given[i]! : k === 1 ? [...given[i]!].reverse() : k === 2 ? [...given[i]!].sort((a, b) => byText(a.id, b.id)) : shuffled(given[i]!))));
+      place();
+      const now = improve();
+      if (now < fewest) { fewest = now; winner = all.map((ns) => [...ns]); }
     }
+    all.forEach((ns, i) => ns.splice(0, ns.length, ...winner![i]!));
+    place();
   }
   return out;
 }
@@ -137,7 +203,7 @@ function svgViews(model: Model, viewId: string | undefined, notes: MappingNote[]
 const scenes = (model: Model, viewId: string | undefined, notes: MappingNote[]): Scene[] => {
   const arranged = (g: Drawable) => scene(g, layout(g, SPACING.x, SPACING.y, (at) => crossings(scene(g, at))));
   const drawn = graphs(model, viewId, notes, () => true).map(arranged);
-  const extra = viewId ? [] : [dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
+  const extra = viewId ? [] : [layerView(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
   return [...drawn, ...extra.map(arranged)];
 };
 

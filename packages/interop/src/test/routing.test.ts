@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { dataModel, type Drawable } from '../graph.js';
 import { exportModel } from '../index.js';
 import { BOX, crossings, scene, type Scene } from '../scene.js';
-import { load } from './fixture.js';
+import { everything, load } from './fixture.js';
 
 const node = (id: string, label = id): Drawable['nodes'][number] =>
   ({ id, path: id, label, kind: 'container', technology: '', description: '', external: false, lane: '' });
@@ -35,6 +35,38 @@ function assertTidy(s: Scene) {
     }
   }
 }
+
+describe('connector labels', () => {
+  /** What a label needs: about seven pixels a letter, on the line beside the boxes. */
+  const spanOf = (e: Scene['edges'][number]) => [e.x - ([...e.label].length * 7) / 2, e.x + ([...e.label].length * 7) / 2];
+  const overlapping = (s: Scene) => s.edges.flatMap((e) => s.nodes.filter((n) => e.y - 12 < n.y + n.h && e.y + 4 > n.y && spanOf(e)[0] < n.x + BOX.w && spanOf(e)[1] > n.x).map((n) => `${e.label} over ${n.node.label}`));
+
+  it('keeps a long label off the boxes either side of it', () => {
+    const long = 'payment window ends for the customer today';
+    const s = scene(
+      { name: 'g', title: 'G', nodes: [node('a'), node('b'), node('c')], edges: [edge('a', 'b', long), edge('b', 'c', 'warehouse sends it out')] },
+      new Map([['a', { x: 0, y: 0 }], ['b', { x: 380, y: 0 }], ['c', { x: 760, y: 0 }]]),
+    );
+    assert.deepEqual(overlapping(s), []);
+    assert.ok([...s.edges[0].label].length <= 24, 'a label too long for the gap is shortened with an ellipsis');
+    assert.match(s.edges[0].label, /…$/);
+    assert.equal(s.edges[1].label, 'warehouse sends it out', 'a label that fits is left alone');
+    assert.match(s.edges[0].description, /payment window ends for the customer today/, 'the description keeps the whole label');
+  });
+
+  it('keeps every label in a full workspace off the boxes', () => {
+    {
+      for (const f of Object.values(exportModel(load(everything), 'svg').files)) {
+        const edges = [...f.matchAll(/<text class="label" x="([\d.]+)" y="([\d.]+)">([^<]*)</g)].map((m) => ({ x: +m[1]!, y: +m[2]!, text: m[3]! }));
+        const nodes = [...f.matchAll(/<g class="node[^>]*>.*?<rect x="([\d.]+)" y="([\d.]+)" width="200" height="([\d.]+)"/g)].map((m) => ({ x: +m[1]!, y: +m[2]!, h: +m[3]! }));
+        for (const e of edges) for (const n of nodes) {
+          const half = ([...e.text].length * 7) / 2;
+          assert.ok(!(e.y - 12 < n.y + n.h && e.y + 4 > n.y && e.x - half < n.x + 200 && e.x + half > n.x), `${e.text} overlaps a box`);
+        }
+      }
+    }
+  });
+});
 
 describe('connector routing', () => {
   it('runs a connector between neighbouring columns through the gap', () => {

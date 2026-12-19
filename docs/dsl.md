@@ -237,9 +237,18 @@ queue order-queue "Order queue" {
 ```
 
 - `shape` takes one of the shapes Topologue draws. Run `topo icons` to list them: `person`, `system`, `service`, `component`, `browser`, `mobile`, `api`, `database`, `cache`, `queue`, `topic`, `event-bus`, `bucket`, `function`, `load-balancer`, `api-gateway`, `cdn`, `firewall`, `identity`, `vault`, `ml-model`, `ai-agent`, `region`, `az`, `k8s-cluster`, `vm`, `cloud`, `search-index`, `server`, `container`, `network`, `router`, `switch`, `vpn`, `proxy`, `iot`, `mainframe`, `cli`, `disk`, `file-system`, `data-lake`, `data-warehouse`, `document-db`, `graph-db`, `time-series`, `backup`, `notebook`, `registry`, `stream`, `etl`, `scheduler`, `workflow`, `pipeline`, `git-repo`, `monitoring`, `logging`, `alert`, `dashboard`, `report`, `certificate`, `email`, `chat`, `user-group`, `payment`, `ledger`, `microservice`, `monolith`, `worker`, `batch-job`, `webhook`, `sdk`, `edge-function`, `bff`, `sidecar`, `service-mesh`, `dns`, `nat-gateway`, `subnet`, `peering`, `circuit-breaker`, `rate-limiter`, `lock`, `key`, `mfa`, `siem`, `ddos`, `vector-db`, `lakehouse`, `data-catalog`, `feature-store`, `llm`, `embedding`, `training`, `admin`, `bot`, `sensor`, `satellite`, `datacenter`, `bank`, `wallet`, `blockchain`, `sms`, `notification`, `dlq`, `archive`, `static-site`. Each kind has a default (`datastore` → `database`, `queue` → `queue`, a deployment node → `cloud`). The icon is drawn in the corner of the box, or on the boundary of a deployment node. `person`, `system`, `service` and `component` have no icon, because the kind says it.
+- **Layers.** `layer <name>` puts an element, and everything inside it, in an architecture layer. Layers run top to bottom in the order they are first named. With two or more, the **Architecture layers** view draws a band for each.
+- **Notation shapes** draw the box itself as the outline a diagram language uses, instead of a rectangle with an icon. `shape uml-usecase` is an ellipse, `shape flow-decision` a diamond, `shape uml-actor` a stick figure. They are:
+  - **UML:** `uml-class`, `uml-interface`, `uml-object`, `uml-actor`, `uml-usecase`, `uml-package`, `uml-component`, `uml-node`, `uml-note`, `uml-initial`, `uml-final`, `uml-decision`, `uml-fork`, `uml-state`, `uml-activity`, `uml-signal`.
+  - **Entity-relationship:** `erd-entity`, `erd-weak-entity`, `erd-table`, `erd-view`, `erd-attribute`, `erd-key-attribute`, `erd-multivalued-attribute`, `erd-derived-attribute`, `erd-relationship`, `erd-weak-relationship`, `erd-associative`.
+  - **Flowchart:** `flow-process`, `flow-terminator`, `flow-decision`, `flow-data`, `flow-document`, `flow-predefined`, `flow-manual-input`, `flow-connector`, `flow-preparation`, `flow-database`, `flow-delay`, `flow-off-page`.
+  - **BPMN:** `bpmn-start`, `bpmn-end`, `bpmn-intermediate`, `bpmn-task`, `bpmn-subprocess`, `bpmn-gateway`, `bpmn-parallel-gateway`, `bpmn-data-object`, `bpmn-pool`.
+  - **Network:** `net-cloud`.
+  A diamond, a circle or a figure has room for a name only. A class, a table and the rectangles list their details and rows as usual.
 - `provider` on a deployment or a node names the cloud (`aws`, `azure`, `gcp`, …); the nearest one wins and it is written on the outermost boundary. `run` takes `replicas=3`, `scaling="2-10 on cpu"` and `size="m5.large"`, shown under the box.
 - A `shape` that is not in the list is a warning (`unknown-shape`) that names the closest shapes.
 - The icons are Topologue's own line drawings (`packages/core/src/icons.ts`). `topo icons --out <dir>` writes `icons.svg`, a sheet showing all of them.
+- `icons "./icons"` in the `workspace` block names a folder of your own SVG files (`icons/aws/lambda.svg`). An `icon aws:lambda` with a file there is drawn with it in SVG and HTML; PNG and PDF keep Topologue's shape. Files over 64 KB, files that are not SVG and files with scripts are skipped with a warning.
 - `icon aws:name`, `icon azure:name` and `icon gcp:name` take any service of that cloud: several hundred are known by name, and the rest get a shape from the words in the name or a plain cloud.
 - `icon pack:name` stands for one of Topologue's own shapes when the name is one of the well-known ones from the `aws`, `azure`, `gcp`, `k8s` and `tech` sets (`icon aws:sqs` draws `queue`). Only the name is borrowed; the drawing is Topologue's own, not the vendor's logo. If there is no `shape`, the shape comes from the `icon`, then from words in `technology` (`Redis` draws `cache`), then from the kind. A `shape` you write always wins. The `unknown-icon` warning, custom packs, vendor logos and `topo icons add` are planned (SPEC.md §13.5) and do not exist.
 
@@ -320,6 +329,8 @@ rule <id> "<description>" {
 | **Canonical JSON** | ✅ | ✅ | Lossless; the integration format for everything else |
 
 ## 9. Tooling contract
+
+**Built today:** `topo export`, `topo serve` and `topo icons`. Every other command in this list is planned and does not exist yet.
 
 - `topo validate <workspace>`: parse, resolve and run built-in rules.
 - `topo check <workspace>`: validate plus custom rules; non-zero exit on errors (for CI).

@@ -1,7 +1,7 @@
 /** PNG of a view, rasterised here with a built-in 5×7 font so that nothing else is needed. */
 import { deflateSync } from 'node:zlib';
-import { glyphLines, tileColour } from '@topologue/core';
-import { accent, BOX, COLOURS, fit, type Scene } from './scene.js';
+import { glyphLines, outlineOf, tileColour } from '@topologue/core';
+import { accent, BOX, COLOURS, fit, nameLines, nameRows, type Scene } from './scene.js';
 
 /** Glyphs for U+0020–U+007E: five columns each, lowest bit at the top. */
 const FONT = Buffer.from(
@@ -36,6 +36,19 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
       }
     }
   };
+  /** Fills a closed outline, row by row, between each pair of edge crossings. */
+  const fillPoly = (points: [number, number][], c: RGB) => {
+    const top = Math.floor(Math.min(...points.map((p) => p[1]))), bottom = Math.ceil(Math.max(...points.map((p) => p[1])));
+    for (let y = top; y <= bottom; y++) {
+      const crossings: number[] = [];
+      for (let i = 1; i < points.length; i++) {
+        const [ax, ay] = points[i - 1]!, [bx, by] = points[i]!;
+        if ((ay <= y + 0.5) !== (by <= y + 0.5)) crossings.push(ax + ((y + 0.5 - ay) / (by - ay)) * (bx - ax));
+      }
+      crossings.sort((u, v) => u - v);
+      for (let k = 0; k + 1 < crossings.length; k += 2) rect(crossings[k]!, y, crossings[k + 1]! - crossings[k]!, 1, c);
+    }
+  };
   const poly = (points: [number, number][], c: RGB, dashed = false) => {
     let travelled = 0;
     for (let i = 1; i < points.length; i++) {
@@ -49,9 +62,11 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
       }
     }
   };
-  const textWidth = (t: string, size: number) => [...t].length * 6 * size - size;
+  /** The font has no ellipsis or middle dot, so they are drawn as three dots and a dash. */
+  const plain = (t: string) => t.replace(/·/g, '-').replace(/…/g, '...');
+  const textWidth = (t: string, size: number) => [...plain(t)].length * 6 * size - size;
   const text = (t: string, x: number, y: number, size: number, c: RGB) => {
-    [...t.replace(/·/g, '-').replace(/…/g, '.')].forEach((ch, n) => {
+    [...plain(t)].forEach((ch, n) => {
       const code = ch.codePointAt(0)!;
       const glyph = (code >= 32 && code <= 126 ? code : 63) - 32;
       for (let col = 0; col < 5; col++) for (let row = 0; row < 7; row++) {
@@ -66,8 +81,8 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
   };
 
   const ink = rgb(COLOURS.ink), muted = rgb(COLOURS.muted), paper = rgb(COLOURS.paper);
-  const icon = (shape: string | undefined, x: number, y: number, size: number) => {
-    const lines = glyphLines(shape, x + size * 0.17, y + size * 0.17, size * 0.66);
+  const icon = (shape: string | undefined, x: number, y: number, size: number, named?: string) => {
+    const lines = glyphLines(shape, x + size * 0.17, y + size * 0.17, size * 0.66, named);
     if (!lines) return;
     rect(x * SCALE, y * SCALE, size * SCALE, size * SCALE, rgb(tileColour(shape!)));
     for (const l of lines) poly(l.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]), rgb('#ffffff'));
@@ -78,24 +93,34 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
     const X = g.x * SCALE, Y = g.y * SCALE, W = g.width * SCALE, H = g.height * SCALE;
     poly([[X, Y], [X + W, Y], [X + W, Y + H], [X, Y + H], [X, Y]], muted, true);
     text(g.label, Math.round(X + 20), Math.round(Y + 14), 2, muted);
-    icon(g.shape, g.x + g.width - 28, g.y + 4, 20);
+    icon(g.shape, g.x + g.width - 32, g.y + 4, 24, g.icon);
   }
   for (const { node, x, y, h, detail } of s.nodes) {
     const X = x * SCALE, Y = y * SCALE, W = BOX.w * SCALE, H = h * SCALE;
-    rect(X, Y, W, H, rgb(node.external ? COLOURS.external : COLOURS.box));
-    poly([[X, Y], [X + W, Y], [X + W, Y + H], [X, Y + H], [X, Y]], ink, node.external);
-    if (node.kind !== 'person') rect(X + 2, Y + 2, 10, H - 4, rgb(accent(node.kind)));
-    centred(fit(node.label, 21), x + BOX.w / 2, y + 32, 3, ink);
-    centred(fit(detail, 32), x + BOX.w / 2, y + 54, 2, muted);
-    icon(node.shape, x + BOX.w - 32, y + 5, 24);
-    if (node.rows) {
+    const o = outlineOf(node.shape, x, y, BOX.w, h);
+    const scaled = (p: [number, number][]) => p.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]);
+    if (o) {
+      if (o.body) fillPoly(scaled(o.body), rgb(node.external ? COLOURS.external : COLOURS.box));
+      if (o.body) poly(scaled(o.body), ink, node.external || o.dashed);
+      for (const l of o.lines) poly(scaled(l), ink);
+      for (const l of o.solid) fillPoly(scaled(l), ink);
+    } else {
+      rect(X, Y, W, H, rgb(node.external ? COLOURS.external : COLOURS.box));
+      poly([[X, Y], [X + W, Y], [X + W, Y + H], [X, Y + H], [X, Y]], ink, node.external);
+      if (node.kind !== 'person') rect(X + 2, Y + 2, 10, H - 4, rgb(accent(node.kind)));
+    }
+    const lines = nameLines(node, o?.chars).map((t) => fit(t, 21)), rows = nameRows(lines.length, 32);
+    lines.forEach((t, i) => centred(t, x + BOX.w / 2, y + rows.names[i]! + (o?.shift ?? 0), 3, ink));
+    if (o?.roomy !== false) centred(fit(detail, 28), x + BOX.w / 2, y + rows.detail + (o?.shift ?? 0), 2, muted);
+    icon(node.shape, x + BOX.w - 38, y + 4, 32, node.icon);
+    if (node.rows && o?.roomy !== false) {
       line(X + 20, (y + 62) * SCALE, X + W - 20, (y + 62) * SCALE, muted, 1);
       node.rows.forEach((t, i) => centred(fit(t, 30), x + 14 + textWidth(fit(t, 30), 2) / SCALE / 2, y + 80 + 16 * i, 2, ink));
     }
   }
   for (const e of s.edges) {
     const points = e.points.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]);
-    const [x2, y2] = points[points.length - 1];
+    const [x2, y2] = points.at(-1)!;
     poly(points, muted, e.async);
     for (let i = 0; i <= 16; i++) line(x2 - e.direction * 16, y2 - 8 + i, x2, y2, muted, 1.5);
   }

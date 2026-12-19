@@ -1,0 +1,52 @@
+---
+title: A tour of the editor
+description: Look at a workspace and change it from your browser.
+---
+
+# A tour of the editor
+
+`topo serve` opens your workspace as a page on your own computer. You see the diagrams, click around, and change things without opening a text editor.
+
+```sh
+npm run topo -- serve my-shop
+```
+
+Open the address it prints, usually `http://127.0.0.1:4321/`. If 4321 is busy, add `--port 5000`.
+
+## The three parts of the page
+
+- **Left: everything in the workspace.** Teams, people, software, contracts and more, in groups. Type in the box to find something.
+- **Middle: the diagram.** Tabs along the top switch views. With many views, press **Views** and type part of a name.
+- **Right: the inspector.** Four tabs: **Details**, **Edit**, **Changes** and **Problems**.
+
+## Look around
+
+Click a box. The inspector shows what it is, who owns it, what it connects to, what uses it, and which flows it appears in. Press **Zoom to it** to fill the view with the box. Press **Clear** to go back.
+
+For an API, the **Details** tab reads like a reference page. Click an operation to see its parameters, request and responses.
+
+## Change something
+
+1. Click a box or an item in the list.
+2. Open **Edit** and choose a form: rename it, change its description, add something inside it, connect it, set a property, or remove it.
+3. Press the form's button. The change joins the **Changes** list. Make as many as you like.
+4. Check **Changes**. It shows exactly which lines change, in green and red, and any problem the change would cause.
+5. Press **Save to files**.
+
+Saved the wrong thing? Press **Undo last save**.
+
+## Add a diagram
+
+Open **Edit** and use **Add a diagram**. Pick the type, give it a name, and say what it is about. It writes a view into your files like any other change.
+
+## Safe by design
+
+- The page is only reachable from your own computer.
+- Every change needs a key that only the page knows.
+- Topologue refuses a change that would break the workspace, and tells you why.
+- Save writes real files. Serve a copy while you learn: `make serve` does that for you, and adds a **Workspace** menu in the header to switch between every example.
+
+!!! honest "What the editor cannot do yet"
+    You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. Undo remembers one save, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
+
+The full list of keys and gestures is in the [user guide](../user-guide.md#explore-the-interactive-page).

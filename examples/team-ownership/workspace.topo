@@ -1,0 +1,102 @@
+// For an engineering manager: which team owns what, and who is in the middle of the dependencies.
+// The tags say what kind of team each one is. Topologue does not yet draw team types or team interactions.
+// That is planned; see SPEC.md. What it does today is ownership, and the rules that keep it clear.
+workspace team-ownership "Who owns what at Brightside" {
+  version 1
+}
+
+enterprise brightside "Brightside Ltd" {
+  org product "Product and Technology" {
+    domain shopping "Shopping" {
+      team checkout-team "Checkout team" {
+        lead "@amara"
+        tags [stream-aligned]
+      }
+      team catalogue-team "Catalogue team" {
+        lead "@ben"
+        tags [stream-aligned]
+      }
+    }
+    domain platform "Platform" {
+      team platform-team "Developer platform team" {
+        lead "@chidi"
+        tags [platform]
+      }
+      team search-team "Search team" "Owns the ranking engine" {
+        lead "@dee"
+        tags [complicated-subsystem]
+      }
+      team coaching-team "Engineering coaching" {
+        lead "@eli"
+        tags [enabling]
+      }
+      role on-call "Platform on-call engineer"
+    }
+  }
+}
+
+person shopper "Shopper"
+
+system checkout "Checkout" {
+  owner brightside.product.shopping.checkout-team
+  lifecycle production
+
+  container web "Checkout page" {
+    technology "React"
+  }
+  container orders "Orders service" {
+    technology "Go"
+  }
+}
+
+system catalogue "Catalogue" {
+  owner brightside.product.shopping.catalogue-team
+  lifecycle production
+
+  container api "Catalogue API" {
+    technology "Node.js"
+  }
+  datastore products "Product database" {
+    technology "PostgreSQL"
+  }
+}
+
+system search "Search" "Ranks products for every query" {
+  owner brightside.product.platform.search-team
+  lifecycle production
+
+  container ranker "Ranking engine" {
+    technology "C++"
+  }
+}
+
+system delivery "Delivery platform" "Builds, tests and deploys everything" {
+  owner brightside.product.platform.platform-team
+  lifecycle production
+
+  container pipelines "Pipelines" {
+    technology "Tekton"
+  }
+  container portal "Developer portal" {
+    technology "Backstage"
+  }
+}
+
+shopper -> checkout.web "pays"
+checkout.web -> checkout.orders "places orders"
+checkout.orders -> catalogue.api "checks prices"
+catalogue.api -> catalogue.products "reads"
+catalogue.api -> search.ranker "asks for ranked results" {
+  protocol grpc
+}
+checkout.orders -> delivery.pipelines "is deployed by"
+catalogue.api -> delivery.pipelines "is deployed by"
+
+rule production-needs-owner "Production software must have an owner" {
+  require element when lifecycle == production where owner exists
+  severity error
+}
+rule no-shared-databases "A database is used by one system only" {
+  deny relationship where target.kind == datastore and source.system != target.system
+  severity error
+}

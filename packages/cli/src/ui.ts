@@ -3,7 +3,7 @@
  * the explorer, the details of one element, the problems list and the edit forms.
  * Every piece of text from the workspace goes through `esc`, because workspace files are untrusted.
  */
-import { check, ELEMENT_KINDS, LIFECYCLES, VISIBILITIES, type Element, type Model } from '@topologue/core';
+import { check, ELEMENT_KINDS, LIFECYCLES, VISIBILITIES, layerNames, layerOf, layerTitle, type Element, type Model } from '@topologue/core';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -77,13 +77,54 @@ const jump = (model: Model, path: string, extra = '') => {
   return e ? `<li><button class="link" data-select="${esc(path)}">${esc(label(e))}</button>${extra}</li>` : `<li>${esc(path)}${extra}</li>`;
 };
 
+/** Which layer an element is in and where that sits in the stack, for the details panel. */
+const layerText = (model: Model, path: string): string | undefined => {
+  const layer = layerOf(model, path), names = layerNames(model);
+  return layer === undefined ? undefined : `${layerTitle(layer)} (${names.indexOf(layer) + 1} of ${names.length}, top is 1)`;
+};
+
 /** Everything about one element: facts, who owns it, how it connects, and the lines that define it. */
+const statusClass = (status: string) => (/^[1-5]/.test(status) ? `s${status[0]}xx` : 'sother');
+function fieldsTable(contract: NonNullable<Element['contract']>, name: string): string {
+  const schema = contract.schemas.find((x) => x.name === name);
+  if (!schema?.fields.length) return '';
+  const rows = schema.fields.map((f) => `<tr><td><code>${esc(f.name)}</code>${f.required ? ' <span class="req" title="required">*</span>' : ''}</td><td>${esc(f.type)}${f.array ? '[]' : ''}</td></tr>`);
+  return `<table class="fields"><caption>${esc(name)}</caption><tr><th>Field</th><th>Type</th></tr>${rows.join('')}</table>`;
+}
+/** One operation, the way Swagger UI draws it: a row with the method, path and summary that opens to the details. */
+function operationHtml(contract: NonNullable<Element['contract']>, o: NonNullable<Element['contract']>['operations'][number]): string {
+  const verb = o.method.toLowerCase().replace(/[^a-z]/g, '');
+  const params = o.parameters.length
+    ? `<h5>Parameters</h5><table class="params"><tr><th>Name</th><th>In</th><th>Type</th><th>Description</th></tr>${o.parameters.map((p) => `<tr><td><code>${esc(p.name)}</code>${p.required ? ' <span class="req" title="required">*</span>' : ''}</td><td>${esc(p.in)}</td><td>${esc(p.type)}</td><td>${esc(p.description ?? '')}</td></tr>`).join('')}</table>`
+    : '';
+  const body = o.request || o.requestType
+    ? `<h5>Request body</h5><p>${esc(o.requestType ?? '')}${o.request ? ` <code>${esc(o.request)}</code>` : ''}</p>${o.request ? fieldsTable(contract, o.request) : ''}`
+    : '';
+  const schemas = [...new Set(o.responses.map((r) => r.schema).filter((x): x is string => x !== undefined))];
+  const responses = o.responses.length
+    ? `<h5>Responses</h5><table class="responses"><tr><th>Code</th><th>Meaning</th><th>Returns</th></tr>${o.responses.map((r) => `<tr><td><span class="status ${statusClass(r.status)}">${esc(r.status)}</span></td><td>${esc(r.description ?? '')}</td><td>${r.schema ? `<code>${esc(r.schema)}</code>` : ''}</td></tr>`).join('')}</table>${schemas.map((n) => fieldsTable(contract, n)).join('')}`
+    : '';
+  const ids = [o.operationId ? `operationId <code>${esc(o.operationId)}</code>` : '', o.tags.length ? `tags ${o.tags.map((t) => esc(t)).join(', ')}` : ''].filter(Boolean).join(' · ');
+  return `<details class="op ${verb}${o.deprecated ? ' deprecated' : ''}"><summary><span class="verb ${verb}">${esc(o.method)}</span><code class="path">${esc(o.path)}</code><span class="sum">${esc(o.summary ?? '')}</span>${o.deprecated ? '<span class="dep">deprecated</span>' : ''}</summary>` +
+    `<div class="opbody">${o.description ? `<p>${esc(o.description)}</p>` : ''}${ids ? `<p class="muted">${ids}</p>` : ''}${params}${body}${responses}</div></details>`;
+}
+/** Every operation of an API, grouped by tag, in the order the spec lists them. */
+function endpointsHtml(contract: NonNullable<Element['contract']>): string {
+  const groups = new Map<string, string[]>();
+  for (const o of contract.operations) {
+    const tag = o.tags[0] ?? '';
+    groups.set(tag, [...(groups.get(tag) ?? []), operationHtml(contract, o)]);
+  }
+  const tagged = contract.operations.some((o) => o.tags.length);
+  return `<div class="endpoints">${[...groups].map(([tag, ops]) => (tagged ? `<h4 class="tag-name">${esc(tag || 'Other')}</h4>` : '') + ops.join('')).join('')}</div>`;
+}
+
 export function elementHtml(model: Model, path: string, drawn: ReadonlySet<string> = new Set(model.elements.keys())): string | undefined {
   const e = model.elements.get(path);
   if (!e) return undefined;
   const facts: [string, string | undefined][] = [
     ['Kind', e.kind], ['Technology', e.technology], ['Lifecycle', e.lifecycle], ['Visibility', e.visibility],
-    ['Criticality', e.properties.criticality?.join(', ')], ['Workspace', e.workspace || undefined],
+    ['Criticality', e.properties.criticality?.join(', ')], ['Workspace', e.workspace || undefined], ['Layer', layerText(model, e.path)],
   ];
   const factRows = facts.filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v!)}</dd>`).join('');
   const owners = [['Owner', e.owner], ['Team', e.pod], ['Domain', e.domain], ['Organisation', e.org]].filter(([, v]) => v && v !== e.path)
@@ -94,8 +135,14 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
     `<span class="muted"> ${r.async ? 'asynchronously' : ''}${r.label ? ` “${esc(r.label)}”` : ''}${r.properties.agreement ? ` · agreement ${esc(String(r.properties.agreement))}` : ''}</span>`;
   const outgoing = rels.filter((r) => inside(r.source)).map((r) => jump(model, r.target, arrow(r)));
   const incoming = rels.filter((r) => inside(r.target)).map((r) => jump(model, r.source, arrow(r)));
+  // Going up and down the layers: what this reaches into the layers below it, and what reaches it from the layers above.
+  const depth = (p: string) => { const l = layerOf(model, p); return l === undefined ? -1 : layerNames(model).indexOf(l); };
+  const here = depth(e.path);
+  const layerNote = (p: string) => `<span class="muted"> · ${esc(layerTitle(layerOf(model, p)!))}</span>`;
+  const below = here < 0 ? [] : rels.filter((r) => inside(r.source) && depth(r.target) > here).map((r) => jump(model, r.target, layerNote(r.target)));
+  const above = here < 0 ? [] : rels.filter((r) => inside(r.target) && depth(r.source) >= 0 && depth(r.source) < here).map((r) => jump(model, r.source, layerNote(r.source)));
   const flows = [...new Set(model.relationships.filter((r) => r.flow && (inside(r.source) || inside(r.target))).map((r) => r.flow!))].map((f) => jump(model, f));
-  const members = e.contract?.members.length ? `<h3>Contract <span class="muted">${esc(e.contract.path)}</span></h3><ul class="plain">${e.contract.members.map((m) => `<li><code>${esc(m)}</code></li>`).join('')}</ul>` : '';
+  const members = e.contract?.members.length ? `<h3>Contract <span class="muted">${esc(e.contract.path)}</span></h3>${e.contract.operations.length ? endpointsHtml(e.contract) : `<ul class="plain">${e.contract.members.map((m) => `<li><code>${esc(m)}</code></li>`).join('')}</ul>`}` : '';
   const children = e.children.map((c) => jump(model, c));
   const text = textOf(model, e.location.file)!;
   const lines = text.slice(e.location.span.start, e.location.span.end).split('\n');
@@ -112,7 +159,7 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
     (e.description ? `<p>${esc(e.description)}</p>` : '') +
     `<dl>${factRows}${owners}</dl>` +
     (e.tags.length ? `<p>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '') +
-    members + list('Contains', children) + list('Connects to', outgoing) + list('Used by', incoming) + list('Appears in flows', flows) +
+    members + list('Contains', children) + list('Reaches into the layers below', below) + list('Reached from the layers above', above) + list('Connects to', outgoing) + list('Used by', incoming) + list('Appears in flows', flows) +
     `<h3>Defined at <span class="muted">${esc(where(model, e))}</span></h3><pre class="source">${esc(source)}</pre>`;
 }
 
@@ -172,7 +219,7 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 </div>
 <div id="bar" class="bar"><span id="bar-count">No changes yet</span> <button id="preview" disabled>Preview</button> <button id="save" disabled>Save to files</button> <button id="discard" disabled>Discard</button><p id="bar-hint" class="muted">Nothing to save yet. Choose something, open the Edit tab and make a change.</p></div>
 <p id="note" class="note" role="status"></p>
-<div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0" aria-live="polite">${overviewHtml(model)}</div>
+<div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0">${overviewHtml(model)}</div>
 <div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden><p id="edit-target" class="target">Choose something first: click a box on the diagram or an item in the list. The forms appear here.</p>${diagramFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
 <div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
 <ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
@@ -242,6 +289,26 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 #inspector ul.links,#inspector ul.plain,#inspector ol{padding-left:18px;margin:4px 0}
 #inspector .tag{border:1px solid var(--muted);padding:1px 7px;border-radius:10px;font-size:12px}
 #inspector pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--box);padding:8px;border:1px solid var(--external);max-height:40vh;overflow:auto}
+#inspector .endpoints{margin:6px 0}
+#inspector .tag-name{margin:12px 0 4px;font-size:14px;border-bottom:1px solid var(--external);padding-bottom:3px}
+#inspector details.op{border:1px solid var(--external);border-left-width:4px;background:var(--box);margin:5px 0;border-radius:3px}
+#inspector details.op>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;cursor:pointer;min-height:30px}
+#inspector .verb{color:#fff;font:700 11px monospace;padding:3px 7px;border-radius:3px;min-width:52px;text-align:center}
+#inspector .path{font-size:12.5px;font-weight:700;word-break:break-all}
+#inspector .sum{color:var(--muted);font-size:12px;flex:1 0 100%}
+#inspector .dep{font-size:11px;color:#b3261e;border:1px solid #b3261e;border-radius:3px;padding:0 4px}
+#inspector details.deprecated{opacity:.7}#inspector details.deprecated .path{text-decoration:line-through}
+#inspector .get{background:#1769aa}#inspector .post{background:#2e7d4f}#inspector .put{background:#a8680a}#inspector .patch{background:#8a6d1d}#inspector .delete{background:#b3261e}
+#inspector details.op.get{border-left-color:#1769aa}#inspector details.op.post{border-left-color:#2e7d4f}#inspector details.op.put{border-left-color:#a8680a}#inspector details.op.patch{border-left-color:#8a6d1d}#inspector details.op.delete{border-left-color:#b3261e}
+#inspector .opbody{padding:2px 10px 10px}
+#inspector .opbody h5{margin:12px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+#inspector .opbody table{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0}
+#inspector .opbody th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--external);padding:2px 6px 2px 0}
+#inspector .opbody td{padding:3px 6px 3px 0;vertical-align:top;border-bottom:1px solid var(--external)}
+#inspector .opbody caption{text-align:left;font-weight:700;padding:6px 0 2px}
+#inspector .req{color:#b3261e;font-weight:700}
+#inspector .status{color:#fff;font:700 11px monospace;padding:2px 6px;border-radius:3px;background:var(--muted)}
+#inspector .s2xx{background:#2e7d4f}#inspector .s3xx{background:#1769aa}#inspector .s4xx{background:#a8680a}#inspector .s5xx{background:#b3261e}
 #inspector .card{border:1px solid var(--external);background:var(--box);padding:8px 10px;margin-bottom:8px}
 #inspector .card summary{cursor:pointer;font-weight:700;font-size:13px;min-height:24px}
 #inspector label{display:block;margin:8px 0 6px;font-size:12px;color:var(--muted)}
@@ -279,7 +346,7 @@ const HINTS={lifecycle:'hints-lifecycle',visibility:'hints-visibility',owner:'ow
 let selected=null,staged=[],previewed=false,version=null,timer=0,tab='t-details',leaving=false;
 const toast=(t)=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)};
 const say=(t,bad)=>{const n=$('note');n.textContent=t;n.className=bad?'note bad':'note';n.setAttribute('role',bad?'alert':'status')};
-function persist(){store.set('topologue-ui',JSON.stringify({selected,tab,staged,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0,boxes:window.topologue?window.topologue.saveBoxes():{}}))}
+function persist(){store.set('topologue-ui',JSON.stringify({at:location.search,selected,tab,staged,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0,boxes:window.topologue?window.topologue.saveBoxes():{}}))}
 function openTab(id){tab=id;for(const t of tabs){const on=t.id===id;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}persist()}
 tabs.forEach((t)=>{t.onclick=()=>openTab(t.id)});
 $('tabs').addEventListener('keydown',(e)=>{const i=tabs.indexOf(e.target);if(i<0)return;
@@ -368,10 +435,10 @@ window.addEventListener('beforeunload',(e)=>{if(staged.length&&!leaving){e.preve
 setInterval(async()=>{if(document.hidden)return;try{const r=await fetch('/api/version');if((await r.json()).version!==start&&!staged.length)reload()}catch{}},2000);
 const banner=store.get('topologue-banner');
 if(banner){store.del('topologue-banner');$('banner-text').textContent=banner;$('banner-undo').hidden=banner.startsWith('Undone');$('banner').hidden=false}
-const saved=(()=>{try{return JSON.parse(store.get('topologue-ui')||'null')}catch{return null}})();
+const saved=(()=>{try{const s=JSON.parse(store.get('topologue-ui')||'null');return s&&(s.at||'')===location.search?s:null}catch{return null}})();
 if(saved){staged=Array.isArray(saved.staged)?saved.staged.filter((o)=>o&&typeof o.op==='string'&&Object.hasOwn(DESCRIBE,o.op)):[];
   $('explorer-filter').value=typeof saved.filter==='string'?saved.filter:'';applyFilter();
-  if(saved.view&&window.topologue)window.topologue.show(saved.view);
+  if(saved.view&&window.topologue&&!location.hash&&saved.view<window.topologue.views())window.topologue.show(saved.view);
   if(saved.boxes&&window.topologue)window.topologue.restoreBoxes(saved.boxes);
   if(saved.selected)choose(saved.selected,false).then(()=>{if(saved.tab)openTab(saved.tab)});else if(saved.tab)openTab(saved.tab)}
 renderStaged();if(staged.length)timer=setTimeout(runPreview,400);

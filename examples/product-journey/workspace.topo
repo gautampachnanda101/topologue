@@ -1,0 +1,84 @@
+// For a product manager or business analyst: the customer's journey, and the systems behind each step.
+// Read the flows first. They are written in the customer's words.
+workspace product-journey "Booking a table" {
+  version 1
+}
+
+team bookings-team "Bookings team" {
+  lead "@rosa"
+}
+team growth-team "Growth team" {
+  lead "@tom"
+}
+
+person diner "Diner" "Wants a table tonight"
+person host "Restaurant host" "Manages the tables"
+external maps "Map provider" "Shows the restaurant on a map"
+external sms "Text message service"
+
+system bookings "Bookings" "Holds tables and reservations" {
+  owner bookings-team
+  lifecycle production
+
+  website app "Booking app" {
+    technology "React Native"
+  }
+  container search "Table search" {
+    technology "Elasticsearch"
+  }
+  container reservations "Reservations" {
+    technology "Java"
+  }
+  datastore tables "Tables and bookings" {
+    technology "PostgreSQL"
+  }
+  container reminders "Reminders" "Texts the diner before the booking" {
+    technology "Node.js"
+  }
+}
+
+system growth "Growth tools" "Offers and reviews" {
+  owner growth-team
+  lifecycle production
+
+  container offers "Offers" {
+    technology "Python"
+  }
+  container reviews "Reviews" {
+    technology "Python"
+  }
+}
+
+diner -> bookings.app "finds a table"
+host -> bookings.app "updates availability"
+bookings.app -> bookings.search "searches"
+bookings.app -> bookings.reservations "books"
+bookings.reservations -> bookings.tables "reads and writes"
+bookings.reservations -> bookings.reminders "schedules a reminder"
+bookings.reminders -> sms "sends a text" {
+  protocol https
+}
+bookings.app -> maps "shows the way" {
+  protocol https
+}
+bookings.app -> growth.offers "asks for offers"
+bookings.reservations ~> growth.reviews "invites a review after the meal"
+
+// The journey, step by step, in the diner's words.
+flow book-a-table "A diner books a table" {
+  diner -> bookings.app "opens the app and asks for a table for two tonight"
+  bookings.app -> bookings.search "looks for tables that are free"
+  bookings.app -> growth.offers "checks for an offer"
+  diner -> bookings.app "picks a table"
+  bookings.app -> bookings.reservations "books it"
+  bookings.reservations -> bookings.tables "holds the table"
+  bookings.reservations -> bookings.reminders "plans a reminder"
+  bookings.reminders -> sms "texts the diner the day before"
+}
+
+flow host-updates "The host closes a table" {
+  host -> bookings.app "marks a table as taken"
+  bookings.app -> bookings.reservations "updates availability"
+  bookings.reservations -> bookings.tables "saves it"
+  bookings.reservations -> bookings.search "removes it from search"
+}

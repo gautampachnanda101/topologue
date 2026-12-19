@@ -1,5 +1,5 @@
 /** Format-neutral pictures of the model that the diagram exporters draw from. */
-import { allViews, computeView, ruleHits, type ComputedView, type ContractInfo, type ContractOperation, type Model } from '@topologue/core';
+import { allViews, computeView, iconKey, layerNames, layerOwner, layerTitle, ruleHits, type ComputedView, type ContractInfo, type Element, type ContractOperation, type Model } from '@topologue/core';
 import type { MappingNote } from './types.js';
 
 export interface GNode {
@@ -17,12 +17,16 @@ export interface GNode {
   lane: string;
   /** Shape name (database, queue, region, …) that decides which icon is drawn. */
   shape?: string;
+  /** The `icon provider:name` of the element, which gives a cloud service its own mark and badge. */
+  icon?: string;
   /** Shape of the deployment node this box sits in, for the icon on the boundary. */
   groupShape?: string;
   /** The boundaries around this box, outermost first: a region, a zone, a cluster, a node. */
-  chain?: { label: string; path: string; shape?: string }[];
+  chain?: { label: string; path: string; shape?: string; icon?: string }[];
   /** Deployment views: how many run, how they scale and what they run on. */
   capacity?: string;
+  /** The author's own icon for this box, as an image that can be drawn. */
+  image?: string;
   /** Lines listed inside the box under its name, such as the fields of a schema. */
   rows?: string[];
   /** Extra detail shown in the panel on the right when the box is chosen, such as an operation's parameters. */
@@ -49,6 +53,8 @@ export interface Graph {
 export type Drawable = Pick<Graph, 'name' | 'title' | 'nodes' | 'edges'> & {
   /** Selecting a box follows its connectors all the way back to the source and on to the end. */
   lineage?: boolean;
+  /** Boxes are laid out in rows, one band for each boundary, instead of in columns by what calls what. */
+  layered?: boolean;
 };
 
 export interface Entity {
@@ -77,6 +83,22 @@ const PROVIDERS: Record<string, string> = {
   digitalocean: 'DigitalOcean', 'on-prem': 'On premises', onprem: 'On premises', vmware: 'VMware', openshift: 'OpenShift',
 };
 
+/**
+ * What a box offers for going up and down the levels: the thing it is part of, and the things inside it.
+ * Choosing one opens its own box in whichever view draws it.
+ */
+export function levels(model: Model, e: Element | undefined): GNode['sections'] {
+  if (!e) return undefined;
+  const shown = (p: string | undefined) => (p === undefined ? undefined : model.elements.get(p));
+  const drawn = (x: Element | undefined): x is Element => x !== undefined && (x.group === 'software' || x.group === 'actor');
+  const target = (x: Element) => clean(`${x.path}|${x.title ?? x.id}`);
+  const up = [shown(e.parent)].filter(drawn), down = e.children.map((c) => shown(c)).filter(drawn).slice(0, 40);
+  const out: NonNullable<GNode['sections']> = [];
+  if (up.length) out.push({ title: 'Go up (choose it to open it)', lines: up.map((x) => clean(x.title ?? x.id)), targets: up.map(target) });
+  if (down.length) out.push({ title: 'Go down (choose one to open it)', lines: down.map((x) => clean(x.title ?? x.id)), targets: down.map(target) });
+  return out.length ? out : undefined;
+}
+
 export function graphOf(model: Model, view: ComputedView): Graph {
   const els = model.elements;
   const ids = new Map<string, string>();
@@ -90,8 +112,8 @@ export function graphOf(model: Model, view: ComputedView): Graph {
     ids.set(path, id);
     nodes.push({
       id, path, label: name(path), kind: e?.kind ?? 'element', technology: clean(e?.technology),
-      description: clean(e?.description), external: !!e && (e.readOnly || e.kind === 'external'),
-      group: chain?.[chain.length - 1]!.label, chain, lane: e?.pod ? name(e.pod) : 'Unowned', shape: e?.shape,
+      description: clean(e?.description), external: !!e && (e.readOnly || e.kind === 'external'), image: e?.icon === undefined ? undefined : model.iconPack?.[iconKey(e.icon)],
+      group: chain?.at(-1)!.label, chain, lane: e?.pod ? name(e.pod) : 'Unowned', shape: e?.shape, icon: e?.icon, sections: levels(model, e),
     });
     return id;
   };
@@ -109,7 +131,7 @@ export function graphOf(model: Model, view: ComputedView): Graph {
     };
     const chainOf = (path: string) => {
       const chain: NonNullable<GNode['chain']> = [];
-      for (let at = els.get(path); at && at.kind !== 'deployment'; at = els.get(at.parent!)) chain.unshift({ label: name(at.path), path: at.path, shape: at.shape });
+      for (let at = els.get(path); at && at.kind !== 'deployment'; at = els.get(at.parent!)) chain.unshift({ label: name(at.path), path: at.path, shape: at.shape, icon: at.icon });
       const provider = providerOf(path);
       if (provider && chain[0]) chain[0] = { ...chain[0], label: `${provider} · ${chain[0].label}` };
       return chain;
@@ -120,7 +142,7 @@ export function graphOf(model: Model, view: ComputedView): Graph {
       const id = add(p.element, chain);
       const node = nodes.find((n) => n.id === id)!;
       const groupShape = els.get(p.node)!.shape;
-      if (node.chain![node.chain!.length - 1]!.path !== p.node) {
+      if (node.chain!.at(-1)!.path !== p.node) {
         const copy = { ...node, id: `n${nodes.length}`, group: name(p.node), groupShape, chain, capacity };
         ids.set(`${p.element}@${p.node}`, copy.id);
         nodes.push(copy);
@@ -128,7 +150,7 @@ export function graphOf(model: Model, view: ComputedView): Graph {
     }
   } else {
     const scope = view.scope ? els.get(view.scope) : undefined;
-    for (const e of view.elements) add(e.path, scope && e.path.startsWith(scope.path + '.') ? [{ label: name(scope.path), path: scope.path, shape: scope.shape }] : undefined);
+    for (const e of view.elements) add(e.path, scope && e.path.startsWith(scope.path + '.') ? [{ label: name(scope.path), path: scope.path, shape: scope.shape, icon: scope.icon }] : undefined);
     for (const e of view.edges) {
       edges.push({ from: add(e.source), to: add(e.target), label: clean(e.label ?? (e.async ? 'publishes/subscribes' : 'uses')), async: e.async, step: e.step });
     }
@@ -153,7 +175,7 @@ export function graphs(model: Model, viewId: string | undefined, notes: MappingN
 
 /** Entities for class and ER diagrams, from Topo `schema` blocks and from the schemas in OpenAPI, AsyncAPI and JSON Schema files. */
 export function entities(model: Model, notes: MappingNote[]): Entity[] {
-  const safe = (s: string) => s.replace(/[^A-Za-z0-9_]/g, '_');
+  const safe = (s: string) => s.replace(/\W/g, '_');
   const schemas = [...model.elements.values()].filter((e) => e.kind === 'schema' && e.fields?.length);
   const ids = new Map(schemas.map((s) => [s.id, safe(s.id)]));
   const owners = [...model.elements.values()].filter((e) => e.contract?.schemas.some((s) => s.fields.length));
@@ -221,7 +243,7 @@ export function eventCatalogue(model: Model): Drawable | undefined {
         external: false, lane: '', shape: 'topic', rows: fieldRows({ id, path: el.path, name: ev.message, fields }),
       }));
       const element = (e: Model['elements'] extends Map<string, infer V> ? V : never) =>
-        box(`element|${e.path}`, (id) => ({ id, path: e.path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape }));
+        box(`element|${e.path}`, (id) => ({ id, path: e.path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape, icon: e.icon }));
       const link = (from: string, to: string, label: string) => {
         if (!edges.some((x) => x.from === from && x.to === to)) edges.push({ from, to, label, async: true });
       };
@@ -257,7 +279,7 @@ export function apiCatalogue(model: Model): Drawable | undefined {
     return index.get(key)!;
   };
   const element = (e: Model['elements'] extends Map<string, infer V> ? V : never) =>
-    box(`element|${e.path}`, (id) => ({ id, path: e.path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape }));
+    box(`element|${e.path}`, (id) => ({ id, path: e.path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape, icon: e.icon }));
   const link = (from: string, to: string, label: string) => {
     if (!edges.some((x) => x.from === from && x.to === to && x.label === label)) edges.push({ from, to, label, async: false });
   };
@@ -268,7 +290,7 @@ export function apiCatalogue(model: Model): Drawable | undefined {
     if (ops.length > MAX_OPERATIONS) rows.push(`… and ${ops.length - MAX_OPERATIONS} more`);
     const api = box(`api|${el.path}`, (id) => ({
       id, path: el.path, label: clean(el.title ?? el.contract!.title ?? el.id), kind: 'api', technology: `${ops.length} operation${ops.length === 1 ? '' : 's'}${el.contract!.version ? ` · v${el.contract!.version}` : ''}`,
-      description: ops.map((o) => `${o.method} ${o.path}${o.summary ? `: ${o.summary}` : ''}`).join('; '), external: false, lane: '', shape: el.shape, rows,
+      description: ops.map((o) => `${o.method} ${o.path}${o.summary ? `: ${o.summary}` : ''}`).join('; '), external: false, lane: '', shape: el.shape, icon: el.icon, rows,
       sections: [{ title: 'Operations (choose one to open it)', lines: ops.map((o) => clean(`${o.method} ${o.path}${o.summary ? ` — ${o.summary}` : ''}`)), targets: ops.map((o) => clean(`${el.path}|${o.method} ${o.path}`)) }],
     }));
     const owner = model.elements.get(el.parent ?? '') ?? el;
@@ -291,7 +313,7 @@ export function apiCatalogue(model: Model): Drawable | undefined {
 function wrap(text: string, width: number): string[] {
   const lines: string[] = [];
   for (const word of text.split(/\s+/)) {
-    if (lines.length && lines[lines.length - 1]!.length + 1 + word.length <= width) lines[lines.length - 1] += ` ${word}`;
+    if (lines.length && lines.at(-1)!.length + 1 + word.length <= width) lines[lines.length - 1] += ` ${word}`;
     else lines.push(word);
   }
   return lines;
@@ -310,7 +332,7 @@ export function ruleCatalogue(model: Model): Drawable | undefined {
     if (!index.has(path)) {
       const e = model.elements.get(path)!;
       index.set(path, `n${nodes.length}`);
-      nodes.push({ id: index.get(path)!, path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape });
+      nodes.push({ id: index.get(path)!, path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape, icon: e.icon });
     }
     return index.get(path)!;
   };
@@ -327,6 +349,37 @@ export function ruleCatalogue(model: Model): Drawable | undefined {
     for (const path of broken) edges.push({ from: id, to: element(path), label: 'breaks', async: false });
   }
   return { name: 'rule-catalogue', title: 'Rules', nodes, edges, lineage: true };
+}
+
+/**
+ * The architecture layers as a drawing: a band for each layer, top to bottom, with a box for each element that says `layer`.
+ * A connector between two things inside different boxes is drawn between the boxes that hold them.
+ */
+export function layerView(model: Model): Drawable | undefined {
+  const names = layerNames(model);
+  if (names.length < 2) return undefined;
+  const nodes: GNode[] = [], index = new Map<string, string>();
+  for (const name of names) {
+    for (const e of model.elements.values()) {
+      if (layerOwner(model, e.path) !== e.path || (e.properties.layer?.[0] as string | undefined)?.trim() !== name) continue;
+      index.set(e.path, `n${nodes.length}`);
+      nodes.push({
+        id: index.get(e.path)!, path: e.path, label: clean(e.title ?? e.id), kind: e.kind, technology: clean(e.technology), description: clean(e.description), external: false, lane: '',
+        shape: e.shape, icon: e.icon, sections: levels(model, e), group: layerTitle(name), chain: [{ label: layerTitle(name), path: `layers.${String(names.indexOf(name)).padStart(2, '0')}` }],
+      });
+    }
+  }
+  const edges: GEdge[] = [], seen = new Set<string>();
+  for (const r of model.relationships) {
+    if (r.flow) continue;
+    const from = layerOwner(model, r.source), to = layerOwner(model, r.target);
+    if (from === undefined || to === undefined || from === to) continue;
+    const key = `${from}|${to}|${r.async}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    edges.push({ from: index.get(from)!, to: index.get(to)!, label: clean(r.label), async: r.async });
+  }
+  return { name: 'layers', title: 'Architecture layers', nodes, edges, lineage: true, layered: true };
 }
 
 /** What the panel on the right says about an operation, in the order Swagger UI does. */
@@ -354,7 +407,7 @@ function operationSections(owner: { path: string; title?: string; id: string }, 
 export function apiReference(model: Model): Drawable | undefined {
   const nodes: GNode[] = [];
   for (const el of model.elements.values()) {
-    const chain = [{ label: clean(el.title ?? el.contract?.title ?? el.id), path: el.path, shape: el.shape }];
+    const chain = [{ label: clean(el.title ?? el.contract?.title ?? el.id), path: el.path, shape: el.shape, icon: el.icon }];
     for (const o of el.contract?.operations ?? []) {
       nodes.push({
         id: `n${nodes.length}`, path: el.path, label: clean(`${o.method} ${o.path}`), kind: o.method.toLowerCase(), technology: clean(o.operationId ?? ''),
@@ -379,7 +432,7 @@ export function decisionLog(model: Model): Drawable | undefined {
     if (!index.has(path)) {
       const e = model.elements.get(path)!;
       index.set(path, `n${nodes.length}`);
-      nodes.push({ id: index.get(path)!, path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape });
+      nodes.push({ id: index.get(path)!, path, label: clean(e.title ?? e.id), kind: e.kind, technology: '', description: clean(e.description), external: false, lane: '', shape: e.shape, icon: e.icon });
     }
     return index.get(path)!;
   };

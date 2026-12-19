@@ -1,0 +1,42 @@
+/** What to do with the files an export writes. Shown by `topo formats` and after `topo export`, and explained in full in docs/guides/use-your-exports.md. */
+import type { ExportFormat } from '@topologue/interop';
+
+export const GUIDE = 'docs/guides/use-your-exports.md';
+
+export const NEXT_STEP: Record<ExportFormat, string> = {
+  html: 'Open architecture.html in a browser. It works offline.',
+  svg: 'Add the .svg files to a slide, a web page or a wiki page.',
+  png: 'Add the .png files to a chat message or a slide.',
+  pdf: 'Open architecture.pdf, or print it.',
+  docx: 'Open architecture.docx in Word, or any app that reads .docx.',
+  markdown: 'Keep architecture.md and the images folder together, for example in your git repository.',
+  confluence: 'Attach the files in attachments to a Confluence page, then set page.xhtml as the page body (storage format). See the guide.',
+  notion: 'In Notion, import notion.md as Markdown. See the guide.',
+  mermaid: 'Paste a .mmd file into a Mermaid editor, or into a mermaid code block in Markdown.',
+  plantuml: 'Draw the .puml files with PlantUML.',
+  c4plantuml: 'Draw the .c4.puml files with PlantUML. They use the C4 library that PlantUML includes.',
+  structurizr: 'Open workspace.dsl with Structurizr Lite or the Structurizr command line.',
+  likec4: 'Open model.c4 with LikeC4.',
+  d2: 'Draw the .d2 files with the d2 command, for example: d2 landscape.d2 landscape.svg',
+  graphviz: 'Draw the .dot files with Graphviz, for example: dot -Tsvg landscape.dot -o landscape.svg',
+  excalidraw: 'Open a .excalidraw file in Excalidraw.',
+  tikz: 'Compile the .tex files with LaTeX. Each is a standalone picture.',
+  nomnoml: 'Paste a .nomnoml file into nomnoml.',
+  pikchr: 'Draw the .pikchr files with Pikchr.',
+  ditaa: 'Draw the .ditaa files with ditaa.',
+  svgbob: 'Draw the .bob files with svgbob.',
+  goat: 'Draw the .goat files with a GoAT renderer.',
+  umlet: 'Open classes.uxf in UMLet.',
+  dbml: 'Paste schema.dbml into dbdiagram.io, or draw it with another DBML tool.',
+  erd: 'Draw schema.er with the erd command.',
+  bpmn: 'Open the .bpmn file in a BPMN modeller.',
+  actdiag: 'Draw the .actdiag file with actdiag.',
+  seqdiag: 'Draw the .seqdiag file with seqdiag.',
+  blockdiag: 'Draw the .blockdiag files with blockdiag.',
+  nwdiag: 'Draw the .nwdiag file with nwdiag.',
+  vega: 'Open a .vg.json file in the Vega editor, or draw it with Vega.',
+  vegalite: 'Open a .vl.json file in the Vega editor, or draw it with Vega-Lite.',
+  backstage: 'Put catalog-info.yaml in your repository, then register it in Backstage.',
+  json: 'Read topo.model.json from your own program or script.',
+  jsonschema: 'Use schemas.json with any JSON Schema validator.',
+};

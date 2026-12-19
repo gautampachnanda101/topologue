@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { loadWorkspace } from '@topologue/core';
+import { loadSources, loadWorkspace } from '@topologue/core';
 import { CSS, JS, anchorOf, datalists, diagramFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -117,6 +117,89 @@ describe('the details of one element', () => {
       const api = [...bank.elements.values()].find((e) => e.contract?.members.length);
       assert.match(elementHtml(bank, api!.path)!, /<h3>Contract /);
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('an API lists its endpoints the way Swagger UI does', () => {
+  const api = () => {
+    const model = loadWorkspace(join(repo, 'examples/acme-retail'));
+    const el = [...model.elements.values()].find((e) => e.contract?.operations.some((o) => o.parameters.length && o.tags.length))!;
+    return { model, el, html: elementHtml(model, el.path)! };
+  };
+
+  it('shows a row for each operation, with a coloured method, the path and the summary', () => {
+    const { el, html } = api();
+    assert.match(html, /<div class="endpoints">/);
+    for (const o of el.contract!.operations) {
+      assert.match(html, new RegExp(`<span class="verb ${o.method.toLowerCase()}">${o.method}</span><code class="path">${o.path.replace(/[{}]/g, '\\$&')}</code>`), `${o.method} ${o.path}`);
+      if (o.summary) assert.ok(html.includes(o.summary.replace(/&/g, '&amp;')), `summary of ${o.operationId}`);
+    }
+    assert.equal(html.match(/<details class="op /g)!.length, el.contract!.operations.length);
+  });
+
+  it('opens an operation to its parameters, request body and responses', () => {
+    const { el, html } = api();
+    const o = el.contract!.operations.find((x) => x.parameters.length)!;
+    assert.match(html, /<h5>Parameters<\/h5><table class="params">/);
+    assert.ok(html.includes(`<td><code>${o.parameters[0]!.name}</code>`));
+    assert.match(html, /<h5>Responses<\/h5><table class="responses">/);
+    for (const x of el.contract!.operations) for (const r of x.responses) assert.match(html, new RegExp(`<span class="status s${r.status[0]}xx">${r.status}</span>`));
+  });
+
+  it('groups the operations under their tags, and shows the fields of the schemas they use', () => {
+    const { html } = api();
+    assert.match(html, /<h4 class="tag-name">/);
+    assert.match(html, /<table class="fields">/);
+  });
+
+  it('marks a deprecated operation, and escapes everything it prints', () => {
+    const { model, el } = api();
+    const o = el.contract!.operations[0]!;
+    o.deprecated = true;
+    o.summary = '<img src=x onerror=alert(1)>';
+    o.description = '<script>alert(2)</script>';
+    o.parameters.push({ name: '<b>q</b>', in: 'query', type: 'string', required: true, description: '"><svg onload=1>' });
+    o.responses.push({ status: '4XX', description: '<i>bad</i>' });
+    const html = elementHtml(model, el.path)!;
+    assert.match(html, /<details class="op [a-z]+ deprecated"/);
+    assert.doesNotMatch(html, /<img src=x|<script>alert\(2\)|<b>q<|<svg onload|<i>bad/);
+    assert.ok(html.includes(esc('<img src=x onerror=alert(1)>')), 'the summary is escaped, not dropped');
+    assert.ok(html.includes(esc('"><svg onload=1>')), 'so is a parameter description');
+  });
+
+  it('copes with an operation that says very little', () => {
+    const { model, el } = api();
+    const c = el.contract!;
+    const bare = { method: 'GET', path: '/bare', tags: [], deprecated: false, parameters: [], responses: [] };
+    c.operations = [
+      bare,
+      { ...bare, method: 'POST', path: '/odd', tags: ['things'], operationId: 'oddOp', description: 'Does an odd thing', requestType: 'application/json', request: 'NoSuchSchema', parameters: [{ name: 'x', in: 'header', type: 'string', required: false }], responses: [{ status: 'default', schema: 'NoSuchSchema' }, { status: '302' }, { status: '500', description: 'Boom' }] },
+      { ...bare, method: 'PUT', path: '/typed', request: 'Order' },
+      { ...bare, method: 'PATCH', path: '/plain', requestType: 'text/plain' },
+    ];
+    const html = elementHtml(model, el.path)!;
+    assert.match(html, /<h4 class="tag-name">Other<\/h4>/, 'an operation with no tag is listed under Other when others have tags');
+    assert.match(html, /<h4 class="tag-name">things<\/h4>/);
+    assert.match(html, /<span class="status sother">default<\/span>/);
+    assert.match(html, /<span class="status s3xx">302<\/span>/);
+    assert.match(html, /<span class="status s5xx">500<\/span>/);
+    assert.match(html, /operationId <code>oddOp<\/code> · tags things/);
+    assert.match(html, /<p>Does an odd thing<\/p>/);
+    assert.doesNotMatch(html, /<table class="fields"><caption>NoSuchSchema/, 'a schema the contract does not define has no table');
+    assert.match(html.slice(html.indexOf('/typed')), /<h5>Request body<\/h5><p> <code>Order<\/code><\/p><table class="fields"><caption>Order/, 'a body with a schema but no content type still shows its fields');
+    const bareRow = html.slice(html.indexOf('/bare'), html.indexOf('/typed'));
+    assert.match(html.slice(html.indexOf('/plain')), /<h5>Request body<\/h5><p>text\/plain<\/p>/, 'a content type with no schema still shows');
+    assert.doesNotMatch(bareRow, /<h5>/, 'a bare operation has no parameters, body or responses to show');
+    c.operations = [bare];
+    assert.doesNotMatch(elementHtml(model, el.path)!, /tag-name/, 'with no tags at all there are no group headings');
+  });
+
+  it('keeps the plain list for a contract that has no operations', () => {
+    const model = loadWorkspace(join(repo, 'examples/acme-retail'));
+    const events = [...model.elements.values()].find((e) => e.contract?.members.length && !e.contract.operations.length)!;
+    const html = elementHtml(model, events.path)!;
+    assert.match(html, /<h3>Contract /);
+    assert.doesNotMatch(html, /class="endpoints"/);
   });
 });
 
@@ -352,7 +435,7 @@ describe('the explorer and details, after the review', () => {
 type Fake = Record<string, any>;
 
 /** A stand-in for the browser: just enough to run the page script and watch what it does. */
-function browser(responses: Record<string, unknown>, options: { session?: Record<string, string>; lists?: Record<string, Fake[]>; fail?: boolean } = {}) {
+function browser(responses: Record<string, unknown>, options: { session?: Record<string, string>; lists?: Record<string, Fake[]>; fail?: boolean; search?: string; views?: number } = {}) {
   const elements = new Map<string, Fake>();
   const make = (): Fake => {
     const listeners = new Map<string, (e: any) => unknown>();
@@ -388,11 +471,11 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
     querySelectorAll: (selector: string) => (selector.includes('role=tab') ? ['details', 'edit', 'changes', 'problems'].map((n) => byId(`t-${n}`)) : lists[selector] ?? []),
     addEventListener: (type: string, fn: (e: any) => unknown) => handlers.set(type, fn),
   };
-  const windowObject: Record<string, any> = { topologue: { reveal: (p: string) => (revealed.push(p), p !== 'nowhere'), show: (n: number) => revealed.push(`view ${n}`), current: () => 2, saveBoxes: () => ({ 2: [10, 20, 300, 200] }), restoreBoxes: (b: unknown) => revealed.push(`boxes ${JSON.stringify(b)}`) }, addEventListener: (t: string, fn: (e: any) => unknown) => windowHandlers.set(t, fn) };
+  const windowObject: Record<string, any> = { topologue: { views: () => options.views ?? 9, reveal: (p: string) => (revealed.push(p), p !== 'nowhere'), show: (n: number) => revealed.push(`view ${n}`), current: () => 2, saveBoxes: () => ({ 2: [10, 20, 300, 200] }), restoreBoxes: (b: unknown) => revealed.push(`boxes ${JSON.stringify(b)}`) }, addEventListener: (t: string, fn: (e: any) => unknown) => windowHandlers.set(t, fn) };
   const context = {
     document,
     window: windowObject,
-    location: { reload: () => reloads.push(1) },
+    location: { reload: () => reloads.push(1), search: options.search ?? '' },
     sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => session.set(k, v), removeItem: (k: string) => session.delete(k) },
     setTimeout: (fn: () => unknown, ms: number) => (ms === 400 ? timers.push(fn) : 0), clearTimeout: () => undefined, setInterval: (fn: () => unknown) => (intervals.push(fn), 0),
     FormData: class { constructor(private form: { values: Record<string, string> }) {} entries() { return Object.entries(this.form.values); } },
@@ -736,6 +819,25 @@ describe('the page script', () => {
     assert.equal(again.timers.length, 1, 'the restored changes are checked again');
   });
 
+  it('does not restore a tab number the workspace does not have', async () => {
+    const saved = JSON.stringify({ view: 7, staged: [], boxes: {} });
+    const fewer = browser({}, { session: { 'topologue-ui': saved }, views: 3 });
+    assert.deepEqual(fewer.revealed.filter((r) => r.startsWith('view')), [], 'tab 7 of 3 is ignored instead of throwing in the page');
+    const enough = browser({}, { session: { 'topologue-ui': saved }, views: 8 });
+    assert.ok(enough.revealed.includes('view 7'));
+  });
+
+  it('keeps the saved state to the workspace it was saved in', async () => {
+    const other = JSON.stringify({ at: '?workspace=acme-retail', view: 2, selected: 'a', staged: [{ op: 'removeElement', element: 'a' }], filter: 'shop' });
+    const moved = browser({ '/api/element': element }, { session: { 'topologue-ui': other }, search: '?workspace=acme-payments' });
+    await tick();
+    assert.equal(moved.byId('staged-count').textContent, '0', 'changes staged in another workspace are not carried over');
+    assert.equal(moved.byId('explorer-filter').value, '');
+    assert.deepEqual(moved.revealed.filter((r) => r.startsWith('view')), []);
+    const same = browser({ '/api/element': element }, { session: { 'topologue-ui': other }, search: '?workspace=acme-retail' });
+    assert.equal(same.byId('staged-count').textContent, '1', 'the same workspace still restores');
+  });
+
   it('survives rubbish in the saved state', async () => {
     const broken = browser({}, { session: { 'topologue-ui': '{nope' } });
     assert.equal(broken.byId('staged-count').textContent, '0');
@@ -880,5 +982,40 @@ describe('the page script', () => {
     page.handlers.get('keydown')!({ key: 'Enter', target: { closest: () => null } });
     page.handlers.get('keydown')!({ key: 'Enter', target: {} });
     assert.equal(page.calls.length, 1);
+  });
+});
+
+describe('going up and down the layers in the details panel', () => {
+  const model = loadSources({
+    '/w/workspace.topo': `workspace w "W" {
+}
+system web "Web" {
+  layer experience
+}
+system api "Api" {
+  layer logic
+}
+system db "Db" {
+  layer data
+}
+system loose "Loose"
+web -> api "calls"
+api -> db "reads"
+loose -> api "also calls"
+`,
+  }, '/w/workspace.topo');
+
+  it('says which layer a thing is in, and links to what it reaches below and what reaches it from above', () => {
+    const middle = elementHtml(model, 'api')!;
+    assert.match(middle, /<dt>Layer<\/dt><dd>Logic \(2 of 3, top is 1\)<\/dd>/);
+    assert.match(middle, /<h3>Reaches into the layers below<\/h3><ul class="links"><li><button class="link" data-select="db">Db<\/button><span class="muted"> · Data<\/span>/);
+    assert.match(middle, /<h3>Reached from the layers above<\/h3><ul class="links"><li><button class="link" data-select="web">Web<\/button><span class="muted"> · Experience<\/span>/);
+    assert.doesNotMatch(/Reached from the layers above[^]*?<\/ul>/.exec(middle)![0], /loose/, 'a thing in no layer is not in the list above');
+  });
+
+  it('shows nothing about layers for a thing that is in none', () => {
+    const html = elementHtml(model, 'loose')!;
+    assert.doesNotMatch(html, /Layer<\/dt>|Reaches into the layers|Reached from the layers/);
+    assert.doesNotMatch(elementHtml(model, 'web')!, /Reached from the layers/, 'the top layer has nothing above it');
   });
 });

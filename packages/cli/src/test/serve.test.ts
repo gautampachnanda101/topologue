@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request, type Server } from 'node:http';
 import { createServer as listen } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -9,18 +9,18 @@ import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
 import { run } from '../index.js';
 import { JS } from '../ui.js';
-import { MAX_BODY, createHandler, insertBefore, parseOps, type Req } from '../serve.js';
+import { MAX_BODY, createHandler, insertBefore, parseOps, workspacesIn, type Req } from '../serve.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PORT = 4321;
 const TOKEN = 'secret-token';
 
 /** A scratch copy of the examples, so saving never touches the real ones. */
-const withExamples = (test: (retail: string) => void | Promise<void>) => async () => {
+const withExamples = (test: (retail: string, dir: string) => void | Promise<void>) => async () => {
   const dir = mkdtempSync(join(tmpdir(), 'topo-serve-'));
   try {
     cpSync(join(repo, 'examples'), dir, { recursive: true });
-    await test(join(dir, 'acme-retail'));
+    await test(join(dir, 'acme-retail'), dir);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 const withWorkspace = (source: string, test: (dir: string) => void | Promise<void>) => async () => {
@@ -389,4 +389,110 @@ describe('the real server', () => {
     fails(['serve', join(repo, 'nowhere')], /no workspace.topo found/);
     fails(['serve', repo, 'extra'], /unexpected argument/);
   });
+});
+
+describe('keeping the editor quick', () => {
+  const time = <T>(f: () => T): [T, number] => { const t = performance.now(); const r = f(); return [r, performance.now() - t]; };
+
+  it('draws a workspace once, not again for every click and reload, and again after a change', withExamples((_retail, dir) => {
+    const banking = join(dir, 'banking');
+    const { call } = server(banking);
+    const [first, firstMs] = time(() => call('GET', '/'));
+    assert.equal(first.status, 200);
+    const path = /data-path="([^"]+)"/.exec(first.body)![1]!;
+    const [again, againMs] = time(() => call('GET', '/'));
+    const [element, elementMs] = time(() => call('GET', `/api/element?path=${encodeURIComponent(path)}`));
+    assert.equal(again.body, first.body, 'the same files give the same page');
+    assert.equal(element.status, 200);
+    assert.ok(againMs < firstMs / 4, `a reload took ${againMs}ms after ${firstMs}ms`);
+    assert.ok(elementMs < firstMs / 4, `choosing a box took ${elementMs}ms after ${firstMs}ms`);
+    const file = join(banking, 'workspace.topo');
+    writeFileSync(file, readFileSync(file, 'utf8') + '\nperson fresh-face "Fresh face"\n');
+    assert.match(call('GET', '/').body, /Fresh face/, 'a change to a file is drawn');
+  }));
+});
+
+describe('serving a folder of workspaces', () => {
+  const withCollection = (test: (dir: string) => void | Promise<void>) => async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-collection-'));
+    try {
+      for (const name of ['zeta', 'alpha']) {
+        mkdirSync(join(dir, name));
+        writeFileSync(join(dir, name, 'workspace.topo'), `person ${name}-person "Person of ${name}"\nsystem ${name}-system "System of ${name}" {\n}\nflow f "A flow" {\n  ${name}-person -> ${name}-system "uses"\n}\n`);
+      }
+      mkdirSync(join(dir, 'empty'));
+      writeFileSync(join(dir, 'notes.txt'), 'not a workspace');
+      await test(dir);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+
+  it('lists the workspaces by name, so nothing has to be named in advance', withCollection((dir) => {
+    assert.deepEqual(workspacesIn(dir), ['alpha', 'zeta']);
+    assert.deepEqual(workspacesIn(join(dir, 'notes.txt')), []);
+    assert.deepEqual(workspacesIn(join(dir, 'nowhere')), []);
+  }));
+
+  it('opens the first workspace with a selector on the same screen', withCollection((dir) => {
+    const { call } = server(dir);
+    const home = call('GET', '/');
+    assert.equal(home.status, 200);
+    assert.match(home.body, /alpha-system/);
+    assert.doesNotMatch(home.body, /zeta-system/);
+    assert.match(home.body, /<select id="workspace-select" name="workspace"/);
+    assert.match(home.body, /<option value="alpha" selected>alpha<\/option><option value="zeta">zeta<\/option>/);
+    assert.doesNotMatch(home.body, /value="(empty|notes)/);
+    assert.equal(call('GET', '/api/version').status, 200);
+  }));
+
+  it('switches to the one you select and ignores names that are not in the list', withCollection((dir) => {
+    const { call } = server(dir);
+    const zeta = call('GET', '/?workspace=zeta');
+    assert.match(zeta.body, /zeta-system/);
+    assert.doesNotMatch(zeta.body, /alpha-system/);
+    assert.match(zeta.body, /<option value="zeta" selected>/);
+    for (const url of ['/?workspace=..%2F..', '/?workspace=', '/?workspace=empty', '/']) assert.match(call('GET', url).body, /zeta-system/, `${url} stays on the same workspace`);
+    assert.match(call('GET', '/?workspace=alpha').body, /alpha-system/);
+  }));
+
+  it('forgets what could be undone when you switch workspace', withCollection((dir) => {
+    const { call, post } = server(dir);
+    const saved = () => {
+      const op = { ops: [{ op: 'addElement', kind: 'person', id: 'extra', title: 'Extra' }] };
+      const { version } = post('preview', op).body;
+      return post('save', { ...op, version }).status;
+    };
+    assert.equal(saved(), 200);
+    assert.equal(call('POST', '/api/undo').status, 200, 'undo works in the workspace you saved in');
+    assert.equal(saved(), 200);
+    call('GET', '/?workspace=zeta');
+    assert.equal(call('POST', '/api/undo').status, 409, 'nothing to undo in the other workspace');
+  }));
+
+  it('shows a single workspace as it is, with no selector', withWorkspace('person p "P"\nsystem s "S" {\n}\nflow f "F" {\n  p -> s "uses"\n}\n', (dir) => {
+    for (const url of ['/', '/?workspace=', '/?workspace=other']) {
+      const page = server(dir).call('GET', url);
+      assert.match(page.body, /id="list-toggle"/, url);
+      assert.doesNotMatch(page.body, /workspace-select/, url);
+    }
+    assert.equal(server(join(dir, 'workspace.topo')).call('GET', '/').status, 200, 'a .topo file is a workspace too');
+  }));
+
+  it('says so when a folder holds no workspace', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-collection-'));
+    try {
+      assert.match(server(dir).call('GET', '/').body, /No workspace.topo was found/);
+      assert.equal(server(dir).call('GET', '/api/version').status, 409);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('starts from the command line on a folder of workspaces', withCollection(async (dir) => {
+    const port = await freePort();
+    let err = '', started!: Server;
+    assert.equal(run(['serve', dir, '--port', String(port)], { out: () => {}, err: (t) => (err += t), started: (s) => (started = s) }), 0, err);
+    try {
+      assert.match((await new Promise<string>((done, fail) => {
+        request(`http://127.0.0.1:${port}/`, (res) => { let b = ''; res.on('data', (c) => (b += c)); res.on('end', () => done(b)); }).on('error', fail).end();
+      })), /workspace-select/);
+    } finally { started.close(); started.closeAllConnections(); }
+  }));
 });

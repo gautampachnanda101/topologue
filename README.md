@@ -1,8 +1,10 @@
+<p><img src="docs/assets/logo.svg" alt="" width="56" height="56"></p>
+
 # Topologue
 
 Topologue turns a plain-text description of your software into diagrams and documents. You write a `.topo` file. Topologue draws it.
 
-It is early. Today it reads `.topo` workspaces and exports them. Drawing from OpenAPI and AsyncAPI files, and saving visual edits back to specs, are planned. [SPEC.md](./SPEC.md) lists the status of every requirement.
+It is early, and we say so plainly. Today Topologue reads your `.topo` files, draws them, and lets you edit them in the browser. It also reads your OpenAPI and AsyncAPI files and draws them. It does not yet write changes back into those specs. [SPEC.md](./SPEC.md) lists where every requirement stands.
 
 ## Try it
 
@@ -33,13 +35,18 @@ Use `--format all` to write every format, or `--view <name>` to export one view.
 make serve
 ```
 
-This opens a throwaway copy of the examples at http://127.0.0.1:4321/. A list of everything on the left, the diagram in the middle and an inspector on the right show details, edit forms, a list of pending changes with a coloured diff, problems and undo. Click a box, choose a change, preview and save. The page runs only on your computer. Run `make help` to see every command.
+This opens a page at http://127.0.0.1:4321/ with a **Workspace** menu in the header that switches between every example. You do not name a workspace. It works on a copy, so you can click around freely and nothing real changes.
+
+You see everything in your workspace in a list on the left, the diagram in the middle, and the details of whatever you picked on the right. To change something, click a box, choose what you want to do, and look at the exact lines it will change before you save. If you change your mind, you can undo a save.
+
+The page only runs on your own computer. Nothing leaves it. Run `make help` to see every command.
 
 ## Learn more
 
+- [Documentation site](https://gautampachnanda101.github.io/topologue/): the same help as a searchable site, written for architects, engineers and developers. Build it with `make docs`.
 - [User guide](./docs/user-guide.md): a friendly walk-through, from the first diagram to every format.
 - [Topo language reference](./docs/dsl.md): the complete syntax.
-- [Examples](./examples): thirteen workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
+- [Examples](./examples): twenty-one workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
 - [Product specification](./SPEC.md): what we are building and how far along it is.
 
 ## What is in the repository
@@ -62,4 +69,8 @@ npm run coverage
 
 Or run `make check`.
 
-`make qa` draws every example and fails if a connector runs through a box or along another connector (`scripts/qa-diagrams.mjs`). For a full regression pass over the command line and the browser editor, use the `qa-regression` skill and agent in [.claude](./.claude). It reports what passed, what failed and what it could not run.
+`make qa` draws every example and fails if a connector runs through a box or along another connector (`scripts/qa-diagrams.mjs`). For a full regression pass over the command line and the browser editor, follow the checklist in [QA.md](./QA.md). It reports what passed, what failed and what it could not run.
+
+## Licence
+
+Topologue is source-available under the [Business Source License 1.1](./LICENSE). You can read it, change it and use it inside your own organisation for free. Offering it to others as a service or inside something you sell needs a commercial licence. Each version turns into Apache-2.0 four years after release. See [CONTRIBUTING.md](./CONTRIBUTING.md) before you send a change.

@@ -1,12 +1,12 @@
 /** Keeps the documentation honest: its examples are read by the real parser, and its lists match the code. */
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ELEMENT_KINDS, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
+import { ELEMENT_KINDS, NOTATION_SHAPES, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
 import { run } from '../index.js';
 
@@ -68,11 +68,72 @@ describe('example coverage', () => {
   });
 });
 
+describe('the lines the examples suggest really break their rules', () => {
+  const cases: [string, string, string][] = [
+    ['security-architecture', 'analyst -> payments.api "opens the case tool directly"', 'people-go-through-the-edge'],
+    ['migration-roadmap', 'statements.renderer -> mainframe.records "reads old records"', 'nothing-new-leans-on-the-old'],
+  ];
+  for (const [name, line, rule] of cases) {
+    it(`${name}: adding "${line}" makes ${rule} report it, and the example says so`, () => {
+      const dir = mkdtempSync(join(tmpdir(), 'topo-rule-'));
+      try {
+        cpSync(join(repo, 'examples', name), dir, { recursive: true });
+        const file = join(dir, 'workspace.topo');
+        const text = readFileSync(file, 'utf8');
+        assert.ok(text.includes(line), 'the comment in the example shows this exact line');
+        assert.deepEqual(check(loadWorkspace(dir)), [], 'clean before');
+        writeFileSync(file, text + `\n${line}\n`);
+        const found = check(loadWorkspace(dir));
+        assert.ok(found.some((d) => d.code === `rule:${rule}` && d.severity === 'warning'), found.map((d) => d.code).join(', '));
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    });
+  }
+
+  it('team-ownership keeps team types as tags only, and says drawing them is planned', () => {
+    const model = loadWorkspace(join(repo, 'examples/team-ownership'));
+    const teams = [...model.elements.values()].filter((e) => e.kind === 'team');
+    assert.equal(teams.length, 5);
+    const drawn = new Set(allViews(model).flatMap((v) => v.elements.map((e) => e.path)));
+    assert.deepEqual(teams.filter((t) => drawn.has(t.path)).map((t) => t.id), [], 'no view draws a team yet');
+    assert.match(read('examples/team-ownership/workspace.topo'), /That is planned; see SPEC\.md/);
+    assert.match(read('SPEC.md'), /\| FR-39 \| Planned \|/);
+  });
+});
+
+describe('every example is easy to find', () => {
+  const dirs = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(repo, 'examples', e.name, 'workspace.topo'))).map((e) => e.name);
+
+  it('is linked in the user guide table and named on the examples page', () => {
+    const guide = read('docs/user-guide.md'), page = read('docs/examples.md');
+    for (const name of dirs) {
+      assert.ok(guide.includes(`](../examples/${name}/workspace.topo)`), `the user guide links ${name}`);
+      assert.ok(page.includes('`' + name + '`') || page.includes(`examples/${name}`), `docs/examples.md names ${name}`);
+    }
+  });
+
+  it('is counted the same everywhere', () => {
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five'];
+    const word = words[dirs.length]!;
+    assert.match(read('docs/user-guide.md'), new RegExp(`The \`examples\` folder has ${word} workspaces`));
+    assert.match(read('docs/examples.md'), new RegExp(`has ${word} workspaces`));
+    assert.match(read('README.md'), new RegExp(`${word} workspaces`));
+    assert.match(read('docs/index.md'), new RegExp(`<strong>${dirs.length}</strong>`));
+  });
+
+  it('has a role table that names a real example in every row', () => {
+    const guide = read('docs/user-guide.md');
+    const table = guide.slice(guide.indexOf('| If you are |'), guide.indexOf('| Example | What it shows |'));
+    const linked = [...table.matchAll(/\.\.\/examples\/([a-z-]+)\/workspace\.topo/g)].map((m) => m[1]!);
+    for (const name of linked) assert.ok(dirs.includes(name), `${name} is an example`);
+    assert.deepEqual(dirs.filter((d) => !linked.includes(d) && !['acme-payments', 'banking-platform', 'icon-catalogue'].includes(d)), [], 'every example is in the role table, apart from the ones other examples import or that are catalogues');
+  });
+});
+
 describe('every example', () => {
   const dirs = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(repo, 'examples', e.name, 'workspace.topo'))).map((e) => e.name);
 
   it('is found', () => {
-    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate', 'icon-gallery']) assert.ok(dirs.includes(name), name);
+    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate', 'icon-gallery', 'icon-catalogue', 'reference-architectures']) assert.ok(dirs.includes(name), name);
   });
 
   for (const name of dirs) {
@@ -285,5 +346,38 @@ describe('the pre-commit hook', () => {
       assert.equal(passed.status, 0, passed.stderr);
       assert.deepEqual(readFileSync(join(dir, 'npm.log'), 'utf8').trim().split('\n'), ['run build --silent', 'test --silent']);
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('every export format says what to do with its files', () => {
+  it('has a step in the guide page, in the user guide and in the command', () => {
+    const page = read('docs/guides/use-your-exports.md'), guide = read('docs/user-guide.md');
+    let said = '';
+    run(['formats'], { out: (t) => (said += t), err: () => undefined });
+    for (const format of EXPORT_FORMATS) {
+      assert.ok(new RegExp('`' + format + '`').test(page), `use-your-exports.md names ${format}`);
+      assert.ok(new RegExp('`' + format + '`').test(guide.slice(guide.indexOf('### What to do with the files'))), `the user guide says what to do with ${format}`);
+      assert.ok(said.split('\n').some((l) => l.startsWith(format.padEnd(12) + ' ')), `topo formats says it for ${format}`);
+    }
+  });
+
+  it('is in the site menu and linked from the format pages', () => {
+    assert.match(read('mkdocs.yml'), /guides\/use-your-exports\.md/);
+    for (const f of ['docs/guides/exports.md', 'docs/reference/formats.md', 'docs/reference/cli.md']) assert.match(read(f), /use-your-exports\.md/, f);
+  });
+
+  it('keeps the rule that docs, help and tests change with the code', () => {
+    assert.match(read('AGENTS.md'), /`--help` text, `docs\/user-guide\.md` and the public docs site/);
+  });
+});
+
+describe('notation shapes are documented and shown', () => {
+  it('the language reference and the user guide name every one, and an example draws every one', () => {
+    const gallery = read('examples/icon-gallery/workspace.topo');
+    for (const shape of NOTATION_SHAPES) {
+      assert.ok(read('docs/dsl.md').includes(`\`${shape}\``), `${shape} is not in the language reference`);
+      assert.ok(read('docs/user-guide.md').includes(`\`${shape}\``), `${shape} is not in the user guide`);
+      assert.ok(gallery.includes(`shape ${shape}\n`), `${shape} is not drawn in the icon-gallery example`);
+    }
   });
 });

@@ -232,7 +232,7 @@ packages/
   app/                # standalone local app and CLI dev server
   cli/                # topo view | edit | export | import | diff | check | fmt | query
   mcp/                # MCP server: npm package + standalone binary
-  host-packages/      # Claude Code plugin, VS Code extension, JetBrains plugin, connector manifests
+  host-packages/      # VS Code extension, JetBrains plugin, connector manifests
   backstage-plugin/   # self-contained Backstage plugin
   theme-govuk/        # optional GOV.UK Design System theme
 ```
@@ -280,6 +280,10 @@ TypeScript throughout. React for the UI, wrapped as a Web Component for embeddin
 | FR-19 | **Opt-in push** to Lucidchart (Standard Import) and Miro (REST API), using the user's own token, creating a new document or board. |
 | FR-35 | **Additional diagram languages:** every language in Section 7.1 renders, and every language with a listed view exports from the model, under the same determinism rules as FR-16. Where a language can't express something in a view, the export reports what was approximated or dropped. |
 | FR-36 | **Native rendering:** Topologue renders diagrams itself, with no rendering server and no network access. Model views are drawn by its own renderer. Hand-written diagrams in the languages of Section 7.1 are drawn by libraries bundled with Topologue. |
+| FR-37 | **Architecture layers and drill:** `layer <name>` puts an element, and what is inside it, in a layer. An Architecture layers view draws a band for each layer, top to bottom, and selecting a box follows its connectors up and down. From any box the reader can go down into what it holds and up to what it is part of, in the view that draws it. |
+| FR-38 | **Bills of materials:** read a software, hardware or cryptographic bill of materials (CycloneDX JSON, SPDX JSON) and draw it: the component dependency graph, licences grouped and coloured, known vulnerabilities on the components they affect, and for a cryptographic bill the algorithms, keys and certificates. A component links to the system that ships it. Rules can flag a banned algorithm, a restricted licence, or a vulnerable component in a high-criticality system. No new runtime dependency: XML forms need approval first. |
+| FR-39 | **Team topology:** model teams the way Team Topologies does: a team `type` (stream-aligned, platform, enabling, complicated-subsystem), the interaction between two teams (collaboration, X-as-a-service, facilitating), and a team API (what it owns, how to reach it, the mode it expects). A Team topology view draws the teams, coloured by type, with the interactions between them and the systems each owns. Rules flag the usual traps, such as a platform team that is a bottleneck or a system with two owners. |
+| FR-40 | **Design review against goals:** a workspace states goals (for example availability or cost), and rule packs named after the pillars (resilience, security, cost, performance) check the design against them. Findings are ranked, say why they matter, and propose the `.topo` change that fixes them. This runs on the design alone and needs no cloud account or outside service. |
 
 ### Architecture (C4)
 
@@ -325,7 +329,7 @@ TypeScript throughout. React for the UI, wrapped as a Web Component for embeddin
 - **NFR-5 Surface parity:** every capability is implemented once in `core` and exposed in the visual app, MCP and Backstage in the same release. A feature on only one surface blocks the release.
 - **NFR-6 Zero external plugin dependencies:** no Topologue package needs another plugin, extension, MCP server or service. CI installs each package into a clean host to prove it.
 - **NFR-7 Security:** spec and diagram content is untrusted input. It's sanitised when rendered and marked as data in AI tool output. Write operations always need user confirmation. Tokens for Lucid, Miro or SCM are never logged or included in output. Bundled renderers can't read files or fetch URLs.
-- **NFR-8 Licensing:** all packages are open source under one licence (decide MIT vs Apache-2.0 in Phase 0), with no feature gating.
+- **NFR-8 Licensing:** all packages are released under the Business Source License 1.1. It is source-available, not open source. It keeps the option to charge for commercial use or to close later versions. Each version converts to Apache-2.0 on its Change Date.
 - **NFR-9 Backstage compatibility:** tested against the last 6 monthly Backstage releases on both frontend systems, using only documented extension points.
 
 ### Status of each requirement
@@ -355,8 +359,12 @@ The status is **Planned**, **Built** or **Verified**. *Built* means code, tests,
 | FR-19 | Planned | Nothing built. |
 | FR-35 | Planned | Part built: 16 of the 23 languages export from the model (the other 7 are not applicable). Hand-written diagrams are not rendered. Exports are not checked in the real tools. |
 | FR-36 | Planned | Part built: the model's views are drawn by Topologue's own SVG, PNG and PDF writers with no network. Hand-written diagrams are not drawn. |
+| FR-37 | Built | Code in `layers.ts`, `graph.ts` (`layerView`, `levels`) and the page script. Tests cover the layers, the view, the details panel and browser tests of going down and up: buttons, keys, double-click, the ▾ badge, the trail of links, the came-from marker and the address bar. Example: `reference-architectures`. User guide and `docs/dsl.md` describe it. Not checked in any outside tool. |
+| FR-38 | Planned | Nothing built. |
+| FR-39 | Planned | Part built: `team` and `pod` elements, and `owner`, say who owns what. No team type, no interaction modes, no team API, no Team topology view. |
+| FR-40 | Planned | Part built: `deny` rules and problems checks run on the model. No goals, no pillar rule packs, no ranked findings. |
 | FR-20 | Planned | Part built: C4-style views are computed from a Topo model, and a Backstage catalog imports into Topo. Views are not derived from a live catalog. |
-| FR-21 | Planned | Nothing built. |
+| FR-21 | Planned | Part built: from an API in the catalogue, choose an operation, then its schema, and back up (FR-37 covers going down and up between levels). No continuous zoom canvas. |
 | FR-22 | Planned | Part built: edit operations on Topo sources. No overrides file. |
 | FR-23 | Planned | Part built: Structurizr and LikeC4 export. No import, and not checked in those tools. |
 | FR-24 | Planned | `packages/mcp` has no source yet. |
@@ -377,7 +385,7 @@ The status is **Planned**, **Built** or **Verified**. *Built* means code, tests,
 | NFR-5 | Planned | One surface exists (the CLI). |
 | NFR-6 | Planned | Not tested. |
 | NFR-7 | Planned | Part built: every export escapes spec and workspace text, and edits refuse input that would inject statements. Tested for the formats built. |
-| NFR-8 | Planned | No licence chosen. |
+| NFR-8 | Built | `LICENSE` (Business Source License 1.1) and `CONTRIBUTING.md` are in the repository. Not reviewed by a lawyer. |
 | NFR-9 | Planned | Nothing built. |
 
 ## 11. Surfaces
@@ -408,7 +416,7 @@ Zoom is the main way to move between overview and detail, so it changes *what* i
 
 ### 11.2 AI assistants (MCP)
 
-One MCP server, shipped as an npm package and a standalone binary, over stdio and Streamable HTTP, fully offline. Thin host packages (Claude Code plugin, VS Code extension covering Copilot/Cursor/Windsurf, JetBrains plugin, ChatGPT/Claude connector manifests, and generated config for Gemini CLI, Codex CLI, Zed and others) contain the same server.
+One MCP server, shipped as an npm package and a standalone binary, over stdio and Streamable HTTP, fully offline. Thin host packages (a VS Code extension, a JetBrains plugin, connector manifests and generated configuration for any MCP client) contain the same server. No single assistant or vendor is required.
 
 | Tool | Direction | Purpose |
 |---|---|---|
@@ -427,7 +435,7 @@ One MCP server, shipped as an npm package and a standalone binary, over stdio an
 
 ### 11.3 Certified hosts
 
-"Works in every AI assistant" means **every host on the certified list passes the conformance suite on each release**, installing only the Topologue package. The suite asks scripted read questions and makes scripted edits, checking results against the IR and the resulting files. Initial list: Claude Code, Claude Desktop/claude.ai, ChatGPT, GitHub Copilot (VS Code), Cursor, Windsurf, JetBrains AI Assistant, Gemini CLI, Codex CLI, Zed. It's reviewed quarterly. Hosts without MCP use the CLI (`--json`) and are not counted as certified.
+"Works in every AI assistant" means **every host on the certified list passes the conformance suite on each release**, installing only the Topologue package. The suite asks scripted read questions and makes scripted edits, checking results against the IR and the resulting files. The list of certified hosts is kept in the repository, is vendor-neutral, and is reviewed quarterly. Hosts without MCP use the CLI (`--json`) and are not counted as certified.
 
 ## 12. Backstage
 
@@ -579,9 +587,9 @@ The default theme matches the [homebrew-tap site](https://gautampachnanda101.git
 
 | Phase | Release | Spec → visual | Visual → spec | Surfaces |
 |---|---|---|---|---|
-| **0** | v0.1 | IR + source map; OpenAPI 3.x and JSON Schema; graph and tree views (FR-1–4, FR-6, FR-8); Mermaid, `.drawio`, SVG export | `writer` with the round-trip guarantee (NFR-3); no user-facing editing yet | Local app; VS Code preview; MCP read tools; Claude Code plugin |
-| **1** | v0.3 | Diff and impact (FR-7); `.vsdx`, PlantUML, Excalidraw export; deterministic exports and `check` (FR-16); native rendering (FR-36); D2 and GraphViz export | Graph editing, refactors, preview, save (FR-9–14) | MCP `propose_edit`/`apply_edit` on Claude Code, VS Code/Copilot, Cursor; accessibility manual gate begins |
-| **2** | v0.5 | AsyncAPI; cross-document linking (FR-5); ER, class and API surface views (FR-29); **read and visualise ADRs** (FR-31–33) | Lossless round-trip import (FR-17); Mermaid/PlantUML class import (FR-18) | JetBrains; ChatGPT/Claude connectors; `import_diagram` |
+| **0** | v0.1 | IR + source map; OpenAPI 3.x and JSON Schema; graph and tree views (FR-1–4, FR-6, FR-8); Mermaid, `.drawio`, SVG export | `writer` with the round-trip guarantee (NFR-3); no user-facing editing yet | Local app; VS Code preview; MCP read tools |
+| **1** | v0.3 | Diff and impact (FR-7); `.vsdx`, PlantUML, Excalidraw export; deterministic exports and `check` (FR-16); native rendering (FR-36); D2 and GraphViz export | Graph editing, refactors, preview, save (FR-9–14) | MCP `propose_edit`/`apply_edit` on the certified hosts; accessibility manual gate begins |
+| **2** | v0.5 | AsyncAPI; cross-document linking (FR-5); ER, class and API surface views (FR-29); **read and visualise ADRs** (FR-31–33) | Lossless round-trip import (FR-17); Mermaid/PlantUML class import (FR-18) | JetBrains; hosted connectors; `import_diagram` |
 | **3** | v0.8 | Derived C4 (FR-20, FR-21); C4 export; sequence, event-flow and state views; architecture-style presets (FR-30); remaining flow, sequence and C4 exports in Section 7.1 | C4 edits flow back (FR-22); Structurizr/LikeC4 import (FR-23); draft ADRs from changes and edit ADR status/links (FR-34); sequence/ER import from Mermaid; best-effort `.drawio`/`.vsdx`/`.excalidraw` import (FR-18) | Backstage plugin (FR-27, FR-28) |
 | **4** | v1.0 | Lucid/Miro push (FR-19); performance at scale (NFR-1); deployment view, DSM, change timeline; all Section 7.1 exports complete (FR-35) | Cross-level impact on C4 | Full certified host list (FR-26); `theme-govuk`; published benchmarks (Section 17) |
 
@@ -628,7 +636,7 @@ Every phase ships to all surfaces available at that point (NFR-5). Each phase st
 1. **Cross-document identity (FR-5):** `$id`, explicit aliases, structural match, or a combination? What happens when two "same" schemas differ slightly: merge, link as similar, or flag a conflict?
 2. **Default view:** graph or tree on first open?
 3. **Edit conflicts:** when the spec changes on disk while the visual editor has unsaved changes, rebase automatically or ask?
-4. **Licence:** MIT or Apache-2.0?
+4. **Licence:** decided: Business Source License 1.1. Still open: lawyer review, and the commercial terms.
 5. **Stub generation (FR-22):** which spec file and location do generated AsyncAPI/OpenAPI stubs go into by default?
 6. **Prototype review:** who signs off Gate 0, and against which criteria?
 

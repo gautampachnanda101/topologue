@@ -1,0 +1,103 @@
+// For an ML or AI engineer: models, retrieval, agents and the data they depend on.
+workspace ai-platform "Support assistant" {
+  version 1
+}
+
+team ml-team "ML platform team" {
+  lead "@dana"
+}
+team support-team "Support tooling team" {
+  lead "@ravi"
+}
+
+person agent "Support agent" "Answers customers"
+external model-host "Model provider" "Hosts the large language model" {
+  shape llm
+}
+
+system assistant "Support assistant" "Suggests answers to support agents" {
+  owner support-team
+  lifecycle production
+
+  website console "Agent console" {
+    technology "React"
+  }
+  container orchestrator "Assistant agent" "Plans the steps and calls the tools" {
+    shape ai-agent
+    technology "Python"
+  }
+  container retriever "Retriever" "Finds the passages that answer a question" {
+    technology "Python"
+  }
+  datastore vectors "Knowledge index" "Embeddings of help articles" {
+    shape vector-db
+    technology "Vector database"
+  }
+  container embedder "Embedding service" {
+    shape embedding
+    technology "Sentence transformer"
+  }
+  container guard "Output checker" "Blocks unsafe or off-topic answers" {
+    shape rate-limiter
+    technology "Python"
+  }
+}
+
+system training "Model training" "Builds and tracks the models" {
+  owner ml-team
+  lifecycle production
+
+  container pipeline "Training pipeline" {
+    shape training
+    technology "Kubeflow"
+  }
+  datastore features "Feature store" {
+    shape feature-store
+    technology "Feast"
+  }
+  container registry "Model registry" {
+    shape registry
+    technology "MLflow"
+  }
+  container notebooks "Notebooks" {
+    shape notebook
+    technology "Jupyter"
+  }
+  container monitor "Model monitoring" "Watches for drift and bad answers" {
+    shape monitoring
+    technology "Prometheus"
+  }
+}
+
+agent -> assistant.console "asks for help with a ticket"
+assistant.console -> assistant.orchestrator "sends the question" {
+  protocol https
+}
+assistant.orchestrator -> assistant.retriever "looks up context"
+assistant.retriever -> assistant.embedder "embeds the question"
+assistant.retriever -> assistant.vectors "finds similar passages"
+assistant.orchestrator -> model-host "asks for a draft answer" {
+  protocol https
+  data internal
+}
+assistant.orchestrator -> assistant.guard "checks the draft"
+training.pipeline -> training.features "reads features"
+training.pipeline -> training.registry "publishes a model"
+training.notebooks -> training.features "explores"
+assistant.embedder -> training.registry "loads the embedding model"
+assistant.guard ~> training.monitor "reports every checked answer"
+
+flow suggest-answer "Suggest an answer" {
+  agent -> assistant.console "asks for help"
+  assistant.console -> assistant.orchestrator "sends the question"
+  assistant.orchestrator -> assistant.retriever "looks up context"
+  assistant.retriever -> assistant.vectors "finds similar passages"
+  assistant.orchestrator -> model-host "asks for a draft"
+  assistant.orchestrator -> assistant.guard "checks the draft"
+  assistant.guard -> assistant.console "shows the answer"
+}
+
+rule models-come-from-the-registry "Services load models only from the registry" {
+  deny relationship where target.kind == datastore and source.system != target.system
+  severity warning
+}

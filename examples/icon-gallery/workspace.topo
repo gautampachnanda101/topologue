@@ -360,3 +360,411 @@ view inferred-shapes "Shapes that were not written" {
 view gallery-landscape "Gallery landscape" {
   type landscape
 }
+
+// Notation shapes: the outlines of UML, entity-relationship, flowchart and BPMN diagrams. `shape uml-usecase` draws an ellipse,
+// `shape flow-decision` a diamond. One box for each, then three small diagrams that use them together.
+system notation "Notation shapes" "One box for each UML, ER, flowchart, BPMN and network shape" {
+  owner gallery-co.design.icons.drawing
+  container uml-class "Class" {
+    shape uml-class
+  }
+  container uml-interface "Interface" {
+    shape uml-interface
+  }
+  container uml-object "Object" {
+    shape uml-object
+  }
+  container uml-actor "Actor" {
+    shape uml-actor
+  }
+  container uml-usecase "Usecase" {
+    shape uml-usecase
+  }
+  container uml-package "Package" {
+    shape uml-package
+  }
+  container uml-component "Component" {
+    shape uml-component
+  }
+  container uml-node "Node" {
+    shape uml-node
+  }
+  container uml-note "Note" {
+    shape uml-note
+  }
+  container uml-initial "Initial" {
+    shape uml-initial
+  }
+  container uml-final "Final" {
+    shape uml-final
+  }
+  container uml-decision "Decision" {
+    shape uml-decision
+  }
+  container uml-fork "Fork" {
+    shape uml-fork
+  }
+  container uml-state "State" {
+    shape uml-state
+  }
+  container uml-activity "Activity" {
+    shape uml-activity
+  }
+  container uml-signal "Signal" {
+    shape uml-signal
+  }
+  container erd-entity "Entity" {
+    shape erd-entity
+  }
+  container erd-weak-entity "Weak Entity" {
+    shape erd-weak-entity
+  }
+  container erd-table "Table" {
+    shape erd-table
+  }
+  container erd-view "View" {
+    shape erd-view
+  }
+  container erd-attribute "Attribute" {
+    shape erd-attribute
+  }
+  container erd-key-attribute "Key Attribute" {
+    shape erd-key-attribute
+  }
+  container erd-multivalued-attribute "Multivalued Attribute" {
+    shape erd-multivalued-attribute
+  }
+  container erd-derived-attribute "Derived Attribute" {
+    shape erd-derived-attribute
+  }
+  container erd-relationship "Relationship" {
+    shape erd-relationship
+  }
+  container erd-weak-relationship "Weak Relationship" {
+    shape erd-weak-relationship
+  }
+  container erd-associative "Associative" {
+    shape erd-associative
+  }
+  container flow-process "Process" {
+    shape flow-process
+  }
+  container flow-terminator "Terminator" {
+    shape flow-terminator
+  }
+  container flow-decision "Decision" {
+    shape flow-decision
+  }
+  container flow-data "Data" {
+    shape flow-data
+  }
+  container flow-document "Document" {
+    shape flow-document
+  }
+  container flow-predefined "Predefined" {
+    shape flow-predefined
+  }
+  container flow-manual-input "Manual Input" {
+    shape flow-manual-input
+  }
+  container flow-connector "Connector" {
+    shape flow-connector
+  }
+  container flow-preparation "Preparation" {
+    shape flow-preparation
+  }
+  container flow-database "Database" {
+    shape flow-database
+  }
+  container flow-delay "Delay" {
+    shape flow-delay
+  }
+  container flow-off-page "Off Page" {
+    shape flow-off-page
+  }
+  container bpmn-start "Start" {
+    shape bpmn-start
+  }
+  container bpmn-end "End" {
+    shape bpmn-end
+  }
+  container bpmn-intermediate "Intermediate" {
+    shape bpmn-intermediate
+  }
+  container bpmn-task "Task" {
+    shape bpmn-task
+  }
+  container bpmn-subprocess "Subprocess" {
+    shape bpmn-subprocess
+  }
+  container bpmn-gateway "Gateway" {
+    shape bpmn-gateway
+  }
+  container bpmn-parallel-gateway "Parallel Gateway" {
+    shape bpmn-parallel-gateway
+  }
+  container bpmn-data-object "Data Object" {
+    shape bpmn-data-object
+  }
+  container bpmn-pool "Pool" {
+    shape bpmn-pool
+  }
+  container net-cloud "Cloud" {
+    shape net-cloud
+  }
+}
+
+// A use case diagram.
+system ordering "Ordering (use cases)" "Who does what with the shop" {
+  owner gallery-co.design.icons.drawing
+  container customer "Customer" {
+    shape uml-actor
+  }
+  container browse "Browse products" {
+    shape uml-usecase
+  }
+  container order "Place an order" {
+    shape uml-usecase
+  }
+  container pay "Pay" {
+    shape uml-usecase
+  }
+  container staff "Shop staff" {
+    shape uml-actor
+  }
+  container ship "Ship the order" {
+    shape uml-usecase
+  }
+  ordering.customer -> ordering.browse "does"
+  ordering.customer -> ordering.order "does"
+  ordering.order -> ordering.pay "includes"
+  ordering.staff -> ordering.ship "does"
+  ordering.order -> ordering.ship "leads to"
+}
+
+// An entity-relationship diagram.
+system library "Library (entities)" "Books, authors and loans" {
+  owner gallery-co.design.icons.drawing
+  container book "Book" {
+    shape erd-entity
+  }
+  container author "Author" {
+    shape erd-entity
+  }
+  container writes "Writes" {
+    shape erd-relationship
+  }
+  container isbn "ISBN" {
+    shape erd-key-attribute
+  }
+  container title "Title" {
+    shape erd-attribute
+  }
+  container loan "Loan" {
+    shape erd-weak-entity
+  }
+  library.book -> library.writes "many"
+  library.writes -> library.author "many"
+  library.book -> library.isbn "has"
+  library.book -> library.title "has"
+  library.loan -> library.book "of"
+}
+
+// A flowchart.
+system checkout "Checkout (flowchart)" "What happens when someone pays" {
+  owner gallery-co.design.icons.drawing
+  container start "Start" {
+    shape flow-terminator
+  }
+  container cart "Read the basket" {
+    shape flow-process
+  }
+  container paid "Paid?" {
+    shape flow-decision
+  }
+  container ship "Ship it" {
+    shape flow-predefined
+  }
+  container retry "Ask again" {
+    shape flow-data
+  }
+  container done "Done" {
+    shape flow-terminator
+  }
+  checkout.start -> checkout.cart "then"
+  checkout.cart -> checkout.paid "then"
+  checkout.paid -> checkout.ship "yes"
+  checkout.paid -> checkout.retry "no"
+  checkout.ship -> checkout.done "then"
+}
+
+// A class diagram: the shapes of the shop's code and how they depend on each other.
+system shop-classes "Shop code (classes)" "A class diagram" {
+  owner gallery-co.design.icons.drawing
+  container order "Order" {
+    shape uml-class
+  }
+  container line "OrderLine" {
+    shape uml-class
+  }
+  container payable "Payable" {
+    shape uml-interface
+  }
+  container card "CardPayment" {
+    shape uml-class
+  }
+  container invoice "InvoicePayment" {
+    shape uml-class
+  }
+  container shopping "Shopping" {
+    shape uml-package
+  }
+  container basket "Basket" {
+    shape uml-object
+  }
+  container rule "At least one line" {
+    shape uml-note
+  }
+  shop-classes.order -> shop-classes.line "has many"
+  shop-classes.order -> shop-classes.payable "is paid through"
+  shop-classes.card -> shop-classes.payable "implements"
+  shop-classes.invoice -> shop-classes.payable "implements"
+  shop-classes.shopping -> shop-classes.order "holds"
+  shop-classes.basket -> shop-classes.order "becomes"
+  shop-classes.rule -> shop-classes.order "explains"
+}
+
+// A state machine: what an order goes through.
+system order-states "Order states" "A state machine" {
+  owner gallery-co.design.icons.drawing
+  container begin "Begin" {
+    shape uml-initial
+  }
+  container placed "Placed" {
+    shape uml-state
+  }
+  container check "Paid in time?" {
+    shape uml-decision
+  }
+  container paid "Paid" {
+    shape uml-state
+  }
+  container cancelled "Cancelled" {
+    shape uml-state
+  }
+  container shipped "Shipped" {
+    shape uml-state
+  }
+  container end "End" {
+    shape uml-final
+  }
+  order-states.begin -> order-states.placed "checks out"
+  order-states.placed -> order-states.check "time is up"
+  order-states.check -> order-states.paid "yes"
+  order-states.check -> order-states.cancelled "no"
+  order-states.paid -> order-states.shipped "sent out"
+  order-states.shipped -> order-states.end "delivered"
+  order-states.cancelled -> order-states.end "stock released"
+}
+
+// An activity diagram: work that happens in parallel.
+system fulfil-activity "Fulfilment (activity)" "An activity diagram" {
+  owner gallery-co.design.icons.drawing
+  container begin "Begin" {
+    shape uml-initial
+  }
+  container split "Start together" {
+    shape uml-fork
+  }
+  container pick "Pick the items" {
+    shape uml-activity
+  }
+  container label "Print the label" {
+    shape uml-activity
+  }
+  container join "Wait for both" {
+    shape uml-fork
+  }
+  container send "Hand to the courier" {
+    shape uml-activity
+  }
+  container done "Done" {
+    shape uml-final
+  }
+  fulfil-activity.begin -> fulfil-activity.split "order paid"
+  fulfil-activity.split -> fulfil-activity.pick "in parallel"
+  fulfil-activity.split -> fulfil-activity.label "in parallel"
+  fulfil-activity.pick -> fulfil-activity.join "picked"
+  fulfil-activity.label -> fulfil-activity.join "printed"
+  fulfil-activity.join -> fulfil-activity.send "both ready"
+  fulfil-activity.send -> fulfil-activity.done "collected"
+}
+
+// A business process in BPMN.
+system refund-process "Refund (BPMN)" "A business process" {
+  owner gallery-co.design.icons.drawing
+  container pool "Customer care" {
+    shape bpmn-pool
+  }
+  container start "Refund asked for" {
+    shape bpmn-start
+  }
+  container review "Review the request" {
+    shape bpmn-task
+  }
+  container gate "In time?" {
+    shape bpmn-gateway
+  }
+  container pay "Pay it back" {
+    shape bpmn-subprocess
+  }
+  container note "Send a decline letter" {
+    shape bpmn-task
+  }
+  container receipt "Receipt" {
+    shape bpmn-data-object
+  }
+  container wait "Wait for the bank" {
+    shape bpmn-intermediate
+  }
+  container end "Case closed" {
+    shape bpmn-end
+  }
+  refund-process.pool -> refund-process.start "begins with"
+  refund-process.start -> refund-process.review "then"
+  refund-process.review -> refund-process.gate "then"
+  refund-process.gate -> refund-process.pay "yes"
+  refund-process.gate -> refund-process.note "no"
+  refund-process.pay -> refund-process.receipt "produces"
+  refund-process.pay -> refund-process.wait "then"
+  refund-process.wait -> refund-process.end "settled"
+  refund-process.note -> refund-process.end "sent"
+}
+
+// A network diagram: where the traffic goes.
+system office-network "Office network" "A network diagram" {
+  owner gallery-co.design.icons.drawing
+  container internet "Internet" {
+    shape net-cloud
+  }
+  container firewall "Firewall" {
+    shape firewall
+  }
+  container router "Router" {
+    shape router
+  }
+  container office "Office switch" {
+    shape switch
+  }
+  container printer "Printer" {
+    shape iot
+  }
+  container laptops "Laptops" {
+    shape browser
+  }
+  office-network.internet -> office-network.firewall "traffic in"
+  office-network.firewall -> office-network.router "allowed"
+  office-network.router -> office-network.office "to the floor"
+  office-network.office -> office-network.printer "prints"
+  office-network.office -> office-network.laptops "wifi and cable"
+}

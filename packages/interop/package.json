@@ -6,6 +6,6 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": { ".": "./dist/index.js" },
-  "license": "Apache-2.0",
+  "license": "BUSL-1.1",
   "dependencies": { "@topologue/core": "0.1.0", "yaml": "^2.9.1" }
 }

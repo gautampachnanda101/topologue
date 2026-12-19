@@ -158,6 +158,20 @@ test.describe('choosing something gives feedback', () => {
     expect(problems).toEqual([]);
   });
 
+  test('Zoom to it frames the chosen box, closer than the whole picture', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /Shop: containers/).click();
+    await page.locator('#fit').click();
+    const level = async () => parseInt(await page.locator('#zoomlevel').innerText(), 10);
+    const before = await level();
+    await shown(page).locator('.node').first().click();
+    await page.locator('#focuszoom').click();
+    expect(await level()).toBeGreaterThan(before);
+    await page.locator('#focusclear').click();
+    expect(problems).toEqual([]);
+  });
+
   test('choosing a region, zone or cluster lights it up and says what it holds', async ({ page }) => {
     const problems = watch(page);
     await page.goto(CLOUD);
@@ -188,6 +202,190 @@ test.describe('choosing something gives feedback', () => {
     const item = page.locator('#explorer button.item[data-select]:not(.undrawn)').first();
     await item.click();
     await expect(page.locator('#focus')).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('going down and up the levels', () => {
+  test('a system opens the containers inside it, and a container opens the system around it', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    const down = page.locator('#details button.drill', { hasText: 'Orders service' });
+    await expect(page.locator('#details h3', { hasText: 'Go down' })).toBeVisible();
+    await down.click();
+    await expect(shown(page).locator('.node.selected')).toContainText('Orders service');
+    const up = page.locator('#details button.drill', { hasText: 'Shop' });
+    await expect(page.locator('#details h3', { hasText: 'Go up' })).toBeVisible();
+    await up.click();
+    await expect(shown(page).locator('.node.selected')).toContainText('Shop');
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('a clear way down and up', () => {
+  const openShop = async (page) => {
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+  };
+  /** Shop holds four things, so Go down puts you on the list to choose from. */
+  const chooseInside = async (page, name) => {
+    await expect(page.locator('#details ul[data-level=down] button').first()).toBeFocused();
+    await page.locator('#details ul[data-level=down] button', { hasText: name }).click();
+  };
+  const selected = (page) => shown(page).locator('.node.selected');
+
+  test('Go down and Go up are buttons at the top of the panel, and say what is inside', async ({ page }) => {
+    const problems = watch(page);
+    await openShop(page);
+    await expect(page.locator('#go-down')).toBeEnabled();
+    await expect(page.locator('#go-down')).toContainText('Go down (4)');
+    await page.locator('#go-down').click();
+    await expect(page.locator('#status')).toContainText('4 boxes inside');
+    await chooseInside(page, 'Orders service');
+    await expect(selected(page)).toContainText('Orders service');
+    await expect(page.locator('#status')).toContainText('Went down from Shop');
+    await expect(selected(page)).toBeFocused();
+    await expect(page.locator('#go-up')).toBeEnabled();
+    await page.locator('#go-up').click();
+    await expect(selected(page)).toContainText('Shop');
+    await expect(page.locator('#status')).toContainText('Went up from Orders service');
+    expect(problems).toEqual([]);
+  });
+
+  test('a box with nothing inside has Go down greyed out, and says why', async ({ page }) => {
+    await openShop(page);
+    await page.locator('#go-down').click();
+    await chooseInside(page, 'Orders DB');
+    await expect(page.locator('#go-down')).toBeDisabled();
+    await expect(page.locator('#go-down')).toHaveAttribute('title', /Nothing is drawn inside/);
+  });
+
+  test('the keyboard goes down and up, and back', async ({ page }) => {
+    await openShop(page);
+    await page.keyboard.press('Alt+ArrowDown');
+    await chooseInside(page, 'Orders service');
+    await expect(selected(page)).toContainText('Orders service');
+    await page.locator('#details').focus();
+    await page.keyboard.press('Backspace');
+    await expect(selected(page)).toContainText('Shop');
+    await page.keyboard.press('Alt+ArrowLeft');
+    await expect(selected(page)).toContainText('Orders service');
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(selected(page)).toContainText('Shop');
+  });
+
+  test('a second Enter, a double click and the badge all go down', async ({ page }) => {
+    await openShop(page);
+    await selected(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#status')).toContainText('4 boxes inside');
+    await expect(page.locator('#details ul[data-level=down] button').first()).toBeFocused();
+    await page.locator('#details ul[data-level=down] button').first().click(); // open one, then come back to the landscape
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().dblclick();
+    await expect(page.locator('#details ul[data-level=down] button').first()).toBeFocused();
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().locator('.badge').click();
+    await expect(page.locator('#details ul[data-level=down] button').first()).toBeFocused();
+  });
+
+  test('Go down with several things inside shows a menu right under the buttons, and picking one opens it', async ({ page }) => {
+    await openShop(page);
+    await page.locator('#go-down').click();
+    const menu = page.locator('#details .levelmenu');
+    await expect(menu).toBeVisible();
+    await expect(menu).toContainText('Open which one?');
+    await expect(menu.locator('button')).toHaveCount(4);
+    const box = await menu.boundingBox(), buttons = await page.locator('#go-down').boundingBox();
+    expect(box.y - (buttons.y + buttons.height), 'the menu sits just below the buttons').toBeLessThan(80);
+    await menu.getByRole('button', { name: 'Orders service' }).click();
+    await expect(selected(page)).toContainText('Orders service');
+    await expect(page.locator('#details .levelmenu')).toHaveCount(0);
+  });
+
+  test('boxes that have something inside carry a badge, and boxes that do not carry none', async ({ page }) => {
+    await openShop(page);
+    await expect(shown(page).locator('.node .badge').first()).toBeVisible();
+    await expect(shown(page).locator('.node:not(:has(.badge))').first()).toBeVisible();
+  });
+
+  test('a trail of links shows where you are, and each one goes up to that level', async ({ page }) => {
+    await openShop(page);
+    await page.locator('#go-down').click();
+    await chooseInside(page, 'Orders service');
+    const trail = page.getByRole('navigation', { name: 'Where you are' });
+    await expect(trail).toBeVisible();
+    await expect(trail.locator('[aria-current=page]')).toContainText('Orders service');
+    await trail.getByRole('button', { name: /^Shop/ }).click();
+    await expect(selected(page)).toContainText('Shop');
+  });
+
+  test('the box you came from is marked', async ({ page }) => {
+    await openShop(page);
+    await page.locator('#go-down').click();
+    await chooseInside(page, 'Orders service');
+    await expect(page.locator('.node.came')).toHaveCount(1);
+    await expect(page.locator('.node.came')).toContainText('Shop');
+    await page.locator('#go-up').click();
+    await expect(page.locator('.node.came')).toHaveCount(1);
+    await expect(page.locator('.node.came')).toContainText('Orders service');
+  });
+
+  test('the address bar follows you, and the browser Back button goes back', async ({ page }) => {
+    await openShop(page);
+    await page.locator('#go-down').click();
+    await chooseInside(page, 'Orders service');
+    await expect(page).toHaveURL(/#v=\d+&p=/);
+    const inside = page.url();
+    await page.goBack();
+    await expect(selected(page)).toContainText('Shop');
+    await page.goForward();
+    await expect(page).toHaveURL(inside);
+    await expect(selected(page)).toContainText('Orders service');
+    await page.reload();
+    await expect(selected(page)).toContainText('Orders service');
+  });
+
+  test('the badge on Ledger counts only the parts a view draws, and opens the one that is', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    const ledger = shown(page).locator('.node', { hasText: /^Ledger\b/ }).first();
+    await expect(ledger.locator('.badge')).toContainText('1'); // Ledger has two parts, but only Payments service is drawn
+    await ledger.locator('.badge').click();
+    await expect(page.locator('#status')).toContainText('Went down from Ledger');
+    await expect(selected(page)).toContainText('Payments service');
+    expect(problems).toEqual([]);
+  });
+
+  test('the panel is not read out in full on every click', async ({ page }) => {
+    await page.goto(RETAIL);
+    await expect(page.locator('#details')).not.toHaveAttribute('aria-live', /.+/);
+    await expect(page.locator('#p-details')).not.toHaveAttribute('aria-live', /.+/);
+  });
+});
+
+test.describe('an API shows its endpoints like Swagger UI', () => {
+  test('choosing an API lists its operations, and each one opens to parameters and responses', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await page.locator('#explorer-filter').fill('Orders API');
+    await page.locator('#explorer .item:visible', { hasText: 'Orders API' }).first().click();
+    const endpoints = page.locator('#p-details .endpoints');
+    await expect(endpoints).toBeVisible();
+    await expect(endpoints.locator('.verb.get').first()).toHaveText('GET');
+    await expect(endpoints.locator('.verb.post')).toHaveText('POST');
+    await expect(endpoints.locator('h4.tag-name')).toHaveText('orders');
+    const one = endpoints.locator('details.op', { hasText: '/orders/{id}' });
+    await expect(one.locator('.opbody')).toBeHidden();
+    await one.locator('summary').click();
+    await expect(one.locator('.opbody')).toBeVisible();
+    await expect(one.locator('table.params')).toContainText('id');
+    await expect(one.locator('table.responses .status.s2xx')).toHaveText('200');
+    await expect(one.locator('table.responses .status.s4xx')).toHaveText('404');
     expect(problems).toEqual([]);
   });
 });

@@ -1,0 +1,5319 @@
+// Every different cloud and platform service icon Topologue draws, one box each, a system for every provider.
+// A name that is another spelling of the same service, such as kinesisfirehose and kinesisdatafirehose, is drawn once.
+// Written by scripts/icon-catalogue.mjs. Open it with `npm run topo -- serve examples/icon-catalogue`.
+workspace icon-catalogue "Icon catalogue" {
+  version 1
+}
+
+enterprise catalogue-co "Catalogue Co" {
+  org design "Design" {
+    domain icons "Icons" {
+      team drawing "Drawing team" {
+        lead "@kim"
+      }
+    }
+  }
+}
+
+system aws-1 "Amazon Web Services 1" "24 icons: admin, ai-agent, alert, api-gateway, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-controltower "controltower" {
+    icon aws:controltower
+  }
+  container aws-organizations "organizations" {
+    icon aws:organizations
+  }
+  container aws-ssm "ssm" {
+    icon aws:ssm
+  }
+  container aws-systemsmanager "systemsmanager" {
+    icon aws:systemsmanager
+  }
+  container aws-amazonq "amazonq" {
+    icon aws:amazonq
+  }
+  container aws-bedrock "bedrock" {
+    icon aws:bedrock
+  }
+  container aws-codewhisperer "codewhisperer" {
+    icon aws:codewhisperer
+  }
+  container aws-comprehend "comprehend" {
+    icon aws:comprehend
+  }
+  container aws-polly "polly" {
+    icon aws:polly
+  }
+  container aws-qbusiness "qbusiness" {
+    icon aws:qbusiness
+  }
+  container aws-qdeveloper "qdeveloper" {
+    icon aws:qdeveloper
+  }
+  container aws-rekognition "rekognition" {
+    icon aws:rekognition
+  }
+  container aws-textract "textract" {
+    icon aws:textract
+  }
+  container aws-transcribe "transcribe" {
+    icon aws:transcribe
+  }
+  container aws-translate "translate" {
+    icon aws:translate
+  }
+  container aws-healthdashboard "healthdashboard" {
+    icon aws:healthdashboard
+  }
+  container aws-apigateway "apigateway" {
+    icon aws:apigateway
+  }
+  container aws-appsync "appsync" {
+    icon aws:appsync
+  }
+  container aws-glacier "glacier" {
+    icon aws:glacier
+  }
+  container aws-snow "snow" {
+    icon aws:snow
+  }
+  container aws-backup "backup" {
+    icon aws:backup
+  }
+  container aws-drs "drs" {
+    icon aws:drs
+  }
+  container aws-elasticdisasterrecovery "elasticdisasterrecovery" {
+    icon aws:elasticdisasterrecovery
+  }
+  container aws-batch "batch" {
+    icon aws:batch
+  }
+}
+
+system aws-2 "Amazon Web Services 2" "24 icons: batch-job, blockchain, bot, browser, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-faultinjectionservice "faultinjectionservice" {
+    icon aws:faultinjectionservice
+  }
+  container aws-fis "fis" {
+    icon aws:fis
+  }
+  container aws-managedblockchain "managedblockchain" {
+    icon aws:managedblockchain
+  }
+  container aws-lex "lex" {
+    icon aws:lex
+  }
+  container aws-appstream "appstream" {
+    icon aws:appstream
+  }
+  container aws-sumerian "sumerian" {
+    icon aws:sumerian
+  }
+  container aws-workspaces "workspaces" {
+    icon aws:workspaces
+  }
+  container aws-s3 "s3" {
+    icon aws:s3
+  }
+  container aws-simplestorageservice "simplestorageservice" {
+    icon aws:simplestorageservice
+  }
+  container aws-dax "dax" {
+    icon aws:dax
+  }
+  container aws-elasticache "elasticache" {
+    icon aws:elasticache
+  }
+  container aws-memorydb "memorydb" {
+    icon aws:memorydb
+  }
+  container aws-cloudfront "cloudfront" {
+    icon aws:cloudfront
+  }
+  container aws-acm "acm" {
+    icon aws:acm
+  }
+  container aws-certificatemanager "certificatemanager" {
+    icon aws:certificatemanager
+  }
+  container aws-privateca "privateca" {
+    icon aws:privateca
+  }
+  container aws-chime "chime" {
+    icon aws:chime
+  }
+  container aws-connect "connect" {
+    icon aws:connect
+  }
+  container aws-cloudshell "cloudshell" {
+    icon aws:cloudshell
+  }
+  container aws-copilot "copilot" {
+    icon aws:copilot
+  }
+  container aws-apprunner "apprunner" {
+    icon aws:apprunner
+  }
+  container aws-beanstalk "beanstalk" {
+    icon aws:beanstalk
+  }
+  container aws-ecs "ecs" {
+    icon aws:ecs
+  }
+  container aws-elasticcontainerservice "elasticcontainerservice" {
+    icon aws:elasticcontainerservice
+  }
+}
+
+system aws-3 "Amazon Web Services 3" "24 icons: container, dashboard, data-catalog, data-lake, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-fargate "fargate" {
+    icon aws:fargate
+  }
+  container aws-grafana "grafana" {
+    icon aws:grafana
+  }
+  container aws-quicksight "quicksight" {
+    icon aws:quicksight
+  }
+  container aws-dataexchange "dataexchange" {
+    icon aws:dataexchange
+  }
+  container aws-datazone "datazone" {
+    icon aws:datazone
+  }
+  container aws-lakeformation "lakeformation" {
+    icon aws:lakeformation
+  }
+  container aws-finspace "finspace" {
+    icon aws:finspace
+  }
+  container aws-redshift "redshift" {
+    icon aws:redshift
+  }
+  container aws-aurora "aurora" {
+    icon aws:aurora
+  }
+  container aws-keyspaces "keyspaces" {
+    icon aws:keyspaces
+  }
+  container aws-rds "rds" {
+    icon aws:rds
+  }
+  container aws-simpledb "simpledb" {
+    icon aws:simpledb
+  }
+  container aws-localzones "localzones" {
+    icon aws:localzones
+  }
+  container aws-outposts "outposts" {
+    icon aws:outposts
+  }
+  container aws-shield "shield" {
+    icon aws:shield
+  }
+  container aws-ebs "ebs" {
+    icon aws:ebs
+  }
+  container aws-cloudmap "cloudmap" {
+    icon aws:cloudmap
+  }
+  container aws-route53 "route53" {
+    icon aws:route53
+  }
+  container aws-documentdb "documentdb" {
+    icon aws:documentdb
+  }
+  container aws-dynamodb "dynamodb" {
+    icon aws:dynamodb
+  }
+  container aws-lambdaedge "lambdaedge" {
+    icon aws:lambdaedge
+  }
+  container aws-wavelength "wavelength" {
+    icon aws:wavelength
+  }
+  container aws-ses "ses" {
+    icon aws:ses
+  }
+  container aws-simpleemailservice "simpleemailservice" {
+    icon aws:simpleemailservice
+  }
+}
+
+system aws-4 "Amazon Web Services 4" "24 icons: email, etl, event-bus, feature-store, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-workmail "workmail" {
+    icon aws:workmail
+  }
+  container aws-appflow "appflow" {
+    icon aws:appflow
+  }
+  container aws-databasemigrationservice "databasemigrationservice" {
+    icon aws:databasemigrationservice
+  }
+  container aws-datasync "datasync" {
+    icon aws:datasync
+  }
+  container aws-dms "dms" {
+    icon aws:dms
+  }
+  container aws-emr "emr" {
+    icon aws:emr
+  }
+  container aws-glue "glue" {
+    icon aws:glue
+  }
+  container aws-schemaconversion "schemaconversion" {
+    icon aws:schemaconversion
+  }
+  container aws-cloudwatchevents "cloudwatchevents" {
+    icon aws:cloudwatchevents
+  }
+  container aws-eventbridge "eventbridge" {
+    icon aws:eventbridge
+  }
+  container aws-kafka "kafka" {
+    icon aws:kafka
+  }
+  container aws-msk "msk" {
+    icon aws:msk
+  }
+  container aws-featurestore "featurestore" {
+    icon aws:featurestore
+  }
+  container aws-efs "efs" {
+    icon aws:efs
+  }
+  container aws-fsx "fsx" {
+    icon aws:fsx
+  }
+  container aws-mediastore "mediastore" {
+    icon aws:mediastore
+  }
+  container aws-storagegateway "storagegateway" {
+    icon aws:storagegateway
+  }
+  container aws-transferfamily "transferfamily" {
+    icon aws:transferfamily
+  }
+  container aws-workdocs "workdocs" {
+    icon aws:workdocs
+  }
+  container aws-firewallmanager "firewallmanager" {
+    icon aws:firewallmanager
+  }
+  container aws-networkfirewall "networkfirewall" {
+    icon aws:networkfirewall
+  }
+  container aws-waf "waf" {
+    icon aws:waf
+  }
+  container aws-lambda "lambda" {
+    icon aws:lambda
+  }
+  container aws-codecommit "codecommit" {
+    icon aws:codecommit
+  }
+}
+
+system aws-5 "Amazon Web Services 5" "24 icons: graph-db, identity, iot, k8s-cluster, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-neptune "neptune" {
+    icon aws:neptune
+  }
+  container aws-activedirectory "activedirectory" {
+    icon aws:activedirectory
+  }
+  container aws-cognito "cognito" {
+    icon aws:cognito
+  }
+  container aws-directoryservice "directoryservice" {
+    icon aws:directoryservice
+  }
+  container aws-iam "iam" {
+    icon aws:iam
+  }
+  container aws-sso "sso" {
+    icon aws:sso
+  }
+  container aws-freertos "freertos" {
+    icon aws:freertos
+  }
+  container aws-greengrass "greengrass" {
+    icon aws:greengrass
+  }
+  container aws-iot "iot" {
+    icon aws:iot
+  }
+  container aws-eks "eks" {
+    icon aws:eks
+  }
+  container aws-elastickubernetesservice "elastickubernetesservice" {
+    icon aws:elastickubernetesservice
+  }
+  container aws-kms "kms" {
+    icon aws:kms
+  }
+  container aws-qldb "qldb" {
+    icon aws:qldb
+  }
+  container aws-alb "alb" {
+    icon aws:alb
+  }
+  container aws-elasticloadbalancing "elasticloadbalancing" {
+    icon aws:elasticloadbalancing
+  }
+  container aws-elb "elb" {
+    icon aws:elb
+  }
+  container aws-gwlb "gwlb" {
+    icon aws:gwlb
+  }
+  container aws-loadbalancer "loadbalancer" {
+    icon aws:loadbalancer
+  }
+  container aws-nlb "nlb" {
+    icon aws:nlb
+  }
+  container aws-cleanrooms "cleanrooms" {
+    icon aws:cleanrooms
+  }
+  container aws-ram "ram" {
+    icon aws:ram
+  }
+  container aws-verifiedpermissions "verifiedpermissions" {
+    icon aws:verifiedpermissions
+  }
+  container aws-cloudtrail "cloudtrail" {
+    icon aws:cloudtrail
+  }
+  container aws-cloudwatchlogs "cloudwatchlogs" {
+    icon aws:cloudwatchlogs
+  }
+}
+
+system aws-6 "Amazon Web Services 6" "24 icons: ml-model, monitoring, nat-gateway, network, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-augmentedai "augmentedai" {
+    icon aws:augmentedai
+  }
+  container aws-codeguru "codeguru" {
+    icon aws:codeguru
+  }
+  container aws-forecast "forecast" {
+    icon aws:forecast
+  }
+  container aws-frauddetector "frauddetector" {
+    icon aws:frauddetector
+  }
+  container aws-lookoutmetrics "lookoutmetrics" {
+    icon aws:lookoutmetrics
+  }
+  container aws-panorama "panorama" {
+    icon aws:panorama
+  }
+  container aws-personalize "personalize" {
+    icon aws:personalize
+  }
+  container aws-sagemaker "sagemaker" {
+    icon aws:sagemaker
+  }
+  container aws-cloudwatch "cloudwatch" {
+    icon aws:cloudwatch
+  }
+  container aws-config "config" {
+    icon aws:config
+  }
+  container aws-devopsguru "devopsguru" {
+    icon aws:devopsguru
+  }
+  container aws-distro "distro" {
+    icon aws:distro
+  }
+  container aws-managedprometheus "managedprometheus" {
+    icon aws:managedprometheus
+  }
+  container aws-opentelemetry "opentelemetry" {
+    icon aws:opentelemetry
+  }
+  container aws-resiliencehub "resiliencehub" {
+    icon aws:resiliencehub
+  }
+  container aws-trustedadvisor "trustedadvisor" {
+    icon aws:trustedadvisor
+  }
+  container aws-xray "xray" {
+    icon aws:xray
+  }
+  container aws-internetgateway "internetgateway" {
+    icon aws:internetgateway
+  }
+  container aws-natgateway "natgateway" {
+    icon aws:natgateway
+  }
+  container aws-directconnect "directconnect" {
+    icon aws:directconnect
+  }
+  container aws-networkmanager "networkmanager" {
+    icon aws:networkmanager
+  }
+  container aws-vpc "vpc" {
+    icon aws:vpc
+  }
+  container aws-cloud9 "cloud9" {
+    icon aws:cloud9
+  }
+  container aws-pinpoint "pinpoint" {
+    icon aws:pinpoint
+  }
+}
+
+system aws-7 "Amazon Web Services 7" "24 icons: peering, pipeline, queue, registry, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-privatelink "privatelink" {
+    icon aws:privatelink
+  }
+  container aws-vpcpeering "vpcpeering" {
+    icon aws:vpcpeering
+  }
+  container aws-applicationmigration "applicationmigration" {
+    icon aws:applicationmigration
+  }
+  container aws-cloudformation "cloudformation" {
+    icon aws:cloudformation
+  }
+  container aws-codebuild "codebuild" {
+    icon aws:codebuild
+  }
+  container aws-codedeploy "codedeploy" {
+    icon aws:codedeploy
+  }
+  container aws-codepipeline "codepipeline" {
+    icon aws:codepipeline
+  }
+  container aws-codestar "codestar" {
+    icon aws:codestar
+  }
+  container aws-datapipeline "datapipeline" {
+    icon aws:datapipeline
+  }
+  container aws-elastictranscoder "elastictranscoder" {
+    icon aws:elastictranscoder
+  }
+  container aws-mediaconvert "mediaconvert" {
+    icon aws:mediaconvert
+  }
+  container aws-mgn "mgn" {
+    icon aws:mgn
+  }
+  container aws-migrationhub "migrationhub" {
+    icon aws:migrationhub
+  }
+  container aws-proton "proton" {
+    icon aws:proton
+  }
+  container aws-sam "sam" {
+    icon aws:sam
+  }
+  container aws-mq "mq" {
+    icon aws:mq
+  }
+  container aws-simplequeueservice "simplequeueservice" {
+    icon aws:simplequeueservice
+  }
+  container aws-sqs "sqs" {
+    icon aws:sqs
+  }
+  container aws-codeartifact "codeartifact" {
+    icon aws:codeartifact
+  }
+  container aws-ecr "ecr" {
+    icon aws:ecr
+  }
+  container aws-elasticcontainerregistry "elasticcontainerregistry" {
+    icon aws:elasticcontainerregistry
+  }
+  container aws-serverlessapplicationrepository "serverlessapplicationrepository" {
+    icon aws:serverlessapplicationrepository
+  }
+  container aws-servicecatalog "servicecatalog" {
+    icon aws:servicecatalog
+  }
+  container aws-artifact "artifact" {
+    icon aws:artifact
+  }
+}
+
+system aws-8 "Amazon Web Services 8" "24 icons: report, router, satellite, scheduler, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-auditmanager "auditmanager" {
+    icon aws:auditmanager
+  }
+  container aws-globalaccelerator "globalaccelerator" {
+    icon aws:globalaccelerator
+  }
+  container aws-transitgateway "transitgateway" {
+    icon aws:transitgateway
+  }
+  container aws-groundstation "groundstation" {
+    icon aws:groundstation
+  }
+  container aws-eventscheduler "eventscheduler" {
+    icon aws:eventscheduler
+  }
+  container aws-cdk "cdk" {
+    icon aws:cdk
+  }
+  container aws-athena "athena" {
+    icon aws:athena
+  }
+  container aws-cloudsearch "cloudsearch" {
+    icon aws:cloudsearch
+  }
+  container aws-elasticsearch "elasticsearch" {
+    icon aws:elasticsearch
+  }
+  container aws-kendra "kendra" {
+    icon aws:kendra
+  }
+  container aws-opensearch "opensearch" {
+    icon aws:opensearch
+  }
+  container aws-location "location" {
+    icon aws:location
+  }
+  container aws-robomaker "robomaker" {
+    icon aws:robomaker
+  }
+  container aws-gamelift "gamelift" {
+    icon aws:gamelift
+  }
+  container aws-gamesparks "gamesparks" {
+    icon aws:gamesparks
+  }
+  container aws-appmesh "appmesh" {
+    icon aws:appmesh
+  }
+  container aws-vpclattice "vpclattice" {
+    icon aws:vpclattice
+  }
+  container aws-detective "detective" {
+    icon aws:detective
+  }
+  container aws-guardduty "guardduty" {
+    icon aws:guardduty
+  }
+  container aws-inspector "inspector" {
+    icon aws:inspector
+  }
+  container aws-macie "macie" {
+    icon aws:macie
+  }
+  container aws-securityhub "securityhub" {
+    icon aws:securityhub
+  }
+  container aws-securitylake "securitylake" {
+    icon aws:securitylake
+  }
+  container aws-amplify "amplify" {
+    icon aws:amplify
+  }
+}
+
+system aws-9 "Amazon Web Services 9" "24 icons: stream, subnet, time-series, topic, and more" {
+  owner catalogue-co.design.icons.drawing
+  container aws-firehose "firehose" {
+    icon aws:firehose
+  }
+  container aws-interactivevideo "interactivevideo" {
+    icon aws:interactivevideo
+  }
+  container aws-ivs "ivs" {
+    icon aws:ivs
+  }
+  container aws-kinesis "kinesis" {
+    icon aws:kinesis
+  }
+  container aws-medialive "medialive" {
+    icon aws:medialive
+  }
+  container aws-mediapackage "mediapackage" {
+    icon aws:mediapackage
+  }
+  container aws-subnet "subnet" {
+    icon aws:subnet
+  }
+  container aws-timestream "timestream" {
+    icon aws:timestream
+  }
+  container aws-simplenotificationservice "simplenotificationservice" {
+    icon aws:simplenotificationservice
+  }
+  container aws-sns "sns" {
+    icon aws:sns
+  }
+  container aws-braket "braket" {
+    icon aws:braket
+  }
+  container aws-deeplearning "deeplearning" {
+    icon aws:deeplearning
+  }
+  container aws-deepracer "deepracer" {
+    icon aws:deepracer
+  }
+  container aws-cloudhsm "cloudhsm" {
+    icon aws:cloudhsm
+  }
+  container aws-secretsmanager "secretsmanager" {
+    icon aws:secretsmanager
+  }
+  container aws-autoscaling "autoscaling" {
+    icon aws:autoscaling
+  }
+  container aws-ec2 "ec2" {
+    icon aws:ec2
+  }
+  container aws-elasticcompute "elasticcompute" {
+    icon aws:elasticcompute
+  }
+  container aws-lightsail "lightsail" {
+    icon aws:lightsail
+  }
+  container aws-clientvpn "clientvpn" {
+    icon aws:clientvpn
+  }
+  container aws-sitetositevpn "sitetositevpn" {
+    icon aws:sitetositevpn
+  }
+  container aws-mwaa "mwaa" {
+    icon aws:mwaa
+  }
+  container aws-stepfunctions "stepfunctions" {
+    icon aws:stepfunctions
+  }
+  container aws-swf "swf" {
+    icon aws:swf
+  }
+}
+
+system azure-1 "Microsoft Azure 1" "24 icons: admin, ai-agent, alert, api-gateway, and more" {
+  owner catalogue-co.design.icons.drawing
+  container azure-arc "arc" {
+    icon azure:arc
+  }
+  container azure-managementgroups "managementgroups" {
+    icon azure:managementgroups
+  }
+  container azure-resourcegroups "resourcegroups" {
+    icon azure:resourcegroups
+  }
+  container azure-subscriptions "subscriptions" {
+    icon azure:subscriptions
+  }
+  container azure-aifoundry "aifoundry" {
+    icon azure:aifoundry
+  }
+  container azure-aiservices "aiservices" {
+    icon azure:aiservices
+  }
+  container azure-azureopenai "azureopenai" {
+    icon azure:azureopenai
+  }
+  container azure-cognitiveservices "cognitiveservices" {
+    icon azure:cognitiveservices
+  }
+  container azure-computervision "computervision" {
+    icon azure:computervision
+  }
+  container azure-documentintelligence "documentintelligence" {
+    icon azure:documentintelligence
+  }
+  container azure-faceapi "faceapi" {
+    icon azure:faceapi
+  }
+  container azure-formrecognizer "formrecognizer" {
+    icon azure:formrecognizer
+  }
+  container azure-languageservice "languageservice" {
+    icon azure:languageservice
+  }
+  container azure-speech "speech" {
+    icon azure:speech
+  }
+  container azure-translator "translator" {
+    icon azure:translator
+  }
+  container azure-alerts "alerts" {
+    icon azure:alerts
+  }
+  container azure-servicehealth "servicehealth" {
+    icon azure:servicehealth
+  }
+  container azure-apigateway "apigateway" {
+    icon azure:apigateway
+  }
+  container azure-apim "apim" {
+    icon azure:apim
+  }
+  container azure-archivestorage "archivestorage" {
+    icon azure:archivestorage
+  }
+  container azure-databox "databox" {
+    icon azure:databox
+  }
+  container azure-importexport "importexport" {
+    icon azure:importexport
+  }
+  container azure-backup "backup" {
+    icon azure:backup
+  }
+  container azure-recoveryservicesvault "recoveryservicesvault" {
+    icon azure:recoveryservicesvault
+  }
+}
+
+system azure-2 "Microsoft Azure 2" "24 icons: backup, batch-job, blockchain, bot, and more" {
+  owner catalogue-co.design.icons.drawing
+  container azure-siterecovery "siterecovery" {
+    icon azure:siterecovery
+  }
+  container azure-sitesrecovery "sitesrecovery" {
+    icon azure:sitesrecovery
+  }
+  container azure-batch "batch" {
+    icon azure:batch
+  }
+  container azure-chaosstudio "chaosstudio" {
+    icon azure:chaosstudio
+  }
+  container azure-loadtesting "loadtesting" {
+    icon azure:loadtesting
+  }
+  container azure-blockchain "blockchain" {
+    icon azure:blockchain
+  }
+  container azure-botservice "botservice" {
+    icon azure:botservice
+  }
+  container azure-webapps "webapps" {
+    icon azure:webapps
+  }
+  container azure-blob "blob" {
+    icon azure:blob
+  }
+  container azure-storage "storage" {
+    icon azure:storage
+  }
+  container azure-cache "cache" {
+    icon azure:cache
+  }
+  container azure-redis "redis" {
+    icon azure:redis
+  }
+  container azure-cdn "cdn" {
+    icon azure:cdn
+  }
+  container azure-frontdoor "frontdoor" {
+    icon azure:frontdoor
+  }
+  container azure-acs "acs" {
+    icon azure:acs
+  }
+  container azure-communicationservices "communicationservices" {
+    icon azure:communicationservices
+  }
+  container azure-aci "aci" {
+    icon azure:aci
+  }
+  container azure-appservice "appservice" {
+    icon azure:appservice
+  }
+  container azure-containerapps "containerapps" {
+    icon azure:containerapps
+  }
+  container azure-containerinstances "containerinstances" {
+    icon azure:containerinstances
+  }
+  container azure-boards "boards" {
+    icon azure:boards
+  }
+  container azure-powerbi "powerbi" {
+    icon azure:powerbi
+  }
+  container azure-datashare "datashare" {
+    icon azure:datashare
+  }
+  container azure-purview "purview" {
+    icon azure:purview
+  }
+}
+
+system azure-3 "Microsoft Azure 3" "24 icons: data-lake, data-warehouse, database, ddos, and more" {
+  owner catalogue-co.design.icons.drawing
+  container azure-adls "adls" {
+    icon azure:adls
+  }
+  container azure-datalake "datalake" {
+    icon azure:datalake
+  }
+  container azure-analysisservices "analysisservices" {
+    icon azure:analysisservices
+  }
+  container azure-synapse "synapse" {
+    icon azure:synapse
+  }
+  container azure-mariadb "mariadb" {
+    icon azure:mariadb
+  }
+  container azure-mysql "mysql" {
+    icon azure:mysql
+  }
+  container azure-postgresql "postgresql" {
+    icon azure:postgresql
+  }
+  container azure-sqldatabase "sqldatabase" {
+    icon azure:sqldatabase
+  }
+  container azure-sqlmanagedinstance "sqlmanagedinstance" {
+    icon azure:sqlmanagedinstance
+  }
+  container azure-sqlserver "sqlserver" {
+    icon azure:sqlserver
+  }
+  container azure-ddosprotection "ddosprotection" {
+    icon azure:ddosprotection
+  }
+  container azure-disk "disk" {
+    icon azure:disk
+  }
+  container azure-dns "dns" {
+    icon azure:dns
+  }
+  container azure-cosmos "cosmos" {
+    icon azure:cosmos
+  }
+  container azure-tablestorage "tablestorage" {
+    icon azure:tablestorage
+  }
+  container azure-email "email" {
+    icon azure:email
+  }
+  container azure-databasemigration "databasemigration" {
+    icon azure:databasemigration
+  }
+  container azure-databricks "databricks" {
+    icon azure:databricks
+  }
+  container azure-datafactory "datafactory" {
+    icon azure:datafactory
+  }
+  container azure-dms "dms" {
+    icon azure:dms
+  }
+  container azure-hdinsight "hdinsight" {
+    icon azure:hdinsight
+  }
+  container azure-eventgrid "eventgrid" {
+    icon azure:eventgrid
+  }
+  container azure-appconfiguration "appconfiguration" {
+    icon azure:appconfiguration
+  }
+  container azure-azurefiles "azurefiles" {
+    icon azure:azurefiles
+  }
+}
+
+system azure-4 "Microsoft Azure 4" "24 icons: file-system, firewall, function, git-repo, and more" {
+  owner catalogue-co.design.icons.drawing
+  container azure-netappfiles "netappfiles" {
+    icon azure:netappfiles
+  }
+  container azure-firewall "firewall" {
+    icon azure:firewall
+  }
+  container azure-waf "waf" {
+    icon azure:waf
+  }
+  container azure-azurefunctions "azurefunctions" {
+    icon azure:azurefunctions
+  }
+  container azure-repos "repos" {
+    icon azure:repos
+  }
+  container azure-aad "aad" {
+    icon azure:aad
+  }
+  container azure-activedirectory "activedirectory" {
+    icon azure:activedirectory
+  }
+  container azure-adb2c "adb2c" {
+    icon azure:adb2c
+  }
+  container azure-adds "adds" {
+    icon azure:adds
+  }
+  container azure-entra "entra" {
+    icon azure:entra
+  }
+  container azure-managedidentity "managedidentity" {
+    icon azure:managedidentity
+  }
+  container azure-digitaltwins "digitaltwins" {
+    icon azure:digitaltwins
+  }
+  container azure-iotcentral "iotcentral" {
+    icon azure:iotcentral
+  }
+  container azure-iotedge "iotedge" {
+    icon azure:iotedge
+  }
+  container azure-iothub "iothub" {
+    icon azure:iothub
+  }
+  container azure-sphere "sphere" {
+    icon azure:sphere
+  }
+  container azure-aks "aks" {
+    icon azure:aks
+  }
+  container azure-kubernetes "kubernetes" {
+    icon azure:kubernetes
+  }
+  container azure-fabric "fabric" {
+    icon azure:fabric
+  }
+  container azure-confidentialledger "confidentialledger" {
+    icon azure:confidentialledger
+  }
+  container azure-appgateway "appgateway" {
+    icon azure:appgateway
+  }
+  container azure-applicationgateway "applicationgateway" {
+    icon azure:applicationgateway
+  }
+  container azure-loadbalancer "loadbalancer" {
+    icon azure:loadbalancer
+  }
+  container azure-trafficmanager "trafficmanager" {
+    icon azure:trafficmanager
+  }
+}
+
+system azure-5 "Microsoft Azure 5" "24 icons: lock, logging, mfa, microservice, and more" {
+  owner catalogue-co.design.icons.drawing
+  container azure-bastion "bastion" {
+    icon azure:bastion
+  }
+  container azure-blueprints "blueprints" {
+    icon azure:blueprints
+  }
+  container azure-policy "policy" {
+    icon azure:policy
+  }
+  container azure-privilegedidentitymanagement "privilegedidentitymanagement" {
+    icon azure:privilegedidentitymanagement
+  }
+  container azure-purviewgovernance "purviewgovernance" {
+    icon azure:purviewgovernance
+  }
+  container azure-activitylog "activitylog" {
+    icon azure:activitylog
+  }
+  container azure-diagnostics "diagnostics" {
+    icon azure:diagnostics
+  }
+  container azure-loganalytics "loganalytics" {
+    icon azure:loganalytics
+  }
+  container azure-conditionalaccess "conditionalaccess" {
+    icon azure:conditionalaccess
+  }
+  container azure-mfa "mfa" {
+    icon azure:mfa
+  }
+  container azure-servicefabric "servicefabric" {
+    icon azure:servicefabric
+  }
+  container azure-springapps "springapps" {
+    icon azure:springapps
+  }
+  container azure-anomalydetector "anomalydetector" {
+    icon azure:anomalydetector
+  }
+  container azure-customvision "customvision" {
+    icon azure:customvision
+  }
+  container azure-machinelearning "machinelearning" {
+    icon azure:machinelearning
+  }
+  container azure-ml "ml" {
+    icon azure:ml
+  }
+  container azure-personalizer "personalizer" {
+    icon azure:personalizer
+  }
+  container azure-advisor "advisor" {
+    icon azure:advisor
+  }
+  container azure-applicationinsights "applicationinsights" {
+    icon azure:applicationinsights
+  }
+  container azure-monitor "monitor" {
+    icon azure:monitor
+  }
+  container azure-networkwatcher "networkwatcher" {
+    icon azure:networkwatcher
+  }
+  container azure-resourcehealth "resourcehealth" {
+    icon azure:resourcehealth
+  }
+  container azure-natgateway "natgateway" {
+    icon azure:natgateway
+  }
+  container azure-expressroute "expressroute" {
+    icon azure:expressroute
+  }
+}
+
+system azure-6 "Microsoft Azure 6" "24 icons: network, notification, peering, pipeline, and more" {
+  owner catalogue-co.design.icons.drawing
+  container azure-virtualnetwork "virtualnetwork" {
+    icon azure:virtualnetwork
+  }
+  container azure-virtualwan "virtualwan" {
+    icon azure:virtualwan
+  }
+  container azure-vnet "vnet" {
+    icon azure:vnet
+  }
+  container azure-notification "notification" {
+    icon azure:notification
+  }
+  container azure-privateendpoint "privateendpoint" {
+    icon azure:privateendpoint
+  }
+  container azure-privatelink "privatelink" {
+    icon azure:privatelink
+  }
+  container azure-devops "devops" {
+    icon azure:devops
+  }
+  container azure-devtestlabs "devtestlabs" {
+    icon azure:devtestlabs
+  }
+  container azure-migrate "migrate" {
+    icon azure:migrate
+  }
+  container azure-pipelines "pipelines" {
+    icon azure:pipelines
+  }
+  container azure-testplans "testplans" {
+    icon azure:testplans
+  }
+  container azure-queuestorage "queuestorage" {
+    icon azure:queuestorage
+  }
+  container azure-servicebus "servicebus" {
+    icon azure:servicebus
+  }
+  container azure-acr "acr" {
+    icon azure:acr
+  }
+  container azure-artifacts "artifacts" {
+    icon azure:artifacts
+  }
+  container azure-containerregistry "containerregistry" {
+    icon azure:containerregistry
+  }
+  container azure-costmanagement "costmanagement" {
+    icon azure:costmanagement
+  }
+  container azure-routetable "routetable" {
+    icon azure:routetable
+  }
+  container azure-automation "automation" {
+    icon azure:automation
+  }
+  container azure-scheduler "scheduler" {
+    icon azure:scheduler
+  }
+  container azure-aisearch "aisearch" {
+    icon azure:aisearch
+  }
+  container azure-cognitivesearch "cognitivesearch" {
+    icon azure:cognitivesearch
+  }
+  container azure-maps "maps" {
+    icon azure:maps
+  }
+  container azure-baremetal "baremetal" {
+    icon azure:baremetal
+  }
+}
+
+system azure-7 "Microsoft Azure 7" "24 icons: server, siem, static-site, stream, and more" {
+  owner catalogue-co.design.icons.drawing
+  container azure-dedicatedhost "dedicatedhost" {
+    icon azure:dedicatedhost
+  }
+  container azure-defender "defender" {
+    icon azure:defender
+  }
+  container azure-securitycenter "securitycenter" {
+    icon azure:securitycenter
+  }
+  container azure-sentinel "sentinel" {
+    icon azure:sentinel
+  }
+  container azure-staticwebapps "staticwebapps" {
+    icon azure:staticwebapps
+  }
+  container azure-eventhub "eventhub" {
+    icon azure:eventhub
+  }
+  container azure-livevideo "livevideo" {
+    icon azure:livevideo
+  }
+  container azure-mediaservices "mediaservices" {
+    icon azure:mediaservices
+  }
+  container azure-streamanalytics "streamanalytics" {
+    icon azure:streamanalytics
+  }
+  container azure-videoindexer "videoindexer" {
+    icon azure:videoindexer
+  }
+  container azure-subnet "subnet" {
+    icon azure:subnet
+  }
+  container azure-dataexplorer "dataexplorer" {
+    icon azure:dataexplorer
+  }
+  container azure-kusto "kusto" {
+    icon azure:kusto
+  }
+  container azure-timeseries "timeseries" {
+    icon azure:timeseries
+  }
+  container azure-dedicatedhsm "dedicatedhsm" {
+    icon azure:dedicatedhsm
+  }
+  container azure-keyvault "keyvault" {
+    icon azure:keyvault
+  }
+  container azure-managedhsm "managedhsm" {
+    icon azure:managedhsm
+  }
+  container azure-availabilityset "availabilityset" {
+    icon azure:availabilityset
+  }
+  container azure-azurevmwaresolution "azurevmwaresolution" {
+    icon azure:azurevmwaresolution
+  }
+  container azure-cloudservices "cloudservices" {
+    icon azure:cloudservices
+  }
+  container azure-virtualmachines "virtualmachines" {
+    icon azure:virtualmachines
+  }
+  container azure-vmss "vmss" {
+    icon azure:vmss
+  }
+  container azure-virtualnetworkgateway "virtualnetworkgateway" {
+    icon azure:virtualnetworkgateway
+  }
+  container azure-vpngateway "vpngateway" {
+    icon azure:vpngateway
+  }
+}
+
+system azure-8 "Microsoft Azure 8" "5 icons: webhook, workflow" {
+  owner catalogue-co.design.icons.drawing
+  container azure-signalr "signalr" {
+    icon azure:signalr
+  }
+  container azure-webpubsub "webpubsub" {
+    icon azure:webpubsub
+  }
+  container azure-durablefunctions "durablefunctions" {
+    icon azure:durablefunctions
+  }
+  container azure-logicapps "logicapps" {
+    icon azure:logicapps
+  }
+  container azure-powerautomate "powerautomate" {
+    icon azure:powerautomate
+  }
+}
+
+system gcp-1 "Google Cloud 1" "24 icons: admin, ai-agent, alert, api-gateway, and more" {
+  owner catalogue-co.design.icons.drawing
+  container gcp-organization "organization" {
+    icon gcp:organization
+  }
+  container gcp-projects "projects" {
+    icon gcp:projects
+  }
+  container gcp-resourcemanager "resourcemanager" {
+    icon gcp:resourcemanager
+  }
+  container gcp-agentbuilder "agentbuilder" {
+    icon gcp:agentbuilder
+  }
+  container gcp-documentai "documentai" {
+    icon gcp:documentai
+  }
+  container gcp-gemini "gemini" {
+    icon gcp:gemini
+  }
+  container gcp-naturallanguage "naturallanguage" {
+    icon gcp:naturallanguage
+  }
+  container gcp-speechtotext "speechtotext" {
+    icon gcp:speechtotext
+  }
+  container gcp-texttospeech "texttospeech" {
+    icon gcp:texttospeech
+  }
+  container gcp-translation "translation" {
+    icon gcp:translation
+  }
+  container gcp-videointelligence "videointelligence" {
+    icon gcp:videointelligence
+  }
+  container gcp-vision "vision" {
+    icon gcp:vision
+  }
+  container gcp-alerting "alerting" {
+    icon gcp:alerting
+  }
+  container gcp-errorreporting "errorreporting" {
+    icon gcp:errorreporting
+  }
+  container gcp-apigateway "apigateway" {
+    icon gcp:apigateway
+  }
+  container gcp-apigee "apigee" {
+    icon gcp:apigee
+  }
+  container gcp-cloudendpoints "cloudendpoints" {
+    icon gcp:cloudendpoints
+  }
+  container gcp-healthcareapi "healthcareapi" {
+    icon gcp:healthcareapi
+  }
+  container gcp-transferappliance "transferappliance" {
+    icon gcp:transferappliance
+  }
+  container gcp-backupanddr "backupanddr" {
+    icon gcp:backupanddr
+  }
+  container gcp-backupdr "backupdr" {
+    icon gcp:backupdr
+  }
+  container gcp-batch "batch" {
+    icon gcp:batch
+  }
+  container gcp-cloudrunjobs "cloudrunjobs" {
+    icon gcp:cloudrunjobs
+  }
+  container gcp-contactcenterai "contactcenterai" {
+    icon gcp:contactcenterai
+  }
+}
+
+system gcp-2 "Google Cloud 2" "24 icons: bot, browser, bucket, cache, and more" {
+  owner catalogue-co.design.icons.drawing
+  container gcp-dialogflow "dialogflow" {
+    icon gcp:dialogflow
+  }
+  container gcp-recaptcha "recaptcha" {
+    icon gcp:recaptcha
+  }
+  container gcp-cloudworkstations "cloudworkstations" {
+    icon gcp:cloudworkstations
+  }
+  container gcp-cloudstorage "cloudstorage" {
+    icon gcp:cloudstorage
+  }
+  container gcp-firebasestorage "firebasestorage" {
+    icon gcp:firebasestorage
+  }
+  container gcp-gcs "gcs" {
+    icon gcp:gcs
+  }
+  container gcp-memcached "memcached" {
+    icon gcp:memcached
+  }
+  container gcp-memorystore "memorystore" {
+    icon gcp:memorystore
+  }
+  container gcp-redis "redis" {
+    icon gcp:redis
+  }
+  container gcp-cdn "cdn" {
+    icon gcp:cdn
+  }
+  container gcp-certificatemanager "certificatemanager" {
+    icon gcp:certificatemanager
+  }
+  container gcp-privateca "privateca" {
+    icon gcp:privateca
+  }
+  container gcp-cloudshell "cloudshell" {
+    icon gcp:cloudshell
+  }
+  container gcp-appengine "appengine" {
+    icon gcp:appengine
+  }
+  container gcp-cloudrun "cloudrun" {
+    icon gcp:cloudrun
+  }
+  container gcp-datastudio "datastudio" {
+    icon gcp:datastudio
+  }
+  container gcp-looker "looker" {
+    icon gcp:looker
+  }
+  container gcp-analyticshub "analyticshub" {
+    icon gcp:analyticshub
+  }
+  container gcp-assetinventory "assetinventory" {
+    icon gcp:assetinventory
+  }
+  container gcp-datacatalog "datacatalog" {
+    icon gcp:datacatalog
+  }
+  container gcp-dataplex "dataplex" {
+    icon gcp:dataplex
+  }
+  container gcp-bigquery "bigquery" {
+    icon gcp:bigquery
+  }
+  container gcp-alloydb "alloydb" {
+    icon gcp:alloydb
+  }
+  container gcp-cloudsql "cloudsql" {
+    icon gcp:cloudsql
+  }
+}
+
+system gcp-3 "Google Cloud 3" "24 icons: database, disk, dns, document-db, and more" {
+  owner catalogue-co.design.icons.drawing
+  container gcp-healthcare "healthcare" {
+    icon gcp:healthcare
+  }
+  container gcp-spanner "spanner" {
+    icon gcp:spanner
+  }
+  container gcp-persistentdisk "persistentdisk" {
+    icon gcp:persistentdisk
+  }
+  container gcp-clouddns "clouddns" {
+    icon gcp:clouddns
+  }
+  container gcp-servicedirectory "servicedirectory" {
+    icon gcp:servicedirectory
+  }
+  container gcp-bigtable "bigtable" {
+    icon gcp:bigtable
+  }
+  container gcp-datastore "datastore" {
+    icon gcp:datastore
+  }
+  container gcp-firestore "firestore" {
+    icon gcp:firestore
+  }
+  container gcp-realtimedatabase "realtimedatabase" {
+    icon gcp:realtimedatabase
+  }
+  container gcp-databasemigration "databasemigration" {
+    icon gcp:databasemigration
+  }
+  container gcp-datafusion "datafusion" {
+    icon gcp:datafusion
+  }
+  container gcp-dataprep "dataprep" {
+    icon gcp:dataprep
+  }
+  container gcp-dataproc "dataproc" {
+    icon gcp:dataproc
+  }
+  container gcp-dms "dms" {
+    icon gcp:dms
+  }
+  container gcp-lifesciences "lifesciences" {
+    icon gcp:lifesciences
+  }
+  container gcp-storagetransfer "storagetransfer" {
+    icon gcp:storagetransfer
+  }
+  container gcp-transferservice "transferservice" {
+    icon gcp:transferservice
+  }
+  container gcp-eventarc "eventarc" {
+    icon gcp:eventarc
+  }
+  container gcp-featurestore "featurestore" {
+    icon gcp:featurestore
+  }
+  container gcp-filestore "filestore" {
+    icon gcp:filestore
+  }
+  container gcp-remoteconfig "remoteconfig" {
+    icon gcp:remoteconfig
+  }
+  container gcp-armor "armor" {
+    icon gcp:armor
+  }
+  container gcp-cloudfirewall "cloudfirewall" {
+    icon gcp:cloudfirewall
+  }
+  container gcp-cloudfunctions "cloudfunctions" {
+    icon gcp:cloudfunctions
+  }
+}
+
+system gcp-4 "Google Cloud 4" "24 icons: git-repo, identity, iot, k8s-cluster, and more" {
+  owner catalogue-co.design.icons.drawing
+  container gcp-sourcerepositories "sourcerepositories" {
+    icon gcp:sourcerepositories
+  }
+  container gcp-beyondcorp "beyondcorp" {
+    icon gcp:beyondcorp
+  }
+  container gcp-cloudidentity "cloudidentity" {
+    icon gcp:cloudidentity
+  }
+  container gcp-firebaseauth "firebaseauth" {
+    icon gcp:firebaseauth
+  }
+  container gcp-iam "iam" {
+    icon gcp:iam
+  }
+  container gcp-identityplatform "identityplatform" {
+    icon gcp:identityplatform
+  }
+  container gcp-managedad "managedad" {
+    icon gcp:managedad
+  }
+  container gcp-iotcore "iotcore" {
+    icon gcp:iotcore
+  }
+  container gcp-anthos "anthos" {
+    icon gcp:anthos
+  }
+  container gcp-autopilot "autopilot" {
+    icon gcp:autopilot
+  }
+  container gcp-gke "gke" {
+    icon gcp:gke
+  }
+  container gcp-kubernetesengine "kubernetesengine" {
+    icon gcp:kubernetesengine
+  }
+  container gcp-cloudkms "cloudkms" {
+    icon gcp:cloudkms
+  }
+  container gcp-biglake "biglake" {
+    icon gcp:biglake
+  }
+  container gcp-geminiapi "geminiapi" {
+    icon gcp:geminiapi
+  }
+  container gcp-palm "palm" {
+    icon gcp:palm
+  }
+  container gcp-loadbalancer "loadbalancer" {
+    icon gcp:loadbalancer
+  }
+  container gcp-loadbalancing "loadbalancing" {
+    icon gcp:loadbalancing
+  }
+  container gcp-accesscontextmanager "accesscontextmanager" {
+    icon gcp:accesscontextmanager
+  }
+  container gcp-assuredworkloads "assuredworkloads" {
+    icon gcp:assuredworkloads
+  }
+  container gcp-orgpolicy "orgpolicy" {
+    icon gcp:orgpolicy
+  }
+  container gcp-vpcservicecontrols "vpcservicecontrols" {
+    icon gcp:vpcservicecontrols
+  }
+  container gcp-cloudlogging "cloudlogging" {
+    icon gcp:cloudlogging
+  }
+  container gcp-aiplatform "aiplatform" {
+    icon gcp:aiplatform
+  }
+}
+
+system gcp-5 "Google Cloud 5" "24 icons: ml-model, mobile, monitoring, nat-gateway, and more" {
+  owner catalogue-co.design.icons.drawing
+  container gcp-automl "automl" {
+    icon gcp:automl
+  }
+  container gcp-recommendations "recommendations" {
+    icon gcp:recommendations
+  }
+  container gcp-vertex "vertex" {
+    icon gcp:vertex
+  }
+  container gcp-firebase "firebase" {
+    icon gcp:firebase
+  }
+  container gcp-cloudmonitoring "cloudmonitoring" {
+    icon gcp:cloudmonitoring
+  }
+  container gcp-cloudtrace "cloudtrace" {
+    icon gcp:cloudtrace
+  }
+  container gcp-crashlytics "crashlytics" {
+    icon gcp:crashlytics
+  }
+  container gcp-debugger "debugger" {
+    icon gcp:debugger
+  }
+  container gcp-managedprometheus "managedprometheus" {
+    icon gcp:managedprometheus
+  }
+  container gcp-networkintelligence "networkintelligence" {
+    icon gcp:networkintelligence
+  }
+  container gcp-operations "operations" {
+    icon gcp:operations
+  }
+  container gcp-profiler "profiler" {
+    icon gcp:profiler
+  }
+  container gcp-recommender "recommender" {
+    icon gcp:recommender
+  }
+  container gcp-stackdriver "stackdriver" {
+    icon gcp:stackdriver
+  }
+  container gcp-cloudnat "cloudnat" {
+    icon gcp:cloudnat
+  }
+  container gcp-interconnect "interconnect" {
+    icon gcp:interconnect
+  }
+  container gcp-networkconnectivity "networkconnectivity" {
+    icon gcp:networkconnectivity
+  }
+  container gcp-vpc "vpc" {
+    icon gcp:vpc
+  }
+  container gcp-colab "colab" {
+    icon gcp:colab
+  }
+  container gcp-notebooks "notebooks" {
+    icon gcp:notebooks
+  }
+  container gcp-workbench "workbench" {
+    icon gcp:workbench
+  }
+  container gcp-cloudmessaging "cloudmessaging" {
+    icon gcp:cloudmessaging
+  }
+  container gcp-fcm "fcm" {
+    icon gcp:fcm
+  }
+  container gcp-privateserviceconnect "privateserviceconnect" {
+    icon gcp:privateserviceconnect
+  }
+}
+
+system gcp-6 "Google Cloud 6" "24 icons: peering, pipeline, proxy, queue, and more" {
+  owner catalogue-co.design.icons.drawing
+  container gcp-vpcpeering "vpcpeering" {
+    icon gcp:vpcpeering
+  }
+  container gcp-build "build" {
+    icon gcp:build
+  }
+  container gcp-clouddeploy "clouddeploy" {
+    icon gcp:clouddeploy
+  }
+  container gcp-mediatranscoder "mediatranscoder" {
+    icon gcp:mediatranscoder
+  }
+  container gcp-migrate "migrate" {
+    icon gcp:migrate
+  }
+  container gcp-iap "iap" {
+    icon gcp:iap
+  }
+  container gcp-identityawareproxy "identityawareproxy" {
+    icon gcp:identityawareproxy
+  }
+  container gcp-cloudtasks "cloudtasks" {
+    icon gcp:cloudtasks
+  }
+  container gcp-artifactregistry "artifactregistry" {
+    icon gcp:artifactregistry
+  }
+  container gcp-containerregistry "containerregistry" {
+    icon gcp:containerregistry
+  }
+  container gcp-billing "billing" {
+    icon gcp:billing
+  }
+  container gcp-costmanagement "costmanagement" {
+    icon gcp:costmanagement
+  }
+  container gcp-cloudrouter "cloudrouter" {
+    icon gcp:cloudrouter
+  }
+  container gcp-earthengine "earthengine" {
+    icon gcp:earthengine
+  }
+  container gcp-cloudscheduler "cloudscheduler" {
+    icon gcp:cloudscheduler
+  }
+  container gcp-cloudcode "cloudcode" {
+    icon gcp:cloudcode
+  }
+  container gcp-vertexsearch "vertexsearch" {
+    icon gcp:vertexsearch
+  }
+  container gcp-maps "maps" {
+    icon gcp:maps
+  }
+  container gcp-agones "agones" {
+    icon gcp:agones
+  }
+  container gcp-baremetal "baremetal" {
+    icon gcp:baremetal
+  }
+  container gcp-gamingservers "gamingservers" {
+    icon gcp:gamingservers
+  }
+  container gcp-soletenant "soletenant" {
+    icon gcp:soletenant
+  }
+  container gcp-servicemesh "servicemesh" {
+    icon gcp:servicemesh
+  }
+  container gcp-trafficdirector "trafficdirector" {
+    icon gcp:trafficdirector
+  }
+}
+
+system gcp-7 "Google Cloud 7" "24 icons: siem, static-site, stream, subnet, and more" {
+  owner catalogue-co.design.icons.drawing
+  container gcp-chronicle "chronicle" {
+    icon gcp:chronicle
+  }
+  container gcp-cloudsids "cloudsids" {
+    icon gcp:cloudsids
+  }
+  container gcp-scc "scc" {
+    icon gcp:scc
+  }
+  container gcp-securitycommandcenter "securitycommandcenter" {
+    icon gcp:securitycommandcenter
+  }
+  container gcp-websecurityscanner "websecurityscanner" {
+    icon gcp:websecurityscanner
+  }
+  container gcp-firebasehosting "firebasehosting" {
+    icon gcp:firebasehosting
+  }
+  container gcp-dataflow "dataflow" {
+    icon gcp:dataflow
+  }
+  container gcp-datastream "datastream" {
+    icon gcp:datastream
+  }
+  container gcp-livestream "livestream" {
+    icon gcp:livestream
+  }
+  container gcp-videostitcher "videostitcher" {
+    icon gcp:videostitcher
+  }
+  container gcp-subnet "subnet" {
+    icon gcp:subnet
+  }
+  container gcp-timeseriesinsights "timeseriesinsights" {
+    icon gcp:timeseriesinsights
+  }
+  container gcp-pubsub "pubsub" {
+    icon gcp:pubsub
+  }
+  container gcp-tpu "tpu" {
+    icon gcp:tpu
+  }
+  container gcp-cloudhsm "cloudhsm" {
+    icon gcp:cloudhsm
+  }
+  container gcp-secretmanager "secretmanager" {
+    icon gcp:secretmanager
+  }
+  container gcp-matchingengine "matchingengine" {
+    icon gcp:matchingengine
+  }
+  container gcp-vectorsearch "vectorsearch" {
+    icon gcp:vectorsearch
+  }
+  container gcp-compute "compute" {
+    icon gcp:compute
+  }
+  container gcp-gce "gce" {
+    icon gcp:gce
+  }
+  container gcp-instancegroups "instancegroups" {
+    icon gcp:instancegroups
+  }
+  container gcp-managedinstancegroup "managedinstancegroup" {
+    icon gcp:managedinstancegroup
+  }
+  container gcp-vmwareengine "vmwareengine" {
+    icon gcp:vmwareengine
+  }
+  container gcp-cloudvpn "cloudvpn" {
+    icon gcp:cloudvpn
+  }
+}
+
+system gcp-8 "Google Cloud 8" "2 icons: workflow" {
+  owner catalogue-co.design.icons.drawing
+  container gcp-composer "composer" {
+    icon gcp:composer
+  }
+  container gcp-workflows "workflows" {
+    icon gcp:workflows
+  }
+}
+
+system oracle-1 "Oracle Cloud 1" "24 icons: ai-agent, api-gateway, archive, blockchain, and more" {
+  owner catalogue-co.design.icons.drawing
+  container oracle-ai "ai" {
+    icon oracle:ai
+  }
+  container oracle-anomalydetection "anomalydetection" {
+    icon oracle:anomalydetection
+  }
+  container oracle-language "language" {
+    icon oracle:language
+  }
+  container oracle-speech "speech" {
+    icon oracle:speech
+  }
+  container oracle-vision "vision" {
+    icon oracle:vision
+  }
+  container oracle-apigateway "apigateway" {
+    icon oracle:apigateway
+  }
+  container oracle-apiplatform "apiplatform" {
+    icon oracle:apiplatform
+  }
+  container oracle-archivestorage "archivestorage" {
+    icon oracle:archivestorage
+  }
+  container oracle-datatransfer "datatransfer" {
+    icon oracle:datatransfer
+  }
+  container oracle-roving "roving" {
+    icon oracle:roving
+  }
+  container oracle-blockchain "blockchain" {
+    icon oracle:blockchain
+  }
+  container oracle-digitalassistant "digitalassistant" {
+    icon oracle:digitalassistant
+  }
+  container oracle-apex "apex" {
+    icon oracle:apex
+  }
+  container oracle-visualbuilder "visualbuilder" {
+    icon oracle:visualbuilder
+  }
+  container oracle-objectstorage "objectstorage" {
+    icon oracle:objectstorage
+  }
+  container oracle-timesten "timesten" {
+    icon oracle:timesten
+  }
+  container oracle-certificates "certificates" {
+    icon oracle:certificates
+  }
+  container oracle-cloudshell "cloudshell" {
+    icon oracle:cloudshell
+  }
+  container oracle-containerinstances "containerinstances" {
+    icon oracle:containerinstances
+  }
+  container oracle-analytics "analytics" {
+    icon oracle:analytics
+  }
+  container oracle-businessintelligence "businessintelligence" {
+    icon oracle:businessintelligence
+  }
+  container oracle-oac "oac" {
+    icon oracle:oac
+  }
+  container oracle-datacatalog "datacatalog" {
+    icon oracle:datacatalog
+  }
+  container oracle-bigdata "bigdata" {
+    icon oracle:bigdata
+  }
+}
+
+system oracle-2 "Oracle Cloud 2" "24 icons: data-warehouse, database, datacenter, disk, and more" {
+  owner catalogue-co.design.icons.drawing
+  container oracle-autonomousdatawarehouse "autonomousdatawarehouse" {
+    icon oracle:autonomousdatawarehouse
+  }
+  container oracle-adb "adb" {
+    icon oracle:adb
+  }
+  container oracle-adw "adw" {
+    icon oracle:adw
+  }
+  container oracle-atp "atp" {
+    icon oracle:atp
+  }
+  container oracle-autonomousdatabase "autonomousdatabase" {
+    icon oracle:autonomousdatabase
+  }
+  container oracle-basedatabase "basedatabase" {
+    icon oracle:basedatabase
+  }
+  container oracle-dbsystems "dbsystems" {
+    icon oracle:dbsystems
+  }
+  container oracle-exacc "exacc" {
+    icon oracle:exacc
+  }
+  container oracle-exadata "exadata" {
+    icon oracle:exadata
+  }
+  container oracle-heatwave "heatwave" {
+    icon oracle:heatwave
+  }
+  container oracle-mysql "mysql" {
+    icon oracle:mysql
+  }
+  container oracle-postgresql "postgresql" {
+    icon oracle:postgresql
+  }
+  container oracle-cloudatcustomer "cloudatcustomer" {
+    icon oracle:cloudatcustomer
+  }
+  container oracle-dedicatedregion "dedicatedregion" {
+    icon oracle:dedicatedregion
+  }
+  container oracle-outbound "outbound" {
+    icon oracle:outbound
+  }
+  container oracle-blockvolume "blockvolume" {
+    icon oracle:blockvolume
+  }
+  container oracle-bootvolume "bootvolume" {
+    icon oracle:bootvolume
+  }
+  container oracle-dns "dns" {
+    icon oracle:dns
+  }
+  container oracle-trafficmanagement "trafficmanagement" {
+    icon oracle:trafficmanagement
+  }
+  container oracle-autonomousjson "autonomousjson" {
+    icon oracle:autonomousjson
+  }
+  container oracle-mongodbapi "mongodbapi" {
+    icon oracle:mongodbapi
+  }
+  container oracle-nosql "nosql" {
+    icon oracle:nosql
+  }
+  container oracle-databasemigration "databasemigration" {
+    icon oracle:databasemigration
+  }
+  container oracle-dataflow "dataflow" {
+    icon oracle:dataflow
+  }
+}
+
+system oracle-3 "Oracle Cloud 3" "24 icons: etl, event-bus, file-system, firewall, and more" {
+  owner catalogue-co.design.icons.drawing
+  container oracle-dataintegration "dataintegration" {
+    icon oracle:dataintegration
+  }
+  container oracle-goldengate "goldengate" {
+    icon oracle:goldengate
+  }
+  container oracle-events "events" {
+    icon oracle:events
+  }
+  container oracle-filestorage "filestorage" {
+    icon oracle:filestorage
+  }
+  container oracle-fss "fss" {
+    icon oracle:fss
+  }
+  container oracle-storagegateway "storagegateway" {
+    icon oracle:storagegateway
+  }
+  container oracle-networkfirewall "networkfirewall" {
+    icon oracle:networkfirewall
+  }
+  container oracle-waf "waf" {
+    icon oracle:waf
+  }
+  container oracle-webapplicationfirewall "webapplicationfirewall" {
+    icon oracle:webapplicationfirewall
+  }
+  container oracle-functions "functions" {
+    icon oracle:functions
+  }
+  container oracle-accessgovernance "accessgovernance" {
+    icon oracle:accessgovernance
+  }
+  container oracle-iam "iam" {
+    icon oracle:iam
+  }
+  container oracle-identity "identity" {
+    icon oracle:identity
+  }
+  container oracle-containerengine "containerengine" {
+    icon oracle:containerengine
+  }
+  container oracle-oke "oke" {
+    icon oracle:oke
+  }
+  container oracle-keymanagement "keymanagement" {
+    icon oracle:keymanagement
+  }
+  container oracle-kms "kms" {
+    icon oracle:kms
+  }
+  container oracle-genai "genai" {
+    icon oracle:genai
+  }
+  container oracle-generativeai "generativeai" {
+    icon oracle:generativeai
+  }
+  container oracle-loadbalancer "loadbalancer" {
+    icon oracle:loadbalancer
+  }
+  container oracle-nlb "nlb" {
+    icon oracle:nlb
+  }
+  container oracle-loganalytics "loganalytics" {
+    icon oracle:loganalytics
+  }
+  container oracle-logging "logging" {
+    icon oracle:logging
+  }
+  container oracle-datalabeling "datalabeling" {
+    icon oracle:datalabeling
+  }
+}
+
+system oracle-4 "Oracle Cloud 4" "24 icons: mobile, monitoring, nat-gateway, network, and more" {
+  owner catalogue-co.design.icons.drawing
+  container oracle-mobilehub "mobilehub" {
+    icon oracle:mobilehub
+  }
+  container oracle-apm "apm" {
+    icon oracle:apm
+  }
+  container oracle-applicationperformancemonitoring "applicationperformancemonitoring" {
+    icon oracle:applicationperformancemonitoring
+  }
+  container oracle-stackmonitoring "stackmonitoring" {
+    icon oracle:stackmonitoring
+  }
+  container oracle-internetgateway "internetgateway" {
+    icon oracle:internetgateway
+  }
+  container oracle-natgateway "natgateway" {
+    icon oracle:natgateway
+  }
+  container oracle-servicegateway "servicegateway" {
+    icon oracle:servicegateway
+  }
+  container oracle-fastconnect "fastconnect" {
+    icon oracle:fastconnect
+  }
+  container oracle-vcn "vcn" {
+    icon oracle:vcn
+  }
+  container oracle-virtualcloudnetwork "virtualcloudnetwork" {
+    icon oracle:virtualcloudnetwork
+  }
+  container oracle-datascience "datascience" {
+    icon oracle:datascience
+  }
+  container oracle-notifications "notifications" {
+    icon oracle:notifications
+  }
+  container oracle-connectorhub "connectorhub" {
+    icon oracle:connectorhub
+  }
+  container oracle-devops "devops" {
+    icon oracle:devops
+  }
+  container oracle-integration "integration" {
+    icon oracle:integration
+  }
+  container oracle-oic "oic" {
+    icon oracle:oic
+  }
+  container oracle-resourcemanager "resourcemanager" {
+    icon oracle:resourcemanager
+  }
+  container oracle-terraform "terraform" {
+    icon oracle:terraform
+  }
+  container oracle-bastion "bastion" {
+    icon oracle:bastion
+  }
+  container oracle-queue "queue" {
+    icon oracle:queue
+  }
+  container oracle-containerregistry "containerregistry" {
+    icon oracle:containerregistry
+  }
+  container oracle-ocir "ocir" {
+    icon oracle:ocir
+  }
+  container oracle-operationsinsights "operationsinsights" {
+    icon oracle:operationsinsights
+  }
+  container oracle-drg "drg" {
+    icon oracle:drg
+  }
+}
+
+system oracle-5 "Oracle Cloud 5" "24 icons: router, search-index, server, siem, and more" {
+  owner catalogue-co.design.icons.drawing
+  container oracle-dynamicroutinggateway "dynamicroutinggateway" {
+    icon oracle:dynamicroutinggateway
+  }
+  container oracle-opensearch "opensearch" {
+    icon oracle:opensearch
+  }
+  container oracle-baremetal "baremetal" {
+    icon oracle:baremetal
+  }
+  container oracle-cloudguard "cloudguard" {
+    icon oracle:cloudguard
+  }
+  container oracle-datasafe "datasafe" {
+    icon oracle:datasafe
+  }
+  container oracle-securityzones "securityzones" {
+    icon oracle:securityzones
+  }
+  container oracle-streaming "streaming" {
+    icon oracle:streaming
+  }
+  container oracle-subnet "subnet" {
+    icon oracle:subnet
+  }
+  container oracle-cx "cx" {
+    icon oracle:cx
+  }
+  container oracle-ebs "ebs" {
+    icon oracle:ebs
+  }
+  container oracle-erp "erp" {
+    icon oracle:erp
+  }
+  container oracle-fusion "fusion" {
+    icon oracle:fusion
+  }
+  container oracle-hcm "hcm" {
+    icon oracle:hcm
+  }
+  container oracle-jdedwards "jdedwards" {
+    icon oracle:jdedwards
+  }
+  container oracle-netsuite "netsuite" {
+    icon oracle:netsuite
+  }
+  container oracle-peoplesoft "peoplesoft" {
+    icon oracle:peoplesoft
+  }
+  container oracle-scm "scm" {
+    icon oracle:scm
+  }
+  container oracle-siebel "siebel" {
+    icon oracle:siebel
+  }
+  container oracle-vault "vault" {
+    icon oracle:vault
+  }
+  container oracle-autoscaling "autoscaling" {
+    icon oracle:autoscaling
+  }
+  container oracle-compute "compute" {
+    icon oracle:compute
+  }
+  container oracle-dedicatedvmhost "dedicatedvmhost" {
+    icon oracle:dedicatedvmhost
+  }
+  container oracle-instancepools "instancepools" {
+    icon oracle:instancepools
+  }
+  container oracle-vmware "vmware" {
+    icon oracle:vmware
+  }
+}
+
+system oracle-6 "Oracle Cloud 6" "1 icons: vpn" {
+  owner catalogue-co.design.icons.drawing
+  container oracle-sitetositevpn "sitetositevpn" {
+    icon oracle:sitetositevpn
+  }
+}
+
+system ibm-1 "IBM Cloud 1" "24 icons: ai-agent, api-gateway, backup, blockchain, and more" {
+  owner catalogue-co.design.icons.drawing
+  container ibm-naturallanguageunderstanding "naturallanguageunderstanding" {
+    icon ibm:naturallanguageunderstanding
+  }
+  container ibm-speechtotext "speechtotext" {
+    icon ibm:speechtotext
+  }
+  container ibm-texttospeech "texttospeech" {
+    icon ibm:texttospeech
+  }
+  container ibm-visualrecognition "visualrecognition" {
+    icon ibm:visualrecognition
+  }
+  container ibm-watson "watson" {
+    icon ibm:watson
+  }
+  container ibm-apiconnect "apiconnect" {
+    icon ibm:apiconnect
+  }
+  container ibm-datapower "datapower" {
+    icon ibm:datapower
+  }
+  container ibm-backup "backup" {
+    icon ibm:backup
+  }
+  container ibm-blockchain "blockchain" {
+    icon ibm:blockchain
+  }
+  container ibm-hyperledger "hyperledger" {
+    icon ibm:hyperledger
+  }
+  container ibm-watsonassistant "watsonassistant" {
+    icon ibm:watsonassistant
+  }
+  container ibm-cloudobjectstorage "cloudobjectstorage" {
+    icon ibm:cloudobjectstorage
+  }
+  container ibm-cos "cos" {
+    icon ibm:cos
+  }
+  container ibm-databasesforredis "databasesforredis" {
+    icon ibm:databasesforredis
+  }
+  container ibm-certificatemanager "certificatemanager" {
+    icon ibm:certificatemanager
+  }
+  container ibm-cloudshell "cloudshell" {
+    icon ibm:cloudshell
+  }
+  container ibm-codeengine "codeengine" {
+    icon ibm:codeengine
+  }
+  container ibm-cognos "cognos" {
+    icon ibm:cognos
+  }
+  container ibm-planninganalytics "planninganalytics" {
+    icon ibm:planninganalytics
+  }
+  container ibm-cloudpakfordata "cloudpakfordata" {
+    icon ibm:cloudpakfordata
+  }
+  container ibm-datafabric "datafabric" {
+    icon ibm:datafabric
+  }
+  container ibm-db2warehouse "db2warehouse" {
+    icon ibm:db2warehouse
+  }
+  container ibm-netezza "netezza" {
+    icon ibm:netezza
+  }
+  container ibm-cassandra "cassandra" {
+    icon ibm:cassandra
+  }
+}
+
+system ibm-2 "IBM Cloud 2" "24 icons: database, datacenter, disk, dns, and more" {
+  owner catalogue-co.design.icons.drawing
+  container ibm-databasesforpostgresql "databasesforpostgresql" {
+    icon ibm:databasesforpostgresql
+  }
+  container ibm-datastax "datastax" {
+    icon ibm:datastax
+  }
+  container ibm-db2 "db2" {
+    icon ibm:db2
+  }
+  container ibm-informix "informix" {
+    icon ibm:informix
+  }
+  container ibm-mysql "mysql" {
+    icon ibm:mysql
+  }
+  container ibm-satellite "satellite" {
+    icon ibm:satellite
+  }
+  container ibm-blockstorage "blockstorage" {
+    icon ibm:blockstorage
+  }
+  container ibm-dns "dns" {
+    icon ibm:dns
+  }
+  container ibm-cloudant "cloudant" {
+    icon ibm:cloudant
+  }
+  container ibm-databasesformongodb "databasesformongodb" {
+    icon ibm:databasesformongodb
+  }
+  container ibm-datastage "datastage" {
+    icon ibm:datastage
+  }
+  container ibm-filestorage "filestorage" {
+    icon ibm:filestorage
+  }
+  container ibm-cis "cis" {
+    icon ibm:cis
+  }
+  container ibm-cloudinternetservices "cloudinternetservices" {
+    icon ibm:cloudinternetservices
+  }
+  container ibm-securitygroups "securitygroups" {
+    icon ibm:securitygroups
+  }
+  container ibm-cloudfunctions "cloudfunctions" {
+    icon ibm:cloudfunctions
+  }
+  container ibm-appid "appid" {
+    icon ibm:appid
+  }
+  container ibm-iam "iam" {
+    icon ibm:iam
+  }
+  container ibm-iks "iks" {
+    icon ibm:iks
+  }
+  container ibm-kubernetesservice "kubernetesservice" {
+    icon ibm:kubernetesservice
+  }
+  container ibm-openshift "openshift" {
+    icon ibm:openshift
+  }
+  container ibm-roks "roks" {
+    icon ibm:roks
+  }
+  container ibm-etcd "etcd" {
+    icon ibm:etcd
+  }
+  container ibm-hypprotect "hypprotect" {
+    icon ibm:hypprotect
+  }
+}
+
+system ibm-3 "IBM Cloud 3" "24 icons: key, lakehouse, llm, load-balancer, and more" {
+  owner catalogue-co.design.icons.drawing
+  container ibm-keyprotect "keyprotect" {
+    icon ibm:keyprotect
+  }
+  container ibm-watsonxdata "watsonxdata" {
+    icon ibm:watsonxdata
+  }
+  container ibm-watsonx "watsonx" {
+    icon ibm:watsonx
+  }
+  container ibm-applicationloadbalancer "applicationloadbalancer" {
+    icon ibm:applicationloadbalancer
+  }
+  container ibm-activitytracker "activitytracker" {
+    icon ibm:activitytracker
+  }
+  container ibm-loganalysis "loganalysis" {
+    icon ibm:loganalysis
+  }
+  container ibm-logs "logs" {
+    icon ibm:logs
+  }
+  container ibm-cics "cics" {
+    icon ibm:cics
+  }
+  container ibm-ibmi "ibmi" {
+    icon ibm:ibmi
+  }
+  container ibm-ims "ims" {
+    icon ibm:ims
+  }
+  container ibm-linuxone "linuxone" {
+    icon ibm:linuxone
+  }
+  container ibm-mainframe "mainframe" {
+    icon ibm:mainframe
+  }
+  container ibm-powersystems "powersystems" {
+    icon ibm:powersystems
+  }
+  container ibm-zcloud "zcloud" {
+    icon ibm:zcloud
+  }
+  container ibm-zos "zos" {
+    icon ibm:zos
+  }
+  container ibm-watsonmachinelearning "watsonmachinelearning" {
+    icon ibm:watsonmachinelearning
+  }
+  container ibm-instana "instana" {
+    icon ibm:instana
+  }
+  container ibm-monitoring "monitoring" {
+    icon ibm:monitoring
+  }
+  container ibm-turbonomic "turbonomic" {
+    icon ibm:turbonomic
+  }
+  container ibm-directlink "directlink" {
+    icon ibm:directlink
+  }
+  container ibm-vpc "vpc" {
+    icon ibm:vpc
+  }
+  container ibm-watsonstudio "watsonstudio" {
+    icon ibm:watsonstudio
+  }
+  container ibm-eventnotifications "eventnotifications" {
+    icon ibm:eventnotifications
+  }
+  container ibm-appconnect "appconnect" {
+    icon ibm:appconnect
+  }
+}
+
+system ibm-4 "IBM Cloud 4" "24 icons: pipeline, queue, registry, report, and more" {
+  owner catalogue-co.design.icons.drawing
+  container ibm-continuousdelivery "continuousdelivery" {
+    icon ibm:continuousdelivery
+  }
+  container ibm-schematics "schematics" {
+    icon ibm:schematics
+  }
+  container ibm-terraform "terraform" {
+    icon ibm:terraform
+  }
+  container ibm-toolchain "toolchain" {
+    icon ibm:toolchain
+  }
+  container ibm-messagequeue "messagequeue" {
+    icon ibm:messagequeue
+  }
+  container ibm-mq "mq" {
+    icon ibm:mq
+  }
+  container ibm-containerregistry "containerregistry" {
+    icon ibm:containerregistry
+  }
+  container ibm-openscale "openscale" {
+    icon ibm:openscale
+  }
+  container ibm-watsonxgovernance "watsonxgovernance" {
+    icon ibm:watsonxgovernance
+  }
+  container ibm-transitgateway "transitgateway" {
+    icon ibm:transitgateway
+  }
+  container ibm-databasesforelasticsearch "databasesforelasticsearch" {
+    icon ibm:databasesforelasticsearch
+  }
+  container ibm-watsondiscovery "watsondiscovery" {
+    icon ibm:watsondiscovery
+  }
+  container ibm-aix "aix" {
+    icon ibm:aix
+  }
+  container ibm-baremetal "baremetal" {
+    icon ibm:baremetal
+  }
+  container ibm-guardium "guardium" {
+    icon ibm:guardium
+  }
+  container ibm-qradar "qradar" {
+    icon ibm:qradar
+  }
+  container ibm-scc "scc" {
+    icon ibm:scc
+  }
+  container ibm-securityandcompliancecenter "securityandcompliancecenter" {
+    icon ibm:securityandcompliancecenter
+  }
+  container ibm-eventstreams "eventstreams" {
+    icon ibm:eventstreams
+  }
+  container ibm-subnet "subnet" {
+    icon ibm:subnet
+  }
+  container ibm-cloudpak "cloudpak" {
+    icon ibm:cloudpak
+  }
+  container ibm-hpcs "hpcs" {
+    icon ibm:hpcs
+  }
+  container ibm-hyperprotectcryptoservices "hyperprotectcryptoservices" {
+    icon ibm:hyperprotectcryptoservices
+  }
+  container ibm-secretsmanager "secretsmanager" {
+    icon ibm:secretsmanager
+  }
+}
+
+system ibm-5 "IBM Cloud 5" "6 icons: vm, vpn" {
+  owner catalogue-co.design.icons.drawing
+  container ibm-classic "classic" {
+    icon ibm:classic
+  }
+  container ibm-powervirtualserver "powervirtualserver" {
+    icon ibm:powervirtualserver
+  }
+  container ibm-powervs "powervs" {
+    icon ibm:powervs
+  }
+  container ibm-virtualservers "virtualservers" {
+    icon ibm:virtualservers
+  }
+  container ibm-vsi "vsi" {
+    icon ibm:vsi
+  }
+  container ibm-vpn "vpn" {
+    icon ibm:vpn
+  }
+}
+
+system alibaba-1 "Alibaba Cloud 1" "24 icons: admin, ai-agent, api-gateway, archive, and more" {
+  owner catalogue-co.design.icons.drawing
+  container alibaba-resourcemanager "resourcemanager" {
+    icon alibaba:resourcemanager
+  }
+  container alibaba-imagesearch "imagesearch" {
+    icon alibaba:imagesearch
+  }
+  container alibaba-intelligentspeech "intelligentspeech" {
+    icon alibaba:intelligentspeech
+  }
+  container alibaba-ocr "ocr" {
+    icon alibaba:ocr
+  }
+  container alibaba-apigateway "apigateway" {
+    icon alibaba:apigateway
+  }
+  container alibaba-coldarchive "coldarchive" {
+    icon alibaba:coldarchive
+  }
+  container alibaba-hbr "hbr" {
+    icon alibaba:hbr
+  }
+  container alibaba-hybridbackup "hybridbackup" {
+    icon alibaba:hybridbackup
+  }
+  container alibaba-baas "baas" {
+    icon alibaba:baas
+  }
+  container alibaba-blockchainasaservice "blockchainasaservice" {
+    icon alibaba:blockchainasaservice
+  }
+  container alibaba-objectstorage "objectstorage" {
+    icon alibaba:objectstorage
+  }
+  container alibaba-oss "oss" {
+    icon alibaba:oss
+  }
+  container alibaba-memcache "memcache" {
+    icon alibaba:memcache
+  }
+  container alibaba-redis "redis" {
+    icon alibaba:redis
+  }
+  container alibaba-tairapsaradb "tairapsaradb" {
+    icon alibaba:tairapsaradb
+  }
+  container alibaba-cdn "cdn" {
+    icon alibaba:cdn
+  }
+  container alibaba-ga "ga" {
+    icon alibaba:ga
+  }
+  container alibaba-globalaccelerator "globalaccelerator" {
+    icon alibaba:globalaccelerator
+  }
+  container alibaba-certificates "certificates" {
+    icon alibaba:certificates
+  }
+  container alibaba-cloudshell "cloudshell" {
+    icon alibaba:cloudshell
+  }
+  container alibaba-eci "eci" {
+    icon alibaba:eci
+  }
+  container alibaba-elasticcontainerinstance "elasticcontainerinstance" {
+    icon alibaba:elasticcontainerinstance
+  }
+  container alibaba-sae "sae" {
+    icon alibaba:sae
+  }
+  container alibaba-serverlessappengine "serverlessappengine" {
+    icon alibaba:serverlessappengine
+  }
+}
+
+system alibaba-2 "Alibaba Cloud 2" "24 icons: dashboard, data-catalog, data-warehouse, database, and more" {
+  owner catalogue-co.design.icons.drawing
+  container alibaba-datav "datav" {
+    icon alibaba:datav
+  }
+  container alibaba-quickbi "quickbi" {
+    icon alibaba:quickbi
+  }
+  container alibaba-dataphin "dataphin" {
+    icon alibaba:dataphin
+  }
+  container alibaba-adb "adb" {
+    icon alibaba:adb
+  }
+  container alibaba-analyticdb "analyticdb" {
+    icon alibaba:analyticdb
+  }
+  container alibaba-clickhouse "clickhouse" {
+    icon alibaba:clickhouse
+  }
+  container alibaba-hologres "hologres" {
+    icon alibaba:hologres
+  }
+  container alibaba-maxcompute "maxcompute" {
+    icon alibaba:maxcompute
+  }
+  container alibaba-odps "odps" {
+    icon alibaba:odps
+  }
+  container alibaba-selectdb "selectdb" {
+    icon alibaba:selectdb
+  }
+  container alibaba-dms "dms" {
+    icon alibaba:dms
+  }
+  container alibaba-polardb "polardb" {
+    icon alibaba:polardb
+  }
+  container alibaba-rds "rds" {
+    icon alibaba:rds
+  }
+  container alibaba-antiddos "antiddos" {
+    icon alibaba:antiddos
+  }
+  container alibaba-ddosprotection "ddosprotection" {
+    icon alibaba:ddosprotection
+  }
+  container alibaba-blockstorage "blockstorage" {
+    icon alibaba:blockstorage
+  }
+  container alibaba-disk "disk" {
+    icon alibaba:disk
+  }
+  container alibaba-ebs "ebs" {
+    icon alibaba:ebs
+  }
+  container alibaba-alidns "alidns" {
+    icon alibaba:alidns
+  }
+  container alibaba-pvtz "pvtz" {
+    icon alibaba:pvtz
+  }
+  container alibaba-apsaradbformongodb "apsaradbformongodb" {
+    icon alibaba:apsaradbformongodb
+  }
+  container alibaba-hbase "hbase" {
+    icon alibaba:hbase
+  }
+  container alibaba-ots "ots" {
+    icon alibaba:ots
+  }
+  container alibaba-tablestore "tablestore" {
+    icon alibaba:tablestore
+  }
+}
+
+system alibaba-3 "Alibaba Cloud 3" "24 icons: email, etl, event-bus, file-system, and more" {
+  owner catalogue-co.design.icons.drawing
+  container alibaba-directmail "directmail" {
+    icon alibaba:directmail
+  }
+  container alibaba-datatransmission "datatransmission" {
+    icon alibaba:datatransmission
+  }
+  container alibaba-dataworks "dataworks" {
+    icon alibaba:dataworks
+  }
+  container alibaba-dts "dts" {
+    icon alibaba:dts
+  }
+  container alibaba-emapreduce "emapreduce" {
+    icon alibaba:emapreduce
+  }
+  container alibaba-emr "emr" {
+    icon alibaba:emr
+  }
+  container alibaba-eventbridge "eventbridge" {
+    icon alibaba:eventbridge
+  }
+  container alibaba-cpfs "cpfs" {
+    icon alibaba:cpfs
+  }
+  container alibaba-nas "nas" {
+    icon alibaba:nas
+  }
+  container alibaba-cloudfirewall "cloudfirewall" {
+    icon alibaba:cloudfirewall
+  }
+  container alibaba-waf "waf" {
+    icon alibaba:waf
+  }
+  container alibaba-webapplicationfirewall "webapplicationfirewall" {
+    icon alibaba:webapplicationfirewall
+  }
+  container alibaba-fc "fc" {
+    icon alibaba:fc
+  }
+  container alibaba-functioncompute "functioncompute" {
+    icon alibaba:functioncompute
+  }
+  container alibaba-codeup "codeup" {
+    icon alibaba:codeup
+  }
+  container alibaba-gdb "gdb" {
+    icon alibaba:gdb
+  }
+  container alibaba-graphdatabase "graphdatabase" {
+    icon alibaba:graphdatabase
+  }
+  container alibaba-idaas "idaas" {
+    icon alibaba:idaas
+  }
+  container alibaba-ram "ram" {
+    icon alibaba:ram
+  }
+  container alibaba-resourceaccessmanagement "resourceaccessmanagement" {
+    icon alibaba:resourceaccessmanagement
+  }
+  container alibaba-iot "iot" {
+    icon alibaba:iot
+  }
+  container alibaba-linkwan "linkwan" {
+    icon alibaba:linkwan
+  }
+  container alibaba-ack "ack" {
+    icon alibaba:ack
+  }
+  container alibaba-containerservice "containerservice" {
+    icon alibaba:containerservice
+  }
+}
+
+system alibaba-4 "Alibaba Cloud 4" "24 icons: key, llm, load-balancer, logging, and more" {
+  owner catalogue-co.design.icons.drawing
+  container alibaba-keymanagement "keymanagement" {
+    icon alibaba:keymanagement
+  }
+  container alibaba-kms "kms" {
+    icon alibaba:kms
+  }
+  container alibaba-bailian "bailian" {
+    icon alibaba:bailian
+  }
+  container alibaba-modelstudio "modelstudio" {
+    icon alibaba:modelstudio
+  }
+  container alibaba-qwen "qwen" {
+    icon alibaba:qwen
+  }
+  container alibaba-tongyi "tongyi" {
+    icon alibaba:tongyi
+  }
+  container alibaba-alb "alb" {
+    icon alibaba:alb
+  }
+  container alibaba-clb "clb" {
+    icon alibaba:clb
+  }
+  container alibaba-nlb "nlb" {
+    icon alibaba:nlb
+  }
+  container alibaba-slb "slb" {
+    icon alibaba:slb
+  }
+  container alibaba-sloadbalancer "sloadbalancer" {
+    icon alibaba:sloadbalancer
+  }
+  container alibaba-actiontrail "actiontrail" {
+    icon alibaba:actiontrail
+  }
+  container alibaba-logservice "logservice" {
+    icon alibaba:logservice
+  }
+  container alibaba-sls "sls" {
+    icon alibaba:sls
+  }
+  container alibaba-machinelearningplatformforai "machinelearningplatformforai" {
+    icon alibaba:machinelearningplatformforai
+  }
+  container alibaba-pai "pai" {
+    icon alibaba:pai
+  }
+  container alibaba-applicationrealtimemonitoring "applicationrealtimemonitoring" {
+    icon alibaba:applicationrealtimemonitoring
+  }
+  container alibaba-arms "arms" {
+    icon alibaba:arms
+  }
+  container alibaba-cloudmonitor "cloudmonitor" {
+    icon alibaba:cloudmonitor
+  }
+  container alibaba-cms "cms" {
+    icon alibaba:cms
+  }
+  container alibaba-eip "eip" {
+    icon alibaba:eip
+  }
+  container alibaba-natgateway "natgateway" {
+    icon alibaba:natgateway
+  }
+  container alibaba-expressconnect "expressconnect" {
+    icon alibaba:expressconnect
+  }
+  container alibaba-vpc "vpc" {
+    icon alibaba:vpc
+  }
+}
+
+system alibaba-5 "Alibaba Cloud 5" "24 icons: notification, peering, pipeline, proxy, and more" {
+  owner catalogue-co.design.icons.drawing
+  container alibaba-cloudmessage "cloudmessage" {
+    icon alibaba:cloudmessage
+  }
+  container alibaba-privatelink "privatelink" {
+    icon alibaba:privatelink
+  }
+  container alibaba-devops "devops" {
+    icon alibaba:devops
+  }
+  container alibaba-oos "oos" {
+    icon alibaba:oos
+  }
+  container alibaba-operationorchestration "operationorchestration" {
+    icon alibaba:operationorchestration
+  }
+  container alibaba-terraform "terraform" {
+    icon alibaba:terraform
+  }
+  container alibaba-yunxiao "yunxiao" {
+    icon alibaba:yunxiao
+  }
+  container alibaba-bastionhost "bastionhost" {
+    icon alibaba:bastionhost
+  }
+  container alibaba-messageservicequeue "messageservicequeue" {
+    icon alibaba:messageservicequeue
+  }
+  container alibaba-mns "mns" {
+    icon alibaba:mns
+  }
+  container alibaba-rocketmq "rocketmq" {
+    icon alibaba:rocketmq
+  }
+  container alibaba-acr "acr" {
+    icon alibaba:acr
+  }
+  container alibaba-containerregistry "containerregistry" {
+    icon alibaba:containerregistry
+  }
+  container alibaba-nacos "nacos" {
+    icon alibaba:nacos
+  }
+  container alibaba-cloudconfig "cloudconfig" {
+    icon alibaba:cloudconfig
+  }
+  container alibaba-cen "cen" {
+    icon alibaba:cen
+  }
+  container alibaba-cloudenterprisenetwork "cloudenterprisenetwork" {
+    icon alibaba:cloudenterprisenetwork
+  }
+  container alibaba-elasticsearch "elasticsearch" {
+    icon alibaba:elasticsearch
+  }
+  container alibaba-opensearch "opensearch" {
+    icon alibaba:opensearch
+  }
+  container alibaba-ebm "ebm" {
+    icon alibaba:ebm
+  }
+  container alibaba-ecsbaremetal "ecsbaremetal" {
+    icon alibaba:ecsbaremetal
+  }
+  container alibaba-elasticbaremetal "elasticbaremetal" {
+    icon alibaba:elasticbaremetal
+  }
+  container alibaba-asm "asm" {
+    icon alibaba:asm
+  }
+  container alibaba-microserviceengine "microserviceengine" {
+    icon alibaba:microserviceengine
+  }
+}
+
+system alibaba-6 "Alibaba Cloud 6" "23 icons: service-mesh, siem, sms, stream, and more" {
+  owner catalogue-co.design.icons.drawing
+  container alibaba-mse "mse" {
+    icon alibaba:mse
+  }
+  container alibaba-sas "sas" {
+    icon alibaba:sas
+  }
+  container alibaba-sddp "sddp" {
+    icon alibaba:sddp
+  }
+  container alibaba-securitycenter "securitycenter" {
+    icon alibaba:securitycenter
+  }
+  container alibaba-sensitivedataprotection "sensitivedataprotection" {
+    icon alibaba:sensitivedataprotection
+  }
+  container alibaba-sms "sms" {
+    icon alibaba:sms
+  }
+  container alibaba-apachekafka "apachekafka" {
+    icon alibaba:apachekafka
+  }
+  container alibaba-datahub "datahub" {
+    icon alibaba:datahub
+  }
+  container alibaba-flink "flink" {
+    icon alibaba:flink
+  }
+  container alibaba-realtimecompute "realtimecompute" {
+    icon alibaba:realtimecompute
+  }
+  container alibaba-vswitch "vswitch" {
+    icon alibaba:vswitch
+  }
+  container alibaba-lindorm "lindorm" {
+    icon alibaba:lindorm
+  }
+  container alibaba-tsdb "tsdb" {
+    icon alibaba:tsdb
+  }
+  container alibaba-cloudhsm "cloudhsm" {
+    icon alibaba:cloudhsm
+  }
+  container alibaba-secretsmanager "secretsmanager" {
+    icon alibaba:secretsmanager
+  }
+  container alibaba-autoscaling "autoscaling" {
+    icon alibaba:autoscaling
+  }
+  container alibaba-ecs "ecs" {
+    icon alibaba:ecs
+  }
+  container alibaba-elasticcompute "elasticcompute" {
+    icon alibaba:elasticcompute
+  }
+  container alibaba-ess "ess" {
+    icon alibaba:ess
+  }
+  container alibaba-simpleapplicationserver "simpleapplicationserver" {
+    icon alibaba:simpleapplicationserver
+  }
+  container alibaba-swas "swas" {
+    icon alibaba:swas
+  }
+  container alibaba-smartaccessgateway "smartaccessgateway" {
+    icon alibaba:smartaccessgateway
+  }
+  container alibaba-vpngateway "vpngateway" {
+    icon alibaba:vpngateway
+  }
+}
+
+system tencent-1 "Tencent Cloud 1" "24 icons: ai-agent, api-gateway, blockchain, bucket, and more" {
+  owner catalogue-co.design.icons.drawing
+  container tencent-asr "asr" {
+    icon tencent:asr
+  }
+  container tencent-faceid "faceid" {
+    icon tencent:faceid
+  }
+  container tencent-ocr "ocr" {
+    icon tencent:ocr
+  }
+  container tencent-tts "tts" {
+    icon tencent:tts
+  }
+  container tencent-apigateway "apigateway" {
+    icon tencent:apigateway
+  }
+  container tencent-blockchain "blockchain" {
+    icon tencent:blockchain
+  }
+  container tencent-trustsql "trustsql" {
+    icon tencent:trustsql
+  }
+  container tencent-cos "cos" {
+    icon tencent:cos
+  }
+  container tencent-objectstorage "objectstorage" {
+    icon tencent:objectstorage
+  }
+  container tencent-keewidb "keewidb" {
+    icon tencent:keewidb
+  }
+  container tencent-memcached "memcached" {
+    icon tencent:memcached
+  }
+  container tencent-redis "redis" {
+    icon tencent:redis
+  }
+  container tencent-cdn "cdn" {
+    icon tencent:cdn
+  }
+  container tencent-edgeone "edgeone" {
+    icon tencent:edgeone
+  }
+  container tencent-globalapplicationacceleration "globalapplicationacceleration" {
+    icon tencent:globalapplicationacceleration
+  }
+  container tencent-ssl "ssl" {
+    icon tencent:ssl
+  }
+  container tencent-trtc "trtc" {
+    icon tencent:trtc
+  }
+  container tencent-cloudstudio "cloudstudio" {
+    icon tencent:cloudstudio
+  }
+  container tencent-cloudrun "cloudrun" {
+    icon tencent:cloudrun
+  }
+  container tencent-tem "tem" {
+    icon tencent:tem
+  }
+  container tencent-grafana "grafana" {
+    icon tencent:grafana
+  }
+  container tencent-dlc "dlc" {
+    icon tencent:dlc
+  }
+  container tencent-cdw "cdw" {
+    icon tencent:cdw
+  }
+  container tencent-cdb "cdb" {
+    icon tencent:cdb
+  }
+}
+
+system tencent-2 "Tencent Cloud 2" "24 icons: database, ddos, disk, dns, and more" {
+  owner catalogue-co.design.icons.drawing
+  container tencent-cynosdb "cynosdb" {
+    icon tencent:cynosdb
+  }
+  container tencent-mariadb "mariadb" {
+    icon tencent:mariadb
+  }
+  container tencent-mysql "mysql" {
+    icon tencent:mysql
+  }
+  container tencent-postgresql "postgresql" {
+    icon tencent:postgresql
+  }
+  container tencent-sqlserver "sqlserver" {
+    icon tencent:sqlserver
+  }
+  container tencent-tdsql "tdsql" {
+    icon tencent:tdsql
+  }
+  container tencent-tencentdb "tencentdb" {
+    icon tencent:tencentdb
+  }
+  container tencent-antiddos "antiddos" {
+    icon tencent:antiddos
+  }
+  container tencent-cbs "cbs" {
+    icon tencent:cbs
+  }
+  container tencent-cloudblockstorage "cloudblockstorage" {
+    icon tencent:cloudblockstorage
+  }
+  container tencent-dnspod "dnspod" {
+    icon tencent:dnspod
+  }
+  container tencent-privatedns "privatedns" {
+    icon tencent:privatedns
+  }
+  container tencent-mongodb "mongodb" {
+    icon tencent:mongodb
+  }
+  container tencent-tcaplus "tcaplus" {
+    icon tencent:tcaplus
+  }
+  container tencent-ses "ses" {
+    icon tencent:ses
+  }
+  container tencent-dts "dts" {
+    icon tencent:dts
+  }
+  container tencent-emr "emr" {
+    icon tencent:emr
+  }
+  container tencent-wedata "wedata" {
+    icon tencent:wedata
+  }
+  container tencent-eventbridge "eventbridge" {
+    icon tencent:eventbridge
+  }
+  container tencent-cfs "cfs" {
+    icon tencent:cfs
+  }
+  container tencent-chdfs "chdfs" {
+    icon tencent:chdfs
+  }
+  container tencent-cloudfilestorage "cloudfilestorage" {
+    icon tencent:cloudfilestorage
+  }
+  container tencent-cfw "cfw" {
+    icon tencent:cfw
+  }
+  container tencent-cloudfirewall "cloudfirewall" {
+    icon tencent:cloudfirewall
+  }
+}
+
+system tencent-3 "Tencent Cloud 3" "24 icons: firewall, function, git-repo, identity, and more" {
+  owner catalogue-co.design.icons.drawing
+  container tencent-waf "waf" {
+    icon tencent:waf
+  }
+  container tencent-webapplicationfirewall "webapplicationfirewall" {
+    icon tencent:webapplicationfirewall
+  }
+  container tencent-scf "scf" {
+    icon tencent:scf
+  }
+  container tencent-serverlesscloudfunction "serverlesscloudfunction" {
+    icon tencent:serverlesscloudfunction
+  }
+  container tencent-coding "coding" {
+    icon tencent:coding
+  }
+  container tencent-cam "cam" {
+    icon tencent:cam
+  }
+  container tencent-cloudaccessmanagement "cloudaccessmanagement" {
+    icon tencent:cloudaccessmanagement
+  }
+  container tencent-iotexplorer "iotexplorer" {
+    icon tencent:iotexplorer
+  }
+  container tencent-iothub "iothub" {
+    icon tencent:iothub
+  }
+  container tencent-eks "eks" {
+    icon tencent:eks
+  }
+  container tencent-tke "tke" {
+    icon tencent:tke
+  }
+  container tencent-kms "kms" {
+    icon tencent:kms
+  }
+  container tencent-hunyuan "hunyuan" {
+    icon tencent:hunyuan
+  }
+  container tencent-clb "clb" {
+    icon tencent:clb
+  }
+  container tencent-cloudloadbalancer "cloudloadbalancer" {
+    icon tencent:cloudloadbalancer
+  }
+  container tencent-cloudaudit "cloudaudit" {
+    icon tencent:cloudaudit
+  }
+  container tencent-cloudlogservice "cloudlogservice" {
+    icon tencent:cloudlogservice
+  }
+  container tencent-cls "cls" {
+    icon tencent:cls
+  }
+  container tencent-timl "timl" {
+    icon tencent:timl
+  }
+  container tencent-tione "tione" {
+    icon tencent:tione
+  }
+  container tencent-apm "apm" {
+    icon tencent:apm
+  }
+  container tencent-cloudmonitor "cloudmonitor" {
+    icon tencent:cloudmonitor
+  }
+  container tencent-prometheus "prometheus" {
+    icon tencent:prometheus
+  }
+  container tencent-nat "nat" {
+    icon tencent:nat
+  }
+}
+
+system tencent-4 "Tencent Cloud 4" "24 icons: network, notification, pipeline, proxy, and more" {
+  owner catalogue-co.design.icons.drawing
+  container tencent-directconnect "directconnect" {
+    icon tencent:directconnect
+  }
+  container tencent-gaap "gaap" {
+    icon tencent:gaap
+  }
+  container tencent-vpc "vpc" {
+    icon tencent:vpc
+  }
+  container tencent-cloudnotification "cloudnotification" {
+    icon tencent:cloudnotification
+  }
+  container tencent-codingdevops "codingdevops" {
+    icon tencent:codingdevops
+  }
+  container tencent-bastion "bastion" {
+    icon tencent:bastion
+  }
+  container tencent-bh "bh" {
+    icon tencent:bh
+  }
+  container tencent-tdmq "tdmq" {
+    icon tencent:tdmq
+  }
+  container tencent-tcr "tcr" {
+    icon tencent:tcr
+  }
+  container tencent-ccn "ccn" {
+    icon tencent:ccn
+  }
+  container tencent-cloudconnectnetwork "cloudconnectnetwork" {
+    icon tencent:cloudconnectnetwork
+  }
+  container tencent-elasticsearch "elasticsearch" {
+    icon tencent:elasticsearch
+  }
+  container tencent-es "es" {
+    icon tencent:es
+  }
+  container tencent-bm "bm" {
+    icon tencent:bm
+  }
+  container tencent-cloudbaremetal "cloudbaremetal" {
+    icon tencent:cloudbaremetal
+  }
+  container tencent-tcm "tcm" {
+    icon tencent:tcm
+  }
+  container tencent-tsf "tsf" {
+    icon tencent:tsf
+  }
+  container tencent-csip "csip" {
+    icon tencent:csip
+  }
+  container tencent-sa "sa" {
+    icon tencent:sa
+  }
+  container tencent-situationawareness "situationawareness" {
+    icon tencent:situationawareness
+  }
+  container tencent-sms "sms" {
+    icon tencent:sms
+  }
+  container tencent-ckafka "ckafka" {
+    icon tencent:ckafka
+  }
+  container tencent-cloudkafka "cloudkafka" {
+    icon tencent:cloudkafka
+  }
+  container tencent-cloudlive "cloudlive" {
+    icon tencent:cloudlive
+  }
+}
+
+system tencent-5 "Tencent Cloud 5" "11 icons: stream, subnet, vault, vm, and more" {
+  owner catalogue-co.design.icons.drawing
+  container tencent-livestreaming "livestreaming" {
+    icon tencent:livestreaming
+  }
+  container tencent-oceanus "oceanus" {
+    icon tencent:oceanus
+  }
+  container tencent-vod "vod" {
+    icon tencent:vod
+  }
+  container tencent-subnet "subnet" {
+    icon tencent:subnet
+  }
+  container tencent-secretsmanager "secretsmanager" {
+    icon tencent:secretsmanager
+  }
+  container tencent-ssm "ssm" {
+    icon tencent:ssm
+  }
+  container tencent-autoscaling "autoscaling" {
+    icon tencent:autoscaling
+  }
+  container tencent-cloudvirtualmachine "cloudvirtualmachine" {
+    icon tencent:cloudvirtualmachine
+  }
+  container tencent-cvm "cvm" {
+    icon tencent:cvm
+  }
+  container tencent-lighthouse "lighthouse" {
+    icon tencent:lighthouse
+  }
+  container tencent-vpn "vpn" {
+    icon tencent:vpn
+  }
+}
+
+system huawei-1 "Huawei Cloud 1" "24 icons: ai-agent, api-gateway, backup, blockchain, and more" {
+  owner catalogue-co.design.icons.drawing
+  container huawei-ei "ei" {
+    icon huawei:ei
+  }
+  container huawei-apig "apig" {
+    icon huawei:apig
+  }
+  container huawei-cbr "cbr" {
+    icon huawei:cbr
+  }
+  container huawei-cloudbackupandrecovery "cloudbackupandrecovery" {
+    icon huawei:cloudbackupandrecovery
+  }
+  container huawei-cloudserverbackup "cloudserverbackup" {
+    icon huawei:cloudserverbackup
+  }
+  container huawei-csbs "csbs" {
+    icon huawei:csbs
+  }
+  container huawei-vbs "vbs" {
+    icon huawei:vbs
+  }
+  container huawei-bcs "bcs" {
+    icon huawei:bcs
+  }
+  container huawei-blockchainservice "blockchainservice" {
+    icon huawei:blockchainservice
+  }
+  container huawei-objectstorage "objectstorage" {
+    icon huawei:objectstorage
+  }
+  container huawei-obs "obs" {
+    icon huawei:obs
+  }
+  container huawei-dcs "dcs" {
+    icon huawei:dcs
+  }
+  container huawei-distributedcacheservice "distributedcacheservice" {
+    icon huawei:distributedcacheservice
+  }
+  container huawei-cdn "cdn" {
+    icon huawei:cdn
+  }
+  container huawei-scm "scm" {
+    icon huawei:scm
+  }
+  container huawei-ssl "ssl" {
+    icon huawei:ssl
+  }
+  container huawei-cloudshell "cloudshell" {
+    icon huawei:cloudshell
+  }
+  container huawei-cci "cci" {
+    icon huawei:cci
+  }
+  container huawei-cloudcontainerinstance "cloudcontainerinstance" {
+    icon huawei:cloudcontainerinstance
+  }
+  container huawei-dataartsinsight "dataartsinsight" {
+    icon huawei:dataartsinsight
+  }
+  container huawei-dayu "dayu" {
+    icon huawei:dayu
+  }
+  container huawei-datawarehouseservice "datawarehouseservice" {
+    icon huawei:datawarehouseservice
+  }
+  container huawei-dws "dws" {
+    icon huawei:dws
+  }
+  container huawei-das "das" {
+    icon huawei:das
+  }
+}
+
+system huawei-2 "Huawei Cloud 2" "24 icons: database, ddos, disk, dns, and more" {
+  owner catalogue-co.design.icons.drawing
+  container huawei-gaussdb "gaussdb" {
+    icon huawei:gaussdb
+  }
+  container huawei-rds "rds" {
+    icon huawei:rds
+  }
+  container huawei-antiddos "antiddos" {
+    icon huawei:antiddos
+  }
+  container huawei-elasticvolumeservice "elasticvolumeservice" {
+    icon huawei:elasticvolumeservice
+  }
+  container huawei-evs "evs" {
+    icon huawei:evs
+  }
+  container huawei-dns "dns" {
+    icon huawei:dns
+  }
+  container huawei-dds "dds" {
+    icon huawei:dds
+  }
+  container huawei-gaussdbnosql "gaussdbnosql" {
+    icon huawei:gaussdbnosql
+  }
+  container huawei-geminidb "geminidb" {
+    icon huawei:geminidb
+  }
+  container huawei-cdm "cdm" {
+    icon huawei:cdm
+  }
+  container huawei-cloudatadatamigration "cloudatadatamigration" {
+    icon huawei:cloudatadatamigration
+  }
+  container huawei-dataartsstudio "dataartsstudio" {
+    icon huawei:dataartsstudio
+  }
+  container huawei-datareplication "datareplication" {
+    icon huawei:datareplication
+  }
+  container huawei-dgc "dgc" {
+    icon huawei:dgc
+  }
+  container huawei-dli "dli" {
+    icon huawei:dli
+  }
+  container huawei-drs "drs" {
+    icon huawei:drs
+  }
+  container huawei-mapreduceservice "mapreduceservice" {
+    icon huawei:mapreduceservice
+  }
+  container huawei-mrs "mrs" {
+    icon huawei:mrs
+  }
+  container huawei-eg "eg" {
+    icon huawei:eg
+  }
+  container huawei-eventgrid "eventgrid" {
+    icon huawei:eventgrid
+  }
+  container huawei-scalablefileservice "scalablefileservice" {
+    icon huawei:scalablefileservice
+  }
+  container huawei-sfs "sfs" {
+    icon huawei:sfs
+  }
+  container huawei-cfw "cfw" {
+    icon huawei:cfw
+  }
+  container huawei-cloudfirewall "cloudfirewall" {
+    icon huawei:cloudfirewall
+  }
+}
+
+system huawei-3 "Huawei Cloud 3" "24 icons: firewall, function, git-repo, graph-db, and more" {
+  owner catalogue-co.design.icons.drawing
+  container huawei-waf "waf" {
+    icon huawei:waf
+  }
+  container huawei-webapplicationfirewall "webapplicationfirewall" {
+    icon huawei:webapplicationfirewall
+  }
+  container huawei-fg "fg" {
+    icon huawei:fg
+  }
+  container huawei-functiongraph "functiongraph" {
+    icon huawei:functiongraph
+  }
+  container huawei-codeartsrepo "codeartsrepo" {
+    icon huawei:codeartsrepo
+  }
+  container huawei-codehub "codehub" {
+    icon huawei:codehub
+  }
+  container huawei-ges "ges" {
+    icon huawei:ges
+  }
+  container huawei-graph "graph" {
+    icon huawei:graph
+  }
+  container huawei-iam "iam" {
+    icon huawei:iam
+  }
+  container huawei-identityandaccessmanagement "identityandaccessmanagement" {
+    icon huawei:identityandaccessmanagement
+  }
+  container huawei-iotda "iotda" {
+    icon huawei:iotda
+  }
+  container huawei-iotdevice "iotdevice" {
+    icon huawei:iotdevice
+  }
+  container huawei-cce "cce" {
+    icon huawei:cce
+  }
+  container huawei-cloudcontainerengine "cloudcontainerengine" {
+    icon huawei:cloudcontainerengine
+  }
+  container huawei-datawarehousekms "datawarehousekms" {
+    icon huawei:datawarehousekms
+  }
+  container huawei-dataartsfabric "dataartsfabric" {
+    icon huawei:dataartsfabric
+  }
+  container huawei-pangu "pangu" {
+    icon huawei:pangu
+  }
+  container huawei-elasticloadbalance "elasticloadbalance" {
+    icon huawei:elasticloadbalance
+  }
+  container huawei-elb "elb" {
+    icon huawei:elb
+  }
+  container huawei-cloudtraceservice "cloudtraceservice" {
+    icon huawei:cloudtraceservice
+  }
+  container huawei-cts "cts" {
+    icon huawei:cts
+  }
+  container huawei-logtankservice "logtankservice" {
+    icon huawei:logtankservice
+  }
+  container huawei-lts "lts" {
+    icon huawei:lts
+  }
+  container huawei-modelarts "modelarts" {
+    icon huawei:modelarts
+  }
+}
+
+system huawei-4 "Huawei Cloud 4" "24 icons: monitoring, nat-gateway, network, notification, and more" {
+  owner catalogue-co.design.icons.drawing
+  container huawei-aom "aom" {
+    icon huawei:aom
+  }
+  container huawei-apm "apm" {
+    icon huawei:apm
+  }
+  container huawei-applicationoperationsmanagement "applicationoperationsmanagement" {
+    icon huawei:applicationoperationsmanagement
+  }
+  container huawei-ces "ces" {
+    icon huawei:ces
+  }
+  container huawei-cloudeye "cloudeye" {
+    icon huawei:cloudeye
+  }
+  container huawei-eip "eip" {
+    icon huawei:eip
+  }
+  container huawei-nat "nat" {
+    icon huawei:nat
+  }
+  container huawei-directconnect "directconnect" {
+    icon huawei:directconnect
+  }
+  container huawei-virtualprivatecloud "virtualprivatecloud" {
+    icon huawei:virtualprivatecloud
+  }
+  container huawei-vpc "vpc" {
+    icon huawei:vpc
+  }
+  container huawei-simplemessagenotification "simplemessagenotification" {
+    icon huawei:simplemessagenotification
+  }
+  container huawei-smn "smn" {
+    icon huawei:smn
+  }
+  container huawei-vpcendpoint "vpcendpoint" {
+    icon huawei:vpcendpoint
+  }
+  container huawei-vpcep "vpcep" {
+    icon huawei:vpcep
+  }
+  container huawei-cloudbuild "cloudbuild" {
+    icon huawei:cloudbuild
+  }
+  container huawei-codearts "codearts" {
+    icon huawei:codearts
+  }
+  container huawei-roma "roma" {
+    icon huawei:roma
+  }
+  container huawei-cph "cph" {
+    icon huawei:cph
+  }
+  container huawei-distributedmessageservice "distributedmessageservice" {
+    icon huawei:distributedmessageservice
+  }
+  container huawei-dms "dms" {
+    icon huawei:dms
+  }
+  container huawei-rabbitmq "rabbitmq" {
+    icon huawei:rabbitmq
+  }
+  container huawei-rocketmq "rocketmq" {
+    icon huawei:rocketmq
+  }
+  container huawei-softwarerepositoryforcontainer "softwarerepositoryforcontainer" {
+    icon huawei:softwarerepositoryforcontainer
+  }
+  container huawei-swr "swr" {
+    icon huawei:swr
+  }
+}
+
+system huawei-5 "Huawei Cloud 5" "22 icons: report, router, search-index, server, and more" {
+  owner catalogue-co.design.icons.drawing
+  container huawei-config "config" {
+    icon huawei:config
+  }
+  container huawei-cc "cc" {
+    icon huawei:cc
+  }
+  container huawei-cloudconnect "cloudconnect" {
+    icon huawei:cloudconnect
+  }
+  container huawei-cloudsearchservice "cloudsearchservice" {
+    icon huawei:cloudsearchservice
+  }
+  container huawei-css "css" {
+    icon huawei:css
+  }
+  container huawei-baremetalserver "baremetalserver" {
+    icon huawei:baremetalserver
+  }
+  container huawei-bms "bms" {
+    icon huawei:bms
+  }
+  container huawei-asm "asm" {
+    icon huawei:asm
+  }
+  container huawei-hostsecurityservice "hostsecurityservice" {
+    icon huawei:hostsecurityservice
+  }
+  container huawei-hss "hss" {
+    icon huawei:hss
+  }
+  container huawei-sa "sa" {
+    icon huawei:sa
+  }
+  container huawei-situationawareness "situationawareness" {
+    icon huawei:situationawareness
+  }
+  container huawei-kafka "kafka" {
+    icon huawei:kafka
+  }
+  container huawei-subnet "subnet" {
+    icon huawei:subnet
+  }
+  container huawei-gaussdbinfluxdb "gaussdbinfluxdb" {
+    icon huawei:gaussdbinfluxdb
+  }
+  container huawei-cloudsecretmanagement "cloudsecretmanagement" {
+    icon huawei:cloudsecretmanagement
+  }
+  container huawei-csms "csms" {
+    icon huawei:csms
+  }
+  container huawei-as "as" {
+    icon huawei:as
+  }
+  container huawei-autoscaling "autoscaling" {
+    icon huawei:autoscaling
+  }
+  container huawei-ecs "ecs" {
+    icon huawei:ecs
+  }
+  container huawei-flexibleengine "flexibleengine" {
+    icon huawei:flexibleengine
+  }
+  container huawei-vpn "vpn" {
+    icon huawei:vpn
+  }
+}
+
+system cloudflare-1 "Cloudflare 1" "24 icons: ai-agent, api-gateway, browser, bucket, and more" {
+  owner catalogue-co.design.icons.drawing
+  container cloudflare-airagent "airagent" {
+    icon cloudflare:airagent
+  }
+  container cloudflare-apigateway "apigateway" {
+    icon cloudflare:apigateway
+  }
+  container cloudflare-browserisolation "browserisolation" {
+    icon cloudflare:browserisolation
+  }
+  container cloudflare-images "images" {
+    icon cloudflare:images
+  }
+  container cloudflare-r2 "r2" {
+    icon cloudflare:r2
+  }
+  container cloudflare-hyperdrive "hyperdrive" {
+    icon cloudflare:hyperdrive
+  }
+  container cloudflare-kv "kv" {
+    icon cloudflare:kv
+  }
+  container cloudflare-argo "argo" {
+    icon cloudflare:argo
+  }
+  container cloudflare-cache "cache" {
+    icon cloudflare:cache
+  }
+  container cloudflare-cdn "cdn" {
+    icon cloudflare:cdn
+  }
+  container cloudflare-certificates "certificates" {
+    icon cloudflare:certificates
+  }
+  container cloudflare-ssl "ssl" {
+    icon cloudflare:ssl
+  }
+  container cloudflare-calls "calls" {
+    icon cloudflare:calls
+  }
+  container cloudflare-realtime "realtime" {
+    icon cloudflare:realtime
+  }
+  container cloudflare-containers "containers" {
+    icon cloudflare:containers
+  }
+  container cloudflare-analytics "analytics" {
+    icon cloudflare:analytics
+  }
+  container cloudflare-d1 "d1" {
+    icon cloudflare:d1
+  }
+  container cloudflare-ddos "ddos" {
+    icon cloudflare:ddos
+  }
+  container cloudflare-dns "dns" {
+    icon cloudflare:dns
+  }
+  container cloudflare-domains "domains" {
+    icon cloudflare:domains
+  }
+  container cloudflare-registrar "registrar" {
+    icon cloudflare:registrar
+  }
+  container cloudflare-workers "workers" {
+    icon cloudflare:workers
+  }
+  container cloudflare-areaone "areaone" {
+    icon cloudflare:areaone
+  }
+  container cloudflare-emailrouting "emailrouting" {
+    icon cloudflare:emailrouting
+  }
+}
+
+system cloudflare-2 "Cloudflare 2" "24 icons: email, firewall, identity, llm, and more" {
+  owner catalogue-co.design.icons.drawing
+  container cloudflare-emailsecurity "emailsecurity" {
+    icon cloudflare:emailsecurity
+  }
+  container cloudflare-apishield "apishield" {
+    icon cloudflare:apishield
+  }
+  container cloudflare-botmanagement "botmanagement" {
+    icon cloudflare:botmanagement
+  }
+  container cloudflare-cloudflaregateway "cloudflaregateway" {
+    icon cloudflare:cloudflaregateway
+  }
+  container cloudflare-magicfirewall "magicfirewall" {
+    icon cloudflare:magicfirewall
+  }
+  container cloudflare-pageshield "pageshield" {
+    icon cloudflare:pageshield
+  }
+  container cloudflare-waf "waf" {
+    icon cloudflare:waf
+  }
+  container cloudflare-access "access" {
+    icon cloudflare:access
+  }
+  container cloudflare-zerotrust "zerotrust" {
+    icon cloudflare:zerotrust
+  }
+  container cloudflare-workersai "workersai" {
+    icon cloudflare:workersai
+  }
+  container cloudflare-loadbalancer "loadbalancer" {
+    icon cloudflare:loadbalancer
+  }
+  container cloudflare-loadbalancing "loadbalancing" {
+    icon cloudflare:loadbalancing
+  }
+  container cloudflare-logpush "logpush" {
+    icon cloudflare:logpush
+  }
+  container cloudflare-logs "logs" {
+    icon cloudflare:logs
+  }
+  container cloudflare-turnstile "turnstile" {
+    icon cloudflare:turnstile
+  }
+  container cloudflare-healthchecks "healthchecks" {
+    icon cloudflare:healthchecks
+  }
+  container cloudflare-magicnetworkmonitoring "magicnetworkmonitoring" {
+    icon cloudflare:magicnetworkmonitoring
+  }
+  container cloudflare-trace "trace" {
+    icon cloudflare:trace
+  }
+  container cloudflare-webanalytics "webanalytics" {
+    icon cloudflare:webanalytics
+  }
+  container cloudflare-magictransit "magictransit" {
+    icon cloudflare:magictransit
+  }
+  container cloudflare-magicwan "magicwan" {
+    icon cloudflare:magicwan
+  }
+  container cloudflare-notifications "notifications" {
+    icon cloudflare:notifications
+  }
+  container cloudflare-aigateway "aigateway" {
+    icon cloudflare:aigateway
+  }
+  container cloudflare-spectrum "spectrum" {
+    icon cloudflare:spectrum
+  }
+}
+
+system cloudflare-3 "Cloudflare 3" "16 icons: queue, rate-limiter, report, scheduler, and more" {
+  owner catalogue-co.design.icons.drawing
+  container cloudflare-queues "queues" {
+    icon cloudflare:queues
+  }
+  container cloudflare-ratelimiting "ratelimiting" {
+    icon cloudflare:ratelimiting
+  }
+  container cloudflare-radar "radar" {
+    icon cloudflare:radar
+  }
+  container cloudflare-cron "cron" {
+    icon cloudflare:cron
+  }
+  container cloudflare-autorag "autorag" {
+    icon cloudflare:autorag
+  }
+  container cloudflare-casb "casb" {
+    icon cloudflare:casb
+  }
+  container cloudflare-dlp "dlp" {
+    icon cloudflare:dlp
+  }
+  container cloudflare-pages "pages" {
+    icon cloudflare:pages
+  }
+  container cloudflare-stream "stream" {
+    icon cloudflare:stream
+  }
+  container cloudflare-analyticsengine "analyticsengine" {
+    icon cloudflare:analyticsengine
+  }
+  container cloudflare-secretsstore "secretsstore" {
+    icon cloudflare:secretsstore
+  }
+  container cloudflare-vectorize "vectorize" {
+    icon cloudflare:vectorize
+  }
+  container cloudflare-cloudflaretunnel "cloudflaretunnel" {
+    icon cloudflare:cloudflaretunnel
+  }
+  container cloudflare-warp "warp" {
+    icon cloudflare:warp
+  }
+  container cloudflare-durableobjects "durableobjects" {
+    icon cloudflare:durableobjects
+  }
+  container cloudflare-workflows "workflows" {
+    icon cloudflare:workflows
+  }
+}
+
+system digitalocean-1 "DigitalOcean 1" "24 icons: admin, ai-agent, alert, backup, and more" {
+  owner catalogue-co.design.icons.drawing
+  container digitalocean-projects "projects" {
+    icon digitalocean:projects
+  }
+  container digitalocean-agents "agents" {
+    icon digitalocean:agents
+  }
+  container digitalocean-alerts "alerts" {
+    icon digitalocean:alerts
+  }
+  container digitalocean-backups "backups" {
+    icon digitalocean:backups
+  }
+  container digitalocean-snapshots "snapshots" {
+    icon digitalocean:snapshots
+  }
+  container digitalocean-spaces "spaces" {
+    icon digitalocean:spaces
+  }
+  container digitalocean-managedredis "managedredis" {
+    icon digitalocean:managedredis
+  }
+  container digitalocean-managedvalkey "managedvalkey" {
+    icon digitalocean:managedvalkey
+  }
+  container digitalocean-cdn "cdn" {
+    icon digitalocean:cdn
+  }
+  container digitalocean-app "app" {
+    icon digitalocean:app
+  }
+  container digitalocean-managedmysql "managedmysql" {
+    icon digitalocean:managedmysql
+  }
+  container digitalocean-managedpostgresql "managedpostgresql" {
+    icon digitalocean:managedpostgresql
+  }
+  container digitalocean-volumeblockstorage "volumeblockstorage" {
+    icon digitalocean:volumeblockstorage
+  }
+  container digitalocean-volumes "volumes" {
+    icon digitalocean:volumes
+  }
+  container digitalocean-dns "dns" {
+    icon digitalocean:dns
+  }
+  container digitalocean-domains "domains" {
+    icon digitalocean:domains
+  }
+  container digitalocean-managedmongodb "managedmongodb" {
+    icon digitalocean:managedmongodb
+  }
+  container digitalocean-nfs "nfs" {
+    icon digitalocean:nfs
+  }
+  container digitalocean-cloudfirewall "cloudfirewall" {
+    icon digitalocean:cloudfirewall
+  }
+  container digitalocean-functions "functions" {
+    icon digitalocean:functions
+  }
+  container digitalocean-doks "doks" {
+    icon digitalocean:doks
+  }
+  container digitalocean-kubernetes "kubernetes" {
+    icon digitalocean:kubernetes
+  }
+  container digitalocean-apitokens "apitokens" {
+    icon digitalocean:apitokens
+  }
+  container digitalocean-sshkeys "sshkeys" {
+    icon digitalocean:sshkeys
+  }
+}
+
+system digitalocean-2 "DigitalOcean 2" "19 icons: llm, load-balancer, logging, monitoring, and more" {
+  owner catalogue-co.design.icons.drawing
+  container digitalocean-genai "genai" {
+    icon digitalocean:genai
+  }
+  container digitalocean-gradient "gradient" {
+    icon digitalocean:gradient
+  }
+  container digitalocean-loadbalancer "loadbalancer" {
+    icon digitalocean:loadbalancer
+  }
+  container digitalocean-logging "logging" {
+    icon digitalocean:logging
+  }
+  container digitalocean-monitoring "monitoring" {
+    icon digitalocean:monitoring
+  }
+  container digitalocean-uptime "uptime" {
+    icon digitalocean:uptime
+  }
+  container digitalocean-floatingip "floatingip" {
+    icon digitalocean:floatingip
+  }
+  container digitalocean-reservedip "reservedip" {
+    icon digitalocean:reservedip
+  }
+  container digitalocean-partnernetworkconnect "partnernetworkconnect" {
+    icon digitalocean:partnernetworkconnect
+  }
+  container digitalocean-vpc "vpc" {
+    icon digitalocean:vpc
+  }
+  container digitalocean-containerregistry "containerregistry" {
+    icon digitalocean:containerregistry
+  }
+  container digitalocean-marketplace "marketplace" {
+    icon digitalocean:marketplace
+  }
+  container digitalocean-insights "insights" {
+    icon digitalocean:insights
+  }
+  container digitalocean-managedopensearch "managedopensearch" {
+    icon digitalocean:managedopensearch
+  }
+  container digitalocean-kafka "kafka" {
+    icon digitalocean:kafka
+  }
+  container digitalocean-teams "teams" {
+    icon digitalocean:teams
+  }
+  container digitalocean-dedicatedcpudroplet "dedicatedcpudroplet" {
+    icon digitalocean:dedicatedcpudroplet
+  }
+  container digitalocean-droplets "droplets" {
+    icon digitalocean:droplets
+  }
+  container digitalocean-gpudroplet "gpudroplet" {
+    icon digitalocean:gpudroplet
+  }
+}
+
+system akamai-1 "Akamai (Linode) 1" "24 icons: backup, bucket, cache, cdn, and more" {
+  owner catalogue-co.design.icons.drawing
+  container akamai-backups "backups" {
+    icon akamai:backups
+  }
+  container akamai-objectstorage "objectstorage" {
+    icon akamai:objectstorage
+  }
+  container akamai-edgekv "edgekv" {
+    icon akamai:edgekv
+  }
+  container akamai-cdn "cdn" {
+    icon akamai:cdn
+  }
+  container akamai-contentdeliverynetwork "contentdeliverynetwork" {
+    icon akamai:contentdeliverynetwork
+  }
+  container akamai-imagemanager "imagemanager" {
+    icon akamai:imagemanager
+  }
+  container akamai-ion "ion" {
+    icon akamai:ion
+  }
+  container akamai-cloudcomputing "cloudcomputing" {
+    icon akamai:cloudcomputing
+  }
+  container akamai-appplatform "appplatform" {
+    icon akamai:appplatform
+  }
+  container akamai-manageddatabases "manageddatabases" {
+    icon akamai:manageddatabases
+  }
+  container akamai-managedmysql "managedmysql" {
+    icon akamai:managedmysql
+  }
+  container akamai-managedpostgresql "managedpostgresql" {
+    icon akamai:managedpostgresql
+  }
+  container akamai-prolexic "prolexic" {
+    icon akamai:prolexic
+  }
+  container akamai-blockstorage "blockstorage" {
+    icon akamai:blockstorage
+  }
+  container akamai-volumes "volumes" {
+    icon akamai:volumes
+  }
+  container akamai-dns "dns" {
+    icon akamai:dns
+  }
+  container akamai-domains "domains" {
+    icon akamai:domains
+  }
+  container akamai-cloudlet "cloudlet" {
+    icon akamai:cloudlet
+  }
+  container akamai-edgeworkers "edgeworkers" {
+    icon akamai:edgeworkers
+  }
+  container akamai-functions "functions" {
+    icon akamai:functions
+  }
+  container akamai-apisecurity "apisecurity" {
+    icon akamai:apisecurity
+  }
+  container akamai-appandapiprotector "appandapiprotector" {
+    icon akamai:appandapiprotector
+  }
+  container akamai-appsecurity "appsecurity" {
+    icon akamai:appsecurity
+  }
+  container akamai-bot "bot" {
+    icon akamai:bot
+  }
+}
+
+system akamai-2 "Akamai (Linode) 2" "24 icons: firewall, identity, k8s-cluster, load-balancer, and more" {
+  owner catalogue-co.design.icons.drawing
+  container akamai-cloudfirewall "cloudfirewall" {
+    icon akamai:cloudfirewall
+  }
+  container akamai-kona "kona" {
+    icon akamai:kona
+  }
+  container akamai-accountprotector "accountprotector" {
+    icon akamai:accountprotector
+  }
+  container akamai-eaa "eaa" {
+    icon akamai:eaa
+  }
+  container akamai-enterpriseapplicationaccess "enterpriseapplicationaccess" {
+    icon akamai:enterpriseapplicationaccess
+  }
+  container akamai-linodekubernetesengine "linodekubernetesengine" {
+    icon akamai:linodekubernetesengine
+  }
+  container akamai-lke "lke" {
+    icon akamai:lke
+  }
+  container akamai-globaltrafficmanagement "globaltrafficmanagement" {
+    icon akamai:globaltrafficmanagement
+  }
+  container akamai-gtm "gtm" {
+    icon akamai:gtm
+  }
+  container akamai-nodebalancer "nodebalancer" {
+    icon akamai:nodebalancer
+  }
+  container akamai-cloudmonitor "cloudmonitor" {
+    icon akamai:cloudmonitor
+  }
+  container akamai-mpulse "mpulse" {
+    icon akamai:mpulse
+  }
+  container akamai-traffic "traffic" {
+    icon akamai:traffic
+  }
+  container akamai-vlan "vlan" {
+    icon akamai:vlan
+  }
+  container akamai-vpc "vpc" {
+    icon akamai:vpc
+  }
+  container akamai-secureinternetaccess "secureinternetaccess" {
+    icon akamai:secureinternetaccess
+  }
+  container akamai-sia "sia" {
+    icon akamai:sia
+  }
+  container akamai-guardicore "guardicore" {
+    icon akamai:guardicore
+  }
+  container akamai-segmentation "segmentation" {
+    icon akamai:segmentation
+  }
+  container akamai-datastream "datastream" {
+    icon akamai:datastream
+  }
+  container akamai-computeinstance "computeinstance" {
+    icon akamai:computeinstance
+  }
+  container akamai-dedicatedcpu "dedicatedcpu" {
+    icon akamai:dedicatedcpu
+  }
+  container akamai-gpu "gpu" {
+    icon akamai:gpu
+  }
+  container akamai-linode "linode" {
+    icon akamai:linode
+  }
+}
+
+system akamai-3 "Akamai (Linode) 3" "1 icons: vm" {
+  owner catalogue-co.design.icons.drawing
+  container akamai-sharedcpu "sharedcpu" {
+    icon akamai:sharedcpu
+  }
+}
+
+system hetzner-1 "Hetzner 1" "21 icons: admin, az, backup, bucket, and more" {
+  owner catalogue-co.design.icons.drawing
+  container hetzner-project "project" {
+    icon hetzner:project
+  }
+  container hetzner-placementgroup "placementgroup" {
+    icon hetzner:placementgroup
+  }
+  container hetzner-backups "backups" {
+    icon hetzner:backups
+  }
+  container hetzner-snapshot "snapshot" {
+    icon hetzner:snapshot
+  }
+  container hetzner-objectstorage "objectstorage" {
+    icon hetzner:objectstorage
+  }
+  container hetzner-certificates "certificates" {
+    icon hetzner:certificates
+  }
+  container hetzner-colocation "colocation" {
+    icon hetzner:colocation
+  }
+  container hetzner-volume "volume" {
+    icon hetzner:volume
+  }
+  container hetzner-dns "dns" {
+    icon hetzner:dns
+  }
+  container hetzner-storage "storage" {
+    icon hetzner:storage
+  }
+  container hetzner-firewall "firewall" {
+    icon hetzner:firewall
+  }
+  container hetzner-sshkeys "sshkeys" {
+    icon hetzner:sshkeys
+  }
+  container hetzner-loadbalancer "loadbalancer" {
+    icon hetzner:loadbalancer
+  }
+  container hetzner-floatingip "floatingip" {
+    icon hetzner:floatingip
+  }
+  container hetzner-primaryip "primaryip" {
+    icon hetzner:primaryip
+  }
+  container hetzner-network "network" {
+    icon hetzner:network
+  }
+  container hetzner-dedicated "dedicated" {
+    icon hetzner:dedicated
+  }
+  container hetzner-robot "robot" {
+    icon hetzner:robot
+  }
+  container hetzner-ccx "ccx" {
+    icon hetzner:ccx
+  }
+  container hetzner-cloudserver "cloudserver" {
+    icon hetzner:cloudserver
+  }
+  container hetzner-cpx "cpx" {
+    icon hetzner:cpx
+  }
+}
+
+system ovh-1 "OVHcloud 1" "24 icons: archive, bucket, cache, cdn, and more" {
+  owner catalogue-co.design.icons.drawing
+  container ovh-coldarchive "coldarchive" {
+    icon ovh:coldarchive
+  }
+  container ovh-objectstorage "objectstorage" {
+    icon ovh:objectstorage
+  }
+  container ovh-managedredis "managedredis" {
+    icon ovh:managedredis
+  }
+  container ovh-cdn "cdn" {
+    icon ovh:cdn
+  }
+  container ovh-publiccloud "publiccloud" {
+    icon ovh:publiccloud
+  }
+  container ovh-dataplatform "dataplatform" {
+    icon ovh:dataplatform
+  }
+  container ovh-databases "databases" {
+    icon ovh:databases
+  }
+  container ovh-managedmysql "managedmysql" {
+    icon ovh:managedmysql
+  }
+  container ovh-managedpostgresql "managedpostgresql" {
+    icon ovh:managedpostgresql
+  }
+  container ovh-anticddos "anticddos" {
+    icon ovh:anticddos
+  }
+  container ovh-antiddos "antiddos" {
+    icon ovh:antiddos
+  }
+  container ovh-blockstorage "blockstorage" {
+    icon ovh:blockstorage
+  }
+  container ovh-dns "dns" {
+    icon ovh:dns
+  }
+  container ovh-domains "domains" {
+    icon ovh:domains
+  }
+  container ovh-managedmongodb "managedmongodb" {
+    icon ovh:managedmongodb
+  }
+  container ovh-filestorage "filestorage" {
+    icon ovh:filestorage
+  }
+  container ovh-nas "nas" {
+    icon ovh:nas
+  }
+  container ovh-iam "iam" {
+    icon ovh:iam
+  }
+  container ovh-kubernetes "kubernetes" {
+    icon ovh:kubernetes
+  }
+  container ovh-kms "kms" {
+    icon ovh:kms
+  }
+  container ovh-aiendpoints "aiendpoints" {
+    icon ovh:aiendpoints
+  }
+  container ovh-loadbalancer "loadbalancer" {
+    icon ovh:loadbalancer
+  }
+  container ovh-logs "logs" {
+    icon ovh:logs
+  }
+  container ovh-aideploy "aideploy" {
+    icon ovh:aideploy
+  }
+}
+
+system ovh-2 "OVHcloud 2" "16 icons: monitoring, nat-gateway, network, notebook, and more" {
+  owner catalogue-co.design.icons.drawing
+  container ovh-metrics "metrics" {
+    icon ovh:metrics
+  }
+  container ovh-floatingip "floatingip" {
+    icon ovh:floatingip
+  }
+  container ovh-gateway "gateway" {
+    icon ovh:gateway
+  }
+  container ovh-privatenetwork "privatenetwork" {
+    icon ovh:privatenetwork
+  }
+  container ovh-vrack "vrack" {
+    icon ovh:vrack
+  }
+  container ovh-notebooks "notebooks" {
+    icon ovh:notebooks
+  }
+  container ovh-containerregistry "containerregistry" {
+    icon ovh:containerregistry
+  }
+  container ovh-opensearch "opensearch" {
+    icon ovh:opensearch
+  }
+  container ovh-baremetal "baremetal" {
+    icon ovh:baremetal
+  }
+  container ovh-dedicatedserver "dedicatedserver" {
+    icon ovh:dedicatedserver
+  }
+  container ovh-managedkafka "managedkafka" {
+    icon ovh:managedkafka
+  }
+  container ovh-aitraining "aitraining" {
+    icon ovh:aitraining
+  }
+  container ovh-secretmanager "secretmanager" {
+    icon ovh:secretmanager
+  }
+  container ovh-instance "instance" {
+    icon ovh:instance
+  }
+  container ovh-vps "vps" {
+    icon ovh:vps
+  }
+  container ovh-vpn "vpn" {
+    icon ovh:vpn
+  }
+}
+
+system scaleway-1 "Scaleway 1" "24 icons: archive, batch-job, bucket, cache, and more" {
+  owner catalogue-co.design.icons.drawing
+  container scaleway-glacier "glacier" {
+    icon scaleway:glacier
+  }
+  container scaleway-jobs "jobs" {
+    icon scaleway:jobs
+  }
+  container scaleway-objectstorage "objectstorage" {
+    icon scaleway:objectstorage
+  }
+  container scaleway-managedredis "managedredis" {
+    icon scaleway:managedredis
+  }
+  container scaleway-edgeservices "edgeservices" {
+    icon scaleway:edgeservices
+  }
+  container scaleway-containers "containers" {
+    icon scaleway:containers
+  }
+  container scaleway-databases "databases" {
+    icon scaleway:databases
+  }
+  container scaleway-managedmysql "managedmysql" {
+    icon scaleway:managedmysql
+  }
+  container scaleway-managedpostgresql "managedpostgresql" {
+    icon scaleway:managedpostgresql
+  }
+  container scaleway-serverlesssqldatabase "serverlesssqldatabase" {
+    icon scaleway:serverlesssqldatabase
+  }
+  container scaleway-blockstorage "blockstorage" {
+    icon scaleway:blockstorage
+  }
+  container scaleway-dns "dns" {
+    icon scaleway:dns
+  }
+  container scaleway-domains "domains" {
+    icon scaleway:domains
+  }
+  container scaleway-managedmongodb "managedmongodb" {
+    icon scaleway:managedmongodb
+  }
+  container scaleway-tem "tem" {
+    icon scaleway:tem
+  }
+  container scaleway-transactionalemail "transactionalemail" {
+    icon scaleway:transactionalemail
+  }
+  container scaleway-filestorage "filestorage" {
+    icon scaleway:filestorage
+  }
+  container scaleway-functions "functions" {
+    icon scaleway:functions
+  }
+  container scaleway-iam "iam" {
+    icon scaleway:iam
+  }
+  container scaleway-iot "iot" {
+    icon scaleway:iot
+  }
+  container scaleway-kapsule "kapsule" {
+    icon scaleway:kapsule
+  }
+  container scaleway-kosmos "kosmos" {
+    icon scaleway:kosmos
+  }
+  container scaleway-kubernetes "kubernetes" {
+    icon scaleway:kubernetes
+  }
+  container scaleway-keymanager "keymanager" {
+    icon scaleway:keymanager
+  }
+}
+
+system scaleway-2 "Scaleway 2" "22 icons: llm, load-balancer, logging, ml-model, and more" {
+  owner catalogue-co.design.icons.drawing
+  container scaleway-generativeapis "generativeapis" {
+    icon scaleway:generativeapis
+  }
+  container scaleway-loadbalancer "loadbalancer" {
+    icon scaleway:loadbalancer
+  }
+  container scaleway-logs "logs" {
+    icon scaleway:logs
+  }
+  container scaleway-inference "inference" {
+    icon scaleway:inference
+  }
+  container scaleway-cockpit "cockpit" {
+    icon scaleway:cockpit
+  }
+  container scaleway-observability "observability" {
+    icon scaleway:observability
+  }
+  container scaleway-flexibleip "flexibleip" {
+    icon scaleway:flexibleip
+  }
+  container scaleway-publicgateway "publicgateway" {
+    icon scaleway:publicgateway
+  }
+  container scaleway-privatenetworks "privatenetworks" {
+    icon scaleway:privatenetworks
+  }
+  container scaleway-vpc "vpc" {
+    icon scaleway:vpc
+  }
+  container scaleway-sns "sns" {
+    icon scaleway:sns
+  }
+  container scaleway-messagingandqueuing "messagingandqueuing" {
+    icon scaleway:messagingandqueuing
+  }
+  container scaleway-mnq "mnq" {
+    icon scaleway:mnq
+  }
+  container scaleway-natsserver "natsserver" {
+    icon scaleway:natsserver
+  }
+  container scaleway-sqs "sqs" {
+    icon scaleway:sqs
+  }
+  container scaleway-containerregistry "containerregistry" {
+    icon scaleway:containerregistry
+  }
+  container scaleway-opensearch "opensearch" {
+    icon scaleway:opensearch
+  }
+  container scaleway-baremetal "baremetal" {
+    icon scaleway:baremetal
+  }
+  container scaleway-dedibox "dedibox" {
+    icon scaleway:dedibox
+  }
+  container scaleway-elasticmetal "elasticmetal" {
+    icon scaleway:elasticmetal
+  }
+  container scaleway-secretmanager "secretmanager" {
+    icon scaleway:secretmanager
+  }
+  container scaleway-gpuinstances "gpuinstances" {
+    icon scaleway:gpuinstances
+  }
+}
+
+system heroku-1 "Heroku 1" "24 icons: admin, batch-job, cache, certificate, and more" {
+  owner catalogue-co.design.icons.drawing
+  container heroku-herokuenterprise "herokuenterprise" {
+    icon heroku:herokuenterprise
+  }
+  container heroku-oneoffdyno "oneoffdyno" {
+    icon heroku:oneoffdyno
+  }
+  container heroku-herokuredis "herokuredis" {
+    icon heroku:herokuredis
+  }
+  container heroku-acm "acm" {
+    icon heroku:acm
+  }
+  container heroku-appsecuritymanagement "appsecuritymanagement" {
+    icon heroku:appsecuritymanagement
+  }
+  container heroku-ssl "ssl" {
+    icon heroku:ssl
+  }
+  container heroku-herokucli "herokucli" {
+    icon heroku:herokucli
+  }
+  container heroku-dyno "dyno" {
+    icon heroku:dyno
+  }
+  container heroku-herokupostgres "herokupostgres" {
+    icon heroku:herokupostgres
+  }
+  container heroku-dns "dns" {
+    icon heroku:dns
+  }
+  container heroku-connect "connect" {
+    icon heroku:connect
+  }
+  container heroku-shield "shield" {
+    icon heroku:shield
+  }
+  container heroku-router "router" {
+    icon heroku:router
+  }
+  container heroku-logging "logging" {
+    icon heroku:logging
+  }
+  container heroku-papertrail "papertrail" {
+    icon heroku:papertrail
+  }
+  container heroku-appmetrics "appmetrics" {
+    icon heroku:appmetrics
+  }
+  container heroku-privatespaces "privatespaces" {
+    icon heroku:privatespaces
+  }
+  container heroku-buildpacks "buildpacks" {
+    icon heroku:buildpacks
+  }
+  container heroku-pipelines "pipelines" {
+    icon heroku:pipelines
+  }
+  container heroku-releasephase "releasephase" {
+    icon heroku:releasephase
+  }
+  container heroku-reviewapps "reviewapps" {
+    icon heroku:reviewapps
+  }
+  container heroku-addons "addons" {
+    icon heroku:addons
+  }
+  container heroku-herokuscheduler "herokuscheduler" {
+    icon heroku:herokuscheduler
+  }
+  container heroku-apachekafkaonheroku "apachekafkaonheroku" {
+    icon heroku:apachekafkaonheroku
+  }
+}
+
+system heroku-2 "Heroku 2" "3 icons: user-group, worker, workflow" {
+  owner catalogue-co.design.icons.drawing
+  container heroku-herokuteams "herokuteams" {
+    icon heroku:herokuteams
+  }
+  container heroku-workerdyno "workerdyno" {
+    icon heroku:workerdyno
+  }
+  container heroku-herokuflow "herokuflow" {
+    icon heroku:herokuflow
+  }
+}
+
+system vultr-1 "Vultr 1" "24 icons: backup, bucket, cache, cdn, and more" {
+  owner catalogue-co.design.icons.drawing
+  container vultr-backups "backups" {
+    icon vultr:backups
+  }
+  container vultr-snapshots "snapshots" {
+    icon vultr:snapshots
+  }
+  container vultr-objectstorage "objectstorage" {
+    icon vultr:objectstorage
+  }
+  container vultr-managedredis "managedredis" {
+    icon vultr:managedredis
+  }
+  container vultr-managedvalkey "managedvalkey" {
+    icon vultr:managedvalkey
+  }
+  container vultr-cdn "cdn" {
+    icon vultr:cdn
+  }
+  container vultr-managedmysql "managedmysql" {
+    icon vultr:managedmysql
+  }
+  container vultr-managedpostgresql "managedpostgresql" {
+    icon vultr:managedpostgresql
+  }
+  container vultr-ddosprotection "ddosprotection" {
+    icon vultr:ddosprotection
+  }
+  container vultr-blockstorage "blockstorage" {
+    icon vultr:blockstorage
+  }
+  container vultr-dns "dns" {
+    icon vultr:dns
+  }
+  container vultr-managedmongodb "managedmongodb" {
+    icon vultr:managedmongodb
+  }
+  container vultr-firewall "firewall" {
+    icon vultr:firewall
+  }
+  container vultr-kubernetes "kubernetes" {
+    icon vultr:kubernetes
+  }
+  container vultr-vke "vke" {
+    icon vultr:vke
+  }
+  container vultr-serverlessinference "serverlessinference" {
+    icon vultr:serverlessinference
+  }
+  container vultr-vultrinference "vultrinference" {
+    icon vultr:vultrinference
+  }
+  container vultr-loadbalancer "loadbalancer" {
+    icon vultr:loadbalancer
+  }
+  container vultr-reservedip "reservedip" {
+    icon vultr:reservedip
+  }
+  container vultr-vpc "vpc" {
+    icon vultr:vpc
+  }
+  container vultr-containerregistry "containerregistry" {
+    icon vultr:containerregistry
+  }
+  container vultr-baremetal "baremetal" {
+    icon vultr:baremetal
+  }
+  container vultr-managedkafka "managedkafka" {
+    icon vultr:managedkafka
+  }
+  container vultr-cloudcompute "cloudcompute" {
+    icon vultr:cloudcompute
+  }
+}
+
+system vultr-2 "Vultr 2" "1 icons: vm" {
+  owner catalogue-co.design.icons.drawing
+  container vultr-gpu "gpu" {
+    icon vultr:gpu
+  }
+}
+
+system kubernetes-1 "Kubernetes 1" "24 icons: api-gateway, batch-job, certificate, component, and more" {
+  owner catalogue-co.design.icons.drawing
+  container kubernetes-apiserver "apiserver" {
+    icon kubernetes:apiserver
+  }
+  container kubernetes-gateway "gateway" {
+    icon kubernetes:gateway
+  }
+  container kubernetes-httproute "httproute" {
+    icon kubernetes:httproute
+  }
+  container kubernetes-ingress "ingress" {
+    icon kubernetes:ingress
+  }
+  container kubernetes-job "job" {
+    icon kubernetes:job
+  }
+  container kubernetes-certmanager "certmanager" {
+    icon kubernetes:certmanager
+  }
+  container kubernetes-crd "crd" {
+    icon kubernetes:crd
+  }
+  container kubernetes-customresourcedefinition "customresourcedefinition" {
+    icon kubernetes:customresourcedefinition
+  }
+  container kubernetes-daemonset "daemonset" {
+    icon kubernetes:daemonset
+  }
+  container kubernetes-deployment "deployment" {
+    icon kubernetes:deployment
+  }
+  container kubernetes-pod "pod" {
+    icon kubernetes:pod
+  }
+  container kubernetes-replicaset "replicaset" {
+    icon kubernetes:replicaset
+  }
+  container kubernetes-statefulset "statefulset" {
+    icon kubernetes:statefulset
+  }
+  container kubernetes-grafana "grafana" {
+    icon kubernetes:grafana
+  }
+  container kubernetes-csi "csi" {
+    icon kubernetes:csi
+  }
+  container kubernetes-persistentvolume "persistentvolume" {
+    icon kubernetes:persistentvolume
+  }
+  container kubernetes-pv "pv" {
+    icon kubernetes:pv
+  }
+  container kubernetes-storageclass "storageclass" {
+    icon kubernetes:storageclass
+  }
+  container kubernetes-coredns "coredns" {
+    icon kubernetes:coredns
+  }
+  container kubernetes-configmap "configmap" {
+    icon kubernetes:configmap
+  }
+  container kubernetes-networkpolicy "networkpolicy" {
+    icon kubernetes:networkpolicy
+  }
+  container kubernetes-clusterrole "clusterrole" {
+    icon kubernetes:clusterrole
+  }
+  container kubernetes-rolebinding "rolebinding" {
+    icon kubernetes:rolebinding
+  }
+  container kubernetes-serviceaccount "serviceaccount" {
+    icon kubernetes:serviceaccount
+  }
+}
+
+system kubernetes-2 "Kubernetes 2" "24 icons: k8s-cluster, key, load-balancer, monitoring, and more" {
+  owner catalogue-co.design.icons.drawing
+  container kubernetes-cluster "cluster" {
+    icon kubernetes:cluster
+  }
+  container kubernetes-controlplane "controlplane" {
+    icon kubernetes:controlplane
+  }
+  container kubernetes-etcd "etcd" {
+    icon kubernetes:etcd
+  }
+  container kubernetes-service "service" {
+    icon kubernetes:service
+  }
+  container kubernetes-prometheus "prometheus" {
+    icon kubernetes:prometheus
+  }
+  container kubernetes-endpoints "endpoints" {
+    icon kubernetes:endpoints
+  }
+  container kubernetes-argocd "argocd" {
+    icon kubernetes:argocd
+  }
+  container kubernetes-flux "flux" {
+    icon kubernetes:flux
+  }
+  container kubernetes-kustomize "kustomize" {
+    icon kubernetes:kustomize
+  }
+  container kubernetes-envoy "envoy" {
+    icon kubernetes:envoy
+  }
+  container kubernetes-kubeproxy "kubeproxy" {
+    icon kubernetes:kubeproxy
+  }
+  container kubernetes-limitrange "limitrange" {
+    icon kubernetes:limitrange
+  }
+  container kubernetes-pdb "pdb" {
+    icon kubernetes:pdb
+  }
+  container kubernetes-poddisruptionbudget "poddisruptionbudget" {
+    icon kubernetes:poddisruptionbudget
+  }
+  container kubernetes-resourcequota "resourcequota" {
+    icon kubernetes:resourcequota
+  }
+  container kubernetes-helm "helm" {
+    icon kubernetes:helm
+  }
+  container kubernetes-cronjob "cronjob" {
+    icon kubernetes:cronjob
+  }
+  container kubernetes-horizontalpodautoscaler "horizontalpodautoscaler" {
+    icon kubernetes:horizontalpodautoscaler
+  }
+  container kubernetes-hpa "hpa" {
+    icon kubernetes:hpa
+  }
+  container kubernetes-scheduler "scheduler" {
+    icon kubernetes:scheduler
+  }
+  container kubernetes-verticalpodautoscaler "verticalpodautoscaler" {
+    icon kubernetes:verticalpodautoscaler
+  }
+  container kubernetes-vpa "vpa" {
+    icon kubernetes:vpa
+  }
+  container kubernetes-istio "istio" {
+    icon kubernetes:istio
+  }
+  container kubernetes-linkerd "linkerd" {
+    icon kubernetes:linkerd
+  }
+}
+
+system kubernetes-3 "Kubernetes 3" "9 icons: sidecar, subnet, vault, vm, and more" {
+  owner catalogue-co.design.icons.drawing
+  container kubernetes-sidecar "sidecar" {
+    icon kubernetes:sidecar
+  }
+  container kubernetes-namespace "namespace" {
+    icon kubernetes:namespace
+  }
+  container kubernetes-secret "secret" {
+    icon kubernetes:secret
+  }
+  container kubernetes-node "node" {
+    icon kubernetes:node
+  }
+  container kubernetes-admissionwebhook "admissionwebhook" {
+    icon kubernetes:admissionwebhook
+  }
+  container kubernetes-controller "controller" {
+    icon kubernetes:controller
+  }
+  container kubernetes-kubelet "kubelet" {
+    icon kubernetes:kubelet
+  }
+  container kubernetes-operator "operator" {
+    icon kubernetes:operator
+  }
+  container kubernetes-worker "worker" {
+    icon kubernetes:worker
+  }
+}
+
+system openshift-1 "OpenShift 1" "24 icons: admin, api-gateway, container, dashboard, and more" {
+  owner catalogue-co.design.icons.drawing
+  container openshift-acm "acm" {
+    icon openshift:acm
+  }
+  container openshift-advancedclustermanagement "advancedclustermanagement" {
+    icon openshift:advancedclustermanagement
+  }
+  container openshift-route "route" {
+    icon openshift:route
+  }
+  container openshift-deploymentconfig "deploymentconfig" {
+    icon openshift:deploymentconfig
+  }
+  container openshift-console "console" {
+    icon openshift:console
+  }
+  container openshift-datafoundation "datafoundation" {
+    icon openshift:datafoundation
+  }
+  container openshift-odf "odf" {
+    icon openshift:odf
+  }
+  container openshift-knative "knative" {
+    icon openshift:knative
+  }
+  container openshift-serverless "serverless" {
+    icon openshift:serverless
+  }
+  container openshift-cluster "cluster" {
+    icon openshift:cluster
+  }
+  container openshift-loggingstack "loggingstack" {
+    icon openshift:loggingstack
+  }
+  container openshift-monitoringstack "monitoringstack" {
+    icon openshift:monitoringstack
+  }
+  container openshift-build "build" {
+    icon openshift:build
+  }
+  container openshift-gitops "gitops" {
+    icon openshift:gitops
+  }
+  container openshift-pipelines "pipelines" {
+    icon openshift:pipelines
+  }
+  container openshift-s2i "s2i" {
+    icon openshift:s2i
+  }
+  container openshift-sourcetoimage "sourcetoimage" {
+    icon openshift:sourcetoimage
+  }
+  container openshift-tekton "tekton" {
+    icon openshift:tekton
+  }
+  container openshift-imagestream "imagestream" {
+    icon openshift:imagestream
+  }
+  container openshift-operatorhub "operatorhub" {
+    icon openshift:operatorhub
+  }
+  container openshift-quay "quay" {
+    icon openshift:quay
+  }
+  container openshift-servicemesh "servicemesh" {
+    icon openshift:servicemesh
+  }
+  container openshift-acs "acs" {
+    icon openshift:acs
+  }
+  container openshift-advancedclustersecurity "advancedclustersecurity" {
+    icon openshift:advancedclustersecurity
+  }
+}
+
+system openshift-2 "OpenShift 2" "4 icons: subnet, vm, worker" {
+  owner catalogue-co.design.icons.drawing
+  container openshift-project "project" {
+    icon openshift:project
+  }
+  container openshift-kubevirt "kubevirt" {
+    icon openshift:kubevirt
+  }
+  container openshift-virtualization "virtualization" {
+    icon openshift:virtualization
+  }
+  container openshift-operator "operator" {
+    icon openshift:operator
+  }
+}
+
+system vmware-1 "VMware 1" "24 icons: admin, backup, browser, cloud, and more" {
+  owner catalogue-co.design.icons.drawing
+  container vmware-tanzumissioncontrol "tanzumissioncontrol" {
+    icon vmware:tanzumissioncontrol
+  }
+  container vmware-vcenter "vcenter" {
+    icon vmware:vcenter
+  }
+  container vmware-vcloudavailability "vcloudavailability" {
+    icon vmware:vcloudavailability
+  }
+  container vmware-horizon "horizon" {
+    icon vmware:horizon
+  }
+  container vmware-avs "avs" {
+    icon vmware:avs
+  }
+  container vmware-azurevmwaresolution "azurevmwaresolution" {
+    icon vmware:azurevmwaresolution
+  }
+  container vmware-cloudonaws "cloudonaws" {
+    icon vmware:cloudonaws
+  }
+  container vmware-gcve "gcve" {
+    icon vmware:gcve
+  }
+  container vmware-googlecloudvmwareengine "googlecloudvmwareengine" {
+    icon vmware:googlecloudvmwareengine
+  }
+  container vmware-vcloud "vcloud" {
+    icon vmware:vcloud
+  }
+  container vmware-tanzuapplicationplatform "tanzuapplicationplatform" {
+    icon vmware:tanzuapplicationplatform
+  }
+  container vmware-vsan "vsan" {
+    icon vmware:vsan
+  }
+  container vmware-tanzu "tanzu" {
+    icon vmware:tanzu
+  }
+  container vmware-tkg "tkg" {
+    icon vmware:tkg
+  }
+  container vmware-avi "avi" {
+    icon vmware:avi
+  }
+  container vmware-nsxalb "nsxalb" {
+    icon vmware:nsxalb
+  }
+  container vmware-arialogs "arialogs" {
+    icon vmware:arialogs
+  }
+  container vmware-vmwareworkspaceone "vmwareworkspaceone" {
+    icon vmware:vmwareworkspaceone
+  }
+  container vmware-aria "aria" {
+    icon vmware:aria
+  }
+  container vmware-vrealize "vrealize" {
+    icon vmware:vrealize
+  }
+  container vmware-nsx "nsx" {
+    icon vmware:nsx
+  }
+  container vmware-ariaautomation "ariaautomation" {
+    icon vmware:ariaautomation
+  }
+  container vmware-sase "sase" {
+    icon vmware:sase
+  }
+  container vmware-harbor "harbor" {
+    icon vmware:harbor
+  }
+}
+
+system vmware-2 "VMware 2" "8 icons: router, server, service-mesh, siem, and more" {
+  owner catalogue-co.design.icons.drawing
+  container vmware-sdwan "sdwan" {
+    icon vmware:sdwan
+  }
+  container vmware-velocloud "velocloud" {
+    icon vmware:velocloud
+  }
+  container vmware-esxi "esxi" {
+    icon vmware:esxi
+  }
+  container vmware-tanzuservicemesh "tanzuservicemesh" {
+    icon vmware:tanzuservicemesh
+  }
+  container vmware-carbonblack "carbonblack" {
+    icon vmware:carbonblack
+  }
+  container vmware-workspacesecurity "workspacesecurity" {
+    icon vmware:workspacesecurity
+  }
+  container vmware-vm "vm" {
+    icon vmware:vm
+  }
+  container vmware-vsphere "vsphere" {
+    icon vmware:vsphere
+  }
+}
+
+system snowflake-1 "Snowflake 1" "24 icons: ai-agent, alert, backup, browser, and more" {
+  owner catalogue-co.design.icons.drawing
+  container snowflake-cortexanalyst "cortexanalyst" {
+    icon snowflake:cortexanalyst
+  }
+  container snowflake-alerts "alerts" {
+    icon snowflake:alerts
+  }
+  container snowflake-failsafe "failsafe" {
+    icon snowflake:failsafe
+  }
+  container snowflake-replication "replication" {
+    icon snowflake:replication
+  }
+  container snowflake-timetravel "timetravel" {
+    icon snowflake:timetravel
+  }
+  container snowflake-streamlit "streamlit" {
+    icon snowflake:streamlit
+  }
+  container snowflake-externalstage "externalstage" {
+    icon snowflake:externalstage
+  }
+  container snowflake-snowparkcontainerservices "snowparkcontainerservices" {
+    icon snowflake:snowparkcontainerservices
+  }
+  container snowflake-horizon "horizon" {
+    icon snowflake:horizon
+  }
+  container snowflake-polaris "polaris" {
+    icon snowflake:polaris
+  }
+  container snowflake-tags "tags" {
+    icon snowflake:tags
+  }
+  container snowflake-virtualwarehouse "virtualwarehouse" {
+    icon snowflake:virtualwarehouse
+  }
+  container snowflake-database "database" {
+    icon snowflake:database
+  }
+  container snowflake-schema "schema" {
+    icon snowflake:schema
+  }
+  container snowflake-table "table" {
+    icon snowflake:table
+  }
+  container snowflake-dynamictable "dynamictable" {
+    icon snowflake:dynamictable
+  }
+  container snowflake-snowpipe "snowpipe" {
+    icon snowflake:snowpipe
+  }
+  container snowflake-featurestore "featurestore" {
+    icon snowflake:featurestore
+  }
+  container snowflake-iceberg "iceberg" {
+    icon snowflake:iceberg
+  }
+  container snowflake-cortex "cortex" {
+    icon snowflake:cortex
+  }
+  container snowflake-cleanrooms "cleanrooms" {
+    icon snowflake:cleanrooms
+  }
+  container snowflake-governance "governance" {
+    icon snowflake:governance
+  }
+  container snowflake-masking "masking" {
+    icon snowflake:masking
+  }
+  container snowflake-rowaccesspolicy "rowaccesspolicy" {
+    icon snowflake:rowaccesspolicy
+  }
+}
+
+system snowflake-2 "Snowflake 2" "15 icons: logging, ml-model, monitoring, notebook, and more" {
+  owner catalogue-co.design.icons.drawing
+  container snowflake-eventtable "eventtable" {
+    icon snowflake:eventtable
+  }
+  container snowflake-mlfunctions "mlfunctions" {
+    icon snowflake:mlfunctions
+  }
+  container snowflake-resourcemonitor "resourcemonitor" {
+    icon snowflake:resourcemonitor
+  }
+  container snowflake-notebooks "notebooks" {
+    icon snowflake:notebooks
+  }
+  container snowflake-snowpark "snowpark" {
+    icon snowflake:snowpark
+  }
+  container snowflake-datasharing "datasharing" {
+    icon snowflake:datasharing
+  }
+  container snowflake-share "share" {
+    icon snowflake:share
+  }
+  container snowflake-listing "listing" {
+    icon snowflake:listing
+  }
+  container snowflake-marketplace "marketplace" {
+    icon snowflake:marketplace
+  }
+  container snowflake-modelregistry "modelregistry" {
+    icon snowflake:modelregistry
+  }
+  container snowflake-nativeapps "nativeapps" {
+    icon snowflake:nativeapps
+  }
+  container snowflake-tasks "tasks" {
+    icon snowflake:tasks
+  }
+  container snowflake-cortexsearch "cortexsearch" {
+    icon snowflake:cortexsearch
+  }
+  container snowflake-snowpipestreaming "snowpipestreaming" {
+    icon snowflake:snowpipestreaming
+  }
+  container snowflake-streams "streams" {
+    icon snowflake:streams
+  }
+}
+
+system databricks-1 "Databricks 1" "24 icons: ai-agent, batch-job, browser, bucket, and more" {
+  owner catalogue-co.design.icons.drawing
+  container databricks-agentbricks "agentbricks" {
+    icon databricks:agentbricks
+  }
+  container databricks-genie "genie" {
+    icon databricks:genie
+  }
+  container databricks-jobs "jobs" {
+    icon databricks:jobs
+  }
+  container databricks-apps "apps" {
+    icon databricks:apps
+  }
+  container databricks-volumes "volumes" {
+    icon databricks:volumes
+  }
+  container databricks-aibi "aibi" {
+    icon databricks:aibi
+  }
+  container databricks-dashboards "dashboards" {
+    icon databricks:dashboards
+  }
+  container databricks-lakeview "lakeview" {
+    icon databricks:lakeview
+  }
+  container databricks-catalog "catalog" {
+    icon databricks:catalog
+  }
+  container databricks-databrickssql "databrickssql" {
+    icon databricks:databrickssql
+  }
+  container databricks-sqlwarehouse "sqlwarehouse" {
+    icon databricks:sqlwarehouse
+  }
+  container databricks-lakebase "lakebase" {
+    icon databricks:lakebase
+  }
+  container databricks-autoloader "autoloader" {
+    icon databricks:autoloader
+  }
+  container databricks-cloudfetch "cloudfetch" {
+    icon databricks:cloudfetch
+  }
+  container databricks-cluster "cluster" {
+    icon databricks:cluster
+  }
+  container databricks-featureengineering "featureengineering" {
+    icon databricks:featureengineering
+  }
+  container databricks-featurestore "featurestore" {
+    icon databricks:featurestore
+  }
+  container databricks-dbfs "dbfs" {
+    icon databricks:dbfs
+  }
+  container databricks-repos "repos" {
+    icon databricks:repos
+  }
+  container databricks-delta "delta" {
+    icon databricks:delta
+  }
+  container databricks-lakehouse "lakehouse" {
+    icon databricks:lakehouse
+  }
+  container databricks-foundationmodels "foundationmodels" {
+    icon databricks:foundationmodels
+  }
+  container databricks-mosaicai "mosaicai" {
+    icon databricks:mosaicai
+  }
+  container databricks-cleanrooms "cleanrooms" {
+    icon databricks:cleanrooms
+  }
+}
+
+system databricks-2 "Databricks 2" "16 icons: ml-model, monitoring, notebook, peering, and more" {
+  owner catalogue-co.design.icons.drawing
+  container databricks-automl "automl" {
+    icon databricks:automl
+  }
+  container databricks-mlflow "mlflow" {
+    icon databricks:mlflow
+  }
+  container databricks-modelserving "modelserving" {
+    icon databricks:modelserving
+  }
+  container databricks-lakehousemonitoring "lakehousemonitoring" {
+    icon databricks:lakehousemonitoring
+  }
+  container databricks-notebook "notebook" {
+    icon databricks:notebook
+  }
+  container databricks-workspace "workspace" {
+    icon databricks:workspace
+  }
+  container databricks-deltasharing "deltasharing" {
+    icon databricks:deltasharing
+  }
+  container databricks-deltalivetables "deltalivetables" {
+    icon databricks:deltalivetables
+  }
+  container databricks-dlt "dlt" {
+    icon databricks:dlt
+  }
+  container databricks-lakeflow "lakeflow" {
+    icon databricks:lakeflow
+  }
+  container databricks-marketplace "marketplace" {
+    icon databricks:marketplace
+  }
+  container databricks-modelregistry "modelregistry" {
+    icon databricks:modelregistry
+  }
+  container databricks-structuredstreaming "structuredstreaming" {
+    icon databricks:structuredstreaming
+  }
+  container databricks-vectorsearch "vectorsearch" {
+    icon databricks:vectorsearch
+  }
+  container databricks-lakeflowjobs "lakeflowjobs" {
+    icon databricks:lakeflowjobs
+  }
+  container databricks-workflows "workflows" {
+    icon databricks:workflows
+  }
+}
