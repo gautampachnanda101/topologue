@@ -10,7 +10,7 @@ Topologue is one program, `topo`. It draws on your own computer and never needs 
 ## Get the program
 
 !!! honest "No release is published yet"
-    The commands below work from the first release, `v0.1.0`, which has not been cut yet. The release workflow, the Homebrew formula, the Scoop manifest and the npm package are written and tested in CI, but nothing has been published. Until then, [build it from the source](#build-it-from-source).
+    The commands below work from the first release, `v0.1.0`, which has not been cut yet. The release workflow, the Homebrew formula, the Scoop manifest and the npm package are written and tested in CI, but nothing has been published. Until then, [build it from the source](#build-it-from-the-source).
 
 Pick the one that suits your computer.
 
