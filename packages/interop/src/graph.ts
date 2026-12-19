@@ -352,7 +352,7 @@ export function ruleCatalogue(model: Model): Drawable | undefined {
 }
 
 /** The four kinds of team in Team Topologies. A team is tagged with one of them. */
-const TEAM_TYPES = ['stream-aligned', 'platform', 'enabling', 'complicated-subsystem'];
+const TEAM_TYPES = new Set(['stream-aligned', 'platform', 'enabling', 'complicated-subsystem']);
 
 /**
  * The teams as a drawing: one box for each team, saying what kind of team it is (from its tags) and which systems it owns,
@@ -365,7 +365,7 @@ export function teamTopology(model: Model): Drawable | undefined {
   const nodes: GNode[] = teams.map((t) => {
     const owns = [...model.elements.values()].filter((e) => e.kind === 'system' && e.owner === t.path).map((e) => clean(e.title ?? e.id));
     return {
-      id: ids.get(t.path)!, path: t.path, label: clean(t.title ?? t.id), kind: 'team', technology: t.tags.find((x) => TEAM_TYPES.includes(x)) ?? 'team',
+      id: ids.get(t.path)!, path: t.path, label: clean(t.title ?? t.id), kind: 'team', technology: t.tags.find((x) => TEAM_TYPES.has(x)) ?? 'team',
       description: clean(t.description), external: false, lane: '', shape: t.shape, icon: t.icon, ...(owns.length ? { rows: ['Owns', ...owns] } : {}),
     };
   });

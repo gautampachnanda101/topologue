@@ -123,9 +123,10 @@ export function createHandler(options: { workspace: string; token: string; port:
   /** What the last save wrote and what it replaced, so it can be undone. Lives only as long as the server. */
   let last: { before: Map<string, string>; after: Map<string, string> } | undefined;
 
+  const option = (n: string) => `<option value="${esc(n)}"${join(base, n) === root ? ' selected' : ''} title="${esc(n)}">${esc(workspaceTitle(base, n))}</option>`;
   const selector = (names: string[]) =>
     `<form method="get" action="/" style="display:inline-flex;align-items:center;gap:.4rem;margin-right:.75rem"><label for="workspace-select">Workspace</label>` +
-    `<select id="workspace-select" name="workspace" style="max-width:22rem" onchange="this.form.submit()">${names.map((n) => `<option value="${esc(n)}"${join(base, n) === root ? ' selected' : ''} title="${esc(n)}">${esc(workspaceTitle(base, n))}</option>`).join('')}</select><noscript><button>Open</button></noscript></form>`;
+    `<select id="workspace-select" name="workspace" style="max-width:22rem" onchange="this.form.submit()">${names.map((n) => option(n)).join('')}</select><noscript><button>Open</button></noscript></form>`;
 
   /** The drawn page for one version of the files. Drawing is the slow part, so a reload or a click on a box reuses it. */
   const drawn: { root?: string; version?: string; doc?: string } = {};

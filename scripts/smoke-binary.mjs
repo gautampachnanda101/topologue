@@ -20,8 +20,8 @@ function topo(...args) {
   return { code: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
 function expect(name, ok, detail = '') {
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
-  if (!ok) { console.log(detail); rmSync(home, { recursive: true, force: true }); process.exit(1); }
+  console.log(ok ? 'ok   ' + name : 'FAIL ' + name);
+  if (!ok) { console.log(String(detail).replace(/[^\x20-\x7e]/g, ' ')); rmSync(home, { recursive: true, force: true }); process.exit(1); }
 }
 
 const version = topo('--version');

@@ -49,12 +49,12 @@ try {
   mkdirSync(dist, { recursive: true });
   copyFileSync(process.execPath, exe);
   const mac = process.platform === 'darwin';
-  if (mac) execFileSync('codesign', ['--remove-signature', exe]);
+  if (mac) execFileSync('/usr/bin/codesign', ['--remove-signature', exe]);
   await inject(exe, 'NODE_SEA_BLOB', (await import('node:fs')).readFileSync(blob), {
     sentinelFuse: 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2',
     ...(mac ? { machoSegmentName: 'NODE_SEA' } : {}),
   });
-  if (mac) execFileSync('codesign', ['--sign', '-', exe]);
+  if (mac) execFileSync('/usr/bin/codesign', ['--sign', '-', exe]);
   console.log(exe);
 } finally {
   rmSync(work, { recursive: true, force: true });
