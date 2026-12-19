@@ -1,8 +1,10 @@
 name: Release
 
-# Push a tag such as v0.1.0 to publish. The tag must match the version in packages/cli/package.json.
+# Push a tag such as v0.1.0-alpha.1 to publish. Its MAJOR.MINOR.PATCH must match the version in packages/cli/package.json.
+# A tag with a pre-release (-alpha.1, -beta.1, -rc.1) makes a GitHub pre-release and an npm package under that tag, and goes to Homebrew and Scoop as topo-alpha, so the stable topo is never replaced by it.
+# A manual run (Actions, Release, Run workflow) builds and checks every platform and publishes nothing unless you turn dry_run off.
 # Each platform's program is built on that platform, smoke-tested, and attached to a GitHub release.
-# Then, only where a token is set as a repository secret, the Homebrew tap, the Scoop bucket and npm are updated.
+# Then, only where a token is set as a repository secret, the Homebrew tap and the Scoop bucket are updated. npm uses trusted publishing, which stores no token.
 on:
   push:
     tags: ['v*']
@@ -12,6 +14,11 @@ on:
         description: 'Tag to release (for example v0.1.0)'
         required: true
         type: string
+      dry_run:
+        description: 'Build and check everything, but publish nothing'
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -38,15 +45,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: The tag matches the version
+      - name: Check the tag, and make the program report it
         shell: bash
         env:
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
-        run: |
-          set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || { echo "bad tag $TAG"; exit 1; }
-          have=$(node -p "require('./packages/cli/package.json').version")
-          [ "v$have" = "$TAG" ] || { echo "tag $TAG does not match packages/cli/package.json ($have)"; exit 1; }
+        run: node scripts/set-release-version.mjs "$TAG" --kit packages/cli/src/kit.ts
       - run: npm ci --ignore-scripts
       - run: npm run build
       # Not saved in package.json or the lock file: these two tools only build the program. The result holds neither.
@@ -81,10 +84,23 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check the tag, and make the program report it
+        shell: bash
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+        run: node scripts/set-release-version.mjs "$TAG" --kit packages/cli/src/kit.ts
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm install --no-save --ignore-scripts esbuild@0.28.2
       - run: node scripts/build-binary.mjs --npm npm-package
+      - name: The package carries the whole tag
+        shell: bash
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          (cd npm-package && npm pkg set "version=${TAG#v}")
+          node -e 'const v=require("./npm-package/package.json").version; if ("v"+v!==process.env.TAG) throw new Error("package version "+v+" is not "+process.env.TAG)'
       - run: npm pack ./npm-package --dry-run
       - uses: actions/upload-artifact@v7
         with:
@@ -95,6 +111,8 @@ jobs:
   publish:
     name: Publish
     needs: [build, npm-package]
+    # A tag always publishes. A manual run publishes only when dry_run is turned off.
+    if: ${{ github.event_name == 'push' || !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -118,11 +136,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if ! gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then echo "::error::the tag $TAG does not exist; push it first so the release is built from it."; exit 1; fi
+          pre=false; case "$TAG" in *-*) pre=true;; esac
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/topo_* dist/checksums.txt --clobber
           else
             gh release create "$TAG" --title "topo $TAG" --generate-notes dist/topo_* dist/checksums.txt
           fi
+          # Say what kind of release it is every time, so a re-run puts right a release that was made by hand.
+          gh release edit "$TAG" --prerelease="$pre" --latest="$([ "$pre" = true ] && echo false || echo true)"
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -135,49 +157,87 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then echo "HOMEBREW_TAP_GITHUB_TOKEN is not set; skipping the tap."; exit 0; fi
+          name=topo; class=Topo; other=topo-alpha; desc="Describe your software in plain text; get diagrams and documents"
+          case "$TAG" in *-*) name=topo-alpha; class=TopoAlpha; other=topo; desc="Pre-release of topo: describe your software in plain text; get diagrams and documents"; echo "$TAG is a pre-release, so the tap gets it as $name and the stable topo is kept.";; esac
           bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"
           sha() { awk -v f="$1" '$2==f{print $1}' dist/checksums.txt; }
-          tmp=$(mktemp -d); git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/homebrew-tap.git" "$tmp"
+          tmp=$(mktemp -d)
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/homebrew-tap.git" "$tmp" 2>/dev/null || { echo "::error::could not clone homebrew-tap; the token in HOMEBREW_TAP_GITHUB_TOKEN needs write access to that repository."; exit 1; }
           mkdir -p "$tmp/Formula"
           sed -e "s|__VERSION__|${bare}|g" -e "s|__BASE__|${base}|g" \
               -e "s|__SHA_DARWIN_X86_64__|$(sha topo_Darwin_x86_64.tar.gz)|g" \
               -e "s|__SHA_DARWIN_ARM64__|$(sha topo_Darwin_arm64.tar.gz)|g" \
               -e "s|__SHA_LINUX_X86_64__|$(sha topo_Linux_x86_64.tar.gz)|g" \
               -e "s|__SHA_LINUX_ARM64__|$(sha topo_Linux_arm64.tar.gz)|g" \
-              packaging/homebrew/topo.rb > "$tmp/Formula/topo.rb"
+              -e "s|__CLASS__|${class}|g" -e "s|__OTHER__|${other}|g" -e "s|__DESC__|${desc}|g" \
+              packaging/homebrew/topo.rb > "$tmp/Formula/${name}.rb"
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
-          git add Formula/topo.rb
-          git commit -m "topo ${TAG}" && git push || echo "no formula change"
+          git add "Formula/${name}.rb"
+          if git diff --cached --quiet; then echo "Formula/${name}.rb is already up to date."; else git commit -m "topo ${TAG}"; git push; fi
       - name: Update the Scoop bucket (only if SCOOP_BUCKET_GITHUB_TOKEN is set)
         env:
-          GH_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN || secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          TOKEN_NAME: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN && 'SCOOP_BUCKET_GITHUB_TOKEN' || 'HOMEBREW_TAP_GITHUB_TOKEN' }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then echo "SCOOP_BUCKET_GITHUB_TOKEN is not set; skipping the bucket."; exit 0; fi
+          if [ -z "${GH_TOKEN:-}" ]; then echo "SCOOP_BUCKET_GITHUB_TOKEN is not set (and neither is HOMEBREW_TAP_GITHUB_TOKEN, which it falls back to); skipping the bucket."; exit 0; fi
+          name=topo; desc="Describe your software in plain text; get diagrams and documents"; pre=false
+          case "$TAG" in *-*) name=topo-alpha; pre=true; desc="Pre-release of topo: describe your software in plain text; get diagrams and documents"; echo "$TAG is a pre-release, so the bucket gets it as $name and the stable topo is kept.";; esac
           bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"
           sha() { awk -v f="$1" '$2==f{print $1}' dist/checksums.txt; }
-          tmp=$(mktemp -d); git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/scoop-bucket.git" "$tmp"
+          tmp=$(mktemp -d)
+          echo "Using ${TOKEN_NAME} for the bucket."
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/scoop-bucket.git" "$tmp" 2>/dev/null || { echo "::error::could not clone scoop-bucket; the token in ${TOKEN_NAME} needs write access to that repository."; exit 1; }
           mkdir -p "$tmp/bucket"
           sed -e "s|__VERSION__|${bare}|g" -e "s|__BASE__|${base}|g" \
               -e "s|__SHA_WINDOWS_X86_64__|$(sha topo_Windows_x86_64.zip)|g" \
-              packaging/scoop/topo.json > "$tmp/bucket/topo.json"
+              -e "s|__DESC__|${desc}|g" \
+              packaging/scoop/topo.json > "$tmp/bucket/${name}.json"
+          # A pre-release must not follow the stable releases, so it has no checkver or autoupdate.
+          if [ "$pre" = true ]; then jq 'del(.checkver, .autoupdate)' "$tmp/bucket/${name}.json" > "$tmp/alpha.json" && mv "$tmp/alpha.json" "$tmp/bucket/${name}.json"; fi
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
-          git add bucket/topo.json
-          git commit -m "topo ${TAG}" && git push || echo "no manifest change"
+          git add "bucket/${name}.json"
+          if git diff --cached --quiet; then echo "bucket/${name}.json is already up to date."; else git commit -m "topo ${TAG}"; git push; fi
+
+  # Like the Backstage plugins: no npm token is stored. npm trusted publishing gives this job a short-lived identity, and
+  # provenance records where the package was built. This job holds that identity, so it only publishes the package that the
+  # npm-package job built; it installs and runs nothing else.
+  npm:
+    name: Publish to npm
+    needs: [build, npm-package]
+    if: ${{ github.event_name == 'push' || !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Publish to npm (only if NPM_TOKEN is set)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Require an npm that supports trusted publishing
+        run: node -e 'const [a,b,c]=require("child_process").execFileSync("npm",["--version"],{encoding:"utf8"}).trim().split(".").map(Number); if (!(a>11||a===11&&(b>5||b===5&&c>=1))) throw new Error("npm 11.5.1 or newer is needed for trusted publishing")'
+      - uses: actions/download-artifact@v7
+        with:
+          name: npm-package
+          path: npm-package
+      - name: Publish with provenance
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then echo "NPM_TOKEN is not set; skipping npm."; exit 0; fi
-          npm publish ./artifacts/npm-package --access public
+          name=$(node -p "require('./npm-package/package.json').name")
+          version=$(node -p "require('./npm-package/package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm."; exit 0; fi
+          if ! npm view "$name" name >/dev/null 2>&1; then
+            echo "::warning::$name is not on npm yet, so it was not published there. Trusted publishing cannot publish a first version: publish it by hand once, then add a Trusted Publisher for this repository and release.yml (see CONTRIBUTING.md). The GitHub release, Homebrew and Scoop are not affected."
+            exit 0
+          fi
+          # A pre-release goes under its own tag (alpha, beta, rc), so a plain npm install never picks it up.
+          dist=latest; case "$version" in *-*) dist="${version#*-}"; dist="${dist%%.*}";; esac # alpha, beta or rc: scripts/set-release-version.mjs accepts no other pre-release
+          npm publish ./npm-package --access public --provenance --tag "$dist"

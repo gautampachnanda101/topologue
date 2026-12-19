@@ -10,7 +10,7 @@ If you cannot agree to the third point, please open an issue instead of a pull r
 
 ## Set up
 
-Run `make setup`. It checks your Node.js version (22.8 or newer), installs the dependencies, builds the project and turns on two git hooks: a pre-commit check that builds and tests, and a pre-push check that runs the full 100% coverage gate. `git push --no-verify` skips the push check. `make help` lists every command. `make qa` checks that no line runs through a box.
+Run `make setup`. It checks your Node.js version (22.8 or newer), installs the dependencies, builds the project and turns on two git hooks: a pre-commit check that builds and tests, and a pre-push check that runs the full 100% coverage gate. `git push --no-verify` skips the push check. The coverage gate runs Node with `--no-flush-bytecode`. Without it, V8 can throw away compiled code during the long tests and then report lines that did run as missed, so a file such as `png.js` came out below 100% with no uncovered line listed. Node 22.8 and later accept the flag. `make help` lists every command. `make qa` checks that no line runs through a box.
 
 ## Run it from the source
 
@@ -35,5 +35,11 @@ CI builds the program and runs it with no Node.js on the path, on Linux and macO
 
 ## Release
 
-Push a tag such as `v0.1.0` that matches the version in `packages/cli/package.json`. `.github/workflows/release.yml` builds each platform, attaches the archives to a GitHub release, and updates the Homebrew tap, the Scoop bucket and npm where the repository secrets `HOMEBREW_TAP_GITHUB_TOKEN`, `SCOOP_BUCKET_GITHUB_TOKEN` and `NPM_TOKEN` are set.
+Push a tag that matches the version in `packages/cli/package.json`: `v0.1.0` for a release, or `v0.1.0-alpha.1`, `-beta.1` or `-rc.1` for a pre-release. `.github/workflows/release.yml` builds each platform and attaches the archives to a GitHub release. A pre-release is marked as one on GitHub and goes to npm under its own tag (`alpha`, `beta` or `rc`), so `npm install` without a tag never picks it up. Homebrew and Scoop get a pre-release as `topo-alpha`, a separate package that conflicts with `topo`, so a stable install is never replaced by it.
 
+To rehearse, run the Release workflow by hand from the Actions tab. It builds and checks everything and publishes nothing unless you turn `dry_run` off.
+
+One-time setup before the first tag:
+
+1. Add the repository secret `HOMEBREW_TAP_GITHUB_TOKEN`: a token that can push to both `homebrew-tap` and `scoop-bucket`. One token is enough. To use a separate one for the bucket, also add `SCOOP_BUCKET_GITHUB_TOKEN`. Without a token, the step says it is skipping.
+2. Publish the first version of `@gpachnanda/topologue` to npm by hand, then on npmjs.com add a Trusted Publisher for this repository and `release.yml`. After that npm publishes through the workflow's own identity, with provenance, and no npm token is stored.

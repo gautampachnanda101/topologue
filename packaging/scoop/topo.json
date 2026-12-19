@@ -1,6 +1,6 @@
 {
   "version": "__VERSION__",
-  "description": "Describe your software in plain text; get diagrams and documents",
+  "description": "__DESC__",
   "homepage": "https://gautampachnanda101.github.io/topologue/",
   "license": "BUSL-1.1",
   "architecture": {

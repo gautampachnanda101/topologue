@@ -1,13 +1,15 @@
 # typed: false
 # frozen_string_literal: true
 
-# Template: the release workflow fills in __VERSION__, __BASE__ and the __SHA_*__ values
-# and commits the result to Formula/topo.rb in gautampachnanda101/homebrew-tap.
-class Topo < Formula
-  desc "Describe your software in plain text; get diagrams and documents"
+# Template: the release workflow fills in __VERSION__, __BASE__, __CLASS__, __DESC__, __OTHER__ and the __SHA_*__ values
+# and commits the result to Formula/topo.rb (Formula/topo-alpha.rb for a pre-release) in gautampachnanda101/homebrew-tap.
+class __CLASS__ < Formula
+  desc "__DESC__"
   homepage "https://gautampachnanda101.github.io/topologue/"
   version "__VERSION__"
   license "BUSL-1.1"
+
+  conflicts_with "__OTHER__", because: "both install a program called topo"
 
   on_macos do
     on_intel do
