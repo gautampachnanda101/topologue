@@ -26,4 +26,6 @@ pip install -r docs-requirements.txt
 mkdocs serve
 ```
 
+The site is published from `docs-requirements.lock`, which pins every package the build installs, with its hashes. When you change `docs-requirements.txt`, make a new lock: download the packages for Linux and Python 3.11 with `pip download`, and write each package's `==version` and every `--hash=sha256:…` that PyPI lists for it.
+
 The pictures come from `scripts/site-assets.mjs`, which draws them from the examples.

@@ -12,7 +12,7 @@ OUT       ?= output
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
-setup: check-node install build hooks ## First-time setup: check Node.js, install the dependencies, build, turn on the pre-commit hook
+setup: check-node install build hooks ## First-time setup: check Node.js, install the dependencies, build, turn on the pre-commit and pre-push hooks
 	@echo ""
 	@echo "Ready. Next: make serve (open the editor), make check (run every test) or make help."
 
@@ -28,8 +28,8 @@ install: ## Install the dependencies
 build: ## Type-check and build every package
 	npm run build
 
-hooks: ## Turn on the pre-commit hook (build and tests before every commit)
-	@if git rev-parse --git-dir >/dev/null 2>&1; then git config core.hooksPath .githooks && echo "Pre-commit hook is on (.githooks/pre-commit)."; else echo "Not a git checkout, so no pre-commit hook was set up."; fi
+hooks: ## Turn on the git hooks (build and tests before every commit; the full 100% coverage gate before every push)
+	@if git rev-parse --git-dir >/dev/null 2>&1; then git config core.hooksPath .githooks && echo "Git hooks are on: .githooks/pre-commit (build and tests) and .githooks/pre-push (the coverage gate)."; else echo "Not a git checkout, so no pre-commit hook was set up."; fi
 
 test: ## Build and run the tests
 	npm test

@@ -21,7 +21,7 @@ Open a terminal in the project folder and run:
 make setup
 ```
 
-This checks your Node.js version, installs what Topologue needs, builds it, and turns on a pre-commit check that builds and tests before every commit.
+This checks your Node.js version, installs what Topologue needs, builds it, and turns on a pre-commit check that builds and tests before every commit, and a pre-push check that runs the full 100% coverage gate, the same one the pull request runs. It takes a few minutes. `git push --no-verify` skips it.
 
 No `make`? Run the two steps yourself:
 
