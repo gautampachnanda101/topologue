@@ -29,21 +29,24 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     strategy:
-      fail-fast: true
+      # One platform failing must not hide how the others did.
+      fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-latest, label: Linux_x86_64, ext: tar.gz, exe: topo }
-          - { runner: ubuntu-24.04-arm, label: Linux_arm64, ext: tar.gz, exe: topo }
-          - { runner: macos-15-intel, label: Darwin_x86_64, ext: tar.gz, exe: topo }
-          - { runner: macos-latest, label: Darwin_arm64, ext: tar.gz, exe: topo }
-          - { runner: windows-latest, label: Windows_x86_64, ext: zip, exe: topo.exe }
+          - { runner: ubuntu-latest, label: Linux_x86_64, ext: tar.gz, exe: topo, node: 24 }
+          - { runner: ubuntu-24.04-arm, label: Linux_arm64, ext: tar.gz, exe: topo, node: 24 }
+          # The program is a copy of the Node.js that builds it. Built with Node 24.24.0, the Intel Mac program is refused by macOS
+          # (dyld: unsupported thread-local, larger than 4GB); built with Node 22 it runs. CI builds it both ways to keep checking.
+          - { runner: macos-15-intel, label: Darwin_x86_64, ext: tar.gz, exe: topo, node: 22 }
+          - { runner: macos-latest, label: Darwin_arm64, ext: tar.gz, exe: topo, node: 24 }
+          - { runner: windows-latest, label: Windows_x86_64, ext: zip, exe: topo.exe, node: 24 }
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
       - name: Check the tag, and make the program report it
         shell: bash
