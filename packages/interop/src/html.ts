@@ -258,7 +258,7 @@ restore();
 const CATALOGUES = new Set(['layers', 'data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'team-topology', 'decision-log']);
 
 /** A button that opens one searchable list of every view. It works the same with the mouse and the keyboard. */
-function viewsMenu(scenes: Scene[]): string {
+function viewsMenu(scenes: readonly Scene[]): string {
   const option = (s: Scene, i: number) => `<li role="option" id="opt${i}" data-i="${i}" data-group="${CATALOGUES.has(s.name) ? 'catalogues' : 'diagrams'}" aria-selected="false">${xml(s.title)}</li>`;
   const part = (name: string, label: string, catalogue: boolean) =>
     `<li role="presentation" class="group" data-group="${name}">${label}</li>` + scenes.map((s, i) => (CATALOGUES.has(s.name) === catalogue ? option(s, i) : '')).join('');
@@ -271,7 +271,7 @@ function viewsMenu(scenes: Scene[]): string {
 const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="topo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c3442"/><stop offset="1" stop-color="#0a141a"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#topo-g)"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#c8a64b" stroke-opacity=".55" stroke-width="1.5"/><path d="M17 24h30M32 24v19" fill="none" stroke="#c8a64b" stroke-width="5" stroke-linecap="round"/><rect x="9" y="17" width="14" height="14" rx="3.5" fill="#c8a64b"/><rect x="41" y="17" width="14" height="14" rx="3.5" fill="#c8a64b"/><rect x="25" y="39" width="14" height="14" rx="3.5" fill="#f4f1ea" stroke="#c8a64b" stroke-width="2"/><path d="M14 58h36" fill="none" stroke="#5aa3a0" stroke-width="2" stroke-linecap="round"/></svg>';
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
 
-export function html(title: string, scenes: Scene[]): string {
+export function html(title: string, scenes: readonly Scene[]): string {
   return [
     '<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">`,

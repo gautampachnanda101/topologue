@@ -84,7 +84,7 @@ function page(s: Scene): string {
   return out.join('\n');
 }
 
-export function pdf(scenes: Scene[]): Buffer {
+export function pdf(scenes: readonly Scene[]): Buffer {
   const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`;
   // Objects: 1 catalog, 2 page tree, 3 and 4 fonts, then a page and its content per view.
   const objects = [
