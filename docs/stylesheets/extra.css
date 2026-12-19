@@ -9,7 +9,13 @@
   --topo-gold: #c8a64b;
   --topo-gold-soft: #e1c979;
   --topo-paper: #f4f1ea;
-  --topo-muted: #697178;
+  --topo-muted: #586166;
+  /* The palette is "custom" in mkdocs.yml, so the theme's own colours are not set and these are the only ones. */
+  --md-primary-bg-color: #f4f1ea;
+  --md-primary-bg-color--light: rgba(244, 241, 234, 0.7);
+  --md-accent-fg-color--transparent: rgba(200, 166, 75, 0.12);
+  --md-accent-bg-color: #101c24;
+  --md-accent-bg-color--light: rgba(16, 28, 36, 0.7);
 }
 
 [data-md-color-scheme="slate"] {
@@ -20,13 +26,20 @@
   --md-primary-bg-color: #10171c;
   --md-accent-fg-color: #e1c979;
   --md-typeset-a-color: #e1c979;
+  --md-default-fg-color--light: #a9b6bd;
+  --md-default-fg-color--lighter: #7d8c94;
+  --md-code-bg-color: #19232a;
+  --topo-muted: #a9b6bd;
 }
 
 [data-md-color-scheme="default"] {
   --md-default-bg-color: #f4f1ea;
   --md-default-fg-color: #263238;
-  --md-default-fg-color--light: #697178;
-  --md-accent-fg-color: #8b6915;
+  --md-default-fg-color--light: #586166;
+  --md-accent-fg-color: #7a5a10;
+  --md-code-bg-color: #ebe7dc;
+  --md-code-hl-number-color: #b01f1f;
+  --md-code-hl-constant-color: #5a44c0;
   --md-typeset-a-color: #1769aa;
 }
 
@@ -38,6 +51,7 @@
 
 .md-typeset { font-size: 0.82rem; line-height: 1.7; }
 .md-typeset h1, .md-typeset h2, .md-typeset h3, .md-typeset h4 { letter-spacing: -0.02em; }
+[data-md-color-scheme="slate"] .md-typeset h1 { color: var(--md-default-fg-color); }
 [data-md-color-scheme="default"] .md-typeset h1,
 [data-md-color-scheme="default"] .md-typeset h2,
 [data-md-color-scheme="default"] .md-typeset h3 { color: #18313f; }
@@ -146,7 +160,7 @@
 .topo-bar b { margin-left: 0.5rem; font-weight: 400; }
 .topo-frame img { display: block; width: 100%; height: auto; margin: 0; background: #fbf9f4; }
 .topo-frame figcaption { padding: 0.7rem 1rem; font-size: 0.74rem; color: var(--topo-muted); background: rgba(16, 28, 36, 0.04); }
-[data-md-color-scheme="slate"] .topo-frame figcaption { background: rgba(255, 255, 255, 0.04); color: #9fb0b8; }
+[data-md-color-scheme="slate"] .topo-frame figcaption { background: var(--topo-ink-2); color: var(--topo-muted); }
 
 /* ---- Cards ---- */
 .md-typeset .grid.cards > ul > li,
