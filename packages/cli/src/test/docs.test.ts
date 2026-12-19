@@ -35,7 +35,7 @@ describe('documentation examples', () => {
   });
 
   it('the commands in the user guide and README are real', () => {
-    const commands = [...blocks('docs/user-guide.md', 'sh'), ...blocks('README.md', 'sh')].flatMap((b) => b.split('\n')).filter((l) => l.startsWith('npm run topo -- export') || l.startsWith('npm run topo -- serve'));
+    const commands = [...blocks('docs/user-guide.md', 'sh'), ...blocks('README.md', 'sh')].flatMap((b) => b.split('\n')).filter((l) => l.startsWith('npm run topo -- export') || l.startsWith('npm run topo -- serve') || l.startsWith('npm run topo -- check'));
     assert.ok(commands.length > 0);
     for (const command of commands) {
       const argv = command.replace('npm run topo -- ', '').replace('<format>', 'svg').replace(/<[^>]*>/g, 'x').split(/\s+/);

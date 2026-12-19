@@ -4,6 +4,7 @@
  * this service does (a bolt, an eye, a lock), and a small badge in the upper right that says whose it is.
  * Marks are drawn on a 10 by 10 grid and badges on a 6 by 6 grid. All of them are Topologue's own drawings.
  */
+import { byCodeUnit } from './iconpack.js';
 import { SERVICE_SHAPES } from './services.js';
 
 type Line = [number, number][];
@@ -196,7 +197,7 @@ export function wantedMark(name: string): string {
 export const SERVICE_MARKS: Readonly<Record<string, string>> = (() => {
   const out: Record<string, string> = {};
   const taken = new Map<string, [string, string][]>();
-  for (const key of Object.keys(SERVICE_SHAPES).sort()) {
+  for (const key of Object.keys(SERVICE_SHAPES).sort(byCodeUnit)) {
     const [provider, name] = key.split(':') as [string, string];
     const slot = `${provider}|${SERVICE_SHAPES[key]}`;
     const used = taken.get(slot) ?? taken.set(slot, []).get(slot)!;
