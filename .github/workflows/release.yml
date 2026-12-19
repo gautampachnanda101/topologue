@@ -1,0 +1,183 @@
+name: Release
+
+# Push a tag such as v0.1.0 to publish. The tag must match the version in packages/cli/package.json.
+# Each platform's program is built on that platform, smoke-tested, and attached to a GitHub release.
+# Then, only where a token is set as a repository secret, the Homebrew tap, the Scoop bucket and npm are updated.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tag to release (for example v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { runner: ubuntu-latest, label: Linux_x86_64, ext: tar.gz, exe: topo }
+          - { runner: ubuntu-24.04-arm, label: Linux_arm64, ext: tar.gz, exe: topo }
+          - { runner: macos-15-intel, label: Darwin_x86_64, ext: tar.gz, exe: topo }
+          - { runner: macos-latest, label: Darwin_arm64, ext: tar.gz, exe: topo }
+          - { runner: windows-latest, label: Windows_x86_64, ext: zip, exe: topo.exe }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: The tag matches the version
+        shell: bash
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || { echo "bad tag $TAG"; exit 1; }
+          have=$(node -p "require('./packages/cli/package.json').version")
+          [ "v$have" = "$TAG" ] || { echo "tag $TAG does not match packages/cli/package.json ($have)"; exit 1; }
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      # Not saved in package.json or the lock file: these two tools only build the program. The result holds neither.
+      - run: npm install --no-save --ignore-scripts esbuild@0.28.2 postject@1.0.0-alpha.6
+      - run: node scripts/build-binary.mjs
+      - name: Run it with no Node.js on the path
+        run: node scripts/smoke-binary.mjs
+      - name: Make the archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out stage
+          cp "dist/${{ matrix.exe }}" LICENSE stage/
+          name="topo_${{ matrix.label }}.${{ matrix.ext }}"
+          if [ "${{ matrix.ext }}" = zip ]; then (cd stage && 7z a -tzip "../out/$name" . >/dev/null); else tar -C stage -czf "out/$name" .; fi
+          ls -l out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: topo_${{ matrix.label }}
+          path: out/*
+          if-no-files-found: error
+
+  npm-package:
+    name: Build the npm package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm install --no-save --ignore-scripts esbuild@0.28.2
+      - run: node scripts/build-binary.mjs --npm npm-package
+      - run: npm pack ./npm-package --dry-run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: npm-package
+          path: npm-package
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [build, npm-package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+      - name: Collect the files and their checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp artifacts/topo_*/* dist/
+          (cd dist && sha256sum topo_* > checksums.txt && cat checksums.txt)
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/topo_* dist/checksums.txt --clobber
+          else
+            gh release create "$TAG" --title "topo $TAG" --generate-notes dist/topo_* dist/checksums.txt
+          fi
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Update the Homebrew tap (only if HOMEBREW_TAP_GITHUB_TOKEN is set)
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then echo "HOMEBREW_TAP_GITHUB_TOKEN is not set; skipping the tap."; exit 0; fi
+          bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"
+          sha() { awk -v f="$1" '$2==f{print $1}' dist/checksums.txt; }
+          tmp=$(mktemp -d); git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/homebrew-tap.git" "$tmp"
+          mkdir -p "$tmp/Formula"
+          sed -e "s|__VERSION__|${bare}|g" -e "s|__BASE__|${base}|g" \
+              -e "s|__SHA_DARWIN_X86_64__|$(sha topo_Darwin_x86_64.tar.gz)|g" \
+              -e "s|__SHA_DARWIN_ARM64__|$(sha topo_Darwin_arm64.tar.gz)|g" \
+              -e "s|__SHA_LINUX_X86_64__|$(sha topo_Linux_x86_64.tar.gz)|g" \
+              -e "s|__SHA_LINUX_ARM64__|$(sha topo_Linux_arm64.tar.gz)|g" \
+              packaging/homebrew/topo.rb > "$tmp/Formula/topo.rb"
+          cd "$tmp"
+          git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
+          git add Formula/topo.rb
+          git commit -m "topo ${TAG}" && git push || echo "no formula change"
+      - name: Update the Scoop bucket (only if SCOOP_BUCKET_GITHUB_TOKEN is set)
+        env:
+          GH_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then echo "SCOOP_BUCKET_GITHUB_TOKEN is not set; skipping the bucket."; exit 0; fi
+          bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"
+          sha() { awk -v f="$1" '$2==f{print $1}' dist/checksums.txt; }
+          tmp=$(mktemp -d); git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/scoop-bucket.git" "$tmp"
+          mkdir -p "$tmp/bucket"
+          sed -e "s|__VERSION__|${bare}|g" -e "s|__BASE__|${base}|g" \
+              -e "s|__SHA_WINDOWS_X86_64__|$(sha topo_Windows_x86_64.zip)|g" \
+              packaging/scoop/topo.json > "$tmp/bucket/topo.json"
+          cd "$tmp"
+          git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
+          git add bucket/topo.json
+          git commit -m "topo ${TAG}" && git push || echo "no manifest change"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish to npm (only if NPM_TOKEN is set)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then echo "NPM_TOKEN is not set; skipping npm."; exit 0; fi
+          npm publish ./artifacts/npm-package --access public

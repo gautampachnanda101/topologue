@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const url = (port) => `http://127.0.0.1:${port}/`;
-const RETAIL = url(4411), CLOUD = url(4412), EDIT = url(4413);
+const RETAIL = url(4411), CLOUD = url(4412), EDIT = url(4413), TEAMS = url(4414), COLLECTION = url(4415);
 
 /** Collects everything the page throws or logs as an error, so a broken script fails the test that loaded it. */
 const watch = (page) => {
@@ -465,6 +465,41 @@ test.describe('the page follows the files', () => {
     // The page checks for changes every two seconds, reloads, and puts you back on the same view.
     await expect(page.getByRole('tab', { selected: true })).toContainText('API reference', { timeout: 15_000 });
     await expect(shown(page)).toContainText('GET /health', { timeout: 15_000 });
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('the team topology', () => {
+  test('draws each team with its type, what it owns and how the teams work together', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(TEAMS);
+    await tab(page, /Team topology/).click();
+    const view = shown(page);
+    for (const text of ['Checkout team', 'Developer platform team', 'stream-aligned', 'platform', 'enabling', 'complicated-subsystem', 'x-as-a-service', 'facilitating', 'collaboration', 'Owns']) {
+      await expect(view).toContainText(text);
+    }
+    await view.locator('.node', { hasText: 'Checkout team' }).click();
+    await expect(page.locator('#details')).toContainText('Checkout team');
+    expect(problems).toEqual([]);
+  });
+
+  test('is in the catalogues group of the Views menu', async ({ page }) => {
+    await page.goto(TEAMS);
+    await page.locator('#viewsbtn').click();
+    await expect(page.locator('#viewlist [data-group=catalogues]', { hasText: 'Team topology' })).toHaveCount(1);
+  });
+});
+
+test.describe('choosing a workspace, then a view', () => {
+  test('the Workspace menu comes before the Views menu, and switching changes what is shown', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(COLLECTION);
+    const workspace = await page.locator('#workspace-select').boundingBox();
+    const views = await page.locator('#viewsbtn').boundingBox();
+    expect(workspace.x).toBeLessThan(views.x);
+    await page.locator('#workspace-select').selectOption('team-ownership');
+    await expect(page).toHaveURL(/workspace=team-ownership/);
+    await expect(tab(page, /Team topology/)).toHaveCount(1);
     expect(problems).toEqual([]);
   });
 });

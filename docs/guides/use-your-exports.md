@@ -8,12 +8,12 @@ description: What to do with each file Topologue writes, step by step.
 Topologue writes files. It does not log in to anything or send anything anywhere, so the last step is always yours: open the file, or put it where you want it. This page tells you that last step for every format.
 
 !!! tip "Short on time?"
-    Run `npm run topo -- formats` to see one line for every format. Add a name to see one format, for example `npm run topo -- formats notion`. After an export, Topologue prints the same hint for the formats it just wrote.
+    Run `topo formats` to see one line for every format. Add a name to see one format, for example `topo formats notion`. After an export, Topologue prints the same hint for the formats it just wrote.
 
 ## Make the files
 
 ```sh
-npm run topo -- export my-shop --format html,svg --out out
+topo export my-shop --format html,svg --out out
 ```
 
 You get one folder for each format inside `out`, for example `out/html/architecture.html`. With a single format and no `--out`, a text format is printed to the screen instead.
@@ -98,6 +98,6 @@ Which formats can draw what depends on your model. Data formats need a `schema` 
 
 ## When something does not open
 
-- **The file is empty or missing.** The model has nothing for that format to draw. Run `npm run topo -- formats <name>` and check its needs above.
+- **The file is empty or missing.** The model has nothing for that format to draw. Run `topo formats <name>` and check its needs above.
 - **A diagram tool rejects the file.** Tell us which tool, its version and the first error line.
 - **A picture shows `?` for letters.** `png` and `docx` use a simple font. Use `svg` or `html`.

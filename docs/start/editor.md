@@ -8,7 +8,7 @@ description: Look at a workspace and change it from your browser.
 `topo serve` opens your workspace as a page on your own computer. You see the diagrams, click around, and change things without opening a text editor.
 
 ```sh
-npm run topo -- serve my-shop
+topo serve my-shop
 ```
 
 Open the address it prints, usually `http://127.0.0.1:4321/`. If 4321 is busy, add `--port 5000`.
@@ -44,7 +44,7 @@ Open **Edit** and use **Add a diagram**. Pick the type, give it a name, and say 
 - The page is only reachable from your own computer.
 - Every change needs a key that only the page knows.
 - Topologue refuses a change that would break the workspace, and tells you why.
-- Save writes real files. Serve a copy while you learn: `make serve` does that for you, and adds a **Workspace** menu in the header to switch between every example.
+- Save writes real files. Serve a copy while you learn: `topo examples --out playground` writes one, and `topo serve playground` opens it with a **Workspace** menu in the header to switch between every example.
 
 !!! honest "What the editor cannot do yet"
     You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. Undo remembers one save, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.

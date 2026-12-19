@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
 import { run } from '../index.js';
 import { JS } from '../ui.js';
-import { MAX_BODY, createHandler, insertBefore, parseOps, workspacesIn, type Req } from '../serve.js';
+import { MAX_BODY, createHandler, insertBefore, parseOps, workspaceTitle, workspacesIn, type Req } from '../serve.js';
+
+// No test reads or writes the real home folder of whoever runs them.
+process.env.TOPO_HOME = '/nonexistent/topo-home';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PORT = 4321;
@@ -412,13 +415,30 @@ describe('keeping the editor quick', () => {
   }));
 });
 
+describe('the names in the workspace list', () => {
+  const titled = (text: string, folder = 'some-folder') => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-title-'));
+    try { mkdirSync(join(dir, folder)); writeFileSync(join(dir, folder, 'workspace.topo'), text); return workspaceTitle(dir, folder); } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  it('is the title the workspace gives itself', () => {
+    assert.equal(titled('workspace shop "Meridian Bank enterprise architecture" {\n}\n'), 'Meridian Bank enterprise architecture');
+    assert.equal(titled('// a comment\nworkspace s "A tiny online shop"\nperson p'), 'A tiny online shop');
+    assert.equal(titled('workspace s "Says \\"hi\\""'), 'Says "hi"');
+  });
+  it('is the folder name made readable when there is no title', () => {
+    assert.equal(titled('person p "P"'), 'Some folder');
+    assert.equal(titled('workspace s {\n}\n', 'icon_gallery-two'), 'Icon gallery two');
+    assert.equal(workspaceTitle('/nowhere', 'cloud-estate'), 'Cloud estate');
+  });
+});
+
 describe('serving a folder of workspaces', () => {
   const withCollection = (test: (dir: string) => void | Promise<void>) => async () => {
     const dir = mkdtempSync(join(tmpdir(), 'topo-collection-'));
     try {
       for (const name of ['zeta', 'alpha']) {
         mkdirSync(join(dir, name));
-        writeFileSync(join(dir, name, 'workspace.topo'), `person ${name}-person "Person of ${name}"\nsystem ${name}-system "System of ${name}" {\n}\nflow f "A flow" {\n  ${name}-person -> ${name}-system "uses"\n}\n`);
+        writeFileSync(join(dir, name, 'workspace.topo'), `${name === 'zeta' ? 'workspace zeta "The Zeta \\"big\\" shop"\n' : ''}person ${name}-person "Person of ${name}"\nsystem ${name}-system "System of ${name}" {\n}\nflow f "A flow" {\n  ${name}-person -> ${name}-system "uses"\n}\n`);
       }
       mkdirSync(join(dir, 'empty'));
       writeFileSync(join(dir, 'notes.txt'), 'not a workspace');
@@ -439,7 +459,7 @@ describe('serving a folder of workspaces', () => {
     assert.match(home.body, /alpha-system/);
     assert.doesNotMatch(home.body, /zeta-system/);
     assert.match(home.body, /<select id="workspace-select" name="workspace"/);
-    assert.match(home.body, /<option value="alpha" selected>alpha<\/option><option value="zeta">zeta<\/option>/);
+    assert.match(home.body, /<option value="alpha" selected title="alpha">Alpha<\/option><option value="zeta" title="zeta">The Zeta &#34;big&#34; shop<\/option>/, 'the list shows the workspace title, or a tidy folder name when there is none');
     assert.doesNotMatch(home.body, /value="(empty|notes)/);
     assert.ok(home.body.indexOf('id="workspace-select"') < home.body.indexOf('id="viewsbtn"'), 'the workspace is chosen first, then the view');
     assert.ok(home.body.indexOf('id="workspace-select"') < home.body.indexOf('id="tab0"'));
@@ -451,7 +471,7 @@ describe('serving a folder of workspaces', () => {
     const zeta = call('GET', '/?workspace=zeta');
     assert.match(zeta.body, /zeta-system/);
     assert.doesNotMatch(zeta.body, /alpha-system/);
-    assert.match(zeta.body, /<option value="zeta" selected>/);
+    assert.match(zeta.body, /<option value="zeta" selected title="zeta">/);
     for (const url of ['/?workspace=..%2F..', '/?workspace=', '/?workspace=empty', '/']) assert.match(call('GET', url).body, /zeta-system/, `${url} stays on the same workspace`);
     assert.match(call('GET', '/?workspace=alpha').body, /alpha-system/);
   }));

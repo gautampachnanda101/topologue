@@ -48,12 +48,12 @@ To see your own architecture layers, add `layer experience`, `layer logic`, `lay
 
 ## Lines stay tidy
 
-Lines run at right angles in the gaps between columns. They never go through a box and never run along another line. Where two lines must meet, they can still cross. `make qa` checks this for every example.
+Lines run at right angles in the gaps between columns. They never go through a box and never run along another line. Where two lines must meet, they can still cross.
 
 ## Export one view
 
 ```sh
-npm run topo -- export my-shop --view checkout-flow --format svg --out out
+topo export my-shop --view checkout-flow --format svg --out out
 ```
 
 Automatic views are named `landscape`, `context-shop`, `container-shop`, and after each flow, such as `checkout-flow`.

@@ -8,7 +8,7 @@ description: Twenty-one complete workspaces to open, read and copy, for every ro
 The repository has twenty-one workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
 
 ```sh
-npm run topo -- serve examples/banking --port 5000
+topo serve examples/banking --port 5000
 ```
 
 | If you are | Start with |

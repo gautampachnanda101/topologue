@@ -6,12 +6,21 @@ import { parseArgs } from 'node:util';
 import { QUIET_SHAPES, SHAPES, check, formatDiagnostic, loadWorkspace, placeGlyph, tileColour, type Model } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel, type ExportFormat } from '@topologue/interop';
 import { startServer, workspacesIn } from './serve.js';
+import { EXAMPLES, KIT, VERSION } from './kit.js';
 import { GUIDE, NEXT_STEP } from './steps.js';
+import { PAGES, START, render, suggest } from './help.js';
+import { styler, wantsColour, type Style } from './style.js';
+import { initHome, readConfig, topoHome } from './home.js';
 
 const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <dir>]
        topo check [workspace] [--strict] [--against <dir> --format <format>[,<format>…]]
        topo formats [format]
+       topo examples [name] [--out <dir>]
+       topo home [--init]
+       topo language
+       topo agent [name] [--out <dir>]
+       topo --version
        topo icons [--out <dir>]
 
   workspace   folder containing workspace.topo, or a .topo file (default: .)
@@ -23,6 +32,11 @@ With several formats, each one is written to its own folder under --out.
 
 check lists the errors and warnings, including your rule blocks, and exits 1 on an error (or on a warning with --strict).
 With --against it also exports the formats and fails if a file in <dir> is missing or differs, so a pipeline can catch diagrams that are out of date.
+
+examples lists the example workspaces that come with this program. Name one to print its workspace.topo, or add --out to write it (or all of them) into a folder, ready for topo serve.
+home prints where topo keeps its settings, the examples and your workspaces: ~/.topo, or the folder in TOPO_HOME. Add --init to create it. config.json there can set port (for topo serve) and format (for topo export). With no workspace given, topo serve opens the workspaces in your home folder when the current folder has none.
+language prints the Topo language reference that belongs to this program, so a person or an AI agent writes what this version reads.
+agent lists the steering and skills for an AI agent. Name one to print it, or add --out to write all of them, with the language reference and a VERSION file, into a folder. They match this program, so use them on a remote machine.
 
 formats says what to do with the files each format writes, so you know how to open or import them. Name a format to see only that one.
 export prints the same hint for each format it writes. The full steps are in the guide: ${GUIDE}
@@ -41,6 +55,8 @@ export interface Io {
   exit?: (code: number) => void;
   /** Called with the running server, so a caller can stop it. */
   started?: (server: Server) => void;
+  /** Whether to colour what goes to each stream. Default: no colour. */
+  colour?: { out: boolean; err: boolean };
 }
 
 /** Where an export file goes. Names that would leave the output folder are refused. */
@@ -51,26 +67,42 @@ export function inside(root: string, name: string): string {
 }
 
 /** Runs one command and returns the exit code. */
-export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) }): number {
-  const fail = (message: string) => { io.err(`topo: ${message}\n`); return 1; };
+export function run(argv: string[], given: Io = { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t), colour: { out: wantsColour(process.env, process.stdout.isTTY === true), err: wantsColour(process.env, process.stderr.isTTY === true) } }): number {
+  const io = painted(given);
+  const sOut = styler(given.colour?.out ?? false), sErr = styler(given.colour?.err ?? false);
+  const fail = (message: string) => { io.err(`${sErr.red('topo:')} ${message}\n`); return 1; };
   let args;
   try {
     args = parseArgs({
       args: argv, allowPositionals: true,
-      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, help: { type: 'boolean', short: 'h' } },
+      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, version: { type: 'boolean', short: 'v' }, init: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
     });
   } catch (error) {
     return fail((error as Error).message);
   }
   const { values, positionals } = args;
   const [command, workspace = '.', ...extra] = positionals;
-  if (values.help) { io.out(USAGE); return 0; }
-  if (command !== 'export' && command !== 'serve' && command !== 'icons' && command !== 'formats' && command !== 'check') { io.err(USAGE); return 1; }
+  if (values.help) { io.out(command !== undefined && command in PAGES ? render(command, sOut) : overview(sOut)); return 0; }
+  if (values.version) { io.out(`${version()}\n`); return 0; }
+  if (command === 'help') return help(positionals[1], positionals[2], sOut, io, fail);
+  if (command !== undefined && !(command in PAGES)) {
+    fail(`unknown command '${command}'.${didYouMean(command, [...Object.keys(PAGES), 'help'])} Run topo help to see every command.`);
+    io.err('\n' + USAGE);
+    return 1;
+  }
+  if (command === undefined) { io.err(overview(sErr)); return 1; }
   if (command === 'icons') return icons(values.out, positionals[1], io, fail);
   if (command === 'formats') return describeFormats(positionals[1], positionals[2], io, fail);
+  if (command === 'language') return positionals[1] === undefined ? (io.out(KIT['language.md']!), 0) : fail(`unexpected argument '${positionals[1]}'`);
+  if (command === 'home') return home(positionals[1], values.init === true, io, fail);
+  if (command === 'examples') return examples(positionals[1], positionals[2], values.out, io, fail);
+  if (command === 'agent') return agent(positionals[1], positionals[2], values.out, io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
   if (command === 'check') return checkWorkspace(resolve(workspace), values, io, fail);
-  if (command === 'serve') return serve(resolve(workspace), values.port ?? '4321', io, fail);
+  let config;
+  try { config = readConfig(topoHome()); } catch (error) { return fail((error as Error).message); }
+  if (command === 'serve') return serve(positionals[1] === undefined ? fromHome(resolve(workspace)) : resolve(workspace), values.port ?? config.port ?? '4321', io, fail);
+  values.format ??= config.format;
   if (!values.format) return fail('export needs --format; see topo --help');
 
   const formats = values.format === 'all' ? EXPORT_FORMATS : (values.format.split(',') as ExportFormat[]);
@@ -201,4 +233,127 @@ function checkWorkspace(workspace: string, values: { strict?: boolean; against?:
     else io.out(`All ${compared} diagram files in ${values.against} match the workspace.\n`);
   }
   return code;
+}
+
+/** The version of this program, from its package.json. */
+function version(): string {
+  return VERSION;
+}
+
+const AGENT_ITEMS: Record<string, [string, string]> = {
+  steering: ['steering.md', 'standing rules for an agent that draws with Topologue'],
+  'scan-repository': ['skills/scan-repository/SKILL.md', 'read a codebase and draft a workspace from the evidence'],
+  'draw-architecture': ['skills/draw-architecture/SKILL.md', 'write a workspace and export the pictures'],
+  'check-architecture': ['skills/check-architecture/SKILL.md', 'check a workspace and committed diagrams'],
+};
+
+/** `topo agent`: the steering and skills for an AI agent, as they belong to this version of the program. */
+function agent(name: string | undefined, stray: string | undefined, out: string | undefined, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  if (name !== undefined && !(name in AGENT_ITEMS)) return fail(`unknown item '${name}'; run topo agent to list them`);
+  if (out !== undefined) {
+    if (name !== undefined) return fail('--out writes everything; leave the name out');
+    const files = { ...KIT, 'VERSION': `topo ${version()}\n` };
+    for (const [file, text] of Object.entries(files)) {
+      const path = inside(resolve(out), file);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+      io.out(join(out, file) + '\n');
+    }
+    io.err(`Next: copy ${join(out, 'steering.md')} into your agent's instruction file and ${join(out, 'skills')} to where it reads skills. They match topo ${version()}.\n`);
+    return 0;
+  }
+  if (name !== undefined) { io.out(KIT[AGENT_ITEMS[name]![0]]!); return 0; }
+  for (const [item, [, what]] of Object.entries(AGENT_ITEMS)) io.out(`${item.padEnd(20)} ${what}\n`);
+  io.out('\nname one to print it, or add --out <dir> to write them all.\n');
+  return 0;
+}
+
+/** The example folders another example imports with `import x from "../name"`. */
+const needs = (name: string): string[] => [...EXAMPLES[name]!['workspace.topo']!.matchAll(/import\s+\w+\s+from\s+"\.\.\/([\w-]+)"/g)].map((m) => m[1]!).filter((n) => n in EXAMPLES);
+
+/** `topo examples`: the example workspaces that come with this program. */
+function examples(name: string | undefined, stray: string | undefined, out: string | undefined, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  if (name !== undefined && !(name in EXAMPLES)) return fail(`unknown example '${name}'; run topo examples to list them`);
+  if (out !== undefined) {
+    const chosen = name === undefined ? Object.keys(EXAMPLES) : [...new Set([name, ...needs(name)])];
+    for (const example of chosen) {
+      for (const [file, text] of Object.entries(EXAMPLES[example]!)) {
+        const path = inside(resolve(out), join(example, file));
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, text);
+        io.out(join(out, example, file) + '\n');
+      }
+    }
+    io.err(`Next: topo serve ${join(out, name ?? '')}\n`);
+    return 0;
+  }
+  if (name !== undefined) { io.out(EXAMPLES[name]!['workspace.topo']!); return 0; }
+  for (const example of Object.keys(EXAMPLES)) {
+    const title = /^[ \t]*workspace[ \t]+[^\s"{]+[ \t]+"((?:[^"\\\n]|\\.)*)"/m.exec(EXAMPLES[example]!['workspace.topo']!)![1];
+    io.out(`${example.padEnd(24)} ${title}\n`);
+  }
+  io.out('\nname one to print it, or add --out <dir> to write it (or all of them) into a folder.\n');
+  return 0;
+}
+
+/** `topo home`: where the home folder is, what is in it, and with --init, creates it. */
+function home(stray: string | undefined, init: boolean, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  const dir = topoHome();
+  io.out(`${dir}\n`);
+  if (init) {
+    let written: string[];
+    try { written = initHome(dir); } catch (error) { return fail(`could not create ${dir}: ${(error as Error).message}`); }
+    io.out(written.length ? `Wrote ${written.length} file${written.length === 1 ? '' : 's'}. Nothing that was already there was changed.\n` : 'Everything was already there. Nothing was changed.\n');
+    io.err(`Next: topo serve ${join(dir, 'examples')}, or put your own workspaces in ${join(dir, 'workspaces')} and run topo serve from any folder.\n`);
+    return 0;
+  }
+  io.out(existsSync(dir) ? `settings    ${existsSync(join(dir, 'config.json')) ? 'config.json' : 'none'}\nworkspaces  ${workspacesIn(join(dir, 'workspaces')).length}\nexamples    ${workspacesIn(join(dir, 'examples')).length}\n` : 'It does not exist yet. Run topo home --init to create it.\n');
+  return 0;
+}
+
+/** With no workspace named: this folder if it holds one, otherwise your workspaces, then the examples, in the home folder. */
+function fromHome(here: string): string {
+  if (!loadWorkspace(here).diagnostics.some((d) => d.code === 'workspace-not-found') || workspacesIn(here).length) return here;
+  const dir = topoHome();
+  return [join(dir, 'workspaces'), join(dir, 'examples')].find((d) => workspacesIn(d).length) ?? here;
+}
+
+/** Colours the parts of the output that carry meaning, when the stream shows colour. */
+function painted(io: Io): Io {
+  const out = styler(io.colour?.out ?? false), err = styler(io.colour?.err ?? false);
+  return {
+    ...io,
+    out: (text) => io.out(text
+      .replace(/^No problems\./, (m) => out.green(m))
+      .replace(/^(\d+ errors?, \d+ warnings?)$/m, (m) => (m.startsWith('0 ') ? out.yellow(m) : out.red(m)))
+      .replace(/^(missing|out of date):/gm, (m) => out.red(m))),
+    err: (text) => io.err(text.replace(/^Next:/, (m) => err.cyan(m))),
+  };
+}
+
+/** The overview: the usage lines, where to start, and where more help is. */
+function overview(s: Style): string {
+  const usage = USAGE.replace(/^Usage:/, s.bold('Usage:')).replace(/\btopo (serve|export|check|formats|examples|home|language|agent|icons)\b/g, (m) => s.cyan(m));
+  const start = START.map(([command, what]) => `  ${s.cyan(command)}\n      ${s.dim(what)}`).join('\n');
+  return `${usage}\n${s.bold('Start here')}\n${start}\n\n${s.bold('More help')}\n  ${s.cyan('topo help <command>')}   a page for one command, with examples (also: topo <command> --help)\n  ${s.cyan('topo formats')}          what to do with each export format\n  Guide: ${GUIDE}\n\n${s.bold('Colour')}\n  Colour shows only in a terminal. Set NO_COLOR=1 to turn it off, or FORCE_COLOR=1 to keep it when you pipe the output.\n`;
+}
+
+/** `topo help [command]`. */
+function help(name: string | undefined, stray: string | undefined, s: Style, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  if (name === undefined) { io.out(overview(s)); return 0; }
+  if (!(name in PAGES)) {
+    return fail(`no help for '${name}'.${didYouMean(name, Object.keys(PAGES))} Run topo help to see every command.`);
+  }
+  io.out(render(name, s));
+  return 0;
+}
+
+/** " Did you mean 'x'?" when a command name is a near miss, otherwise nothing. */
+function didYouMean(word: string, names: string[]): string {
+  const near = suggest(word, names);
+  return near === undefined ? '' : " Did you mean '" + near + "'?";
 }

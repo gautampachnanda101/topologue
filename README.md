@@ -8,14 +8,12 @@ It is early, and we say so plainly. Today Topologue reads your `.topo` files, dr
 
 ## Try it
 
-You need [Node.js](https://nodejs.org) 22.8 or later. The `.tool-versions` file pins Node 24 for [asdf](https://asdf-vm.com), so with asdf run `asdf install` first. Then `make setup` and `make serve` do the rest.
+Topologue is one command, `topo`. [Install Topologue](./docs/start/install.md) says how to get it. Then copy the examples and draw one:
 
 ```sh
-make setup
-npm run topo -- export examples/acme-retail --format html --out output
+topo examples --out examples
+topo export examples/acme-retail --format html --out output
 ```
-
-`make setup` (or `make init`) checks your Node.js version, installs the dependencies, builds the project and turns on a pre-commit hook that builds and runs the tests before every commit, and a pre-push hook that runs the same 100% coverage gate as the pull request (`make hooks` does only that; `git push --no-verify` skips the push check). Without `make`, run `npm ci` and `npm run build`.
 
 Open `output/architecture.html` in your browser. It is one file, works offline, and has a tab for each view.
 
@@ -32,18 +30,18 @@ Use `--format all` to write every format, or `--view <name>` to export one view.
 ## Edit in your browser
 
 ```sh
-make serve
+topo serve examples
 ```
 
-This opens a page at http://127.0.0.1:4321/ with a **Workspace** menu in the header that switches between every example. You do not name a workspace. It works on a copy, so you can click around freely and nothing real changes.
+This opens a page at http://127.0.0.1:4321/ with a **Workspace** menu in the header that switches between every example. Save writes to the files in that folder, so keep your own work somewhere else while you learn.
 
 You see everything in your workspace in a list on the left, the diagram in the middle, and the details of whatever you picked on the right. To change something, click a box, choose what you want to do, and look at the exact lines it will change before you save. If you change your mind, you can undo a save.
 
-The page only runs on your own computer. Nothing leaves it. Run `make help` to see every command.
+The page only runs on your own computer. Nothing leaves it. Run `topo --help` to see every command.
 
 ## Learn more
 
-- [Documentation site](https://gautampachnanda101.github.io/topologue/): the same help as a searchable site, written for architects, engineers and developers. Build it with `make docs`.
+- [Documentation site](https://gautampachnanda101.github.io/topologue/): the same help as a searchable site, written for architects, engineers and developers.
 - [User guide](./docs/user-guide.md): a friendly walk-through, from the first diagram to every format.
 - [Topo language reference](./docs/dsl.md): the complete syntax.
 - [Examples](./examples): twenty-one workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
@@ -59,6 +57,8 @@ The page only runs on your own computer. Nothing leaves it. Run `make help` to s
 | `packages/mcp` | Reserved for the AI assistant server. It has no code yet |
 
 ## Contributing
+
+You need [Node.js](https://nodejs.org) 22.8 or later (the `.tool-versions` file pins Node 24 for [asdf](https://asdf-vm.com)). `make setup` (or `make init`) checks your Node.js version, installs the dependencies, builds the project and turns on a pre-commit hook that builds and runs the tests before every commit, and a pre-push hook that runs the same 100% coverage gate as the pull request (`make hooks` does only that; `git push --no-verify` skips the push check). `make help` lists every command. Without `make`, run `npm ci` and `npm run build`.
 
 [AGENTS.md](./AGENTS.md) sets the rules for every change: 100% test coverage, an example and documentation for every feature, and no known bugs. Before you send a change, run:
 

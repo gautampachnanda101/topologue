@@ -63,7 +63,7 @@ Read it top to bottom, the way you would read a page. A team called Checkout own
 ## 3. Draw it
 
 ```sh
-npm run topo -- export my-shop --format html --out my-shop/output
+topo export my-shop --format html --out my-shop/output
 ```
 
 Topologue prints where it wrote the file:
@@ -77,7 +77,7 @@ Open that file in your browser. You get one tab for each view: the whole landsca
 ## 4. Change it in the browser
 
 ```sh
-npm run topo -- serve my-shop
+topo serve my-shop
 ```
 
 Open the address it prints. Click a box, choose **Edit**, change something, and press **Save to files**. Your `.topo` file changes, and only the lines that had to.
