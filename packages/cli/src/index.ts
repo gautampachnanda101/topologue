@@ -5,7 +5,7 @@ import type { Server } from 'node:http';
 import { parseArgs } from 'node:util';
 import { QUIET_SHAPES, SHAPES, formatDiagnostic, loadWorkspace, placeGlyph, tileColour } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel, type ExportFormat } from '@topologue/interop';
-import { startServer } from './serve.js';
+import { startServer, workspacesIn } from './serve.js';
 
 const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <dir>]
@@ -21,6 +21,7 @@ With several formats, each one is written to its own folder under --out.
 icons lists the shapes Topologue draws. With --out it also writes icons.svg, a sheet showing every one.
 
 serve opens the workspace in your browser at http://127.0.0.1:<port>/ (default port 4321).
+Give it a folder of workspaces, such as examples, and the page opens the first one, with a selector in the header to switch.
 You can look at every view and change the workspace. Saved changes are written to your .topo files.
 `;
 
@@ -126,7 +127,9 @@ function icons(out: string | undefined, stray: string | undefined, io: Io, fail:
 function serve(workspace: string, portText: string, io: Io, fail: (message: string) => number): number {
   const port = Number(portText);
   if (!/^\d+$/.test(portText) || port < 1 || port > 65535) return fail(`'${portText}' is not a port number between 1 and 65535`);
-  if (loadWorkspace(workspace).diagnostics.some((d) => d.code === 'workspace-not-found')) return fail(`no workspace.topo found at ${workspace}`);
+  const found = !loadWorkspace(workspace).diagnostics.some((d) => d.code === 'workspace-not-found');
+  const holdsWorkspaces = !found && workspacesIn(workspace).length > 0;
+  if (!found && !holdsWorkspaces) return fail(`no workspace.topo found at ${workspace}`);
   const { server, url } = startServer({ workspace, port });
   server.on('error', (error) => {
     io.err(`topo: ${error.message}\n`);

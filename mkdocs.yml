@@ -1,0 +1,119 @@
+site_name: Topologue
+site_description: Describe your software in plain text. Get diagrams, documents and a browser editor, in more than thirty formats.
+site_url: https://gautampachnanda101.github.io/topologue/
+repo_url: https://github.com/gautampachnanda101/topologue
+repo_name: gautampachnanda101/topologue
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+exclude_docs: |
+  README.md
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  language: en
+  font:
+    text: Space Grotesk
+    code: IBM Plex Mono
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.instant
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: fontawesome/solid/sun
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: fontawesome/solid/moon
+        name: Switch to light mode
+
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/gautampachnanda101/topologue
+      name: Topologue on GitHub
+
+copyright: Topologue. These pages say what works today, and they say plainly what does not.
+
+hooks:
+  - scripts/docs_hooks.py
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Home: index.md
+  - Start here:
+      - Install and draw your first diagram: start/install.md
+      - Your first workspace, step by step: start/first-workspace.md
+      - A tour of the browser editor: start/editor.md
+  - Who it is for:
+      - For architects: roles/architects.md
+      - For engineers: roles/engineers.md
+      - For developers: roles/developers.md
+  - Concepts:
+      - How Topologue thinks: concepts/how-it-thinks.md
+      - Views: concepts/views.md
+      - Who owns what: concepts/ownership.md
+      - Rules and decisions: concepts/governance.md
+      - Contracts, APIs and events: concepts/contracts.md
+      - Where it runs: concepts/deployment.md
+  - Guides:
+      - Draw cloud architecture: guides/cloud.md
+      - Draw UML, ER and flowcharts: guides/notation.md
+      - Describe APIs and events: guides/apis-and-events.md
+      - Use it in your pipeline: guides/pipeline.md
+      - Choose an export format: guides/exports.md
+      - Work across teams and repositories: guides/federation.md
+      - Common questions: guides/faq.md
+  - Examples: examples.md
+  - Reference:
+      - The command line: reference/cli.md
+      - Export formats: reference/formats.md
+      - The Topo language: dsl.md
+      - Complete user guide: user-guide.md
+      - What is built and what is planned: reference/status.md
+      - Glossary: reference/glossary.md
+  - Contribute: contribute.md
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: "2-3"
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg

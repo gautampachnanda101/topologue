@@ -266,9 +266,46 @@ npm run topo -- icons --out shapes
 
 The second command also writes `shapes/icons.svg`, a sheet that shows each one. The icons are Topologue's own line drawings. People, systems, services and components have no icon, because the box already says what they are. If you write a shape that does not exist, you get a warning that suggests the closest names.
 
-**Every AWS, Azure and Google Cloud service can be drawn.** Write `icon aws:step-functions`, `icon azure:cosmos-db` or `icon gcp:bigquery`. Spaces, dashes and capitals do not matter. Topologue knows several hundred service names and draws each as the kind of thing it is, such as a workflow, a document database or a warehouse, in a coloured tile. A service it does not know by name still gets a shape from the words in the name, or a plain cloud, so nothing is left undrawn. The [cloud-estate](../examples/cloud-estate/workspace.topo) example shows several, including one that is not listed.
+**Every AWS, Azure and Google Cloud service can be drawn.** Write `icon aws:step-functions`, `icon azure:cosmos-db` or `icon gcp:bigquery`. Spaces, dashes and capitals do not matter. Topologue knows several hundred service names and draws each as the kind of thing it is, such as a workflow, a document database or a warehouse, in a coloured tile. A service it does not know by name still gets a shape from the words in the name, or a plain cloud, so nothing is left undrawn. The [cloud-estate](../examples/cloud-estate/workspace.topo) example shows several, including one that is not listed. The same works for Oracle, IBM, Alibaba, Tencent, Huawei, Cloudflare, DigitalOcean, Akamai (Linode), Hetzner, OVH, Scaleway, Heroku, Vultr, Kubernetes, OpenShift, VMware, Snowflake and Databricks: `icon cloudflare:workers`, `icon oracle:autonomous-database`, `icon kubernetes:ingress`. In all, 1,902 service names are known, and they are drawn as 1,661 different icons: the shape for what the service is, a small mark in the lower right for what it does (a bolt for a function, an eye for image recognition, a key for key management), and a small badge in the upper right for whose it is. Two services of the same kind from the same provider never share a mark, unless their names are one and the same service.
+
+**Use the vendors' own icons if you want them.** Topologue does not ship them, because they are licensed by the vendors. Download the official files from AWS, Microsoft or Google under their terms and put them in a folder, one SVG per service: `icons/aws/step-functions.svg`, `icons/azure/cosmos-db.svg`. Then name the folder in the workspace block, and every `icon aws:step-functions` that has a file is drawn with it.
+
+```topo
+workspace my-shop "My Shop" {
+  version 1
+  icons "./icons"
+}
+```
+
+The SVG, HTML and interactive page draw your files. PNG and PDF still draw Topologue's own shape, because turning an SVG into pixels needs a tool Topologue does not include. A file bigger than 64 KB, one that is not an SVG, or one with a script in it is skipped with a warning. The [cloud-estate](../examples/cloud-estate/workspace.topo) example has three small sample icons drawn for it.
 
 Topologue does not include cloud vendors' own logos. You can still write the name you know: `icon aws:sqs` draws the queue shape, `icon k8s:cluster` the cluster shape. If you give no shape, Topologue also reads words in `technology`, so `technology "Redis 7"` draws a cache. A `shape` you write always wins. The [icon-gallery](../examples/icon-gallery/workspace.topo) example draws every shape and shows each of these ways.
+
+### Draw UML, entity-relationship, flowchart and BPMN shapes
+
+Most boxes are rectangles with a small icon. For a diagram that follows a notation, ask for its outline instead:
+
+```topo
+container order "Place an order" {
+  shape uml-usecase
+}
+container customer "Customer" {
+  shape uml-actor
+}
+container paid "Paid?" {
+  shape flow-decision
+}
+```
+
+`uml-usecase` draws an ellipse, `uml-actor` a stick figure and `flow-decision` a diamond. There are 49 of them:
+
+  - **UML:** `uml-class`, `uml-interface`, `uml-object`, `uml-actor`, `uml-usecase`, `uml-package`, `uml-component`, `uml-node`, `uml-note`, `uml-initial`, `uml-final`, `uml-decision`, `uml-fork`, `uml-state`, `uml-activity`, `uml-signal`.
+  - **Entity-relationship:** `erd-entity`, `erd-weak-entity`, `erd-table`, `erd-view`, `erd-attribute`, `erd-key-attribute`, `erd-multivalued-attribute`, `erd-derived-attribute`, `erd-relationship`, `erd-weak-relationship`, `erd-associative`.
+  - **Flowchart:** `flow-process`, `flow-terminator`, `flow-decision`, `flow-data`, `flow-document`, `flow-predefined`, `flow-manual-input`, `flow-connector`, `flow-preparation`, `flow-database`, `flow-delay`, `flow-off-page`.
+  - **BPMN:** `bpmn-start`, `bpmn-end`, `bpmn-intermediate`, `bpmn-task`, `bpmn-subprocess`, `bpmn-gateway`, `bpmn-parallel-gateway`, `bpmn-data-object`, `bpmn-pool`.
+  - **Network:** `net-cloud`.
+
+A shape with an outline takes the place of the rectangle in every format: the interactive page, SVG, PNG and PDF. Connectors still meet the edge of the box, so they stop a little short of a diamond or an ellipse. A diamond, a circle or a figure has room for a name only. The [icon-gallery](../examples/icon-gallery/workspace.topo) example has one box for each, a use case diagram, an entity-relationship diagram and a flowchart.
 
 ### Show where it runs
 
@@ -435,9 +472,14 @@ Export the `html` format and open `architecture.html`. It is a single file, so y
 | See what a boundary holds | Click its title bar | Tab to it, then press Enter |
 | Zoom | Scroll, pinch with two fingers, or the + and − buttons | `+` and `-` |
 | Move around | Drag, or click or drag in the small overview at the bottom right of the diagram | Arrow keys |
+| Go down into a box, or up out of it | Click the box, then choose a name under **Go down** or **Go up** in the side panel | Tab to the panel, then Enter |
 | Go to the next box | Click it | With a box focused, the arrow keys move to the nearest box in that direction |
 | Fit everything on screen | The **Fit** button | `0` |
 | Search | The search box | `/` |
+
+**Go down and up.** Click a system and the panel lists the containers inside it under **Go down**. Choose one and the page opens the view that draws it and selects it. Click a container and **Go up** takes you back to the system around it. A name that no view draws is shown in plain text, marked "not drawn in any view".
+
+**Architecture layers.** Say which layer a thing is in with `layer`, for example `layer experience`, `layer "API"`, `layer logic` and `layer data`. Everything inside it is in that layer too, unless something nearer says otherwise. When two or more layers are named, an **Architecture layers** view appears under Catalogues. It draws one band for each layer, top to bottom in the order the files first name them, with a box for each thing that says `layer`. A connector between two things inside different boxes is drawn between those boxes. Click a box and everything above and below it, all the way along the connectors, stays lit. The details panel shows the layer and lists what the box reaches into the layers below (**Down**) and what reaches it from the layers above (**Up**). See [reference-architectures](../examples/reference-architectures/workspace.topo) for the serverless shop drawn in five layers.
 
 The panel on the side lists every connection in words. The number between the zoom buttons shows how far you are zoomed in. The small overview at the bottom right of the diagram shows the whole drawing with the part you can see outlined. The **Overview** button hides it, and the page remembers your choice. It is always hidden on narrow screens. The **Light / dark** button changes the colours.
 
@@ -465,7 +507,7 @@ The page has three parts:
 
 Some things are not drawn in any view, such as organisations and contracts. They appear in the list in grey italics, and **Show on diagram** is switched off for them. You can still look at them and edit them.
 
-To look at something, click a box or an item in the list. **Details** shows its title, what it is, who owns it, what it connects to, what uses it, the flows it appears in, and the lines of the file that define it. Click any name in those lists to jump to it.
+To look at something, click a box or an item in the list. A bar at the top of the diagram says what you chose; press **Zoom to it** there to fill the view with it, and **Clear** to go back. **Details** shows its title, what it is, who owns it, what it connects to, what uses it, the flows it appears in, and the lines of the file that define it. Click any name in those lists to jump to it.
 
 To add a diagram, open **Edit** and use **Add a diagram**. It is there even when nothing is chosen. Pick a type, give it an identifier and a title, and say what it is about (for a container view, the system; for a flow, the flow). It joins the **Changes** list like any other change, and writes a `view` to your files when you save.
 
@@ -486,6 +528,7 @@ Your comments and layout stay as they were. Topologue changes only the lines it 
 Good to know:
 
 - **Save writes real files.** To try it safely, serve a copy. In this project, `make serve` serves a throwaway copy of the examples.
+- **A folder of workspaces gets a selector.** If the folder you give has no `workspace.topo` but the folders inside it do, the page opens the first one. The **Workspace** menu in the header switches to any of the others.
 - **Only your computer can open the page.** It listens on `127.0.0.1`, and every change needs a key that only the page knows.
 - **Topologue refuses a change that would break the workspace**, such as an owner that is not a team. It tells you why.
 - **It does not change imported workspaces.** They belong to someone else.
@@ -494,7 +537,7 @@ Good to know:
 
 ## Learn from the examples
 
-The `examples` folder has thirteen workspaces. Open any of them in the browser editor, or export them:
+The `examples` folder has fifteen workspaces. Open any of them in the browser editor, or export them:
 
 ```sh
 npm run topo -- serve examples/banking --port 5000
@@ -513,8 +556,10 @@ npm run topo -- export examples/event-driven --format html --out output
 | [acme-payments](../examples/acme-payments/workspace.topo) | The payments organisation that Acme Retail imports. | 8 things |
 | [banking](../examples/banking/workspace.topo) | **A whole enterprise.** Five organisations, 11 domains, 21 teams, 20 systems (three of them from the platform workspace), 13 contracts, six rules, four decisions, four flows, nine saved views and two deployments across three regions. | 172 things |
 | [banking-platform](../examples/banking-platform/workspace.topo) | Technology's own workspace, imported by `banking` as `platform`: sign-in, the gateway and monitoring. | 21 things |
-| [icon-gallery](../examples/icon-gallery/workspace.topo) | Every shape Topologue draws, one box each, and the shapes picked from an `icon` name or a `technology`. | 117 things |
-| [cloud-estate](../examples/cloud-estate/workspace.topo) | A storefront on a cloud, with an icon for every kind of building block, two deployments on two clouds (with provider, size and scaling), and services from AWS, Azure and Google Cloud picked by name. | 47 things |
+| [icon-gallery](../examples/icon-gallery/workspace.topo) | Every shape Topologue draws, one box each, and the shapes picked from an `icon` name or a `technology`. It also draws a class diagram, a state machine, an activity diagram, a BPMN process, a network diagram, a use case diagram, an entity-relationship diagram and a flowchart from those shapes. | 230 things |
+| [cloud-estate](../examples/cloud-estate/workspace.topo) | A storefront on a cloud, with an icon for every kind of building block, two deployments on two clouds (with provider, size and scaling), and services from AWS, Azure and Google Cloud picked by name. | 58 things |
+| [icon-catalogue](../examples/icon-catalogue/workspace.topo) | **Every cloud and platform service icon, one box each:** 1,661 icons from 21 providers, 24 to a system so that each picture stays readable. Open it in the browser editor to see them all. | 1,745 things |
+| [reference-architectures](../examples/reference-architectures/workspace.topo) | **Five real-looking architectures drawn with service icons:** a serverless shop on AWS, an enterprise app on Azure, an analytics pipeline on Google Cloud, a platform on Kubernetes, and one product spread over many providers. Open it in the browser editor to try the icons in context. | 86 things |
 | [federated](../examples/federated/workspace.topo) | Three teams, each with their own workspace, pulled together by a root workspace. | 20 things |
 
 The **banking** example is the one to read if you work in a large company. It is split across files in the order you would read it: `org/` says who is in the company, `systems/` says what they run, `flows.topo` and `deployment.topo` say how it works and where, and `governance.topo` holds the rules and the views. The rules in it catch real mistakes. For example, only the card service may use the card vault, and calls into payments from another organisation need an agreement.
@@ -606,13 +651,13 @@ We would rather you know now.
 - **Files for other tools have not been tried in those tools.** A tool could reject a file or lay it out badly.
 - **Large diagrams can get busy.** Lines never run through a box, but they can cross each other, and a label can sit over a line. Smaller views read better.
 - **There is no update command for icons, and no vendor logos.** The icons are the ones that come with Topologue. `topo icons` lists them.
-- **Long names are shortened** with `…` in pictures. The interactive page and SVG keep the full text in their descriptions.
+- **Long names and labels are fitted.** A box name next to an icon goes on two lines, breaking at a space, dot, dash or underscore, and is shortened with `…` only if two lines are not enough. A connector label is shortened after 24 letters so that it fits the gap between boxes. In PNG the `…` is drawn as three dots. The interactive page and SVG keep the full text in their descriptions.
 - **PNG and Word pictures use a simple block font.** PNG shows other alphabets as `?`, and so does PDF for alphabets beyond Western European. Use SVG or HTML for those.
 - **You cannot edit diagrams** and save the changes back to your description.
 - **You cannot import** diagrams from other tools.
 - **There is no `.drawio` or Visio export.**
 - **`state` and a view's `preset` are read but not used.** They do not change any picture yet.
-- **The commands are `export` and `serve`.** Your own `rule` blocks are not checked by either.
+- **There is no `check` command.** Your own `rule` blocks are checked when you open the browser editor, where they show up in **Problems**. `export` does not run them, so nothing in a pipeline can fail on a broken rule yet.
 - **The browser editor has limits.** You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
 
 The [product specification](../SPEC.md) describes what is planned, and has a table with the status of every requirement. The [README](../README.md) is a short overview of the project.

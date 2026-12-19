@@ -5,6 +5,7 @@ export * from './diff.js';
 export * from './edits.js';
 export * from './fs.js';
 export * from './icons.js';
+export * from './iconpack.js';
 export * from './services.js';
 export * from './lexer.js';
 export * from './model.js';
@@ -23,3 +24,6 @@ import type { Model } from './model.js';
 export function check(model: Model): Diagnostic[] {
   return [...model.diagnostics, ...checkRules(model)].sort((a, b) => a.file.localeCompare(b.file) || a.span.start - b.span.start);
 }
+export * from './marks.js';
+export * from './layers.js';
+export * from './notation.js';

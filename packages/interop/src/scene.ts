@@ -1,5 +1,5 @@
 /** Geometry of a view. SVG, PNG and PDF all draw from this, so they match. */
-import { QUIET_SHAPES } from '@topologue/core';
+import { QUIET_SHAPES, glyphLines } from '@topologue/core';
 import type { Drawable, GNode } from './graph.js';
 
 export const BOX = { w: 200, h: 72 };
@@ -23,7 +23,7 @@ export interface Scene {
   height: number;
   nodes: { node: GNode; x: number; y: number; h: number; detail: string }[];
   /** Boundaries such as a system or a deployment node, around their members. */
-  groups: { label: string; shape?: string; path: string; x: number; y: number; width: number; height: number }[];
+  groups: { label: string; shape?: string; icon?: string; path: string; x: number; y: number; width: number; height: number }[];
   edges: {
     from: string;
     to: string;
@@ -38,6 +38,34 @@ export interface Scene {
     description: string;
   }[];
 }
+
+/** What a connector label may be at most: about seven pixels a letter has to fit the gap between two columns. */
+export const LABEL_MAX = 24;
+const LETTER = 7;
+
+/** How wide a name may be beside a picture in the corner of a box, in letters. */
+const BESIDE_PICTURE = 13;
+
+/**
+ * The lines a box's name is written on. A name beside a picture in the corner is split in two at a space, so it never reaches the picture;
+ * any other name is one line, as long as the shape allows.
+ */
+export const nameLines = (n: { label: string; shape?: string; image?: string; icon?: string }, outlineChars?: number): string[] => {
+  if (outlineChars !== undefined) return [fit(n.label, outlineChars)];
+  if (!n.image && !glyphLines(n.shape, 0, 0, 32, n.icon)) return [fit(n.label, 24)];
+  if ([...n.label].length <= BESIDE_PICTURE) return [n.label];
+  // Break at the last space, or just after the last dot, dash or underscore, that still fits; with none, cut at the width.
+  const letters = [...n.label];
+  let cut = BESIDE_PICTURE, skip = 0;
+  for (let k = BESIDE_PICTURE; k >= 1; k--) {
+    if (letters[k] === ' ') { cut = k; skip = 1; break; }
+    if ('.-_'.includes(letters[k - 1]!)) { cut = k; break; }
+  }
+  return [letters.slice(0, cut).join(''), fit(letters.slice(cut + skip).join(''), BESIDE_PICTURE)];
+};
+/** Where each line of a name sits below the top of the box, and where the line under the name goes. */
+export const nameRows = (lines: number, base: number): { names: number[]; detail: number } =>
+  lines === 1 ? { names: [base], detail: base + 22 } : { names: [base - 8, base + 8], detail: base + 26 };
 
 export const fit = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
 
@@ -150,7 +178,7 @@ const IMPLIED: Record<string, string> = { datastore: 'database', queue: 'queue',
 const TYPE_NAMES: Record<string, [string, string]> = { az: ['availability zone', 'zone'], 'k8s-cluster': ['Kubernetes cluster', 'cluster'], vm: ['virtual machine', 'node'] };
 export function typeOf(shape: string | undefined, kind: string, label = ''): string {
   if (shape === undefined || QUIET_SHAPES.has(shape) || IMPLIED[kind] === shape || shape === kind) return '';
-  const plain = shape.replace(/-/g, ' '), [name, said] = TYPE_NAMES[shape] ?? [plain, plain];
+  const plain = shape.replaceAll('-', ' '), [name, said] = TYPE_NAMES[shape] ?? [plain, plain];
   return label.toLowerCase().includes(said) ? '' : name;
 }
 
@@ -161,21 +189,33 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
   const name = new Map(g.nodes.map((n) => [n.id, n.label]));
   const height = new Map(g.nodes.map((n) => [n.id, boxHeight(n)]));
   const routes = route(g, pos, height);
+  const labelled: { x: number; y: number; half: number }[] = [];
   const edges: Scene['edges'] = g.edges.map((e, i) => {
     const { points } = routes[i], step = e.step ? `${e.step}. ` : '';
-    const px = points[points.length - 2][0], qx = points[points.length - 1][0];
+    const px = points[points.length - 2][0], qx = points.at(-1)![0];
+    const label = fit(step + e.label, LABEL_MAX), half = ([...label].length * LETTER) / 2, spot = middle(points);
+    // A label never sits over a box or over another label. It moves sideways off a box, and down a line off another label.
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const [id, b] of pos) {
+        const h = height.get(id)!;
+        if (spot.y - 12 < b.y + h && spot.y + 4 > b.y && spot.x - half < b.x + BOX.w + 4 && spot.x + half > b.x - 4) { spot.x = spot.x < b.x + BOX.w / 2 ? b.x - 4 - half : b.x + BOX.w + 4 + half; moved = true; }
+      }
+      if (labelled.some((o) => Math.abs(o.y - spot.y) < 12 && Math.abs(o.x - spot.x) < o.half + half)) { spot.y += 12; moved = true; }
+    }
+    labelled.push({ x: spot.x, y: spot.y, half });
     return {
       from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async,
-      label: step + e.label, ...middle(points),
+      label, ...spot,
       description: `${step}${name.get(e.from)} to ${name.get(e.to)}: ${e.label}${e.async ? ' (asynchronous)' : ''}`,
     };
   });
   const all = g.nodes.map((n) => ({ ...pos.get(n.id)!, h: height.get(n.id)! }));
   // One boundary for each element that holds boxes. An outer one also holds the boundaries inside it.
-  const held = new Map<string, { label: string; shape?: string; path: string; boxes: { x: number; y: number; h: number }[]; level: number }>();
+  const held = new Map<string, { label: string; shape?: string; icon?: string; path: string; boxes: { x: number; y: number; h: number }[]; level: number }>();
   for (const n of g.nodes) {
     (n.chain ?? []).forEach((c, i, chain) => {
-      const entry = held.get(c.path) ?? held.set(c.path, { label: c.label, shape: c.shape, path: c.path, boxes: [], level: 0 }).get(c.path)!;
+      const entry = held.get(c.path) ?? held.set(c.path, { label: c.label, shape: c.shape, icon: c.icon, path: c.path, boxes: [], level: 0 }).get(c.path)!;
       entry.boxes.push({ ...pos.get(n.id)!, h: height.get(n.id)! });
       entry.level = Math.max(entry.level, chain.length - 1 - i);
     });
@@ -183,7 +223,7 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
   const groups = [...held.values()].sort((u, v) => v.level - u.level || (u.path < v.path ? -1 : 1)).map((e) => {
     const side = 14 + 14 * e.level, top = 26 + 20 * e.level;
     const x = Math.min(...e.boxes.map((p) => p.x)) - side, y = Math.min(...e.boxes.map((p) => p.y)) - top;
-    return { label: [e.label, typeOf(e.shape, '', e.label)].filter(Boolean).join(' · '), shape: e.shape, path: e.path, x, y, width: Math.max(...e.boxes.map((p) => p.x)) + BOX.w + side - x, height: Math.max(...e.boxes.map((p) => p.y + p.h)) + side - y };
+    return { label: [e.label, typeOf(e.shape, '', e.label)].filter(Boolean).join(' · '), shape: e.shape, icon: e.icon, path: e.path, x, y, width: Math.max(...e.boxes.map((p) => p.x)) + BOX.w + side - x, height: Math.max(...e.boxes.map((p) => p.y + p.h)) + side - y };
   });
   return {
     groups,

@@ -192,6 +192,8 @@ export interface WorkspaceInfo {
   id?: string;
   title?: string;
   version?: string;
+  /** Folder of the author's own icon files, from `icons "./icons"` in the workspace block. */
+  icons?: string;
   root: string;
   imports: { alias: string; location: string; resolved?: string; supported: boolean }[];
 }
@@ -204,6 +206,8 @@ export interface Model {
   refs: RefUse[];
   files: LoadedFile[];
   diagnostics: Diagnostic[];
+  /** The author's own icons, as images that can be drawn: `aws:lambda` to a data URI. Only when the workspace names an icon folder. */
+  iconPack?: Record<string, string>;
 }
 
 export interface LoadedFile {

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ELEMENT_KINDS, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
+import { ELEMENT_KINDS, NOTATION_SHAPES, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
 import { run } from '../index.js';
 
@@ -72,7 +72,7 @@ describe('every example', () => {
   const dirs = readdirSync(join(repo, 'examples'), { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(repo, 'examples', e.name, 'workspace.topo'))).map((e) => e.name);
 
   it('is found', () => {
-    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate', 'icon-gallery']) assert.ok(dirs.includes(name), name);
+    for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate', 'icon-gallery', 'icon-catalogue', 'reference-architectures']) assert.ok(dirs.includes(name), name);
   });
 
   for (const name of dirs) {
@@ -285,5 +285,16 @@ describe('the pre-commit hook', () => {
       assert.equal(passed.status, 0, passed.stderr);
       assert.deepEqual(readFileSync(join(dir, 'npm.log'), 'utf8').trim().split('\n'), ['run build --silent', 'test --silent']);
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('notation shapes are documented and shown', () => {
+  it('the language reference and the user guide name every one, and an example draws every one', () => {
+    const gallery = read('examples/icon-gallery/workspace.topo');
+    for (const shape of NOTATION_SHAPES) {
+      assert.ok(read('docs/dsl.md').includes(`\`${shape}\``), `${shape} is not in the language reference`);
+      assert.ok(read('docs/user-guide.md').includes(`\`${shape}\``), `${shape} is not in the user guide`);
+      assert.ok(gallery.includes(`shape ${shape}\n`), `${shape} is not drawn in the icon-gallery example`);
+    }
   });
 });

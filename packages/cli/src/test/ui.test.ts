@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { loadWorkspace } from '@topologue/core';
+import { loadSources, loadWorkspace } from '@topologue/core';
 import { CSS, JS, anchorOf, datalists, diagramFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -880,5 +880,40 @@ describe('the page script', () => {
     page.handlers.get('keydown')!({ key: 'Enter', target: { closest: () => null } });
     page.handlers.get('keydown')!({ key: 'Enter', target: {} });
     assert.equal(page.calls.length, 1);
+  });
+});
+
+describe('going up and down the layers in the details panel', () => {
+  const model = loadSources({
+    '/w/workspace.topo': `workspace w "W" {
+}
+system web "Web" {
+  layer experience
+}
+system api "Api" {
+  layer logic
+}
+system db "Db" {
+  layer data
+}
+system loose "Loose"
+web -> api "calls"
+api -> db "reads"
+loose -> api "also calls"
+`,
+  }, '/w/workspace.topo');
+
+  it('says which layer a thing is in, and links to what it reaches below and what reaches it from above', () => {
+    const middle = elementHtml(model, 'api')!;
+    assert.match(middle, /<dt>Layer<\/dt><dd>Logic \(2 of 3, top is 1\)<\/dd>/);
+    assert.match(middle, /<h3>Down: reaches into the layers below<\/h3><ul class="links"><li><button class="link" data-select="db">Db<\/button><span class="muted"> · Data<\/span>/);
+    assert.match(middle, /<h3>Up: reached from the layers above<\/h3><ul class="links"><li><button class="link" data-select="web">Web<\/button><span class="muted"> · Experience<\/span>/);
+    assert.doesNotMatch(/Up: reached[^]*?<\/ul>/.exec(middle)![0], /loose/, 'a thing in no layer is not in the list above');
+  });
+
+  it('shows nothing about layers for a thing that is in none', () => {
+    const html = elementHtml(model, 'loose')!;
+    assert.doesNotMatch(html, /Layer<\/dt>|Down: reaches|Up: reached/);
+    assert.doesNotMatch(elementHtml(model, 'web')!, /Up: reached/, 'the top layer has nothing above it');
   });
 });

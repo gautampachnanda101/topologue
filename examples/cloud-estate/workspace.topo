@@ -3,6 +3,8 @@
 // Deployment boundaries (cloud, region, zone, cluster, node) get one too.
 workspace cloud-estate "Cloud estate" {
   version 1
+  // Your own icon files, drawn where `icon pack:name` matches `icons/<pack>/<name>.svg`.
+  icons "./icons"
 }
 
 enterprise estate "Estate Co" {
@@ -107,12 +109,14 @@ deployment production "Production on cloud A" {
   region north "North region" {
     zone north-a "Zone A" {
       cluster main "Main cluster" {
+        icon aws:eks
         node pool-1 "Node pool 1" {
           run storefront.orders replicas=3 scaling="3-12 on cpu" size="m5.large"
           run storefront.web replicas=2 scaling="2-6 on requests" size="m5.medium"
         }
       }
       database primary "Primary database" {
+        icon aws:aurora
         run storefront.orders-db
       }
       function report "Report function" {
@@ -127,6 +131,7 @@ deployment recovery "Recovery on cloud B" {
   region south "South region" {
     zone south-a "Zone A" {
       cluster standby "Standby cluster" {
+        icon gcp:gke
         node pool-2 "Node pool 2" {
           run storefront.orders replicas=1 scaling="scales to 3 on failover" size="e2-standard-4"
           run storefront.web
@@ -170,4 +175,49 @@ system analytics "Analytics on three clouds" "Services named after what each clo
   analytics.events -> analytics.runner "triggers"
   analytics.runner -> analytics.warehouse "loads"
   analytics.steps -> analytics.newest "queues"
+}
+
+// More clouds and platforms are known by name too: Oracle, IBM, Alibaba, Tencent, Huawei, Cloudflare,
+// DigitalOcean, Akamai, Hetzner, OVH, Scaleway, Heroku, Vultr, Kubernetes, OpenShift, VMware, Snowflake and Databricks.
+system beyond "Beyond the big three" "Services from other clouds and platforms, picked by name" {
+  owner estate.engineering.platform.data
+  container edge "Edge code" {
+    icon cloudflare:workers
+  }
+  datastore assets "Static assets" {
+    icon cloudflare:r2
+  }
+  datastore ledger "Ledger" {
+    icon oracle:autonomous-database
+  }
+  container mainframe "Core banking" {
+    icon ibm:cics
+  }
+  container fulfil "Fulfilment" {
+    icon alibaba:function-compute
+  }
+  container search "Search" {
+    icon digitalocean:managed-opensearch
+  }
+  container gateway "Ingress" {
+    icon kubernetes:ingress
+  }
+  datastore lake "Lakehouse" {
+    icon databricks:unity-catalog
+  }
+  datastore marts "Marts" {
+    icon snowflake:warehouse
+  }
+  container renders "Renders" {
+    icon scaleway:kapsule
+  }
+  beyond.edge -> beyond.gateway "forwards to"
+  beyond.gateway -> beyond.fulfil "routes"
+  beyond.fulfil -> beyond.ledger "records"
+  beyond.fulfil -> beyond.mainframe "settles with"
+  beyond.fulfil -> beyond.search "indexes"
+  beyond.edge -> beyond.assets "serves"
+  beyond.fulfil -> beyond.lake "lands"
+  beyond.lake -> beyond.marts "feeds"
+  beyond.renders -> beyond.assets "writes"
 }

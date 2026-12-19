@@ -1,3 +1,5 @@
+import { MORE_PROVIDERS } from './services-more.js';
+
 /**
  * The cloud services Topologue knows by name, each with the shape that draws it.
  * `icon aws:lambda` and `icon azure:cosmos-db` find their shape here. The drawings are Topologue's own,
@@ -78,7 +80,7 @@ costmanagement=report billing=report resourcemanager=admin projects=admin organi
 
 /** Every named service, by `provider:name` with letters and digits only. */
 export const SERVICE_SHAPES: Readonly<Record<string, string>> = Object.freeze(
-  Object.fromEntries([...table('aws', AWS), ...table('azure', AZURE), ...table('gcp', GCP)].map(([key, shape]) => [key.toLowerCase().replace(/[^a-z0-9:]/g, ''), shape])),
+  Object.fromEntries([...table('aws', AWS), ...table('azure', AZURE), ...table('gcp', GCP), ...Object.entries(MORE_PROVIDERS).flatMap(([provider, lines]) => table(provider, lines))].map(([key, shape]) => [key.toLowerCase().replace(/[^a-z0-9:]/g, ''), shape])),
 );
 
 /** Words that say what a service is, for a name that is not listed. */
@@ -96,7 +98,7 @@ const NAME_WORDS: readonly (readonly [string, string])[] = [
 ];
 
 /** The cloud providers whose service names Topologue reads. */
-const PROVIDERS = ['aws', 'azure', 'gcp'];
+const PROVIDERS = ['aws', 'azure', 'gcp', ...Object.keys(MORE_PROVIDERS)];
 
 /**
  * The shape for `icon provider:name`. A listed service gets its shape. Any other service of a known provider

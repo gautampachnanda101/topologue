@@ -3,7 +3,7 @@
  * the explorer, the details of one element, the problems list and the edit forms.
  * Every piece of text from the workspace goes through `esc`, because workspace files are untrusted.
  */
-import { check, ELEMENT_KINDS, LIFECYCLES, VISIBILITIES, type Element, type Model } from '@topologue/core';
+import { check, ELEMENT_KINDS, LIFECYCLES, VISIBILITIES, layerNames, layerOf, layerTitle, type Element, type Model } from '@topologue/core';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -77,13 +77,19 @@ const jump = (model: Model, path: string, extra = '') => {
   return e ? `<li><button class="link" data-select="${esc(path)}">${esc(label(e))}</button>${extra}</li>` : `<li>${esc(path)}${extra}</li>`;
 };
 
+/** Which layer an element is in and where that sits in the stack, for the details panel. */
+const layerText = (model: Model, path: string): string | undefined => {
+  const layer = layerOf(model, path), names = layerNames(model);
+  return layer === undefined ? undefined : `${layerTitle(layer)} (${names.indexOf(layer) + 1} of ${names.length}, top is 1)`;
+};
+
 /** Everything about one element: facts, who owns it, how it connects, and the lines that define it. */
 export function elementHtml(model: Model, path: string, drawn: ReadonlySet<string> = new Set(model.elements.keys())): string | undefined {
   const e = model.elements.get(path);
   if (!e) return undefined;
   const facts: [string, string | undefined][] = [
     ['Kind', e.kind], ['Technology', e.technology], ['Lifecycle', e.lifecycle], ['Visibility', e.visibility],
-    ['Criticality', e.properties.criticality?.join(', ')], ['Workspace', e.workspace || undefined],
+    ['Criticality', e.properties.criticality?.join(', ')], ['Workspace', e.workspace || undefined], ['Layer', layerText(model, e.path)],
   ];
   const factRows = facts.filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v!)}</dd>`).join('');
   const owners = [['Owner', e.owner], ['Team', e.pod], ['Domain', e.domain], ['Organisation', e.org]].filter(([, v]) => v && v !== e.path)
@@ -94,6 +100,12 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
     `<span class="muted"> ${r.async ? 'asynchronously' : ''}${r.label ? ` “${esc(r.label)}”` : ''}${r.properties.agreement ? ` · agreement ${esc(String(r.properties.agreement))}` : ''}</span>`;
   const outgoing = rels.filter((r) => inside(r.source)).map((r) => jump(model, r.target, arrow(r)));
   const incoming = rels.filter((r) => inside(r.target)).map((r) => jump(model, r.source, arrow(r)));
+  // Going up and down the layers: what this reaches into the layers below it, and what reaches it from the layers above.
+  const depth = (p: string) => { const l = layerOf(model, p); return l === undefined ? -1 : layerNames(model).indexOf(l); };
+  const here = depth(e.path);
+  const layerNote = (p: string) => `<span class="muted"> · ${esc(layerTitle(layerOf(model, p)!))}</span>`;
+  const below = here < 0 ? [] : rels.filter((r) => inside(r.source) && depth(r.target) > here).map((r) => jump(model, r.target, layerNote(r.target)));
+  const above = here < 0 ? [] : rels.filter((r) => inside(r.target) && depth(r.source) >= 0 && depth(r.source) < here).map((r) => jump(model, r.source, layerNote(r.source)));
   const flows = [...new Set(model.relationships.filter((r) => r.flow && (inside(r.source) || inside(r.target))).map((r) => r.flow!))].map((f) => jump(model, f));
   const members = e.contract?.members.length ? `<h3>Contract <span class="muted">${esc(e.contract.path)}</span></h3><ul class="plain">${e.contract.members.map((m) => `<li><code>${esc(m)}</code></li>`).join('')}</ul>` : '';
   const children = e.children.map((c) => jump(model, c));
@@ -112,7 +124,7 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
     (e.description ? `<p>${esc(e.description)}</p>` : '') +
     `<dl>${factRows}${owners}</dl>` +
     (e.tags.length ? `<p>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '') +
-    members + list('Contains', children) + list('Connects to', outgoing) + list('Used by', incoming) + list('Appears in flows', flows) +
+    members + list('Contains', children) + list('Down: reaches into the layers below', below) + list('Up: reached from the layers above', above) + list('Connects to', outgoing) + list('Used by', incoming) + list('Appears in flows', flows) +
     `<h3>Defined at <span class="muted">${esc(where(model, e))}</span></h3><pre class="source">${esc(source)}</pre>`;
 }
 

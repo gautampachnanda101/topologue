@@ -9,6 +9,7 @@ const CSS = `
 body{margin:0;display:flex;flex-direction:column;height:100vh;background:var(--paper);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#101c24;color:#f4f1ea}
 h1{font-size:16px;margin:0 16px 0 0}
+.brand{display:inline-flex;align-items:center;gap:8px;margin-right:14px;padding-right:16px;border-right:1px solid #3a4a55;font-weight:700;letter-spacing:.02em;color:#c8a64b}.brand svg{width:26px;height:26px;display:block}
 button,input{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #8f989e;background:transparent;color:inherit}
 button{cursor:pointer}
 button[aria-selected=true]{background:#c8a64b;border-color:#c8a64b;color:#101c24}
@@ -41,7 +42,7 @@ aside li{margin-bottom:6px}
 .drill{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
 .view svg{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .node{cursor:pointer}
-.node:focus>rect:first-of-type,.node.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3}
+.node:focus>rect:first-of-type,.node.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3}.node:focus>polygon.outline,.node.selected>polygon.outline{stroke:var(--accent);stroke-width:3}
 .dim{opacity:.18}
 .boundary .hit{cursor:pointer}
 .boundary:focus>rect:first-of-type,.boundary.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;fill:var(--accent);fill-opacity:.07}
@@ -96,6 +97,11 @@ const titleOf=(g)=>g.querySelector('title').textContent;
 const focusBar=document.getElementById('focus'),focusText=document.getElementById('focustext');
 const focused=(text)=>{focusBar.hidden=!text;focusText.textContent=text||''};
 document.getElementById('focusclear').onclick=()=>overview();
+/* Frames the chosen box or boundary so it fills the view, with some room around it. */
+function zoomToSelection(){const g=views[current].querySelector('.node.selected,.boundary.selected');if(!g)return;
+  const b=g.getBBox(),f=full(svgOf()),ratio=f[2]/f[3],pad=40;let w=b.width+2*pad,h=b.height+2*pad;
+  if(w/h<ratio)w=h*ratio;else h=w/ratio;setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h])}
+document.getElementById('focuszoom').onclick=zoomToSelection;
 function overview(){const v=views[current];v.querySelectorAll('.dim,.selected,.pulse').forEach(n=>n.classList.remove('dim','selected','pulse'));focused('');
   list('All connections',[...v.querySelectorAll('.edge')].map(titleOf))}
 function chainOf(v,id){const edges=[...v.querySelectorAll('.edge')],on=new Set(),near=new Set([id]),back=[],ahead=[];
@@ -113,11 +119,12 @@ function select(node){if(node.classList.contains('boundary'))return selectBounda
   v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!near.has(n.dataset.id)));node.classList.add('selected','pulse');focused('Showing '+titleOf(node));
   describe(node,found.length?found:['No connections in this view'])}
 function drill(title,lines,targets,parts){const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');
-  for(const t of lines){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='drill';b.textContent=t;b.onclick=()=>openBox(targets[lines.indexOf(t)]);li.append(b);ul.append(li)}parts.push(h,ul)}
-function openBox(target){const[path,label]=target.split('|');const order=[...views.keys()].filter((i)=>i!==current).concat(current);
-  for(const i of order){const n=[...views[i].querySelectorAll('.node')].find((m)=>m.dataset.path===path&&titleOf(m).startsWith(label+'.'));
-    if(n){if(i!==current)show(i);select(n);const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*3,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}}
-  return false}
+  for(const t of lines){const li=document.createElement('li'),at=targets[lines.indexOf(t)];if(findBox(at)){const b=document.createElement('button');b.type='button';b.className='drill';b.textContent=t;b.onclick=()=>openBox(at);li.append(b)}else li.textContent=t+' (not drawn in any view)';ul.append(li)}parts.push(h,ul)}
+function findBox(target){const[path,label]=target.split('|');const order=[...views.keys()].filter((i)=>i!==current).concat(current);
+  for(const i of order){const n=[...views[i].querySelectorAll('.node')].find((m)=>m.dataset.path===path&&titleOf(m).startsWith(label+'.'));if(n)return[i,n]}
+  return null}
+function openBox(target){const found=findBox(target);if(!found)return false;const[i,n]=found;
+  if(i!==current)show(i);select(n);const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*3,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}
 function describe(node,found){let secs=[];try{secs=JSON.parse(node.dataset.sections||'[]')}catch{}
   if(!secs.length)return list(titleOf(node),found);const parts=[];const add=(title,lines)=>{const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');for(const t of lines){const li=document.createElement('li');li.textContent=t;ul.append(li)}parts.push(h,ul)};
   const h=document.createElement('h2');h.textContent=titleOf(node);parts.push(h);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
@@ -192,7 +199,7 @@ show(0);
 `;
 
 /** Views that list a kind of thing across the whole workspace, shown after the diagrams. */
-const CATALOGUES = new Set(['data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'decision-log']);
+const CATALOGUES = new Set(['layers', 'data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'decision-log']);
 
 /** A button that opens one searchable list of every view. It works the same with the mouse and the keyboard. */
 function viewsMenu(scenes: Scene[]): string {
@@ -204,12 +211,16 @@ function viewsMenu(scenes: Scene[]): string {
     `<ul id="viewlist" role="listbox" aria-label="Views">${part('diagrams', 'Diagrams', false)}${part('catalogues', 'Catalogues', true)}<li role="presentation" id="viewempty" hidden>No view matches.</li></ul></div></span>`;
 }
 
+/** The Topologue mark: a T made of three nodes joined by lines. It is ours, so it is drawn here rather than loaded. */
+const LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="5" fill="#101c24" stroke="#c8a64b" stroke-width="1"/><path d="M5 7h14M12 7v11" fill="none" stroke="#c8a64b" stroke-width="1.8" stroke-linecap="round"/><g fill="#c8a64b"><circle cx="5" cy="7" r="2.1"/><circle cx="19" cy="7" r="2.1"/><circle cx="12" cy="18" r="2.1"/></g></svg>';
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
+
 export function html(title: string, scenes: Scene[]): string {
   return [
     '<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">`,
-    '<meta name="viewport" content="width=device-width, initial-scale=1">', `<title>${xml(title)}</title>`, `<style>${CSS}</style>`, '</head>', '<body>',
-    `<header><h1>${xml(title)}</h1>`, viewsMenu(scenes), '<span role="tablist" aria-label="Views">',
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">`,
+    '<meta name="viewport" content="width=device-width, initial-scale=1">', `<title>${xml(title)}</title>`, `<link rel="icon" href="${FAVICON}">`, `<style>${CSS}</style>`, '</head>', '<body>',
+    `<header><span class="brand" role="img" aria-label="Topologue">${LOGO}<span aria-hidden="true">Topologue</span></span><h1>${xml(title)}</h1>`, viewsMenu(scenes), '<span role="tablist" aria-label="Views">',
     ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}"${CATALOGUES.has(s.name) ? ` class="catalogue${scenes.findIndex((o) => CATALOGUES.has(o.name)) === i ? ' first-catalogue' : ''}"` : ''}>${xml(s.title)}</button>`),
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
@@ -217,7 +228,7 @@ export function html(title: string, scenes: Scene[]): string {
     '<main>',
     '<div id="stage">',
     ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),
-    '<div id="focus" hidden><span id="focustext"></span><button type="button" id="focusclear">Clear</button></div>', '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
+    '<div id="focus" hidden><span id="focustext"></span><button type="button" id="focuszoom">Zoom to it</button><button type="button" id="focusclear">Clear</button></div>', '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
     '<aside id="details" aria-live="polite"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
   ].join('\n') + '\n';
 }

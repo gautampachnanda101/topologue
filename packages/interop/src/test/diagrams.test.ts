@@ -33,7 +33,7 @@ describe('diagram exports', () => {
   it('writes a self-contained interactive page', () => {
     const page = exportModel(retail(), 'html').files['architecture.html']!;
     assert.match(page, /Content-Security-Policy" content="default-src 'none'/);
-    assert.doesNotMatch(page, /<(script|link|img)[^>]+(src|href)=/);
+    assert.doesNotMatch(page, /<(script|link|img)[^>]+(src|href)="(?!data:)/); // the tab icon is data, never a file or a URL
     new Function(page.slice(page.indexOf('<script>') + 8, page.indexOf('</script>')));
     const ids = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
     assert.equal(new Set(ids).size, ids.length, 'duplicate ids');
@@ -112,6 +112,24 @@ describe('diagram exports', () => {
       const width = () => Number(svg.attrs.viewBox.split(' ')[2]);
       return { document, window, svg, view, mini, named, nodes, focused, selected, press, width, stored };
     };
+
+    it('frames the chosen box when you ask to zoom to it, and does nothing when nothing is chosen', () => {
+      const t = run();
+      const before = t.svg.attrs.viewBox;
+      t.view.querySelector = (sel: string) => (sel === '.node.selected,.boundary.selected' ? null : t.svg);
+      t.named.focuszoom.onclick();
+      assert.equal(t.svg.attrs.viewBox, before, 'nothing chosen, nothing moves');
+      t.view.querySelector = (sel: string) => (sel === '.node.selected,.boundary.selected' ? t.nodes.far : t.svg);
+      t.named.focuszoom.onclick();
+      const [x, y, w, h] = t.svg.attrs.viewBox.split(' ').map(Number) as [number, number, number, number];
+      assert.ok(x < 5000 && x + w > 5100 && y < 100 && y + h > 150, 'the whole box is in view');
+      assert.ok(Math.abs(w / h - 1) < 0.01, 'the shape of the picture is kept');
+      assert.ok(w < 1000, 'and it is closer than the whole picture');
+      t.nodes.far.getBBox = () => ({ x: 5000, y: 100, width: 800, height: 60 });
+      t.named.focuszoom.onclick();
+      const wide = t.svg.attrs.viewBox.split(' ').map(Number) as [number, number, number, number];
+      assert.ok(Math.abs(wide[2] / wide[3] - 1) < 0.01 && wide[2] >= 880, 'a wide box sets the width');
+    });
 
     it('lights up a boundary when it is chosen, says what it holds, and can be cleared', () => {
       const t = run();

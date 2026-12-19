@@ -1,0 +1,352 @@
+// Reference architectures drawn with vendor icons: five real-looking systems on AWS, Azure, Google Cloud, Kubernetes
+// and a mix of clouds, so you can open them in the browser editor and see the icons the way you would use them.
+//   npm run topo -- serve examples/reference-architectures
+// Each box says which service it is with `icon <provider>:<service>`. The small mark in the corner says what the service
+// does, and the badge says whose it is.
+workspace reference-architectures "Reference architectures" {
+  version 1
+}
+
+enterprise refarch "Reference Architects" {
+  org platform "Platform" {
+    domain web "Web" {
+      team serverless "Serverless team" {
+        lead "@aya"
+      }
+      team enterprise-apps "Enterprise apps team" {
+        lead "@ben"
+      }
+    }
+    domain data "Data" {
+      team pipelines "Pipelines team" {
+        lead "@chen"
+      }
+      team warehouse "Warehouse team" {
+        lead "@dara"
+      }
+    }
+    domain runtime "Runtime" {
+      team clusters "Clusters team" {
+        lead "@eli"
+      }
+    }
+  }
+}
+
+person shopper "Shopper" "Someone using the web shop"
+person analyst "Analyst" "Someone reading reports"
+
+// 1. A serverless web shop on AWS. Each box says which layer it is in (`layer experience`), so the Architecture layers view
+// draws the shop as bands, top to bottom, and selecting a box lights up everything above and below it.
+system aws-shop "Serverless shop on AWS" "A static site, an API and queues, all managed services" {
+  owner refarch.platform.web.serverless
+  container cdn "Content delivery" {
+    layer experience
+    icon aws:cloudfront
+  }
+  container site "Static site" {
+    layer experience
+    icon aws:s3
+  }
+  container sign-in "Sign-in" {
+    layer "API"
+    icon aws:cognito
+  }
+  container gateway "API" {
+    layer "API"
+    icon aws:api-gateway
+  }
+  container orders "Orders function" {
+    layer logic
+    icon aws:lambda
+  }
+  datastore table "Orders table" {
+    layer data
+    icon aws:dynamodb
+  }
+  container queue "Fulfilment queue" {
+    layer platform
+    icon aws:sqs
+  }
+  container topic "Order events" {
+    layer platform
+    icon aws:sns
+  }
+  container workflow "Fulfilment workflow" {
+    layer logic
+    icon aws:step-functions
+  }
+  container bus "Event bus" {
+    layer platform
+    icon aws:eventbridge
+  }
+  container keys "Encryption keys" {
+    layer platform
+    icon aws:kms
+  }
+  container metrics "Monitoring" {
+    layer platform
+    icon aws:cloudwatch
+  }
+  aws-shop.cdn -> aws-shop.site "serves pages from"
+  aws-shop.cdn -> aws-shop.gateway "forwards API calls to"
+  aws-shop.gateway -> aws-shop.sign-in "checks tokens with"
+  aws-shop.gateway -> aws-shop.orders "invokes"
+  aws-shop.orders -> aws-shop.table "reads and writes"
+  aws-shop.orders ~> aws-shop.queue "queues work on"
+  aws-shop.queue ~> aws-shop.workflow "starts"
+  aws-shop.workflow ~> aws-shop.bus "publishes to"
+  aws-shop.bus ~> aws-shop.topic "fans out through"
+  aws-shop.table -> aws-shop.keys "is encrypted by"
+  aws-shop.orders -> aws-shop.metrics "reports to"
+}
+
+// 2. An enterprise application on Azure.
+system azure-erp "Enterprise app on Azure" "A web app, a cluster, a document database and a message bus" {
+  owner refarch.platform.web.enterprise-apps
+  container edge "Front door" {
+    icon azure:front-door
+  }
+  container web "Web app" {
+    icon azure:app-service
+  }
+  container api "API management" {
+    icon azure:api-management
+  }
+  container cluster "Services cluster" {
+    icon azure:aks
+  }
+  datastore documents "Documents" {
+    icon azure:cosmos-db
+  }
+  datastore sql "Ledger" {
+    icon azure:sql
+  }
+  container bus "Service bus" {
+    icon azure:service-bus
+  }
+  container events "Event grid" {
+    icon azure:event-grid
+  }
+  container identity "Sign-in" {
+    icon azure:entra
+  }
+  container vault "Secrets" {
+    icon azure:key-vault
+  }
+  container monitor "Monitoring" {
+    icon azure:monitor
+  }
+  azure-erp.edge -> azure-erp.web "routes to"
+  azure-erp.web -> azure-erp.identity "signs in with"
+  azure-erp.web -> azure-erp.api "calls"
+  azure-erp.api -> azure-erp.cluster "forwards to"
+  azure-erp.cluster -> azure-erp.documents "stores documents in"
+  azure-erp.cluster -> azure-erp.sql "posts entries to"
+  azure-erp.cluster ~> azure-erp.bus "sends commands on"
+  azure-erp.bus ~> azure-erp.events "raises"
+  azure-erp.cluster -> azure-erp.vault "reads secrets from"
+  azure-erp.cluster -> azure-erp.monitor "reports to"
+}
+
+// 3. A streaming analytics pipeline on Google Cloud.
+system gcp-data "Analytics pipeline on Google Cloud" "Events in, insight out" {
+  owner refarch.platform.data.pipelines
+  container lb "Collector endpoint" {
+    icon gcp:load-balancing
+  }
+  container topic "Events" {
+    icon gcp:pub-sub
+  }
+  container stream "Stream processing" {
+    icon gcp:dataflow
+  }
+  datastore lake "Raw events" {
+    icon gcp:cloud-storage
+  }
+  datastore warehouse "Warehouse" {
+    icon gcp:bigquery
+  }
+  container orchestrate "Nightly jobs" {
+    icon gcp:composer
+  }
+  container train "Model training" {
+    icon gcp:vertex-ai
+  }
+  container reports "Dashboards" {
+    icon gcp:looker
+  }
+  container secrets "Secrets" {
+    icon gcp:secret-manager
+  }
+  gcp-data.lb ~> gcp-data.topic "publishes to"
+  gcp-data.topic ~> gcp-data.stream "feeds"
+  gcp-data.stream -> gcp-data.lake "archives to"
+  gcp-data.stream -> gcp-data.warehouse "loads"
+  gcp-data.orchestrate -> gcp-data.warehouse "transforms"
+  gcp-data.orchestrate -> gcp-data.train "starts"
+  gcp-data.train -> gcp-data.warehouse "reads from"
+  gcp-data.reports -> gcp-data.warehouse "queries"
+  gcp-data.orchestrate -> gcp-data.secrets "reads secrets from"
+}
+
+// 4. A platform running on Kubernetes.
+system cluster-platform "Platform on Kubernetes" "How a request reaches a pod, and what the pod needs" {
+  owner refarch.platform.runtime.clusters
+  container ingress "Ingress" {
+    icon kubernetes:ingress
+  }
+  container mesh "Service mesh" {
+    icon kubernetes:istio
+  }
+  container service "Service" {
+    icon kubernetes:service
+  }
+  container deployment "Deployment" {
+    icon kubernetes:deployment
+  }
+  container pod "Pod" {
+    icon kubernetes:pod
+  }
+  container scaler "Autoscaler" {
+    icon kubernetes:hpa
+  }
+  container config "Config" {
+    icon kubernetes:config-map
+  }
+  container secret "Secret" {
+    icon kubernetes:secret
+  }
+  container volume "Volume claim" {
+    icon kubernetes:pvc
+  }
+  container jobs "Nightly job" {
+    icon kubernetes:cron-job
+  }
+  container prom "Metrics" {
+    icon kubernetes:prometheus
+  }
+  cluster-platform.ingress -> cluster-platform.mesh "hands requests to"
+  cluster-platform.mesh -> cluster-platform.service "routes to"
+  cluster-platform.service -> cluster-platform.pod "selects"
+  cluster-platform.deployment -> cluster-platform.pod "keeps running"
+  cluster-platform.scaler -> cluster-platform.deployment "scales"
+  cluster-platform.pod -> cluster-platform.config "reads"
+  cluster-platform.pod -> cluster-platform.secret "reads"
+  cluster-platform.pod -> cluster-platform.volume "mounts"
+  cluster-platform.jobs -> cluster-platform.volume "writes backups to"
+  cluster-platform.prom -> cluster-platform.pod "scrapes"
+}
+
+// 5. Services from many providers working together.
+system multi-cloud "Many clouds, one product" "Edge code, a ledger, a warehouse, a lakehouse and a mainframe" {
+  owner refarch.platform.data.warehouse
+  container waf "Web firewall" {
+    icon cloudflare:waf
+  }
+  container edge "Edge code" {
+    icon cloudflare:workers
+  }
+  datastore assets "Static assets" {
+    icon cloudflare:r2
+  }
+  container app "App servers" {
+    icon digitalocean:droplet
+  }
+  datastore ledger "Ledger" {
+    icon oracle:autonomous-database
+  }
+  container messages "Message queue" {
+    icon ibm:mq
+  }
+  container core "Core banking" {
+    icon ibm:cics
+  }
+  container objects "Archive" {
+    icon alibaba:oss
+  }
+  datastore marts "Marts" {
+    icon snowflake:warehouse
+  }
+  datastore lakehouse "Lakehouse" {
+    icon databricks:unity-catalog
+  }
+  container search "Search" {
+    icon scaleway:opensearch
+  }
+  multi-cloud.waf -> multi-cloud.edge "lets traffic through to"
+  multi-cloud.edge -> multi-cloud.assets "serves from"
+  multi-cloud.edge -> multi-cloud.app "forwards to"
+  multi-cloud.app -> multi-cloud.ledger "records in"
+  multi-cloud.app ~> multi-cloud.messages "sends payments on"
+  multi-cloud.messages ~> multi-cloud.core "delivers to"
+  multi-cloud.app -> multi-cloud.search "indexes in"
+  multi-cloud.core -> multi-cloud.objects "archives to"
+  multi-cloud.objects -> multi-cloud.lakehouse "lands in"
+  multi-cloud.lakehouse -> multi-cloud.marts "feeds"
+}
+
+shopper -> aws-shop.cdn "opens the shop"
+shopper -> azure-erp.edge "uses the intranet"
+analyst -> gcp-data.reports "reads"
+analyst -> multi-cloud.marts "queries"
+
+flow place-order "Placing an order on AWS" {
+  shopper -> aws-shop.cdn "opens the shop"
+  aws-shop.cdn -> aws-shop.gateway "calls the API"
+  aws-shop.gateway -> aws-shop.orders "invokes"
+  aws-shop.orders -> aws-shop.table "saves the order"
+  aws-shop.orders -> aws-shop.queue "queues fulfilment"
+}
+
+flow load-events "Events reaching the warehouse" {
+  gcp-data.lb -> gcp-data.topic "publishes the event"
+  gcp-data.topic -> gcp-data.stream "delivers it"
+  gcp-data.stream -> gcp-data.warehouse "loads the row"
+  gcp-data.reports -> gcp-data.warehouse "reads it"
+}
+
+deployment shop-live "The shop in AWS" {
+  provider aws
+  region eu-west-1 {
+    zone zone-a "Zone A" {
+      icon aws:cloudfront
+      function edge-code "Handlers" {
+        icon aws:lambda
+        run aws-shop.orders
+      }
+      database orders-store "Orders store" {
+        icon aws:dynamodb
+        run aws-shop.table
+      }
+    }
+  }
+}
+
+deployment estate "The whole estate" {
+  region cloud-a "Cloud A" {
+    provider aws
+    node shop-node "Shop" {
+      icon aws:lambda
+      run aws-shop.gateway
+    }
+  }
+  region cloud-b "Cloud B" {
+    provider azure
+    cluster erp-cluster "ERP" {
+      icon azure:aks
+      run azure-erp.cluster
+    }
+  }
+  region cloud-c "Cloud C" {
+    provider gcp
+    cluster data-cluster "Data" {
+      icon gcp:gke
+      run gcp-data.stream
+    }
+  }
+}
+
+view all-clouds "All the architectures" {
+  type landscape
+}

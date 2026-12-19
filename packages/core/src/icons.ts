@@ -3,6 +3,7 @@
  * They are original artwork released with Topologue, so they are bundled and work offline.
  * Each icon is a list of lines; a line is a list of [x, y] points. SVG, PNG and PDF all draw the same lines.
  */
+import { BADGES, MARKS, markFor, placeMark } from './marks.js';
 import { serviceShape } from './services.js';
 
 export type Glyph = [number, number][][];
@@ -178,9 +179,19 @@ export function placeGlyph(shape: string | undefined, x: number, y: number, size
   return SHAPE_GLYPHS[shape]!.map((line) => line.map(([px, py]): [number, number] => [round(x + px * k), round(y + py * k)]));
 }
 
-/** Like `placeGlyph`, but nothing for the quiet shapes, which a box does not need an icon for. */
-export const glyphLines = (shape: string | undefined, x: number, y: number, size: number) =>
-  shape !== undefined && QUIET_SHAPES.has(shape) ? undefined : placeGlyph(shape, x, y, size);
+/**
+ * Like `placeGlyph`, but nothing for the quiet shapes, which a box does not need an icon for. For a service of a
+ * known provider (`icon aws:lambda`) the shape is drawn smaller, with the service's own mark in the lower right
+ * and the provider's badge in the upper right, so that two services of one kind do not look the same.
+ */
+export function glyphLines(shape: string | undefined, x: number, y: number, size: number, icon?: string): [number, number][][] | undefined {
+  if (shape !== undefined && QUIET_SHAPES.has(shape)) return undefined;
+  const said = markFor(icon);
+  if (said === undefined) return placeGlyph(shape, x, y, size);
+  const base = placeGlyph(shape, x, y + size * 0.02, size * 0.66);
+  if (base === undefined) return undefined;
+  return [...base, ...placeMark(MARKS, said.mark, 10, x + size * 0.46, y + size * 0.46, size * 0.54), ...placeMark(BADGES, said.badge, 6, x + size * 0.74, y - size * 0.02, size * 0.26)];
+}
 
 /**
  * Which shape a `pack:name` icon stands for. The names are the ones the big icon sets use. Only the

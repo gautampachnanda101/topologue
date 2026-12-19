@@ -1,0 +1,38 @@
+---
+title: What works today
+description: An honest list of what is built, and what is only planned.
+---
+
+# What works today
+
+We would rather you know now.
+
+## Built
+
+- The Topo language, with ownership, flows, schemas, deployments, decisions and rules.
+- Reading OpenAPI, AsyncAPI and JSON Schema files, read only.
+- Views: landscape, context, container, component, flow and deployment, plus API, event, data and decision views.
+- 35 export formats, with our own SVG, PNG and PDF writers.
+- The browser editor for `.topo` files.
+- Backstage import, and Structurizr and LikeC4 export.
+- Several hundred AWS, Azure and Google Cloud service names, and your own icon folder.
+- 100% test coverage on lines, branches and functions.
+
+## Not checked yet
+
+- No format is "verified" in its real tool.
+- The browser editor has been tested by scripts, not yet by many people.
+- Performance and size targets have not been measured.
+
+## Planned
+
+- Writing changes back to OpenAPI and AsyncAPI files.
+- Comparing versions, and showing the impact of a change.
+- Importing other tools' diagrams.
+- A `check` command for pipelines.
+- An MCP server for AI assistants. The package folder exists but has no code.
+- A Backstage plugin.
+- Imports from git addresses.
+- Official vendor icon packs, and clouds beyond AWS, Azure and Google Cloud.
+
+The full table is in [SPEC.md](https://github.com/gautampachnanda101/topologue/blob/main/SPEC.md).

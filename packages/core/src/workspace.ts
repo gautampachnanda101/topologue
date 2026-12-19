@@ -9,6 +9,8 @@ import {
 import { parse } from './parser.js';
 import { parseCondition } from './rules.js';
 import { SHAPES, SHAPE_GLYPHS, inferShape } from './icons.js';
+import { NOTATION_SHAPES } from './notation.js';
+import { loadIconPack } from './iconpack.js';
 import { KNOWN_PROPERTIES, VISIBILITIES, Vocabulary, type ElementGroup, type ElementKindInfo, type Visibility } from './vocabulary.js';
 
 export interface LoadOptions {
@@ -36,7 +38,9 @@ export function loadWorkspace(path: string, options: LoadOptions = {}): Model {
     return emptyModel(info, diagnostics);
   }
   loadInto(fs, rootFile, '', false, files, diagnostics, info, vocabulary, new Set());
-  return buildModel(files, info, diagnostics, vocabulary, fs, options.readContracts ?? true);
+  const model = buildModel(files, info, diagnostics, vocabulary, fs, options.readContracts ?? true);
+  if (info.icons !== undefined) model.iconPack = loadIconPack(fs, info.icons, rootFile, model.diagnostics);
+  return model;
 }
 
 /** Builds a model from in-memory sources (handy for editors, tests and the MCP server). */
@@ -128,6 +132,7 @@ function loadInto(
       for (const inner of st.body?.statements ?? []) {
         handleImport(inner);
         if (prefix === '' && inner.type === 'property' && inner.key === 'version') info.version = String(valueJSON(inner.values[0]));
+        if (prefix === '' && inner.type === 'property' && inner.key === 'icons') info.icons = fs.resolve(fs.dirname(file), String(valueJSON(inner.values[0])));
       }
     }
   }
@@ -318,7 +323,7 @@ class Builder {
     const el = context;
     const key = st.key;
     if (!el) {
-      if (key !== 'version') this.diag('warning', 'property-outside-element', `Property '${key}' is not inside an element`, lf.file.path, st.keySpan);
+      if (key !== 'version' && key !== 'icons') this.diag('warning', 'property-outside-element', `Property '${key}' is not inside an element`, lf.file.path, st.keySpan);
       return;
     }
     if (!KNOWN_PROPERTIES.has(key) && !key.startsWith('x-') && key !== 'icons') {
@@ -513,9 +518,9 @@ class Builder {
       if (icon !== undefined) el.icon = String(icon).replace(/^(\w+)\./, '$1:');
       const shape = el.properties.shape?.[0];
       el.shape = shape !== undefined ? String(shape) : inferShape(el.icon, el.technology) ?? DEFAULT_SHAPES[el.kind];
-      if (shape !== undefined && !Object.hasOwn(SHAPE_GLYPHS, el.shape)) {
-        const close = SHAPES.filter((s) => levenshtein(s, el.shape!) <= 3).slice(0, 3);
-        this.diag('warning', 'unknown-shape', `'${el.shape}' is not a shape Topologue draws${close.length ? ` (did you mean ${close.map((s) => `'${s}'`).join(', ')}?)` : ''}; the shapes are ${SHAPES.join(', ')}`, el.location.file, el.location.span);
+      if (shape !== undefined && !Object.hasOwn(SHAPE_GLYPHS, el.shape) && !NOTATION_SHAPES.includes(el.shape)) {
+        const close = [...SHAPES, ...NOTATION_SHAPES].filter((s) => levenshtein(s, el.shape!) <= 3).slice(0, 3);
+        this.diag('warning', 'unknown-shape', `'${el.shape}' is not a shape Topologue draws${close.length ? ` (did you mean ${close.map((s) => `'${s}'`).join(', ')}?)` : ''}; the shapes are ${[...SHAPES, ...NOTATION_SHAPES].join(', ')}`, el.location.file, el.location.span);
       }
     }
     for (const el of ordered) {

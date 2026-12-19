@@ -1,13 +1,13 @@
 # Handy commands for working on Topologue. Run `make help` to list them.
 # You need Node.js 22.8 or later and npm.
 
-WORKSPACE ?= .demo/examples/acme-retail
+WORKSPACE ?= .demo/examples
 PORT      ?= 4321
 FORMAT    ?= html
 OUT       ?= output
 
 .DEFAULT_GOAL := help
-.PHONY: help setup init check-node install build hooks test coverage check qa demo serve export clean
+.PHONY: help setup init check-node install build hooks test coverage check qa demo serve export docs docs-serve site-assets icon-catalogue clean
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -53,6 +53,18 @@ serve: build demo ## Open the demo workspace in your browser (WORKSPACE=... PORT
 export: build demo ## Export the demo workspace (FORMAT=html OUT=output)
 	npm run topo -- export $(WORKSPACE) --format $(FORMAT) --out $(OUT)
 
+docs: ## Build the documentation site into site/ (needs: pip install -r docs-requirements.txt)
+	mkdocs build --strict
+
+docs-serve: ## Preview the documentation site at http://127.0.0.1:8000
+	mkdocs serve
+
+site-assets: build ## Redraw the pictures used by the documentation site
+	node scripts/site-assets.mjs
+
+icon-catalogue: build ## Redraw examples/icon-catalogue from the service list
+	node scripts/icon-catalogue.mjs
+
 clean: ## Remove build output, the demo copy and exports
 	npm run clean
-	rm -rf .demo $(OUT)
+	rm -rf .demo site $(OUT)

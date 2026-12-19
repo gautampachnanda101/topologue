@@ -158,6 +158,20 @@ test.describe('choosing something gives feedback', () => {
     expect(problems).toEqual([]);
   });
 
+  test('Zoom to it frames the chosen box, closer than the whole picture', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /Shop: containers/).click();
+    await page.locator('#fit').click();
+    const level = async () => parseInt(await page.locator('#zoomlevel').innerText(), 10);
+    const before = await level();
+    await shown(page).locator('.node').first().click();
+    await page.locator('#focuszoom').click();
+    expect(await level()).toBeGreaterThan(before);
+    await page.locator('#focusclear').click();
+    expect(problems).toEqual([]);
+  });
+
   test('choosing a region, zone or cluster lights it up and says what it holds', async ({ page }) => {
     const problems = watch(page);
     await page.goto(CLOUD);
@@ -188,6 +202,24 @@ test.describe('choosing something gives feedback', () => {
     const item = page.locator('#explorer button.item[data-select]:not(.undrawn)').first();
     await item.click();
     await expect(page.locator('#focus')).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('going down and up the levels', () => {
+  test('a system opens the containers inside it, and a container opens the system around it', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    const down = page.locator('#details button.drill', { hasText: 'Orders service' });
+    await expect(page.locator('#details h3', { hasText: 'Go down' })).toBeVisible();
+    await down.click();
+    await expect(shown(page).locator('.node.selected')).toContainText('Orders service');
+    const up = page.locator('#details button.drill', { hasText: 'Shop' });
+    await expect(page.locator('#details h3', { hasText: 'Go up' })).toBeVisible();
+    await up.click();
+    await expect(shown(page).locator('.node.selected')).toContainText('Shop');
     expect(problems).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { apiCatalogue, apiReference, decisionLog, eventCatalogue, ruleCatalogue } from '../graph.js';
+import { apiCatalogue, apiReference, decisionLog, eventCatalogue, layerView, levels, ruleCatalogue } from '../graph.js';
 import { exportModel } from '../index.js';
 import { accent, nesting } from '../scene.js';
 import { load } from './fixture.js';
@@ -339,5 +339,109 @@ describe('a long row of views', () => {
     assert.equal(tabs.filter((t) => t.attrs.includes('first-catalogue')).length, 1);
     assert.equal(tabs.findIndex((t) => t.attrs.includes('first-catalogue')), tabs.length - catalogues.length, 'the catalogues come last, together');
     assert.match(page, /header>\[role=tablist\]\{[^}]*flex:1 0 100%[^}]*overflow-x:auto/);
+  });
+});
+
+describe('the architecture layers view', () => {
+  const source = `workspace w "W" {
+}
+system shop "Shop" {
+  layer experience
+  container web "Web"
+  container api "Api" {
+    layer "Public API"
+  }
+}
+system core "Core" {
+  layer data
+  container db "Database"
+}
+system loose "Loose"
+shop.web -> shop.api "calls"
+shop.web -> shop.api "calls again"
+shop.api -> core.db "reads"
+shop.api ~> core.db "listens"
+shop.web -> shop.web "itself"
+shop.web -> loose "not drawn"
+flow f "A flow" {
+  shop.web -> core.db "steps"
+}
+`;
+  it('draws a band for each layer, top to bottom, with a box for each element that names one', () => {
+    const g = layerView(load(source))!;
+    assert.equal(g.name, 'layers');
+    assert.equal(g.layered, true);
+    assert.equal(g.lineage, true);
+    assert.deepEqual(g.nodes.map((n) => [n.label, n.chain![0]!.label, n.chain![0]!.path]), [
+      ['Shop', 'Experience', 'layers.00'], ['Api', 'Public API', 'layers.01'], ['Core', 'Data', 'layers.02'],
+    ]);
+  });
+
+  it('joins the box that holds each end of a connector, once, and leaves flows and loops out', () => {
+    const g = layerView(load(source))!;
+    const names = new Map(g.nodes.map((n) => [n.id, n.label]));
+    assert.deepEqual(g.edges.map((e) => `${names.get(e.from)} ${e.async ? '~>' : '->'} ${names.get(e.to)}: ${e.label}`), [
+      'Shop -> Api: calls', 'Api -> Core: reads', 'Api ~> Core: listens',
+    ]);
+  });
+
+  it('is drawn in every picture format, one band for each layer', () => {
+    const files = exportModel(load(source), 'svg').files;
+    const svg = files['layers.svg']!;
+    for (const band of ['Experience', 'Public API', 'Data']) assert.match(svg, new RegExp(`>${band}<`));
+    assert.ok(svg.indexOf('>Experience<') < svg.indexOf('>Public API<') && svg.indexOf('>Public API<') < svg.indexOf('>Data<'), 'top to bottom');
+    assert.ok(exportModel(load(source), 'html').files['architecture.html']!.includes('Architecture layers'));
+  });
+
+  it('puts many boxes in a layer side by side, five to a row', () => {
+    const many = `workspace w "W" {\n}\n${Array.from({ length: 7 }, (_, i) => `system t${i} {\n  layer top\n}\n`).join('')}system u {\n  layer bottom\n}\n`;
+    const svg = exportModel(load(many), 'svg').files['layers.svg']!;
+    const xs = [...svg.matchAll(/<g class="node[^>]*>.*?<rect x="([\d.]+)" y="([\d.]+)"/g)].map((m) => [+m[1]!, +m[2]!]);
+    assert.equal(new Set(xs.map((p) => p[0])).size, 5, 'five columns');
+  });
+
+  it('needs at least two layers', () => {
+    assert.equal(layerView(load('system s {\n  layer only\n}\n')), undefined);
+    assert.equal(layerView(load('system s')), undefined);
+  });
+});
+
+describe('going up and down the levels', () => {
+  const model = load(`workspace w "W" {
+}
+person pat "Pat"
+system shop "Shop" {
+  container web "Web" {
+    component page "Page"
+  }
+  container api "Api"
+}
+deployment live "Live" {
+  node n "Node" {
+    run shop.web
+  }
+}
+`);
+  const names = (sections: ReturnType<typeof levels>) => (sections ?? []).map((x) => [x.title, x.lines, x.targets]);
+
+  it('offers the things inside a box, and the thing it is part of, as targets that name the element and its box', () => {
+    assert.deepEqual(names(levels(model, model.elements.get('shop'))), [['Go down (choose one to open it)', ['Web', 'Api'], ['shop.web|Web', 'shop.api|Api']]]);
+    assert.deepEqual(names(levels(model, model.elements.get('shop.web'))), [
+      ['Go up (choose it to open it)', ['Shop'], ['shop|Shop']], ['Go down (choose one to open it)', ['Page'], ['shop.web.page|Page']],
+    ]);
+    assert.deepEqual(names(levels(model, model.elements.get('shop.web.page'))), [['Go up (choose it to open it)', ['Web'], ['shop.web|Web']]]);
+  });
+
+  it('offers nothing for a box with nothing above or inside it, or for something that is not a box', () => {
+    assert.equal(levels(model, model.elements.get('pat')), undefined);
+    assert.equal(levels(model, undefined), undefined);
+    assert.equal(levels(model, model.elements.get('live')), undefined, 'a deployment is not a software box');
+  });
+
+  it('is written into each box of the interactive page, and a choice that is drawn nowhere says so', () => {
+    const html = exportModel(model, 'html').files['architecture.html']!;
+    assert.match(html, /data-sections="[^"]*Go down/);
+    assert.match(html, /function findBox\(target\)/);
+    assert.match(html, /not drawn in any view/);
   });
 });
