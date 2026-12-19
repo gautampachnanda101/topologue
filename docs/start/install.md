@@ -39,7 +39,7 @@ Pick the one that suits your computer.
 
     This installs one script with no other packages.
 
-    Early builds are marked `alpha`, `beta` or `rc`. They are not offered by Homebrew or Scoop. To try one, run `npm install --global @gpachnanda/topologue@alpha`, or download it from the GitHub releases page.
+    Early builds are marked `alpha`, `beta` or `rc`. To try one, run `npm install --global @gpachnanda/topologue@alpha`, or install `topo-alpha` with Homebrew or Scoop, or download it from the GitHub releases page. `topo-alpha` and `topo` both install a program called `topo`, so you can have only one of them at a time.
 
 === "Download the file"
 

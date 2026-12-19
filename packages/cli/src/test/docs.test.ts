@@ -434,8 +434,11 @@ describe('the docs build installs only locked packages', () => {
     assert.match(brew, /license "BUSL-1\.1"/);
     assert.match(release, /node scripts\/set-release-version\.mjs "\$TAG"/, 'the tag is checked against the version');
     assert.match(release, /--prerelease/, 'an alpha is a GitHub pre-release');
-    assert.match(release, /is a pre-release, so the tap keeps/);
-    assert.match(release, /is a pre-release, so the bucket keeps/);
+    assert.match(release, /is a pre-release, so the tap gets it as \$name and the stable topo is kept/);
+    assert.match(release, /is a pre-release, so the bucket gets it as \$name and the stable topo is kept/);
+    assert.match(release, /name=topo-alpha; class=TopoAlpha|name=topo-alpha; pre=true/, 'a pre-release is its own package in the tap and the bucket');
+    assert.match(release, /del\(\.checkver, \.autoupdate\)/, 'a pre-release does not follow the stable releases');
+    assert.match(brew, /conflicts_with "__OTHER__"/);
     assert.match(release, /--provenance --tag "\$dist"/, 'a pre-release goes under its own npm tag');
     assert.match(release, /node scripts\/smoke-binary\.mjs[^]*upload-artifact/, 'each program is smoke-tested before it is attached');
     assert.doesNotMatch(release, /NPM_TOKEN|NODE_AUTH_TOKEN/, 'npm uses trusted publishing, so no token is stored');
