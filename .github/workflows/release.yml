@@ -1,6 +1,7 @@
 name: Release
 
 # Push a tag such as v0.1.0 to publish. The tag must match the version in packages/cli/package.json.
+# A manual run (Actions, Release, Run workflow) builds and checks every platform and publishes nothing unless you turn dry_run off.
 # Each platform's program is built on that platform, smoke-tested, and attached to a GitHub release.
 # Then, only where a token is set as a repository secret, the Homebrew tap, the Scoop bucket and npm are updated.
 on:
@@ -12,6 +13,11 @@ on:
         description: 'Tag to release (for example v0.1.0)'
         required: true
         type: string
+      dry_run:
+        description: 'Build and check everything, but publish nothing'
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -95,6 +101,8 @@ jobs:
   publish:
     name: Publish
     needs: [build, npm-package]
+    # A tag always publishes. A manual run publishes only when dry_run is turned off.
+    if: ${{ github.event_name == 'push' || !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

@@ -400,6 +400,8 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /does not match packages\/cli\/package\.json/, 'the tag is checked against the version');
     assert.match(release, /node scripts\/smoke-binary\.mjs[^]*upload-artifact/, 'each program is smoke-tested before it is attached');
     for (const token of ['HOMEBREW_TAP_GITHUB_TOKEN', 'SCOOP_BUCKET_GITHUB_TOKEN', 'NPM_TOKEN']) assert.match(release, new RegExp(`${token} is not set; skipping`), token);
+    assert.match(release, /dry_run:[^]*default: true/, 'a manual run publishes nothing unless asked');
+    assert.match(release, /needs: \[build, npm-package\][^]*if: \$\{\{ github\.event_name == 'push' \|\| !inputs\.dry_run \}\}/, 'only a tag, or a manual run with dry_run off, publishes');
     assert.match(release, /gautampachnanda101\/homebrew-tap/);
     assert.match(release, /gautampachnanda101\/scoop-bucket/);
     const install = read('docs/start/install.md');
