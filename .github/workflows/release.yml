@@ -49,7 +49,7 @@ jobs:
         shell: bash
         env:
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
-        run: node scripts/set-release-version.mjs "$TAG"
+        run: node scripts/set-release-version.mjs "$TAG" --kit packages/cli/src/kit.ts
       - run: npm ci --ignore-scripts
       - run: npm run build
       # Not saved in package.json or the lock file: these two tools only build the program. The result holds neither.
@@ -88,7 +88,7 @@ jobs:
         shell: bash
         env:
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
-        run: node scripts/set-release-version.mjs "$TAG"
+        run: node scripts/set-release-version.mjs "$TAG" --kit packages/cli/src/kit.ts
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm install --no-save --ignore-scripts esbuild@0.28.2

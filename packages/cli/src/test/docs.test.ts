@@ -414,6 +414,9 @@ describe('the docs build installs only locked packages', () => {
       const run = spawnSync(process.execPath, [script, `v${version}-alpha.3`, '--kit', kit], { encoding: 'utf8' });
       assert.equal(run.status, 0, run.stderr);
       assert.equal(readFileSync(kit, 'utf8'), `// x\nexport const VERSION = "${version}-alpha.3";\nexport const KIT = {};\n`);
+      const none = spawnSync(process.execPath, [script, `v${version}`], { encoding: 'utf8' });
+      assert.equal(none.status, 1);
+      assert.match(none.stderr, /say which file to rewrite: --kit/);
       writeFileSync(kit, '// no version here\n');
       const bad = spawnSync(process.execPath, [script, `v${version}`, '--kit', kit], { encoding: 'utf8' });
       assert.equal(bad.status, 1);
