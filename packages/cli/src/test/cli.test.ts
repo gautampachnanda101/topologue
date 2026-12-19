@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import type { Server } from 'node:http';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { EXAMPLES, KIT } from '../kit.js';
+import { topoHome } from '../home.js';
 import { inside, run } from '../index.js';
+
+// No test reads or writes the real home folder of whoever runs them.
+process.env.TOPO_HOME = '/nonexistent/topo-home';
 
 const retail = join(resolve(dirname(fileURLToPath(import.meta.url)), '../../../..'), 'examples/acme-retail');
 
@@ -112,7 +118,7 @@ describe('topo, the program', () => {
 describe('topo arguments and failures', () => {
   it('rejects what it does not understand', () => {
     assert.match(topo('--nope').err, /Unknown option/);
-    assert.match(topo('bogus').err, /^Usage/);
+    assert.match(topo('bogus').err, /unknown command 'bogus'[^]*Usage:/);
     assert.match(topo().err, /^Usage/);
     assert.match(topo('export', retail, 'extra', '--format', 'json').err, /unexpected argument 'extra'/);
   });
@@ -246,5 +252,185 @@ describe('topo check', () => {
 
   it('is listed in the help', () => {
     assert.match(topo('--help').out, /topo check \[workspace\]/);
+  });
+});
+
+describe('topo language, agent and --version', () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+  const text = (file: string) => readFileSync(join(root, file), 'utf8');
+
+  it('--version prints the version of this program', () => {
+    const result = topo('--version');
+    assert.equal(result.code, 0);
+    assert.equal(result.out, `${(JSON.parse(text('packages/cli/package.json')) as { version: string }).version}\n`);
+    assert.equal(topo('-v').out, result.out);
+  });
+
+  it('language prints the language reference that belongs to this program, and takes no argument', () => {
+    const result = topo('language');
+    assert.equal(result.code, 0);
+    assert.equal(result.out, text('docs/dsl.md'));
+    assert.match(topo('language', 'x').err, /unexpected argument 'x'/);
+  });
+
+  it('agent lists the steering and each skill, and prints one when it is named', () => {
+    const list = topo('agent');
+    assert.equal(list.code, 0);
+    for (const item of ['steering', 'scan-repository', 'draw-architecture', 'check-architecture']) assert.match(list.out, new RegExp(`^${item} `, 'm'), item);
+    assert.equal(topo('agent', 'steering').out, text('agent-kit/steering.md'));
+    assert.equal(topo('agent', 'scan-repository').out, text('agent-kit/skills/scan-repository/SKILL.md'));
+    assert.match(topo('agent', 'nope').err, /unknown item 'nope'/);
+    assert.match(topo('agent', 'steering', 'extra').err, /unexpected argument 'extra'/);
+  });
+
+  it('agent --out writes the whole kit with the language reference and the version, and says what to do next', () => inTemp((dir) => {
+    const out = join(dir, 'kit');
+    const result = topo('agent', '--out', out);
+    assert.equal(result.code, 0, result.err);
+    for (const file of ['steering.md', 'language.md', 'README.md', 'skills/draw-architecture/SKILL.md', 'skills/scan-repository/SKILL.md', 'skills/check-architecture/SKILL.md']) {
+      assert.equal(readFileSync(join(out, file), 'utf8'), KIT[file], file);
+      assert.ok(result.out.includes(join(out, file)), `${file} is listed`);
+    }
+    assert.match(readFileSync(join(out, 'VERSION'), 'utf8'), /^topo \d+\.\d+\.\d+\n$/);
+    assert.match(result.err, /Next: copy .*steering\.md/);
+    assert.match(topo('agent', 'steering', '--out', out).err, /--out writes everything/);
+  }));
+
+  it('embeds the files as they are now, so what a remote agent gets matches the repository', () => {
+    for (const [name, source] of [['language.md', 'docs/dsl.md'], ['steering.md', 'agent-kit/steering.md'], ['README.md', 'agent-kit/README.md'], ['skills/scan-repository/SKILL.md', 'agent-kit/skills/scan-repository/SKILL.md'], ['skills/draw-architecture/SKILL.md', 'agent-kit/skills/draw-architecture/SKILL.md'], ['skills/check-architecture/SKILL.md', 'agent-kit/skills/check-architecture/SKILL.md']] as const) {
+      assert.equal(KIT[name], text(source), `${name} is out of date; run make kit`);
+    }
+  });
+
+  it('examples lists every example with its title, and prints one when it is named', () => {
+    const list = topo('examples');
+    assert.equal(list.code, 0);
+    assert.match(list.out, /^starter +A tiny online shop$/m);
+    assert.match(list.out, /^federated +Three teams, one picture$/m);
+    assert.equal(topo('examples', 'starter').out, text('examples/starter/workspace.topo'));
+    assert.match(topo('examples', 'nope').err, /unknown example 'nope'/);
+    assert.match(topo('examples', 'starter', 'extra').err, /unexpected argument 'extra'/);
+  });
+
+  it('examples --out writes an example that loads, with the examples it imports, and says how to open it', () => inTemp((dir) => {
+    const result = topo('examples', 'acme-retail', '--out', dir);
+    assert.equal(result.code, 0, result.err);
+    assert.ok(existsSync(join(dir, 'acme-retail', 'workspace.topo')));
+    assert.ok(existsSync(join(dir, 'acme-payments', 'workspace.topo')), 'the example it imports comes too');
+    assert.equal(existsSync(join(dir, 'starter')), false, 'and nothing else');
+    assert.match(result.err, /Next: topo serve .*acme-retail/);
+    assert.equal(topo('check', join(dir, 'acme-retail')).code, 0);
+    const nested = join(dir, 'all');
+    assert.equal(topo('examples', '--out', nested).code, 0);
+    assert.ok(existsSync(join(nested, 'federated', 'team-orders', 'workspace.topo')));
+    assert.equal(Object.keys(EXAMPLES).every((n) => existsSync(join(nested, n, 'workspace.topo'))), true);
+  }));
+
+  it('embeds every example but the icon catalogue, as they are now', () => {
+    const folders = readdirSync(join(root, 'examples')).filter((n) => n !== 'icon-catalogue' && existsSync(join(root, 'examples', n, 'workspace.topo'))).sort();
+    assert.deepEqual(Object.keys(EXAMPLES).sort(), folders);
+    for (const [name, files] of Object.entries(EXAMPLES)) for (const [file, body] of Object.entries(files)) assert.equal(body, text(`examples/${name}/${file}`), `${name}/${file} is out of date; run make kit`);
+  });
+
+  it('lists the new commands in the help', () => {
+    const help = topo('--help').out;
+    for (const line of ['topo examples [name]', 'topo language', 'topo agent [name]', 'topo --version']) assert.ok(help.includes(line), line);
+  });
+});
+
+describe('topo home', () => {
+  const withHome = (test: (home: string) => void) => inTemp((dir) => {
+    const before = process.env.TOPO_HOME, cwd = process.cwd();
+    const home = join(dir, 'home');
+    process.env.TOPO_HOME = home;
+    try { test(home); } finally { process.env.TOPO_HOME = before; process.chdir(cwd); }
+  });
+  const started = (...argv: string[]) => {
+    let out = '', err = '', server: Server | undefined;
+    const code = run(argv, { out: (t) => (out += t), err: (t) => (err += t), started: (s) => (server = s) });
+    server?.close();
+    return { code, out, err };
+  };
+
+  it('is ~/.topo unless TOPO_HOME says otherwise', () => {
+    assert.equal(topoHome({ TOPO_HOME: '/somewhere' }), '/somewhere');
+    assert.equal(topoHome({}), join(homedir(), '.topo'));
+    assert.equal(topoHome({ TOPO_HOME: '' }), join(homedir(), '.topo'));
+  });
+
+  it('says where it is, and that it is not there yet, without creating it', () => withHome((home) => {
+    const result = topo('home');
+    assert.equal(result.code, 0);
+    assert.equal(result.out, `${home}\nIt does not exist yet. Run topo home --init to create it.\n`);
+    assert.equal(existsSync(home), false);
+    assert.match(topo('home', 'extra').err, /unexpected argument 'extra'/);
+  }));
+
+  it('--init creates the settings, the workspaces folder and a copy of the examples, and never overwrites', () => withHome((home) => {
+    const first = topo('home', '--init');
+    assert.equal(first.code, 0);
+    assert.match(first.out, /^Wrote \d+ files\. Nothing that was already there was changed\.$/m);
+    assert.match(first.err, /Next: topo serve .*examples/);
+    assert.equal(readFileSync(join(home, 'config.json'), 'utf8'), '{\n  "port": 4321\n}\n');
+    assert.ok(existsSync(join(home, 'workspaces')));
+    assert.equal(readFileSync(join(home, 'examples/starter/workspace.topo'), 'utf8'), EXAMPLES['starter']!['workspace.topo']);
+    writeFileSync(join(home, 'config.json'), '{"port": 5000}');
+    assert.match(topo('home', '--init').out, /Everything was already there\. Nothing was changed\./);
+    assert.equal(readFileSync(join(home, 'config.json'), 'utf8'), '{"port": 5000}');
+    rmSync(join(home, 'config.json'));
+    assert.match(topo('home', '--init').out, /Wrote 1 file\./);
+    const listed = topo('home').out;
+    assert.match(listed, /settings +config\.json\nworkspaces +0\nexamples +\d+\n/);
+    rmSync(join(home, 'config.json'));
+    assert.match(topo('home').out, /settings +none/);
+  }));
+
+  it('says so when it cannot create the folder', () => withHome((home) => {
+    mkdirSync(dirname(home), { recursive: true });
+    writeFileSync(home, 'a file, not a folder');
+    const result = topo('home', '--init');
+    assert.equal(result.code, 1);
+    assert.match(result.err, /could not create /);
+  }));
+
+  it('reads port and format from config.json, and refuses what it does not understand', () => withHome((home) => {
+    mkdirSync(home, { recursive: true });
+    const config = (text: string) => writeFileSync(join(home, 'config.json'), text);
+    config('{"format":"dbml"}');
+    const exported = topo('export', retail);
+    assert.equal(exported.code, 0, exported.err);
+    assert.match(exported.out, /^Table /m);
+    assert.match(topo('export', retail, '--format', 'nope').err, /unknown format 'nope'/, 'a flag beats the setting');
+    config('{"port":70000}');
+    assert.match(topo('serve', retail).err, /'70000' is not a port number/);
+    for (const [text, message] of [['{oops', /is not valid JSON/], ['[]', /must hold a JSON object/], ['null', /must hold a JSON object/], ['{"colour":1}', /unknown setting 'colour'/], ['{"port":"80"}', /port must be a whole number/], ['{"port":1.5}', /port must be a whole number/], ['{"format":3}', /format must be text/]] as const) {
+      config(text);
+      const result = topo('export', retail, '--format', 'dbml');
+      assert.equal(result.code, 1, text);
+      assert.match(result.err, message, text);
+    }
+    assert.equal(topo('check', retail).code, 0, 'check does not need the settings');
+  }));
+
+  it('serve with no workspace uses this folder, then your workspaces, then the examples, in the home folder', () => withHome((home) => {
+    const empty = join(home, '..', 'empty');
+    mkdirSync(empty, { recursive: true });
+    process.chdir(empty);
+    assert.match(started('serve', '--port', '4390').err, /no workspace\.topo found/);
+    mkdirSync(join(home, 'examples/one'), { recursive: true });
+    writeFileSync(join(home, 'examples/one/workspace.topo'), 'workspace one "One"\n');
+    assert.ok(started('serve', '--port', '4390').out.startsWith(`Serving ${join(home, 'examples')}\n`));
+    mkdirSync(join(home, 'workspaces/mine'), { recursive: true });
+    writeFileSync(join(home, 'workspaces/mine/workspace.topo'), 'workspace mine "Mine"\n');
+    assert.match(started('serve', '--port', '4390').out, /workspaces\n/);
+    process.chdir(retail);
+    assert.match(started('serve', '--port', '4390').out, /acme-retail\n/);
+    process.chdir(join(home, 'workspaces'));
+    assert.match(started('serve', '--port', '4390').out, /Serving .*workspaces\n/);
+    assert.match(started('serve', '.', '--port', '4390').out, /Serving /);
+  }));
+
+  it('is in the help', () => {
+    assert.match(topo('--help').out, /topo home \[--init\]/);
   });
 });

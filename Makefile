@@ -7,7 +7,7 @@ FORMAT    ?= html
 OUT       ?= output
 
 .DEFAULT_GOAL := help
-.PHONY: help setup init check-node install build hooks test coverage check qa demo serve export docs docs-serve site-assets icon-catalogue clean
+.PHONY: help setup init check-node install build hooks test coverage check qa demo serve export docs docs-serve site-assets icon-catalogue kit clean
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -61,6 +61,9 @@ docs-serve: ## Preview the documentation site at http://127.0.0.1:8000
 
 site-assets: build ## Redraw the pictures used by the documentation site
 	node scripts/site-assets.mjs
+
+kit: ## Embed docs/dsl.md, agent-kit/ and examples/ into the program (run after changing any)
+	node scripts/embed-kit.mjs
 
 icon-catalogue: build ## Redraw examples/icon-catalogue from the service list
 	node scripts/icon-catalogue.mjs

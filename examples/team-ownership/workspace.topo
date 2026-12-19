@@ -1,6 +1,7 @@
 // For an engineering manager: which team owns what, and who is in the middle of the dependencies.
-// The tags say what kind of team each one is. Topologue does not yet draw team types or team interactions.
-// That is planned; see SPEC.md. What it does today is ownership, and the rules that keep it clear.
+// A team's tag says what kind of team it is: stream-aligned, platform, enabling or complicated-subsystem.
+// A line between two teams says how they work together: collaboration, x-as-a-service or facilitating.
+// Open the Team topology view to see them. Team APIs and rules for common traps are planned; see SPEC.md.
 workspace team-ownership "Who owns what at Brightside" {
   version 1
 }
@@ -91,6 +92,11 @@ catalogue.api -> search.ranker "asks for ranked results" {
 }
 checkout.orders -> delivery.pipelines "is deployed by"
 catalogue.api -> delivery.pipelines "is deployed by"
+
+brightside.product.shopping.checkout-team -> brightside.product.platform.platform-team "x-as-a-service"
+brightside.product.shopping.catalogue-team -> brightside.product.platform.platform-team "x-as-a-service"
+brightside.product.shopping.catalogue-team -> brightside.product.platform.search-team "collaboration"
+brightside.product.platform.coaching-team -> brightside.product.shopping.checkout-team "facilitating"
 
 rule production-needs-owner "Production software must have an owner" {
   require element when lifecycle == production where owner exists

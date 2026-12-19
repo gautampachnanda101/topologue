@@ -27,7 +27,7 @@ Once you write your own views, they replace the automatic landscape and system v
 
 **`this export writes files; add --out <dir>`** The format makes several files. Add `--out`.
 
-**`unknown format '…'`** Run `npm run topo -- --help` for the names.
+**`unknown format '…'`** Run `topo --help` for the names.
 
 **`no such view`** Check the view name.
 

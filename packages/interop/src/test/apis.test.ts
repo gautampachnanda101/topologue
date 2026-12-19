@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { apiCatalogue, apiReference, decisionLog, eventCatalogue, layerView, levels, ruleCatalogue } from '../graph.js';
+import { apiCatalogue, apiReference, decisionLog, eventCatalogue, layerView, levels, ruleCatalogue, teamTopology } from '../graph.js';
 import { exportModel } from '../index.js';
 import { accent, nesting } from '../scene.js';
 import { load } from './fixture.js';
@@ -185,6 +185,53 @@ describe('the rules, drawn', () => {
   it('is left out when there are no rules, and appears in exports when there are', () => {
     assert.equal(ruleCatalogue(load('system s { container c }')), undefined);
     assert.ok(exportModel(model, 'svg').files['rule-catalogue.svg']!.includes('no-web-to-db'));
+  });
+});
+
+describe('the team topology, drawn', () => {
+  const source = `
+enterprise e "E" {
+  org o "O" {
+    team stream "Stream team" { tags [stream-aligned] }
+    team plat "Platform team" { tags [platform] }
+    team coach "Coaches" { tags [enabling] }
+    team odd "Untyped team"
+  }
+}
+system shop "Shop" { owner e.o.stream container web }
+system infra "Infra" { owner e.o.plat }
+system bare { owner e.o.plat }
+system lone "Nobody's" { }
+e.o.stream -> e.o.plat "x-as-a-service"
+e.o.coach -> e.o.stream "facilitating"
+e.o.stream -> e.o.odd "collaboration"
+e.o.coach -> e.o.plat
+shop.web -> infra "deploys on"
+`;
+  const model = load(source);
+  const g = teamTopology(model)!;
+
+  it('draws a box for each team, saying what kind of team it is and what it owns', () => {
+    assert.deepEqual(g.nodes.map((n) => n.label), ['Stream team', 'Platform team', 'Coaches', 'Untyped team']);
+    const by = (label: string) => g.nodes.find((n) => n.label === label)!;
+    assert.equal(by('Stream team').technology, 'stream-aligned');
+    assert.equal(by('Platform team').technology, 'platform');
+    assert.equal(by('Coaches').technology, 'enabling');
+    assert.equal(by('Untyped team').technology, 'team');
+    assert.deepEqual(by('Stream team').rows, ['Owns', 'Shop']);
+    assert.deepEqual(by('Platform team').rows, ['Owns', 'Infra', 'bare']);
+    assert.equal(by('Coaches').rows, undefined);
+  });
+
+  it('joins teams by how they work together, and only teams', () => {
+    const name = (id: string) => g.nodes.find((n) => n.id === id)!.label;
+    const edges = g.edges.map((e) => `${name(e.from)} > ${name(e.to)}: ${e.label}`);
+    assert.deepEqual(edges, ['Stream team > Platform team: x-as-a-service', 'Coaches > Stream team: facilitating', 'Stream team > Untyped team: collaboration', 'Coaches > Platform team: works with']);
+  });
+
+  it('is left out when there are no teams, and is one of the exported views when there are', () => {
+    assert.equal(teamTopology(load('system s { container c }')), undefined);
+    assert.ok(exportModel(model, 'svg').files['team-topology.svg']!.includes('Platform team'));
   });
 });
 

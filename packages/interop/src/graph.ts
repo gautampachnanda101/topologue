@@ -351,6 +351,29 @@ export function ruleCatalogue(model: Model): Drawable | undefined {
   return { name: 'rule-catalogue', title: 'Rules', nodes, edges, lineage: true };
 }
 
+/** The four kinds of team in Team Topologies. A team is tagged with one of them. */
+const TEAM_TYPES = new Set(['stream-aligned', 'platform', 'enabling', 'complicated-subsystem']);
+
+/**
+ * The teams as a drawing: one box for each team, saying what kind of team it is (from its tags) and which systems it owns,
+ * joined by the relationships written between teams, such as `collaboration`, `x-as-a-service` or `facilitating`.
+ */
+export function teamTopology(model: Model): Drawable | undefined {
+  const teams = [...model.elements.values()].filter((e) => e.kind === 'team');
+  if (!teams.length) return undefined;
+  const ids = new Map(teams.map((t, i) => [t.path, `n${i}`]));
+  const nodes: GNode[] = teams.map((t) => {
+    const owns = [...model.elements.values()].filter((e) => e.kind === 'system' && e.owner === t.path).map((e) => clean(e.title ?? e.id));
+    return {
+      id: ids.get(t.path)!, path: t.path, label: clean(t.title ?? t.id), kind: 'team', technology: t.tags.find((x) => TEAM_TYPES.has(x)) ?? 'team',
+      description: clean(t.description), external: false, lane: '', shape: t.shape, icon: t.icon, ...(owns.length ? { rows: ['Owns', ...owns] } : {}),
+    };
+  });
+  const edges: GEdge[] = model.relationships.filter((r) => ids.has(r.source) && ids.has(r.target))
+    .map((r) => ({ from: ids.get(r.source)!, to: ids.get(r.target)!, label: clean(r.label ?? 'works with'), async: false }));
+  return { name: 'team-topology', title: 'Team topology', nodes, edges, lineage: true };
+}
+
 /**
  * The architecture layers as a drawing: a band for each layer, top to bottom, with a box for each element that says `layer`.
  * A connector between two things inside different boxes is drawn between the boxes that hold them.

@@ -5,10 +5,10 @@ description: Every command and option.
 
 # Command line
 
-Run from the project folder as `npm run topo -- <command>`. Add `--help` to any command to print the usage and exit.
+Run from the project folder as `topo <command>`. Add `--help` to any command to print the usage and exit.
 
 ```sh
-npm run topo -- --help
+topo --help
 ```
 
 ## `export`
@@ -37,6 +37,75 @@ topo formats [format]
 
 Says what to do with the files each format writes. Name a format to see only that one. After `topo export` writes up to three formats it prints the same hint for each, on the error output so the list of files stays clean. See [Use your exports](../guides/use-your-exports.md).
 
+## `help`
+
+```sh
+topo help [command]
+topo <command> --help
+```
+
+`topo help` shows every command, three steps to start with, and where more help is. `topo help export` (or `topo export --help`) shows one page: what the command is for, its options, examples you can copy, and what to do next. If you mistype a command, `topo` suggests the one you probably meant.
+
+## Colour
+
+Help, errors, the `Next:` hints and the result of `topo check` are coloured when the output is a terminal. A pipe or a file gets plain text. Set `NO_COLOR=1` to turn colour off. Set `FORCE_COLOR=1` to keep it when you pipe the output, for example into `less -R`. On Windows, colour shows in Windows Terminal, VS Code, ConEmu and any terminal that sets `TERM`.
+
+## `examples`
+
+```sh
+topo examples [name] [--out <dir>]
+```
+
+Lists the twenty-one example workspaces that are inside the program, with their titles. Name one to print its `workspace.topo`. With `--out`, it writes that example, and any example it imports, into a folder. Without a name, `--out` writes all of them. Then `topo serve <dir>` opens them.
+
+## `home`
+
+```sh
+topo home [--init]
+```
+
+Prints where `topo` keeps its own files: `~/.topo`, or the folder named in the `TOPO_HOME` environment variable. Without `--init` it only looks, and says what is there. With `--init` it creates the folder with a `workspaces` folder for your own workspaces, a copy of the examples in `examples`, and a `config.json`. It never overwrites a file that is already there, and it never holds secrets.
+
+`config.json` can set two things:
+
+```json
+{
+  "port": 4321,
+  "format": "html"
+}
+```
+
+- **`port`** is the port `topo serve` uses when you do not give `--port`.
+- **`format`** is the format `topo export` uses when you do not give `--format`.
+
+Any other setting is an error, so a typo does not go unnoticed. A flag on the command line always beats the file.
+
+With no workspace named, `topo serve` opens the current folder if it holds a workspace. If it does not, it opens the workspaces in your home folder, then the examples there. So after `topo home --init`, `topo serve` works from any folder.
+
+## `language`
+
+```sh
+topo language
+```
+
+Prints the Topo language reference that belongs to this program. Write to this, not to a copy from somewhere else, because the language changes between versions.
+
+## `agent`
+
+```sh
+topo agent [name] [--out <dir>]
+```
+
+Lists the steering and skills for an AI agent. Name one (`steering`, `scan-repository`, `draw-architecture` or `check-architecture`) to print it. With `--out`, it writes all of them, the language reference and a `VERSION` file into a folder. They match this program, so run it on the machine where the agent works. See [Use Topologue with an AI agent](../guides/ai-agents.md).
+
+## `--version`
+
+```sh
+topo --version
+```
+
+Prints the version of this program.
+
 ## `serve`
 
 ```sh
@@ -53,9 +122,5 @@ topo icons [--out <dir>]
 
 Lists the built-in shapes, or writes them to a folder.
 
-## Make targets
-
-`make setup`, `make serve`, `make check`, `make qa`, `make export`, `make demo`, `make clean`, and `make help` to list them.
-
 !!! honest "Other commands"
-    The language reference lists more commands (`check`, `fmt`, `import`, `query`, `edit`, `mcp`). They are planned and do not exist yet.
+    The language reference lists more commands (`fmt`, `import`, `query`, `edit`, `mcp`). They are planned and do not exist yet.

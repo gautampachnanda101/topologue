@@ -14,7 +14,7 @@ if (!process.env.TOPO_E2E_SCRATCH) {
 }
 const scratch = process.env.TOPO_E2E_SCRATCH;
 
-export const PORTS = { retail: 4411, cloud: 4412, edit: 4413 };
+export const PORTS = { retail: 4411, cloud: 4412, edit: 4413, teams: 4414, collection: 4415 };
 const serve = (workspace, port) => ({
   command: `node packages/cli/dist/bin.js serve ${workspace} --port ${port}`,
   cwd: repo,
@@ -35,5 +35,7 @@ export default defineConfig({
     serve(join(repo, 'examples/acme-retail'), PORTS.retail),
     serve(join(repo, 'examples/cloud-estate'), PORTS.cloud),
     serve(join(scratch, 'acme-retail'), PORTS.edit),
+    serve(join(repo, 'examples/team-ownership'), PORTS.teams),
+    serve(scratch, PORTS.collection),
   ],
 });

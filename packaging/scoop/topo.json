@@ -1,0 +1,26 @@
+{
+  "version": "__VERSION__",
+  "description": "Describe your software in plain text; get diagrams and documents",
+  "homepage": "https://gautampachnanda101.github.io/topologue/",
+  "license": "BUSL-1.1",
+  "architecture": {
+    "64bit": {
+      "url": "__BASE__/topo_Windows_x86_64.zip",
+      "hash": "__SHA_WINDOWS_X86_64__"
+    }
+  },
+  "bin": "topo.exe",
+  "post_install": [
+    "Write-Host 'Start here: topo help'"
+  ],
+  "checkver": {
+    "github": "https://github.com/gautampachnanda101/topologue"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/gautampachnanda101/topologue/releases/download/v$version/topo_Windows_x86_64.zip"
+      }
+    }
+  }
+}

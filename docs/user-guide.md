@@ -38,32 +38,22 @@ Your description is a text file, so you can keep it in git next to your code. Wh
 
 You need:
 
-- [Node.js](https://nodejs.org/) version 22.8 or later
-- a copy of the Topologue project on your computer
+- the `topo` program ([Install Topologue](start/install.md) says how to get it)
 - a terminal and a text editor
-
-Open a terminal in the Topologue folder. Then set it up. This checks your Node.js version, installs what Topologue needs and builds it:
-
-```sh
-make setup
-```
-
-If you do not have `make`, run the two steps yourself:
-
-```sh
-npm ci
-npm run build
-```
 
 Check that it works:
 
 ```sh
-npm run topo -- --help
+topo --help
 ```
 
-You should see a short description of the `export` command and a list of formats.
+You should see a short description of the commands and a list of formats. `topo --version` says which version you have.
 
-Every command in this guide runs from the Topologue folder.
+Copy the examples to a folder of your own, so you can open and change them:
+
+```sh
+topo examples --out examples
+```
 
 ## Make your first diagrams
 
@@ -125,7 +115,7 @@ Read it from top to bottom. A team called **Checkout** owns a **Shop**. The shop
 ### 3. Export it
 
 ```sh
-npm run topo -- export my-shop --format html --out my-shop/output
+topo export my-shop --format html --out my-shop/output
 ```
 
 Topologue prints the path of the file it wrote:
@@ -260,8 +250,8 @@ A deployment node can have a shape too, such as `region`, `az`, `k8s-cluster`, `
 To see every shape, run:
 
 ```sh
-npm run topo -- icons
-npm run topo -- icons --out shapes
+topo icons
+topo icons --out shapes
 ```
 
 The second command also writes `shapes/icons.svg`, a sheet that shows each one. The icons are Topologue's own line drawings. People, systems, services and components have no icon, because the box already says what they are. If you write a shape that does not exist, you get a warning that suggests the closest names.
@@ -389,7 +379,7 @@ The `type` can be `landscape`, `context`, `container`, `component`, `dynamic` (a
 To export one view, use its name:
 
 ```sh
-npm run topo -- export my-shop --view checkout-flow --format svg --out my-shop/output
+topo export my-shop --view checkout-flow --format svg --out my-shop/output
 ```
 
 Automatic views are named `landscape`, `context-shop`, `container-shop`, and after each flow, such as `checkout-flow`.
@@ -405,6 +395,7 @@ When your workspace has data, APIs, events or rules, more views are drawn for th
 - **API reference** lists your OpenAPI operations the way Swagger UI does: a boundary for each API and a box for each operation, coloured by method (`GET` blue, `POST` green, `PUT` amber, `DELETE` red). A box shows the summary, the schema the request takes (`in:`) and each response code with its description and schema.
 - **API catalogue** shows each API with its operations, the elements that call it (the line says which operation), the container that serves it, and the datastores behind that container. Selecting a box follows the chain the same way.
 - **Decisions** has a box for every `decision`, with its title, status, date, who decided and what was decided (the first paragraph under `## Decision` in the record), joined to each element it `affects`. Select an element to see the decisions that touch it.
+- **Team topology** has a box for every `team`. Tag a team `stream-aligned`, `platform`, `enabling` or `complicated-subsystem` and the box says so (a team with none of them says `team`). The box lists the systems the team owns, from their `owner` line. Write a relationship between two teams, such as `checkout-team -> platform-team "x-as-a-service"`, and a line joins them. Use the words **collaboration**, **x-as-a-service** and **facilitating** for the three ways teams work together. See [team-ownership](../examples/team-ownership/workspace.topo).
 - **Rules** has a box for every `rule`, saying what it denies or requires, its severity, and how many things break it. A line runs from the rule to each element that breaks it.
 
 Flows are drawn as numbered `dynamic` views. A `state` is read, but no view draws it yet.
@@ -418,25 +409,25 @@ Limits: for a schema built with `allOf`, the fields of inline parts are merged, 
 The command looks like this:
 
 ```sh
-npm run topo -- export <folder> --format <format> --out <output folder>
+topo export <folder> --format <format> --out <output folder>
 ```
 
 Ask for one format:
 
 ```sh
-npm run topo -- export my-shop --format docx --out my-shop/output
+topo export my-shop --format docx --out my-shop/output
 ```
 
 Ask for several, separated by commas:
 
 ```sh
-npm run topo -- export my-shop --format pdf,markdown --out my-shop/output
+topo export my-shop --format pdf,markdown --out my-shop/output
 ```
 
 Or ask for everything:
 
 ```sh
-npm run topo -- export my-shop --format all --out my-shop/output
+topo export my-shop --format all --out my-shop/output
 ```
 
 When you ask for more than one format, each gets its own folder, such as `my-shop/output/pdf`.
@@ -444,7 +435,7 @@ When you ask for more than one format, each gets its own folder, such as `my-sho
 If a format produces a single text file, you can leave out `--out` to print it in the terminal:
 
 ```sh
-npm run topo -- export my-shop --format dbml
+topo export my-shop --format dbml
 ```
 
 Exporting again replaces files with the same names. It does not delete older files, so remove ones you no longer need.
@@ -454,10 +445,10 @@ Exporting again replaces files with the same names. It does not delete older fil
 Topologue writes files. It does not log in to anything or send anything anywhere, so the last step is yours: open the file, or put it where you want it. To see one line for every format, run:
 
 ```sh
-npm run topo -- formats
+topo formats
 ```
 
-Add a name to see one format, for example `npm run topo -- formats notion`. After an export of up to three formats, Topologue prints the same hint for each one on the error output, so the list of files stays clean.
+Add a name to see one format, for example `topo formats notion`. After an export of up to three formats, Topologue prints the same hint for each one on the error output, so the list of files stays clean.
 
 **What we have and have not checked.** Our tests check what is inside each file. We have not opened every file in the other tool it is meant for, so the steps below for other people's tools describe how those tools usually work. Menus change. If a step does not match what you see, use that tool's own help, and tell us so we can fix this page.
 
@@ -536,7 +527,7 @@ Which formats can draw what depends on your model. Data formats need a `schema` 
 
 #### When something does not open
 
-- **The file is empty or missing.** The model has nothing for that format to draw. Run `npm run topo -- formats <name>` and check its needs above.
+- **The file is empty or missing.** The model has nothing for that format to draw. Run `topo formats <name>` and check its needs above.
 - **A diagram tool rejects the file.** Tell us which tool, its version and the first error line.
 - **A picture shows `?` for letters.** `png` and `docx` use a simple font. Use `svg` or `html`.
 
@@ -555,7 +546,7 @@ The export still succeeds.
 `topo check` lists every error and warning in the workspace, including the warnings from your own `rule` blocks, and stops with exit code 1 when there is an error. Use it in a pipeline so a broken workspace never ships.
 
 ```sh
-npm run topo -- check examples/security-architecture
+topo check examples/security-architecture
 ```
 
 It prints `No problems.` for that example. Add `--strict` to fail on warnings too.
@@ -563,11 +554,15 @@ It prints `No problems.` for that example. Add `--strict` to fail on warnings to
 If you commit exported diagrams, add `--against` to be told when they no longer match the description:
 
 ```sh
-npm run topo -- export examples/security-architecture --format mermaid --out diagrams
-npm run topo -- check examples/security-architecture --against diagrams --format mermaid
+topo export examples/security-architecture --format mermaid --out diagrams
+topo check examples/security-architecture --against diagrams --format mermaid
 ```
 
 It lists each file as `missing` or `out of date` and exits 1 if any differ. Use the same `--format` you exported with. With several formats, each is read from its own folder under the `--against` folder, just as `export` wrote it. To fix a failure, run `export` again and commit the new files.
+
+### Let an AI agent draw for you
+
+The `agent-kit` folder holds steering and two skills that tell an AI agent how to describe a system in a `.topo` file, check it and export the pictures. Run `topo agent --out agent-kit` to write them from the program you have, so they match its version, and copy them to where your agent reads instructions. `topo language` prints the language reference for the same version. The steps are in [Use Topologue with an AI agent](guides/ai-agents.md). An agent cannot call Topologue as a tool yet; it uses the command line.
 
 ## Explore the interactive page
 
@@ -602,13 +597,13 @@ In the browser editor, saving a change reloads the page. It keeps your selection
 `topo serve` opens your workspace as a web page on your own computer. You see the same views as in the interactive page, and you can change the workspace without opening a text editor.
 
 ```sh
-npm run topo -- serve my-shop
+topo serve my-shop
 ```
 
 Open the address it prints, usually `http://127.0.0.1:4321/`. Use `--port` if 4321 is busy:
 
 ```sh
-npm run topo -- serve my-shop --port 5000
+topo serve my-shop --port 5000
 ```
 
 The page has three parts:
@@ -639,21 +634,40 @@ Your comments and layout stay as they were. Topologue changes only the lines it 
 
 Good to know:
 
-- **Save writes real files.** To try it safely, serve a copy. In this project, `make serve` serves a throwaway copy of the examples.
-- **A folder of workspaces gets a selector.** If the folder you give has no `workspace.topo` but the folders inside it do, the page opens the first one. The **Workspace** menu is the first thing in the header, before the **Views** menu, because you choose what to look at first and then which picture of it. It switches to any of the others.
+- **Save writes real files.** To try it safely, serve a copy. `topo examples --out playground` writes a copy of the examples, and `topo serve playground` opens it.
+- **A folder of workspaces gets a selector.** If the folder you give has no `workspace.topo` but the folders inside it do, the page opens the first one. The **Workspace** menu is the first thing in the header, before the **Views** menu, because you choose what to look at first and then which picture of it. It lists each workspace by the title it gives itself (the text after its name on the `workspace` line), or by its folder name when it has none, and it switches to any of the others.
 - **Only your computer can open the page.** It listens on `127.0.0.1`, and every change needs a key that only the page knows.
 - **Topologue refuses a change that would break the workspace**, such as an owner that is not a team. It tells you why.
 - **It does not change imported workspaces.** They belong to someone else.
 - **Undo remembers one save, and only while the server runs.** If you stop it, undo with git or by hand.
 - **Press Ctrl+C in the terminal to stop.**
 
+## Get help from the program
+
+`topo help` lists every command. `topo help export` shows one command: what it is for, its options, examples to copy and what to do next. `topo export --help` shows the same page. If you mistype a command, `topo` suggests the right one. Output is coloured in a terminal; set `NO_COLOR=1` to turn that off.
+
+```sh
+topo help
+topo help export
+```
+
+## Keep your files in one place
+
+`topo` has a home folder, `~/.topo`. Create it once:
+
+```sh
+topo home --init
+```
+
+It holds a `workspaces` folder for your own workspaces, a copy of the examples, and `config.json` for your settings (the port `topo serve` uses and the format `topo export` uses). Put a workspace in `~/.topo/workspaces/my-shop`, then run `topo serve` from any folder to open it. `topo home` tells you where the folder is and what is in it. Set `TOPO_HOME` to use a different folder. See [`topo home`](reference/cli.md#home) for the details.
+
 ## Learn from the examples
 
 The `examples` folder has twenty-one workspaces. If you are not sure where to start, find your role in the first table. Open any of them in the browser editor, or export them:
 
 ```sh
-npm run topo -- serve examples/banking --port 5000
-npm run topo -- export examples/event-driven --format html --out output
+topo serve examples/banking --port 5000
+topo export examples/event-driven --format html --out output
 ```
 
 | If you are | Start with | You will learn |
@@ -691,7 +705,7 @@ npm run topo -- export examples/event-driven --format html --out output
 | [security-architecture](../examples/security-architecture/workspace.topo) | **For a security architect.** A network edge, a payments system with a key service and a card vault, an identity provider and security monitoring. It tags what is in PCI scope and has three rules that check who may reach the card vault. | 20 things |
 | [ai-platform](../examples/ai-platform/workspace.topo) | **For an ML or AI engineer.** A support assistant with an agent, a retriever, an embedding service, a vector index and an output checker, and the training side: pipeline, feature store, model registry and monitoring. | 19 things |
 | [migration-roadmap](../examples/migration-roadmap/workspace.topo) | **For a transformation lead.** A mainframe being replaced one product at a time. Each box has a lifecycle (production, deprecated, experimental) and two rules stop new software depending on the old. | 19 things |
-| [team-ownership](../examples/team-ownership/workspace.topo) | **For an engineering manager.** An organisation of domains and teams, each team tagged with its type, who owns which system, and two ownership rules. Team types and interactions are tags for now; drawing them is planned. | 24 things |
+| [team-ownership](../examples/team-ownership/workspace.topo) | **For an engineering manager.** An organisation of domains and teams, each team tagged with its type, who owns which system, how the teams work together, and two ownership rules. Open its **Team topology** view. | 24 things |
 | [iot-edge](../examples/iot-edge/workspace.topo) | **For an IoT or network engineer.** Sensors and gateways on trucks, a router and an edge function at a depot, a cloud stream and time-series store, and where each piece runs. | 22 things |
 | [product-journey](../examples/product-journey/workspace.topo) | **For a product manager or business analyst.** A diner books a table. Two flows tell the journey in the customer's words, with the systems behind each step. | 17 things |
 | [federated](../examples/federated/workspace.topo) | Three teams, each with their own workspace, pulled together by a root workspace. | 20 things |
@@ -764,7 +778,7 @@ Another program uses that port. Run `topo serve` again with a different `--port`
 The format makes several files, or a file that is not text. Add `--out`.
 
 **`unknown format '…'`**
-Run `npm run topo -- --help` to see the names.
+Run `topo --help` to see the names.
 
 **`no such view`**
 Check the view name. See [Choose what to draw](#choose-what-to-draw).

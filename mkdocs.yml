@@ -84,6 +84,7 @@ nav:
       - Draw UML, ER and flowcharts: guides/notation.md
       - Describe APIs and events: guides/apis-and-events.md
       - Use it in your pipeline: guides/pipeline.md
+      - Use it with an AI agent: guides/ai-agents.md
       - Choose an export format: guides/exports.md
       - Use your exports: guides/use-your-exports.md
       - Work across teams and repositories: guides/federation.md

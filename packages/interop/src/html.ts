@@ -9,7 +9,7 @@ const CSS = `
 body{margin:0;display:flex;flex-direction:column;height:100vh;background:var(--paper);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#101c24;color:#f4f1ea}
 h1{font-size:16px;margin:0 16px 0 0}
-.brand{display:inline-flex;align-items:center;gap:8px;margin-right:14px;padding-right:16px;border-right:1px solid #3a4a55;font-weight:700;letter-spacing:.02em;color:#c8a64b}.brand svg{width:26px;height:26px;display:block}
+.brand{display:inline-flex;align-items:center;gap:10px;margin-right:14px;padding-right:18px;border-right:1px solid #2f4350;color:#f4f1ea}.brand svg{width:34px;height:34px;display:block;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.45)}.brand .name{display:flex;flex-direction:column;line-height:1.15}.brand b{font-size:17px;font-weight:700;letter-spacing:.01em}.brand b i{font-style:normal;color:#c8a64b}.brand small{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#8fa1ad}@media(max-width:900px){.brand small{display:none}}
 button,input{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #8f989e;background:transparent;color:inherit}
 button{cursor:pointer}
 button[aria-selected=true]{background:#c8a64b;border-color:#c8a64b;color:#101c24}
@@ -255,7 +255,7 @@ restore();
 `;
 
 /** Views that list a kind of thing across the whole workspace, shown after the diagrams. */
-const CATALOGUES = new Set(['layers', 'data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'decision-log']);
+const CATALOGUES = new Set(['layers', 'data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'team-topology', 'decision-log']);
 
 /** A button that opens one searchable list of every view. It works the same with the mouse and the keyboard. */
 function viewsMenu(scenes: Scene[]): string {
@@ -268,7 +268,7 @@ function viewsMenu(scenes: Scene[]): string {
 }
 
 /** The Topologue mark: a T made of three nodes joined by lines. It is ours, so it is drawn here rather than loaded. */
-const LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="24" height="24" rx="5" fill="#101c24" stroke="#c8a64b" stroke-width="1"/><path d="M5 7h14M12 7v11" fill="none" stroke="#c8a64b" stroke-width="1.8" stroke-linecap="round"/><g fill="#c8a64b"><circle cx="5" cy="7" r="2.1"/><circle cx="19" cy="7" r="2.1"/><circle cx="12" cy="18" r="2.1"/></g></svg>';
+const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="topo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c3442"/><stop offset="1" stop-color="#0a141a"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#topo-g)"/><rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#c8a64b" stroke-opacity=".55" stroke-width="1.5"/><path d="M17 24h30M32 24v19" fill="none" stroke="#c8a64b" stroke-width="5" stroke-linecap="round"/><rect x="9" y="17" width="14" height="14" rx="3.5" fill="#c8a64b"/><rect x="41" y="17" width="14" height="14" rx="3.5" fill="#c8a64b"/><rect x="25" y="39" width="14" height="14" rx="3.5" fill="#f4f1ea" stroke="#c8a64b" stroke-width="2"/><path d="M14 58h36" fill="none" stroke="#5aa3a0" stroke-width="2" stroke-linecap="round"/></svg>';
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
 
 export function html(title: string, scenes: Scene[]): string {
@@ -276,7 +276,7 @@ export function html(title: string, scenes: Scene[]): string {
     '<!doctype html>', '<html lang="en">', '<head>', '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">', `<title>${xml(title)}</title>`, `<link rel="icon" href="${FAVICON}">`, `<style>${CSS}</style>`, '</head>', '<body>',
-    `<header><span class="brand" role="img" aria-label="Topologue">${LOGO}<span aria-hidden="true">Topologue</span></span><h1>${xml(title)}</h1>`, viewsMenu(scenes), '<span role="tablist" aria-label="Views">',
+    `<header><span class="brand" role="img" aria-label="Topologue">${LOGO}<span class="name" aria-hidden="true"><b>Topo<i>logue</i></b><small>Architecture as text</small></span></span><h1>${xml(title)}</h1>`, viewsMenu(scenes), '<span role="tablist" aria-label="Views">',
     ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}"${CATALOGUES.has(s.name) ? ` class="catalogue${scenes.findIndex((o) => CATALOGUES.has(o.name)) === i ? ' first-catalogue' : ''}"` : ''}>${xml(s.title)}</button>`),
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',

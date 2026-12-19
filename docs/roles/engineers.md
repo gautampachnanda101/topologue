@@ -25,10 +25,9 @@ You want to know what runs where, who calls whom, and what breaks if you change 
 
 - Keep the `.topo` files in the same repository as the code. Review them in pull requests like any other file.
 - Exports are deterministic: the same files always give the same bytes, so diffs show real changes.
-- `make qa` draws every example and fails if a line runs through a box.
 
 ```sh
-npm run topo -- export my-shop --format mermaid,svg --out out
+topo export my-shop --format mermaid,svg --out out
 ```
 
 !!! honest "Not in a pipeline yet"
