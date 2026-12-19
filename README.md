@@ -15,7 +15,7 @@ make setup
 npm run topo -- export examples/acme-retail --format html --out output
 ```
 
-`make setup` (or `make init`) checks your Node.js version, installs the dependencies, builds the project and turns on a pre-commit hook that builds and runs the tests before every commit (`make hooks` does only that). Without `make`, run `npm ci` and `npm run build`.
+`make setup` (or `make init`) checks your Node.js version, installs the dependencies, builds the project and turns on a pre-commit hook that builds and runs the tests before every commit, and a pre-push hook that runs the same 100% coverage gate as the pull request (`make hooks` does only that; `git push --no-verify` skips the push check). Without `make`, run `npm ci` and `npm run build`.
 
 Open `output/architecture.html` in your browser. It is one file, works offline, and has a tab for each view.
 

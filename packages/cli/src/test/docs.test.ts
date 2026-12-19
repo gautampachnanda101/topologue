@@ -8,6 +8,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ELEMENT_KINDS, NOTATION_SHAPES, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
+import { parseAllDocuments } from 'yaml';
 import { run } from '../index.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -302,6 +303,31 @@ describe('the browser editor in the guide', () => {
     const forms = formsHtml();
     for (const title of ['Change the title or description', 'Rename', 'Add something inside it', 'Add a connection', 'Set a property', 'Remove a property', 'Delete this element']) assert.ok(forms.includes(title), title);
     for (const phrase of ['change the title or description', 'rename it', 'add something inside it', 'connect it to something else', 'set or remove a property', 'remove it']) assert.ok(guide.includes(phrase), phrase);
+  });
+});
+
+describe('the workflow files', () => {
+  for (const name of readdirSync(join(repo, '.github/workflows')).filter((n) => n.endsWith('.yml'))) {
+    it(`${name} is valid YAML, so GitHub will run it`, () => {
+      for (const doc of parseAllDocuments(read(`.github/workflows/${name}`))) assert.deepEqual(doc.errors.map((e) => e.message), []);
+    });
+  }
+});
+
+describe('the pre-push hook', () => {
+  it('is executable and runs the build and the same coverage gate as the pull request', () => {
+    assert.ok((statSync(join(repo, '.githooks/pre-push')).mode & 0o111) !== 0, 'the hook must be executable');
+    const text = read('.githooks/pre-push');
+    assert.match(text, /^#!\/bin\/sh/);
+    assert.match(text, /npm run build/);
+    assert.match(text, /npm run coverage/);
+    assert.match(read('.github/workflows/ci.yml'), /npm run coverage/, 'CI runs the command the hook runs');
+  });
+
+  it('is described where the hooks are switched on', () => {
+    assert.match(read('Makefile'), /pre-push/);
+    assert.match(read('README.md'), /pre-push hook/);
+    assert.match(read('docs/start/install.md'), /pre-push check/);
   });
 });
 
