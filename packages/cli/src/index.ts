@@ -1,15 +1,16 @@
 /** `topo`: the Topologue command line. */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { Server } from 'node:http';
 import { parseArgs } from 'node:util';
-import { QUIET_SHAPES, SHAPES, formatDiagnostic, loadWorkspace, placeGlyph, tileColour } from '@topologue/core';
+import { QUIET_SHAPES, SHAPES, check, formatDiagnostic, loadWorkspace, placeGlyph, tileColour, type Model } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel, type ExportFormat } from '@topologue/interop';
 import { startServer, workspacesIn } from './serve.js';
 import { GUIDE, NEXT_STEP } from './steps.js';
 
 const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <dir>]
+       topo check [workspace] [--strict] [--against <dir> --format <format>[,<format>…]]
        topo formats [format]
        topo icons [--out <dir>]
 
@@ -19,6 +20,9 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
   --out       folder to write to. Without it, a single text file is printed.
 
 With several formats, each one is written to its own folder under --out.
+
+check lists the errors and warnings, including your rule blocks, and exits 1 on an error (or on a warning with --strict).
+With --against it also exports the formats and fails if a file in <dir> is missing or differs, so a pipeline can catch diagrams that are out of date.
 
 formats says what to do with the files each format writes, so you know how to open or import them. Name a format to see only that one.
 export prints the same hint for each format it writes. The full steps are in the guide: ${GUIDE}
@@ -53,7 +57,7 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
   try {
     args = parseArgs({
       args: argv, allowPositionals: true,
-      options: { format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, help: { type: 'boolean', short: 'h' } },
+      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, help: { type: 'boolean', short: 'h' } },
     });
   } catch (error) {
     return fail((error as Error).message);
@@ -61,10 +65,11 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
   const { values, positionals } = args;
   const [command, workspace = '.', ...extra] = positionals;
   if (values.help) { io.out(USAGE); return 0; }
-  if (command !== 'export' && command !== 'serve' && command !== 'icons' && command !== 'formats') { io.err(USAGE); return 1; }
+  if (command !== 'export' && command !== 'serve' && command !== 'icons' && command !== 'formats' && command !== 'check') { io.err(USAGE); return 1; }
   if (command === 'icons') return icons(values.out, positionals[1], io, fail);
   if (command === 'formats') return describeFormats(positionals[1], positionals[2], io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
+  if (command === 'check') return checkWorkspace(resolve(workspace), values, io, fail);
   if (command === 'serve') return serve(resolve(workspace), values.port ?? '4321', io, fail);
   if (!values.format) return fail('export needs --format; see topo --help');
 
@@ -157,4 +162,43 @@ function serve(workspace: string, portText: string, io: Io, fail: (message: stri
   io.started?.(server);
   io.out(`Serving ${workspace}\nOpen ${url} in your browser. Changes you save are written to the .topo files there.\nPress Ctrl+C to stop.\n`);
   return 0;
+}
+
+/** The files one format writes, by name. */
+function filesOf(model: Model, format: ExportFormat): [string, string | Uint8Array][] {
+  const result = exportModel(model, format);
+  return [...Object.entries(result.files), ...Object.entries(result.binary ?? {})];
+}
+
+/** `topo check`: problems in the workspace and, with --against, diagrams that no longer match it. */
+function checkWorkspace(workspace: string, values: { strict?: boolean; against?: string; format?: string }, io: Io, fail: (message: string) => number): number {
+  const formats = values.format === 'all' ? EXPORT_FORMATS : values.format?.split(',') as ExportFormat[] | undefined;
+  if (values.against !== undefined && !formats) return fail('--against needs --format, to say which formats to compare');
+  const unknown = formats?.find((f) => !EXPORT_FORMATS.includes(f));
+  if (unknown !== undefined) return fail(`unknown format '${unknown}'; see topo --help`);
+
+  const model = loadWorkspace(workspace);
+  const found = check(model);
+  for (const d of found) io.out(formatDiagnostic(d) + '\n');
+  const errors = found.filter((d) => d.severity === 'error').length, warnings = found.length - errors;
+  io.out(found.length ? `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}\n` : 'No problems.\n');
+  let code = 0;
+  if (errors) code = fail(`the workspace has ${errors} error${errors === 1 ? '' : 's'}`);
+  else if (values.strict && warnings) code = fail(`--strict: the workspace has ${warnings} warning${warnings === 1 ? '' : 's'}`);
+
+  if (values.against !== undefined && formats && !errors) {
+    let compared = 0, stale = 0;
+    for (const format of formats) {
+      for (const [name, data] of filesOf(model, format)) {
+        const rel = join(formats.length > 1 ? format : '', name);
+        const path = inside(resolve(values.against), rel);
+        compared++;
+        if (!existsSync(path)) { io.out(`missing: ${rel}\n`); stale++; }
+        else if (!Buffer.from(data).equals(readFileSync(path))) { io.out(`out of date: ${rel}\n`); stale++; }
+      }
+    }
+    if (stale) code = fail(`${stale} of ${compared} diagram files do not match the workspace; run topo export again`);
+    else io.out(`All ${compared} diagram files in ${values.against} match the workspace.\n`);
+  }
+  return code;
 }

@@ -441,6 +441,8 @@ describe('serving a folder of workspaces', () => {
     assert.match(home.body, /<select id="workspace-select" name="workspace"/);
     assert.match(home.body, /<option value="alpha" selected>alpha<\/option><option value="zeta">zeta<\/option>/);
     assert.doesNotMatch(home.body, /value="(empty|notes)/);
+    assert.ok(home.body.indexOf('id="workspace-select"') < home.body.indexOf('id="viewsbtn"'), 'the workspace is chosen first, then the view');
+    assert.ok(home.body.indexOf('id="workspace-select"') < home.body.indexOf('id="tab0"'));
     assert.equal(call('GET', '/api/version').status, 200);
   }));
 

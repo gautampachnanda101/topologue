@@ -140,7 +140,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     out = insertBefore(out, '</head>', `<meta name="topologue-token" content="${options.token}"><meta name="topologue-version" content="${version}">`);
     out = insertBefore(out, '</head>', `<style>${CSS}</style>`);
     out = insertBefore(out, '<main>', '<a class="skip" href="#inspector">Skip to the inspector</a>\n');
-    if (isCollection) out = insertBefore(out, '<span class="spacer"></span>', selector(choices()));
+    if (isCollection) out = insertBefore(out, '<span class="views">', selector(choices()));
     out = insertBefore(out, '<span class="spacer"></span>', '<button id="list-toggle" aria-controls="explorer" aria-expanded="false">List</button>');
     out = insertBefore(out, '</main>', panelHtml(model, last !== undefined, drawnPaths(doc)));
     out = insertBefore(out, '</body>', `<script>${JS}</script>\n`);

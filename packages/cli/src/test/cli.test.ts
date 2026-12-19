@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -112,7 +112,7 @@ describe('topo, the program', () => {
 describe('topo arguments and failures', () => {
   it('rejects what it does not understand', () => {
     assert.match(topo('--nope').err, /Unknown option/);
-    assert.match(topo('check').err, /^Usage/);
+    assert.match(topo('bogus').err, /^Usage/);
     assert.match(topo().err, /^Usage/);
     assert.match(topo('export', retail, 'extra', '--format', 'json').err, /unexpected argument 'extra'/);
   });
@@ -175,5 +175,76 @@ describe('topo icons', () => {
     const result = topo('icons', 'extra');
     assert.equal(result.code, 1, result.err);
     assert.match(result.err, /unexpected argument 'extra'/);
+  });
+});
+
+describe('topo check', () => {
+  const security = join(resolve(dirname(fileURLToPath(import.meta.url)), '../../../..'), 'examples/security-architecture');
+  const copy = (dir: string) => { const to = join(dir, 'ws'); cpSync(security, to, { recursive: true }); return to; };
+
+  it('passes a clean workspace and says so', () => {
+    const result = topo('check', security);
+    assert.equal(result.code, 0, result.err);
+    assert.match(result.out, /No problems/);
+  });
+
+  it('prints a rule warning with its file, and still passes unless --strict', () => inTemp((dir) => {
+    const ws = copy(dir);
+    appendFileSync(join(ws, 'workspace.topo'), '\nanalyst -> payments.api "opens the case tool directly"\n');
+    const result = topo('check', ws);
+    assert.equal(result.code, 0);
+    assert.match(result.out, /warning \[rule:people-go-through-the-edge\]/);
+    assert.match(result.out, /1 warning/);
+    const strict = topo('check', ws, '--strict');
+    assert.equal(strict.code, 1);
+    assert.match(strict.err, /--strict/);
+  }));
+
+  it('fails on an error', () => inTemp((dir) => {
+    const ws = copy(dir);
+    appendFileSync(join(ws, 'workspace.topo'), '\nghost -> nowhere.at.all "x"\n');
+    const result = topo('check', ws);
+    assert.equal(result.code, 1);
+    assert.match(result.out, / error \[/);
+    assert.match(result.err, /error/);
+  }));
+
+  it('fails when committed diagrams no longer match the spec, and passes when they do', () => inTemp((dir) => {
+    const out = join(dir, 'diagrams');
+    assert.equal(topo('export', security, '--format', 'mermaid,svg', '--out', out).code, 0);
+    const same = topo('check', security, '--against', out, '--format', 'mermaid,svg');
+    assert.equal(same.code, 0, same.err);
+    assert.match(same.out, /match/);
+    const files = topo('export', security, '--format', 'mermaid', '--out', join(dir, 'x')).out.trim().split('\n');
+    const stale = join(out, 'mermaid', files[0]!.split('/').pop()!);
+    writeFileSync(stale, 'old');
+    const rm = topo('check', security, '--against', out, '--format', 'mermaid,svg');
+    assert.equal(rm.code, 1);
+    assert.match(rm.out, /out of date: mermaid\//);
+    rmSync(stale);
+    const missing = topo('check', security, '--against', out, '--format', 'mermaid,svg');
+    assert.equal(missing.code, 1);
+    assert.match(missing.out, /missing: mermaid\//);
+  }));
+
+  it('compares a single format straight under the folder, and reads binary files', () => inTemp((dir) => {
+    assert.equal(topo('export', security, '--format', 'png', '--out', dir).code, 0);
+    assert.equal(topo('check', security, '--against', dir, '--format', 'png').code, 0);
+  }));
+
+  it('accepts --format all', () => inTemp((dir) => {
+    assert.equal(topo('export', security, '--format', 'all', '--out', dir).code, 0);
+    const result = topo('check', security, '--against', dir, '--format', 'all');
+    assert.equal(result.code, 0, result.err);
+  }));
+
+  it('needs --format with --against, refuses --against with a bad format, and refuses stray arguments', () => {
+    assert.match(topo('check', security, '--against', '.').err, /--against needs --format/);
+    assert.match(topo('check', security, '--against', '.', '--format', 'visio').err, /unknown format 'visio'/);
+    assert.match(topo('check', security, 'extra').err, /unexpected argument 'extra'/);
+  });
+
+  it('is listed in the help', () => {
+    assert.match(topo('--help').out, /topo check \[workspace\]/);
   });
 });
