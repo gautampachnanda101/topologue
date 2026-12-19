@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ELEMENT_KINDS, NOTATION_SHAPES, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
-import { parseAllDocuments } from 'yaml';
+import { parse as parseYaml, parseAllDocuments } from 'yaml';
 import { run } from '../index.js';
 
 // No test reads or writes the real home folder of whoever runs them.
@@ -434,7 +434,10 @@ describe('the docs build installs only locked packages', () => {
     assert.match(ci, /node scripts\/build-binary\.mjs/);
     assert.match(ci, /node scripts\/smoke-binary\.mjs/);
     assert.match(ci, /npm install --no-save --ignore-scripts esbuild@[\d.]+ postject@[\w.-]+/, 'the build tools are pinned and not saved');
-    assert.match(ci, /os: \[ubuntu-latest, macos-latest, windows-latest\][^]*\{ os: macos-15-intel, node: 22 \}/, 'the program is built and run on every system it is released for, before a release and not first at one');
+    const ciJob = (parseYaml(ci) as { jobs: Record<string, { strategy: { matrix: { os: string[]; node: number[]; include: { os: string; node: string }[] } }; steps: { uses?: string; with?: Record<string, unknown> }[] }> }).jobs.binary!;
+    assert.deepEqual(ciJob.strategy.matrix.os, ['ubuntu-latest', 'macos-latest', 'windows-latest']);
+    assert.deepEqual(ciJob.strategy.matrix.include, [{ os: 'macos-15-intel', node: '22.24.0' }], 'the Intel Mac program is built and run with the Node.js version macOS accepts');
+    assert.equal(ciJob.steps.find((step) => step.uses?.startsWith('actions/setup-node'))!.with!['node-version'], '${{ matrix.node }}', 'the matrix decides the Node.js version');
     assert.match(read('scripts/smoke-binary.mjs'), /once\('exit'[^]*server\.kill\(\);\s*await ended;[^]*maxRetries/, 'the server has ended before its folder is deleted, which Windows needs');
     assert.match(read('scripts/smoke-binary.mjs'), /PATH: process\.platform === 'win32' \? [^:]+ : '\/usr\/bin:\/bin'/);
   });
@@ -501,9 +504,10 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /SCOOP_BUCKET_GITHUB_TOKEN is not set[^\n]*skipping the bucket/);
     assert.match(release, /dry_run:[^]*default: true/, 'a manual run publishes nothing unless asked');
     assert.match(release, /needs: \[build, npm-package\][^]*if: \$\{\{ github\.event_name == 'push' \|\| !inputs\.dry_run \}\}/, 'only a tag, or a manual run with dry_run off, publishes');
-    assert.match(release, /label: Darwin_x86_64, ext: tar\.gz, exe: topo, node: 22 \}/, 'the Intel Mac program is built with the Node.js version macOS accepts');
-    assert.match(release, /fail-fast: false/, 'one platform failing does not hide the others');
-    assert.match(release, /node-version: \$\{\{ matrix\.node \}\}/);
+    const build = (parseYaml(release) as { jobs: Record<string, { strategy: { 'fail-fast': boolean; matrix: { include: { label: string; node: number | string }[] } }; steps: { uses?: string; with?: Record<string, unknown> }[] }> }).jobs.build!;
+    assert.equal(build.strategy['fail-fast'], false, 'one platform failing does not hide the others');
+    assert.deepEqual(Object.fromEntries(build.strategy.matrix.include.map((entry) => [entry.label, entry.node])), { Linux_x86_64: 24, Linux_arm64: 24, Darwin_x86_64: '22.24.0', Darwin_arm64: 24, Windows_x86_64: 24 }, 'each platform is built with the Node.js version that was proven to run, the Intel Mac one pinned exactly');
+    assert.equal(build.steps.find((step) => step.uses?.startsWith('actions/setup-node'))!.with!['node-version'], '${{ matrix.node }}');
     assert.match(release, /gh release edit "\$TAG" --prerelease="\$pre"/, 'a re-run sets the kind of release');
     assert.match(release, /git\/ref\/tags\/\$\{TAG\}[^]*does not exist/, 'a manual run needs a tag that exists');
     assert.equal((release.match(/git diff --cached --quiet/g) ?? []).length, 2, 'the tap and the bucket tell nothing-to-commit from a failed push');
