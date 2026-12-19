@@ -543,6 +543,13 @@ describe('the docs build installs only locked packages', () => {
     assert.ok(install.includes('npx @gpachnanda/topologue examples --out playground'), 'the page says how to run it without installing');
     assert.match(read('scripts/build-binary.mjs'), /bin: \{ topo: 'topo\.cjs' \}/, 'the npm package has one program, so npx knows which to run');
     assert.match(read('CONTRIBUTING.md'), /Trusted Publisher[^]*no npm token is stored/, 'the release steps say how npm is set up');
+    const boot = read('scripts/bootstrap-npm.sh');
+    assert.match(boot, /set-release-version\.mjs/, 'the first npm version is built as the workflow builds it');
+    assert.match(boot, /build-binary\.mjs --npm/, 'from the same package the workflow publishes');
+    assert.match(boot, /--dry-run/, 'it can be tried without publishing');
+    assert.match(boot, /npm publish[^\n]*--access public --tag/, 'under the pre-release tag, so a plain install never picks it up');
+    assert.doesNotMatch(boot, /--provenance/, 'provenance only works from the workflow, so the first version has none');
+    assert.match(read('CONTRIBUTING.md'), /scripts\/bootstrap-npm\.sh/, 'CONTRIBUTING tells you to run it');
   });
 
   it('pins every package in docs-requirements.txt, with hashes, and the workflow demands them', () => {
