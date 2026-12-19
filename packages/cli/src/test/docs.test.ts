@@ -434,7 +434,7 @@ describe('the docs build installs only locked packages', () => {
     assert.match(ci, /node scripts\/build-binary\.mjs/);
     assert.match(ci, /node scripts\/smoke-binary\.mjs/);
     assert.match(ci, /npm install --no-save --ignore-scripts esbuild@[\d.]+ postject@[\w.-]+/, 'the build tools are pinned and not saved');
-    assert.match(ci, /os: \[ubuntu-latest, macos-latest, windows-latest\]/, 'the program is built and run on Windows before a release, not first at one');
+    assert.match(ci, /os: \[ubuntu-latest, macos-latest, windows-latest, macos-15-intel\]/, 'the program is built and run on every system it is released for, before a release and not first at one');
     assert.match(read('scripts/smoke-binary.mjs'), /once\('exit'[^]*server\.kill\(\);\s*await ended;[^]*maxRetries/, 'the server has ended before its folder is deleted, which Windows needs');
     assert.match(read('scripts/smoke-binary.mjs'), /PATH: process\.platform === 'win32' \? [^:]+ : '\/usr\/bin:\/bin'/);
   });

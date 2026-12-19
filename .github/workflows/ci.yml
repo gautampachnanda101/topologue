@@ -63,20 +63,25 @@ jobs:
           retention-days: 7
 
   binary:
-    name: Single-file program (${{ matrix.os }})
+    name: Single-file program (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest, macos-15-intel]
+        node: [24]
+        include:
+          # The program is a copy of the Node.js that builds it. Node 24 on an Intel Mac gave a program the system would not start,
+          # so these two builds show which Node.js version is safe to build it with.
+          - { os: macos-15-intel, node: 22 }
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
