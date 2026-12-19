@@ -10,6 +10,7 @@ import { ELEMENT_KINDS, NOTATION_SHAPES, QUIET_SHAPES, SHAPES, allViews, check, 
 import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
 import { parseAllDocuments } from 'yaml';
 import { run } from '../index.js';
+import { SLOW_EXAMPLES } from './example-suite.js';
 
 // No test reads or writes the real home folder of whoever runs them.
 process.env.TOPO_HOME = '/nonexistent/topo-home';
@@ -136,14 +137,16 @@ describe('every example', () => {
     for (const name of ['starter', 'element-kinds', 'acme-retail', 'acme-payments', 'event-driven', 'data-platform', 'api-platform', 'banking', 'banking-platform', 'federated', 'views-gallery', 'cloud-estate', 'icon-gallery', 'icon-catalogue', 'reference-architectures']) assert.ok(dirs.includes(name), name);
   });
 
-  for (const name of dirs) {
-    it(`${name} loads with no errors or warnings, draws every view, and exports in every format`, () => {
-      const model = loadWorkspace(join(repo, 'examples', name));
-      assert.deepEqual(check(model).map((d) => `${d.severity} ${d.code}: ${d.message}`), []);
-      for (const view of allViews(model)) assert.ok(view.elements.length > 0, `${name}: view '${view.id}' is empty`);
-      for (const format of EXPORT_FORMATS) assert.doesNotThrow(() => exportModel(model, format), `${name}: ${format}`);
-    });
-  }
+  // Loading, checking and exporting each example in every format is most of the time the suite takes, and a test file runs on one
+  // core. So the two slowest examples have a file each (examples-<name>.test.ts) and the rest share one (examples-rest.test.ts),
+  // and the files run side by side. example-suite.ts is the one place that says what is tested for an example.
+  it('has a file that tests each of the slowest examples, and one for all the others', () => {
+    for (const name of SLOW_EXAMPLES) {
+      assert.ok(dirs.includes(name), `${name} is an example`);
+      assert.match(read(`packages/cli/src/test/examples-${name}.test.ts`), new RegExp(`exampleSuite\\(\\(name\\) => name === '${name}'\\)`));
+    }
+    assert.match(read('packages/cli/src/test/examples-rest.test.ts'), /exampleSuite\(\(name\) => !SLOW_EXAMPLES\.includes\(name\)\)/);
+  });
 
   it('draw every system, container, datastore and person somewhere', () => {
     for (const name of dirs) {

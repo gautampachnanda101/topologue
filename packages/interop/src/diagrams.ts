@@ -200,11 +200,27 @@ function svgViews(model: Model, viewId: string | undefined, notes: MappingNote[]
   return Object.fromEntries(scenes(model, viewId, notes).map((s) => [`${s.name}.svg`, svg(s)]));
 }
 
-const scenes = (model: Model, viewId: string | undefined, notes: MappingNote[]): Scene[] => {
+/** Laying out a picture is most of the cost of drawing it, and svg, html, png, pdf, docx and the rest all draw the same pictures. */
+const arrangedScenes = new WeakMap<Model, Map<string, { drawn: readonly Scene[]; notes: readonly MappingNote[] }>>();
+
+/**
+ * The pictures of a model, laid out once for each model and each view, and shared by every format that draws them. Nothing
+ * downstream changes a scene, and a model that is loaded again is a new key, so an edit is never shown from an old layout.
+ */
+export const scenes = (model: Model, viewId: string | undefined, notes: MappingNote[]): readonly Scene[] => {
+  const perModel = arrangedScenes.get(model) ?? new Map<string, { drawn: readonly Scene[]; notes: readonly MappingNote[] }>();
+  arrangedScenes.set(model, perModel);
+  const key = viewId ?? '';
+  const known = perModel.get(key);
+  if (known) { notes.push(...known.notes); return known.drawn; }
+  const mapped: MappingNote[] = [];
   const arranged = (g: Drawable) => scene(g, layout(g, SPACING.x, SPACING.y, (at) => crossings(scene(g, at))));
-  const drawn = graphs(model, viewId, notes, () => true).map(arranged);
+  const drawn = graphs(model, viewId, mapped, () => true).map(arranged);
   const extra = viewId ? [] : [layerView(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), teamTopology(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
-  return [...drawn, ...extra.map(arranged)];
+  const all = Object.freeze([...drawn, ...extra.map(arranged)]);
+  perModel.set(key, { drawn: all, notes: mapped });
+  notes.push(...mapped);
+  return all;
 };
 
 // ---- Images and documents -------------------------------------------------------------------

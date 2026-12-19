@@ -8,7 +8,7 @@ import { svg, xml } from './svg.js';
 const md = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/[\\`*_[\]#|!]/g, '\\$&');
 const bullets = (s: Scene) => (s.edges.length ? s.edges.map((e) => e.description) : s.nodes.map((n) => n.node.label));
 
-export function markdown(title: string, scenes: Scene[]): Record<string, string> {
+export function markdown(title: string, scenes: readonly Scene[]): Record<string, string> {
   const text = [`# ${md(title)}`, ...scenes.flatMap((s) => [
     `## ${md(s.title)}`, `![${md(s.title)}](images/${s.name}.svg)`, bullets(s).map((b) => `- ${md(b)}`).join('\n'),
   ])].join('\n\n') + '\n';
@@ -16,7 +16,7 @@ export function markdown(title: string, scenes: Scene[]): Record<string, string>
 }
 
 /** Notion draws Mermaid code blocks itself, so its Markdown needs no image files. */
-export function notion(title: string, scenes: Scene[], mermaid: (s: Scene) => string): Record<string, string> {
+export function notion(title: string, scenes: readonly Scene[], mermaid: (s: Scene) => string): Record<string, string> {
   const text = [`# ${md(title)}`, ...scenes.flatMap((s) => [
     `## ${md(s.title)}`, '```mermaid\n' + mermaid(s).replace(/`/g, "'").trimEnd() + '\n```', bullets(s).map((b) => `- ${md(b)}`).join('\n'),
   ])].join('\n\n') + '\n';
@@ -24,7 +24,7 @@ export function notion(title: string, scenes: Scene[], mermaid: (s: Scene) => st
 }
 
 /** Confluence storage format. The images are attachments to upload to the same page. */
-export function confluence(scenes: Scene[]): { files: Record<string, string>; binary: Record<string, Buffer> } {
+export function confluence(scenes: readonly Scene[]): { files: Record<string, string>; binary: Record<string, Buffer> } {
   const body = scenes.flatMap((s) => [
     `<h2>${xml(s.title)}</h2>`,
     `<p><ac:image ac:alt="${xml(s.description)}"><ri:attachment ri:filename="${xml(s.name)}.png" /></ac:image></p>`,
@@ -62,7 +62,7 @@ function zip(entries: [string, Buffer][]): Buffer {
   return Buffer.concat([...files, ...directory, end]);
 }
 
-export function docx(title: string, scenes: Scene[]): Buffer {
+export function docx(title: string, scenes: readonly Scene[]): Buffer {
   const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const rels = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const paragraph = (text: string, style?: string) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${xml(text)}</w:t></w:r></w:p>`;
