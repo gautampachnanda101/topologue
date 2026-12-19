@@ -386,6 +386,37 @@ describe('the docs build installs only locked packages', () => {
     assert.match(read('scripts/smoke-binary.mjs'), /PATH: process\.platform === 'win32' \? [^:]+ : '\/usr\/bin:\/bin'/);
   });
 
+  it('checks a release tag, makes the program report it, and tells the workflow what kind of release it is', () => {
+    const script = join(repo, 'scripts/set-release-version.mjs');
+    const version = (JSON.parse(read('packages/cli/package.json')) as { version: string }).version;
+    const check = (tag: string) => spawnSync(process.execPath, [script, tag, '--check'], { encoding: 'utf8' });
+    assert.equal(check(`v${version}`).stdout, `version=${version}\nprerelease=false\ndisttag=latest\n`);
+    assert.equal(check(`v${version}-alpha.1`).stdout, `version=${version}-alpha.1\nprerelease=true\ndisttag=alpha\n`);
+    assert.equal(check(`v${version}-RC.2`).stdout, `version=${version}-RC.2\nprerelease=true\ndisttag=rc\n`);
+    assert.equal(check(`v${version}-beta`).stdout.split('\n')[2], 'disttag=beta');
+    for (const bad of ['', '0.1.0', 'v1', `v${version}-`, `v${version}+x`, 'v9.9.9', 'v9.9.9-alpha.1']) {
+      const result = check(bad);
+      assert.equal(result.status, 1, bad);
+      assert.match(result.stderr, /bad tag|does not match packages\/cli\/package\.json/, bad);
+    }
+    // Without --check it rewrites the version the program reports, in the file it is given.
+    const copy = mkdtempSync(join(tmpdir(), 'topo-release-'));
+    try {
+      mkdirSync(join(copy, 'scripts'));
+      mkdirSync(join(copy, 'packages/cli/src'), { recursive: true });
+      cpSync(script, join(copy, 'scripts/set-release-version.mjs'));
+      cpSync(join(repo, 'packages/cli/package.json'), join(copy, 'packages/cli/package.json'));
+      writeFileSync(join(copy, 'packages/cli/src/kit.ts'), `// x\nexport const VERSION = "${version}";\nexport const KIT = {};\n`);
+      const run = spawnSync(process.execPath, [join(copy, 'scripts/set-release-version.mjs'), `v${version}-alpha.3`], { encoding: 'utf8' });
+      assert.equal(run.status, 0, run.stderr);
+      assert.equal(readFileSync(join(copy, 'packages/cli/src/kit.ts'), 'utf8'), `// x\nexport const VERSION = "${version}-alpha.3";\nexport const KIT = {};\n`);
+      writeFileSync(join(copy, 'packages/cli/src/kit.ts'), '// no version here\n');
+      const bad = spawnSync(process.execPath, [join(copy, 'scripts/set-release-version.mjs'), `v${version}`], { encoding: 'utf8' });
+      assert.equal(bad.status, 1);
+      assert.match(bad.stderr, /has no VERSION/);
+    } finally { rmSync(copy, { recursive: true, force: true }); }
+  });
+
   it('releases through GitHub, the Homebrew tap, the Scoop bucket and npm, and the install page says how to use each', () => {
     const release = read('.github/workflows/release.yml');
     const brew = read('packaging/homebrew/topo.rb'), scoop = read('packaging/scoop/topo.json');
@@ -397,7 +428,11 @@ describe('the docs build installs only locked packages', () => {
     for (const placeholder of new Set([...brew.matchAll(/__[A-Z0-9_]+__/g), ...scoop.matchAll(/__[A-Z0-9_]+__/g)].map((m) => m[0]))) assert.ok(release.includes(placeholder), `the release workflow never fills ${placeholder}`);
     assert.doesNotThrow(() => JSON.parse(scoop.replaceAll('__', 'x')));
     assert.match(brew, /license "BUSL-1\.1"/);
-    assert.match(release, /does not match packages\/cli\/package\.json/, 'the tag is checked against the version');
+    assert.match(release, /node scripts\/set-release-version\.mjs "\$TAG"/, 'the tag is checked against the version');
+    assert.match(release, /--prerelease/, 'an alpha is a GitHub pre-release');
+    assert.match(release, /is a pre-release, so the tap keeps/);
+    assert.match(release, /is a pre-release, so the bucket keeps/);
+    assert.match(release, /--provenance --tag "\$dist"/, 'a pre-release goes under its own npm tag');
     assert.match(release, /node scripts\/smoke-binary\.mjs[^]*upload-artifact/, 'each program is smoke-tested before it is attached');
     assert.doesNotMatch(release, /NPM_TOKEN|NODE_AUTH_TOKEN/, 'npm uses trusted publishing, so no token is stored');
     assert.match(release, /id-token: write[^]*npm publish \.\/npm-package --access public --provenance/, 'npm is published with an identity and provenance');
