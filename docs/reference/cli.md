@@ -21,6 +21,14 @@ topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <di
 - `--view` draws one view.
 - `--out` is needed for formats that write files.
 
+## `check`
+
+```sh
+topo check [workspace] [--strict] [--against <dir> --format <format>[,<format>…]]
+```
+
+Lists the errors and warnings in the workspace, including your `rule` blocks. Exit code 1 on an error, or on a warning with `--strict`. With `--against`, it also exports the formats and fails if a file in the folder is missing or differs, so a pipeline can catch diagrams that are out of date.
+
 ## `formats`
 
 ```sh

@@ -550,6 +550,25 @@ backstage: dropped: customer: people (C4 actors) have no Backstage equivalent
 
 The export still succeeds.
 
+### Check the workspace and your committed diagrams
+
+`topo check` lists every error and warning in the workspace, including the warnings from your own `rule` blocks, and stops with exit code 1 when there is an error. Use it in a pipeline so a broken workspace never ships.
+
+```sh
+npm run topo -- check examples/security-architecture
+```
+
+It prints `No problems.` for that example. Add `--strict` to fail on warnings too.
+
+If you commit exported diagrams, add `--against` to be told when they no longer match the description:
+
+```sh
+npm run topo -- export examples/security-architecture --format mermaid --out diagrams
+npm run topo -- check examples/security-architecture --against diagrams --format mermaid
+```
+
+It lists each file as `missing` or `out of date` and exits 1 if any differ. Use the same `--format` you exported with. With several formats, each is read from its own folder under the `--against` folder, just as `export` wrote it. To fix a failure, run `export` again and commit the new files.
+
 ## Explore the interactive page
 
 Export the `html` format and open `architecture.html`. It is a single file, so you can email it or put it on a shared drive. It works without an internet connection.
@@ -621,7 +640,7 @@ Your comments and layout stay as they were. Topologue changes only the lines it 
 Good to know:
 
 - **Save writes real files.** To try it safely, serve a copy. In this project, `make serve` serves a throwaway copy of the examples.
-- **A folder of workspaces gets a selector.** If the folder you give has no `workspace.topo` but the folders inside it do, the page opens the first one. The **Workspace** menu in the header switches to any of the others.
+- **A folder of workspaces gets a selector.** If the folder you give has no `workspace.topo` but the folders inside it do, the page opens the first one. The **Workspace** menu is the first thing in the header, before the **Views** menu, because you choose what to look at first and then which picture of it. It switches to any of the others.
 - **Only your computer can open the page.** It listens on `127.0.0.1`, and every change needs a key that only the page knows.
 - **Topologue refuses a change that would break the workspace**, such as an owner that is not a team. It tells you why.
 - **It does not change imported workspaces.** They belong to someone else.
@@ -772,7 +791,7 @@ We would rather you know now.
 - **You cannot import** diagrams from other tools.
 - **There is no `.drawio` or Visio export.**
 - **`state` and a view's `preset` are read but not used.** They do not change any picture yet.
-- **There is no `check` command.** Your own `rule` blocks are checked when you open the browser editor, where they show up in **Problems**. `export` does not run them, so nothing in a pipeline can fail on a broken rule yet.
+- **`topo check` reads your workspace, not your diagrams by eye.** It compares exported files byte for byte with a fresh export. It does not look inside OpenAPI or AsyncAPI files for mistakes beyond what loading them reports.
 - **The browser editor has limits.** You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
 
 The [product specification](../SPEC.md) describes what is planned, and has a table with the status of every requirement. The [README](../README.md) is a short overview of the project.
