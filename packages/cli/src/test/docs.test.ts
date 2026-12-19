@@ -36,10 +36,10 @@ describe('documentation examples', () => {
   });
 
   it('the commands in the user guide and README are real', () => {
-    const commands = [...blocks('docs/user-guide.md', 'sh'), ...blocks('README.md', 'sh')].flatMap((b) => b.split('\n')).filter((l) => l.startsWith('npm run topo -- export') || l.startsWith('npm run topo -- serve') || l.startsWith('npm run topo -- check'));
+    const commands = [...blocks('docs/user-guide.md', 'sh'), ...blocks('README.md', 'sh')].flatMap((b) => b.split('\n')).filter((l) => l.startsWith('topo export') || l.startsWith('topo serve') || l.startsWith('topo check'));
     assert.ok(commands.length > 0);
     for (const command of commands) {
-      const argv = command.replace('npm run topo -- ', '').replace('<format>', 'svg').replace(/<[^>]*>/g, 'x').split(/\s+/);
+      const argv = command.replace('topo ', '').replace('<format>', 'svg').replace(/<[^>]*>/g, 'x').split(/\s+/);
       let err = '';
       run([...argv.slice(0, 1), '/nowhere', ...argv.slice(2)], { out: () => {}, err: (t) => (err += t) });
       assert.doesNotMatch(err, /unknown (option|format|command)/, command);
@@ -170,7 +170,7 @@ describe('shapes, the data model and the event catalogue', () => {
 
   it('the guide explains shapes, topo icons, the data model and the event catalogue', () => {
     const guide = read('docs/user-guide.md');
-    for (const text of ['### Pick a shape', 'npm run topo -- icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors', '**API reference**', '**API catalogue**', '**Rules**', '**Decisions**', 'Comes from', 'icon-gallery', 'dashed boundary']) assert.ok(guide.includes(text), text);
+    for (const text of ['### Pick a shape', 'topo icons', 'icons --out shapes', 'Data model', 'Event catalogue', 'openapi · orders-api', 'does not include cloud vendors', '**API reference**', '**API catalogue**', '**Rules**', '**Decisions**', 'Comes from', 'icon-gallery', 'dashed boundary']) assert.ok(guide.includes(text), text);
   });
 
   it('the guide describes what the interactive page really has', () => {
@@ -259,17 +259,22 @@ describe('the README, the guide and the specification', () => {
     assert.ok(Number(pinned[1]) > 22 || (Number(pinned[1]) === 22 && Number(pinned[2]) >= 8), '.tool-versions is older than the coverage tool needs');
     assert.equal((JSON.parse(read('package.json')) as { engines: { node: string } }).engines.node, '>=22.8');
     assert.match(read('README.md'), /22\.8 or later/);
-    assert.match(read('docs/user-guide.md'), /22\.8 or later/);
+    assert.match(read('docs/start/install.md'), /22\.8 or newer/);
     assert.match(read('AGENTS.md'), /22\.8 or later/);
   });
 
-  it('only name make targets that exist', () => {
+  it('only name make targets that exist, and never in the pages an end user reads', () => {
     const makefile = read('Makefile');
     const targets = new Set([...makefile.matchAll(/^([a-z-]+):/gm)].map((m) => m[1]));
-    const named = [...['README.md', 'docs/user-guide.md'].flatMap((f) => [...read(f).matchAll(/\bmake ([a-z-]+)/g)])].map((m) => m[1]!);
-    assert.ok(['serve', 'help', 'setup'].every((t) => named.includes(t)));
+    const named = [...['README.md', 'docs/contribute.md'].flatMap((f) => [...read(f).matchAll(/(?:`|^)make ([a-z-]+)/gm)])].map((m) => m[1]!);
     assert.deepEqual(named.filter((t) => !targets.has(t)), []);
-    for (const target of ['help', 'setup', 'init', 'check-node', 'install', 'build', 'test', 'coverage', 'check', 'demo', 'serve', 'export', 'clean', 'hooks']) assert.ok(targets.has(target), target);
+    for (const target of ['help', 'setup', 'init', 'check-node', 'install', 'build', 'test', 'coverage', 'check', 'demo', 'serve', 'export', 'clean', 'hooks', 'kit']) assert.ok(targets.has(target), target);
+    const contributor = new Set(['README.md', 'docs/contribute.md']);
+    for (const file of [...readdirSync(join(repo, 'docs'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`), 'agent-kit/README.md', 'agent-kit/steering.md']) {
+      if (contributor.has(file)) continue;
+      assert.doesNotMatch(read(file), /`make [a-z-]+|^make [a-z-]+|npm run topo/m, `${file} sends an end user to make or npm run`);
+    }
+    assert.doesNotMatch(read('README.md').split('## Contributing')[0]!, /`make [a-z]+|^make [a-z]+|npm run topo/m, 'the README tells an end user about make before Contributing');
   });
 
   it('keep the commands in the README accurate', () => {
@@ -299,6 +304,65 @@ describe('the browser editor in the guide', () => {
     const forms = formsHtml();
     for (const title of ['Change the title or description', 'Rename', 'Add something inside it', 'Add a connection', 'Set a property', 'Remove a property', 'Delete this element']) assert.ok(forms.includes(title), title);
     for (const phrase of ['change the title or description', 'rename it', 'add something inside it', 'connect it to something else', 'set or remove a property', 'remove it']) assert.ok(guide.includes(phrase), phrase);
+  });
+});
+
+describe('the agent kit', () => {
+  const kit = ['agent-kit/README.md', 'agent-kit/steering.md', 'agent-kit/skills/scan-repository/SKILL.md', 'agent-kit/skills/draw-architecture/SKILL.md', 'agent-kit/skills/check-architecture/SKILL.md', 'docs/guides/ai-agents.md'];
+
+  it('has every file, and each skill names itself and says when to use it', () => {
+    for (const file of kit) assert.ok(existsSync(join(repo, file)), file);
+    for (const skill of ['scan-repository', 'draw-architecture', 'check-architecture']) {
+      const text = read(`agent-kit/skills/${skill}/SKILL.md`);
+      assert.match(text, new RegExp(`^---\\nname: ${skill}\\ndescription: [^\\n]*Use when[^\\n]*\\n---`));
+    }
+    assert.match(read('mkdocs.yml'), /guides\/ai-agents\.md/);
+    assert.match(read('docs/user-guide.md'), /agent-kit/);
+  });
+
+  it('shows workspaces that load with no problems', () => {
+    const snippets = kit.flatMap((file) => blocks(file, 'topo'));
+    assert.ok(snippets.length >= 1);
+    const dir = mkdtempSync(join(tmpdir(), 'topo-kit-'));
+    try {
+      for (const [i, snippet] of snippets.entries()) {
+        writeFileSync(join(dir, 'workspace.topo'), snippet);
+        assert.deepEqual(check(loadWorkspace(dir)).map((d) => d.message), [], `snippet ${i + 1}`);
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('only uses commands and options that exist, and the example folders it names', () => {
+    const lines = kit.flatMap((file) => blocks(file, 'sh')).flatMap((b) => b.split('\n')).filter((l) => l.startsWith('topo '));
+    assert.ok(lines.length >= 5);
+    const scratch = mkdtempSync(join(tmpdir(), 'topo-kit-run-'));
+    try {
+      for (const line of lines) {
+        let err = '';
+        const words = line.replace('topo ', '').split(/\s+/).map((w) => (w.startsWith('examples/') ? join(repo, w) : w));
+        // Anything written goes to a scratch folder, never into the repository.
+        const argv = words.map((w, i) => (words[i - 1] === '--out' || words[i - 1] === '--against' ? join(scratch, w) : w));
+        run(argv, { out: () => {}, err: (t) => (err += t) });
+        assert.doesNotMatch(err, /unknown (option|format|command|item)|Unknown option|^Usage/, line);
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+    for (const folder of kit.flatMap((file) => [...read(file).matchAll(/examples\/([a-z-]+)/g)].map((m) => m[1]!))) assert.ok(existsSync(join(repo, 'examples', folder)), folder);
+  });
+
+  it('scans with read-only commands, and never reads secrets', () => {
+    const skill = read('agent-kit/skills/scan-repository/SKILL.md');
+    const commands = blocks('agent-kit/skills/scan-repository/SKILL.md', 'sh').flatMap((b) => b.split('\n')).filter((l) => l.trim());
+    assert.ok(commands.length >= 8);
+    for (const line of commands) assert.match(line, /^(git ls-files|topo )/, `${line} is a read-only scan or a Topologue command`);
+    assert.doesNotMatch(commands.join('\n'), /\b(rm|mv|curl|wget|chmod|sudo|git (push|commit|checkout|reset|clean))\b|>\s*\S|\bcat\b/, 'nothing writes, deletes or calls out');
+    assert.match(skill, /Never open secrets/);
+    assert.match(skill, /\.env\*/);
+    assert.match(skill, /tags \[inferred\]/);
+  });
+
+  it('names no vendor, so it works with any agent', () => {
+    const banned = /claude|anthropic|openai|chatgpt|gpt-|copilot|cursor|gemini|kiro|cline|windsurf|aider/i;
+    for (const file of kit) assert.doesNotMatch(read(file), banned, file);
   });
 });
 
@@ -335,7 +399,7 @@ describe('the pre-push hook', () => {
   it('is described where the hooks are switched on', () => {
     assert.match(read('Makefile'), /pre-push/);
     assert.match(read('README.md'), /pre-push hook/);
-    assert.match(read('docs/start/install.md'), /pre-push check/);
+    assert.match(read('docs/contribute.md'), /pre-push check/);
   });
 });
 

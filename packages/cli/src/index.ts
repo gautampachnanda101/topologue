@@ -6,12 +6,17 @@ import { parseArgs } from 'node:util';
 import { QUIET_SHAPES, SHAPES, check, formatDiagnostic, loadWorkspace, placeGlyph, tileColour, type Model } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel, type ExportFormat } from '@topologue/interop';
 import { startServer, workspacesIn } from './serve.js';
+import { EXAMPLES, KIT, VERSION } from './kit.js';
 import { GUIDE, NEXT_STEP } from './steps.js';
 
 const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <dir>]
        topo check [workspace] [--strict] [--against <dir> --format <format>[,<format>…]]
        topo formats [format]
+       topo examples [name] [--out <dir>]
+       topo language
+       topo agent [name] [--out <dir>]
+       topo --version
        topo icons [--out <dir>]
 
   workspace   folder containing workspace.topo, or a .topo file (default: .)
@@ -23,6 +28,10 @@ With several formats, each one is written to its own folder under --out.
 
 check lists the errors and warnings, including your rule blocks, and exits 1 on an error (or on a warning with --strict).
 With --against it also exports the formats and fails if a file in <dir> is missing or differs, so a pipeline can catch diagrams that are out of date.
+
+examples lists the example workspaces that come with this program. Name one to print its workspace.topo, or add --out to write it (or all of them) into a folder, ready for topo serve.
+language prints the Topo language reference that belongs to this program, so a person or an AI agent writes what this version reads.
+agent lists the steering and skills for an AI agent. Name one to print it, or add --out to write all of them, with the language reference and a VERSION file, into a folder. They match this program, so use them on a remote machine.
 
 formats says what to do with the files each format writes, so you know how to open or import them. Name a format to see only that one.
 export prints the same hint for each format it writes. The full steps are in the guide: ${GUIDE}
@@ -57,7 +66,7 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
   try {
     args = parseArgs({
       args: argv, allowPositionals: true,
-      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, help: { type: 'boolean', short: 'h' } },
+      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, version: { type: 'boolean', short: 'v' }, help: { type: 'boolean', short: 'h' } },
     });
   } catch (error) {
     return fail((error as Error).message);
@@ -65,9 +74,13 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
   const { values, positionals } = args;
   const [command, workspace = '.', ...extra] = positionals;
   if (values.help) { io.out(USAGE); return 0; }
-  if (command !== 'export' && command !== 'serve' && command !== 'icons' && command !== 'formats' && command !== 'check') { io.err(USAGE); return 1; }
+  if (values.version) { io.out(`${version()}\n`); return 0; }
+  if (command !== 'export' && command !== 'serve' && command !== 'icons' && command !== 'formats' && command !== 'check' && command !== 'language' && command !== 'agent' && command !== 'examples') { io.err(USAGE); return 1; }
   if (command === 'icons') return icons(values.out, positionals[1], io, fail);
   if (command === 'formats') return describeFormats(positionals[1], positionals[2], io, fail);
+  if (command === 'language') return positionals[1] === undefined ? (io.out(KIT['language.md']!), 0) : fail(`unexpected argument '${positionals[1]}'`);
+  if (command === 'examples') return examples(positionals[1], positionals[2], values.out, io, fail);
+  if (command === 'agent') return agent(positionals[1], positionals[2], values.out, io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
   if (command === 'check') return checkWorkspace(resolve(workspace), values, io, fail);
   if (command === 'serve') return serve(resolve(workspace), values.port ?? '4321', io, fail);
@@ -201,4 +214,67 @@ function checkWorkspace(workspace: string, values: { strict?: boolean; against?:
     else io.out(`All ${compared} diagram files in ${values.against} match the workspace.\n`);
   }
   return code;
+}
+
+/** The version of this program, from its package.json. */
+function version(): string {
+  return VERSION;
+}
+
+const AGENT_ITEMS: Record<string, [string, string]> = {
+  steering: ['steering.md', 'standing rules for an agent that draws with Topologue'],
+  'scan-repository': ['skills/scan-repository/SKILL.md', 'read a codebase and draft a workspace from the evidence'],
+  'draw-architecture': ['skills/draw-architecture/SKILL.md', 'write a workspace and export the pictures'],
+  'check-architecture': ['skills/check-architecture/SKILL.md', 'check a workspace and committed diagrams'],
+};
+
+/** `topo agent`: the steering and skills for an AI agent, as they belong to this version of the program. */
+function agent(name: string | undefined, stray: string | undefined, out: string | undefined, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  if (name !== undefined && !(name in AGENT_ITEMS)) return fail(`unknown item '${name}'; run topo agent to list them`);
+  if (out !== undefined) {
+    if (name !== undefined) return fail('--out writes everything; leave the name out');
+    const files = { ...KIT, 'VERSION': `topo ${version()}\n` };
+    for (const [file, text] of Object.entries(files)) {
+      const path = inside(resolve(out), file);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+      io.out(join(out, file) + '\n');
+    }
+    io.err(`Next: copy ${join(out, 'steering.md')} into your agent's instruction file and ${join(out, 'skills')} to where it reads skills. They match topo ${version()}.\n`);
+    return 0;
+  }
+  if (name !== undefined) { io.out(KIT[AGENT_ITEMS[name]![0]]!); return 0; }
+  for (const [item, [, what]] of Object.entries(AGENT_ITEMS)) io.out(`${item.padEnd(20)} ${what}\n`);
+  io.out('\nname one to print it, or add --out <dir> to write them all.\n');
+  return 0;
+}
+
+/** The example folders another example imports with `import x from "../name"`. */
+const needs = (name: string): string[] => [...EXAMPLES[name]!['workspace.topo']!.matchAll(/import\s+\w+\s+from\s+"\.\.\/([\w-]+)"/g)].map((m) => m[1]!).filter((n) => n in EXAMPLES);
+
+/** `topo examples`: the example workspaces that come with this program. */
+function examples(name: string | undefined, stray: string | undefined, out: string | undefined, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  if (name !== undefined && !(name in EXAMPLES)) return fail(`unknown example '${name}'; run topo examples to list them`);
+  if (out !== undefined) {
+    const chosen = name === undefined ? Object.keys(EXAMPLES) : [...new Set([name, ...needs(name)])];
+    for (const example of chosen) {
+      for (const [file, text] of Object.entries(EXAMPLES[example]!)) {
+        const path = inside(resolve(out), join(example, file));
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, text);
+        io.out(join(out, example, file) + '\n');
+      }
+    }
+    io.err(`Next: topo serve ${join(out, name ?? '')}\n`);
+    return 0;
+  }
+  if (name !== undefined) { io.out(EXAMPLES[name]!['workspace.topo']!); return 0; }
+  for (const example of Object.keys(EXAMPLES)) {
+    const title = /^[ \t]*workspace[ \t]+[^\s"{]+[ \t]+"((?:[^"\\\n]|\\.)*)"/m.exec(EXAMPLES[example]!['workspace.topo']!)![1];
+    io.out(`${example.padEnd(24)} ${title}\n`);
+  }
+  io.out('\nname one to print it, or add --out <dir> to write it (or all of them) into a folder.\n');
+  return 0;
 }

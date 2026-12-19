@@ -18,7 +18,7 @@ hide:
 [See what it draws](examples.md){ .md-button }
 </div>
 
-<div class="topo-install"><span>$ </span>make setup &amp;&amp; npm run topo -- serve examples/acme-retail</div>
+<div class="topo-install"><span>$ </span>topo examples --out examples &amp;&amp; topo serve examples</div>
 </div>
 
 <figure class="topo-frame" markdown="0">

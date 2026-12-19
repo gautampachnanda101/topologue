@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { EXAMPLES, KIT } from '../kit.js';
 import { inside, run } from '../index.js';
 
 const retail = join(resolve(dirname(fileURLToPath(import.meta.url)), '../../../..'), 'examples/acme-retail');
@@ -246,5 +247,88 @@ describe('topo check', () => {
 
   it('is listed in the help', () => {
     assert.match(topo('--help').out, /topo check \[workspace\]/);
+  });
+});
+
+describe('topo language, agent and --version', () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+  const text = (file: string) => readFileSync(join(root, file), 'utf8');
+
+  it('--version prints the version of this program', () => {
+    const result = topo('--version');
+    assert.equal(result.code, 0);
+    assert.equal(result.out, `${(JSON.parse(text('packages/cli/package.json')) as { version: string }).version}\n`);
+    assert.equal(topo('-v').out, result.out);
+  });
+
+  it('language prints the language reference that belongs to this program, and takes no argument', () => {
+    const result = topo('language');
+    assert.equal(result.code, 0);
+    assert.equal(result.out, text('docs/dsl.md'));
+    assert.match(topo('language', 'x').err, /unexpected argument 'x'/);
+  });
+
+  it('agent lists the steering and each skill, and prints one when it is named', () => {
+    const list = topo('agent');
+    assert.equal(list.code, 0);
+    for (const item of ['steering', 'scan-repository', 'draw-architecture', 'check-architecture']) assert.match(list.out, new RegExp(`^${item} `, 'm'), item);
+    assert.equal(topo('agent', 'steering').out, text('agent-kit/steering.md'));
+    assert.equal(topo('agent', 'scan-repository').out, text('agent-kit/skills/scan-repository/SKILL.md'));
+    assert.match(topo('agent', 'nope').err, /unknown item 'nope'/);
+    assert.match(topo('agent', 'steering', 'extra').err, /unexpected argument 'extra'/);
+  });
+
+  it('agent --out writes the whole kit with the language reference and the version, and says what to do next', () => inTemp((dir) => {
+    const out = join(dir, 'kit');
+    const result = topo('agent', '--out', out);
+    assert.equal(result.code, 0, result.err);
+    for (const file of ['steering.md', 'language.md', 'README.md', 'skills/draw-architecture/SKILL.md', 'skills/scan-repository/SKILL.md', 'skills/check-architecture/SKILL.md']) {
+      assert.equal(readFileSync(join(out, file), 'utf8'), KIT[file], file);
+      assert.ok(result.out.includes(join(out, file)), `${file} is listed`);
+    }
+    assert.match(readFileSync(join(out, 'VERSION'), 'utf8'), /^topo \d+\.\d+\.\d+\n$/);
+    assert.match(result.err, /Next: copy .*steering\.md/);
+    assert.match(topo('agent', 'steering', '--out', out).err, /--out writes everything/);
+  }));
+
+  it('embeds the files as they are now, so what a remote agent gets matches the repository', () => {
+    for (const [name, source] of [['language.md', 'docs/dsl.md'], ['steering.md', 'agent-kit/steering.md'], ['README.md', 'agent-kit/README.md'], ['skills/scan-repository/SKILL.md', 'agent-kit/skills/scan-repository/SKILL.md'], ['skills/draw-architecture/SKILL.md', 'agent-kit/skills/draw-architecture/SKILL.md'], ['skills/check-architecture/SKILL.md', 'agent-kit/skills/check-architecture/SKILL.md']] as const) {
+      assert.equal(KIT[name], text(source), `${name} is out of date; run make kit`);
+    }
+  });
+
+  it('examples lists every example with its title, and prints one when it is named', () => {
+    const list = topo('examples');
+    assert.equal(list.code, 0);
+    assert.match(list.out, /^starter +A tiny online shop$/m);
+    assert.match(list.out, /^federated +Three teams, one picture$/m);
+    assert.equal(topo('examples', 'starter').out, text('examples/starter/workspace.topo'));
+    assert.match(topo('examples', 'nope').err, /unknown example 'nope'/);
+    assert.match(topo('examples', 'starter', 'extra').err, /unexpected argument 'extra'/);
+  });
+
+  it('examples --out writes an example that loads, with the examples it imports, and says how to open it', () => inTemp((dir) => {
+    const result = topo('examples', 'acme-retail', '--out', dir);
+    assert.equal(result.code, 0, result.err);
+    assert.ok(existsSync(join(dir, 'acme-retail', 'workspace.topo')));
+    assert.ok(existsSync(join(dir, 'acme-payments', 'workspace.topo')), 'the example it imports comes too');
+    assert.equal(existsSync(join(dir, 'starter')), false, 'and nothing else');
+    assert.match(result.err, /Next: topo serve .*acme-retail/);
+    assert.equal(topo('check', join(dir, 'acme-retail')).code, 0);
+    const nested = join(dir, 'all');
+    assert.equal(topo('examples', '--out', nested).code, 0);
+    assert.ok(existsSync(join(nested, 'federated', 'team-orders', 'workspace.topo')));
+    assert.equal(Object.keys(EXAMPLES).every((n) => existsSync(join(nested, n, 'workspace.topo'))), true);
+  }));
+
+  it('embeds every example but the icon catalogue, as they are now', () => {
+    const folders = readdirSync(join(root, 'examples')).filter((n) => n !== 'icon-catalogue' && existsSync(join(root, 'examples', n, 'workspace.topo'))).sort();
+    assert.deepEqual(Object.keys(EXAMPLES).sort(), folders);
+    for (const [name, files] of Object.entries(EXAMPLES)) for (const [file, body] of Object.entries(files)) assert.equal(body, text(`examples/${name}/${file}`), `${name}/${file} is out of date; run make kit`);
+  });
+
+  it('lists the new commands in the help', () => {
+    const help = topo('--help').out;
+    for (const line of ['topo examples [name]', 'topo language', 'topo agent [name]', 'topo --version']) assert.ok(help.includes(line), line);
   });
 });

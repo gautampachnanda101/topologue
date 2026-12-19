@@ -1,48 +1,44 @@
 ---
 title: Install Topologue
-description: Get Topologue running on your computer in a few minutes.
+description: Get the topo program running on your computer in a few minutes.
 ---
 
 # Install Topologue
 
-You need Node.js and a terminal. That is all. Topologue draws on your own computer and never needs an account or a network connection.
+Topologue is one program, `topo`. It draws on your own computer and never needs an account or a network connection. Every guide on this site uses `topo` and nothing else.
 
-## What you need
+## Get the program
+
+A ready-made `topo` file that needs nothing else installed is planned. It is not published yet, so today you build the program once from the project. You need:
 
 - **Node.js 22.8 or newer.** Run `node --version` to check.
 - **A copy of the project.** Clone the repository or download it.
-- **`make`**, if you have it. It is a shortcut, not a requirement.
 
-## Set it up
-
-Open a terminal in the project folder and run:
-
-```sh
-make setup
-```
-
-This checks your Node.js version, installs what Topologue needs, builds it, and turns on a pre-commit check that builds and tests before every commit, and a pre-push check that runs the full 100% coverage gate, the same one the pull request runs. It takes a few minutes. `git push --no-verify` skips it.
-
-No `make`? Run the two steps yourself:
+Open a terminal in the project folder and run these three commands:
 
 ```sh
 npm ci
 npm run build
+npm link -w packages/cli
 ```
+
+This installs what Topologue needs, builds it, and puts `topo` on your path so it works from any folder.
 
 ## Check that it works
 
 ```sh
-npm run topo -- --help
+topo --version
+topo --help
 ```
 
-You should see a short description of the `export` command and a list of formats. If you do, you are ready.
+You should see the version, then a short description of every command and a list of formats. If you do, you are ready.
 
 !!! tip "Try it on a real example straight away"
     ```sh
-    make serve
+    topo examples --out playground
+    topo serve playground
     ```
-    This opens a throwaway copy of the examples in your browser, so you can click around and change things without touching the real files.
+    The first command writes a copy of the twenty-one examples. The second opens them in your browser. You can click around and change things without touching anything else.
 
 ## If something goes wrong
 
@@ -50,8 +46,9 @@ You should see a short description of the `export` command and a list of formats
 | --- | --- |
 | `node: command not found` | Install Node.js 22.8 or newer from [nodejs.org](https://nodejs.org/). |
 | A message about the Node.js version | Switch to 22.8 or newer. Version managers such as asdf and nvm both work. |
+| `topo: command not found` | Run `npm link -w packages/cli` again from the project folder, then open a new terminal. |
 | `address already in use` | Another program has port 4321. Add `--port 5000` (or any free port) to the command. |
 
-More fixes are on the [FAQ](../guides/faq.md).
+More fixes are on the [FAQ](../guides/faq.md). To work on Topologue itself, see [Contribute](../contribute.md).
 
 Next: [write your first workspace](first-workspace.md).

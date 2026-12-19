@@ -23,7 +23,7 @@ datastore warehouse "Warehouse" {
 
 Spaces, dashes and capitals do not matter. Topologue knows 1,902 service names, drawn as 1,661 different icons, across AWS, Azure and Google Cloud, and also Oracle, IBM, Alibaba, Tencent, Huawei, Cloudflare, DigitalOcean, Akamai (Linode), Hetzner, OVH, Scaleway, Heroku, Vultr, Kubernetes, OpenShift, VMware, Snowflake and Databricks. It draws each as the kind of thing it is: a workflow, a document database, a data warehouse, a function. A small mark in the lower right says what the service does, and a small badge in the upper right says whose it is, so two databases from two clouds, or two queues from one, do not look alike. A name it does not know still gets a sensible shape, picked from the words in the name, or a cloud if nothing fits.
 
-Run `npm run topo -- icons` to list every shape.
+Run `topo icons` to list every shape.
 
 ## Show where it runs
 

@@ -10,7 +10,7 @@ Because exports are deterministic, you can draw on every build and commit or pub
 ```sh
 npm ci
 npm run build
-npm run topo -- export my-shop --format html,svg,markdown --out public/architecture
+topo export my-shop --format html,svg,markdown --out public/architecture
 ```
 
 - Exports fail with a non-zero exit when the description does not resolve, so a broken arrow stops the build.
