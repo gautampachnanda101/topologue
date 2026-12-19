@@ -280,6 +280,7 @@ TypeScript throughout. React for the UI, wrapped as a Web Component for embeddin
 | FR-19 | **Opt-in push** to Lucidchart (Standard Import) and Miro (REST API), using the user's own token, creating a new document or board. |
 | FR-35 | **Additional diagram languages:** every language in Section 7.1 renders, and every language with a listed view exports from the model, under the same determinism rules as FR-16. Where a language can't express something in a view, the export reports what was approximated or dropped. |
 | FR-36 | **Native rendering:** Topologue renders diagrams itself, with no rendering server and no network access. Model views are drawn by its own renderer. Hand-written diagrams in the languages of Section 7.1 are drawn by libraries bundled with Topologue. |
+| FR-37 | **Architecture layers and drill:** `layer <name>` puts an element, and what is inside it, in a layer. An Architecture layers view draws a band for each layer, top to bottom, and selecting a box follows its connectors up and down. From any box the reader can go down into what it holds and up to what it is part of, in the view that draws it. |
 
 ### Architecture (C4)
 
@@ -355,8 +356,9 @@ The status is **Planned**, **Built** or **Verified**. *Built* means code, tests,
 | FR-19 | Planned | Nothing built. |
 | FR-35 | Planned | Part built: 16 of the 23 languages export from the model (the other 7 are not applicable). Hand-written diagrams are not rendered. Exports are not checked in the real tools. |
 | FR-36 | Planned | Part built: the model's views are drawn by Topologue's own SVG, PNG and PDF writers with no network. Hand-written diagrams are not drawn. |
+| FR-37 | Built | Code in `layers.ts`, `graph.ts` (`layerView`, `levels`) and the page script. Tests cover the layers, the view, the details panel and a browser test of going down and up. Example: `reference-architectures`. User guide and `docs/dsl.md` describe it. Not checked in any outside tool. |
 | FR-20 | Planned | Part built: C4-style views are computed from a Topo model, and a Backstage catalog imports into Topo. Views are not derived from a live catalog. |
-| FR-21 | Planned | Nothing built. |
+| FR-21 | Planned | Part built: from an API in the catalogue, choose an operation, then its schema, and back up (FR-37 covers going down and up between levels). No continuous zoom canvas. |
 | FR-22 | Planned | Part built: edit operations on Topo sources. No overrides file. |
 | FR-23 | Planned | Part built: Structurizr and LikeC4 export. No import, and not checked in those tools. |
 | FR-24 | Planned | `packages/mcp` has no source yet. |
