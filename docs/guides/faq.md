@@ -33,6 +33,6 @@ Once you write your own views, they replace the automatic landscape and system v
 
 **`no view of the type this format draws`** For example `nwdiag` needs a `deployment`.
 
-**`view '…' is too large for PNG`** Use `svg` or `pdf`, or split the view.
+**`view '…' is too large for PNG`** The picture would be more than 40 million pixels. Export it with `--format svg` or `--format pdf`, or split the view into smaller ones.
 
 Still stuck? Open an issue on [GitHub](https://github.com/gautampachnanda101/topologue/issues).

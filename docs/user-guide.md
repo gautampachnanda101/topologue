@@ -787,7 +787,7 @@ Check the view name. See [Choose what to draw](#choose-what-to-draw).
 Your description has nothing for that format to show. For example, `nwdiag` needs a `deployment`.
 
 **`view '…' is too large for PNG`**
-Use `svg` or `pdf`, or split the view into smaller ones.
+The picture would be more than 40 million pixels. Export it with `--format svg` or `--format pdf`, which have no size limit, or split the view into smaller ones. The message gives the size it would have been.
 
 **Missing views after you added one**
 Your own views replace the automatic landscape and system views. Flows, deployments and the inside of each system are still drawn. Add the others you want.
