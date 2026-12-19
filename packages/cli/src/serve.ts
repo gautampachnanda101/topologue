@@ -98,6 +98,17 @@ export function workspacesIn(dir: string): string[] {
   }
 }
 
+/** What to call a workspace in a list: the title it gives itself, or its folder name made readable. */
+export function workspaceTitle(dir: string, folder: string): string {
+  try {
+    const head = readFileSync(join(dir, folder, 'workspace.topo'), 'utf8').slice(0, 4096);
+    const given = /^[ \t]*workspace[ \t]+[^\s"{]+[ \t]+"((?:[^"\\\n]|\\.)*)"/m.exec(head);
+    if (given) return given[1]!.replace(/\\(.)/g, '$1');
+  } catch { /* no readable file: use the folder name */ }
+  const words = folder.replace(/[-_]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** Handles one request. Everything the server does is decided here, so it can be tested without a network. */
 export function createHandler(options: { workspace: string; token: string; port: number }): (req: Req) => Res {
   const base = resolve(options.workspace);
@@ -114,7 +125,7 @@ export function createHandler(options: { workspace: string; token: string; port:
 
   const selector = (names: string[]) =>
     `<form method="get" action="/" style="display:inline-flex;align-items:center;gap:.4rem;margin-right:.75rem"><label for="workspace-select">Workspace</label>` +
-    `<select id="workspace-select" name="workspace" onchange="this.form.submit()">${names.map((n) => `<option value="${esc(n)}"${join(base, n) === root ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><noscript><button>Open</button></noscript></form>`;
+    `<select id="workspace-select" name="workspace" style="max-width:22rem" onchange="this.form.submit()">${names.map((n) => `<option value="${esc(n)}"${join(base, n) === root ? ' selected' : ''} title="${esc(n)}">${esc(workspaceTitle(base, n))}</option>`).join('')}</select><noscript><button>Open</button></noscript></form>`;
 
   /** The drawn page for one version of the files. Drawing is the slow part, so a reload or a click on a box reuses it. */
   const drawn: { root?: string; version?: string; doc?: string } = {};
