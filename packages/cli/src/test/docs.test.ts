@@ -376,6 +376,50 @@ describe('the agent kit', () => {
   });
 });
 
+describe('the colours of the site', () => {
+  const css = read('docs/stylesheets/extra.css');
+  const block = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    assert.ok(at >= 0, `${selector} has a rule`);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  const colour = (rule: string, name: string) => {
+    const m = new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`).exec(rule);
+    assert.ok(m, `${name} is a hex colour`);
+    return m![1]!;
+  };
+  const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i]!, 0);
+  const contrast = (a: string, b: string) => { const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05); };
+  const root = block(':root'), paper = block('[data-md-color-scheme="default"]'), ink = block('[data-md-color-scheme="slate"]');
+
+  it('keeps every text colour readable on its background, in both themes (WCAG AA, 4.5 to 1)', () => {
+    const pairs: [string, string, string][] = [
+      ['paper secondary text', colour(paper, '--md-default-fg-color--light'), colour(paper, '--md-default-bg-color')],
+      ['paper links', colour(paper, '--md-typeset-a-color'), colour(paper, '--md-default-bg-color')],
+      ['paper accent', colour(paper, '--md-accent-fg-color'), colour(paper, '--md-default-bg-color')],
+      ['paper text', colour(paper, '--md-default-fg-color'), colour(paper, '--md-default-bg-color')],
+      ['paper code', '#1a3a52', colour(paper, '--md-code-bg-color')],
+      ['muted text on paper', colour(root, '--topo-muted'), colour(root, '--topo-paper')],
+      ['muted text on the ink caption', colour(ink, '--topo-muted'), colour(root, '--topo-ink-2')],
+      ['ink secondary text', colour(ink, '--md-default-fg-color--light'), colour(ink, '--md-default-bg-color')],
+      ['ink links', colour(ink, '--md-typeset-a-color'), colour(ink, '--md-default-bg-color')],
+      ['ink accent', colour(ink, '--md-accent-fg-color'), colour(ink, '--md-default-bg-color')],
+      ['ink text', colour(ink, '--md-default-fg-color'), colour(ink, '--md-default-bg-color')],
+      ['ink code', '#e6edf2', colour(ink, '--md-code-bg-color')],
+    ];
+    for (const [name, fg, bg] of pairs) assert.ok(contrast(fg, bg) >= 4.5, `${name}: ${fg} on ${bg} is ${contrast(fg, bg).toFixed(2)} to 1`);
+  });
+
+  it('uses the site colours, not the theme defaults, and draws figure captions on a dark ground in the dark theme', () => {
+    const palette = read('mkdocs.yml').match(/palette:[^]*?\n\nextra_css/)![0];
+    assert.equal((palette.match(/primary: custom/g) ?? []).length, 2, 'both themes drop the default indigo');
+    assert.equal((palette.match(/accent: custom/g) ?? []).length, 2);
+    assert.match(css, /\[data-md-color-scheme="slate"\] \.topo-frame figcaption \{[^}]*background: var\(--topo-ink-2\)/, 'a light caption ground would hide the light caption text');
+    assert.match(css, /\[data-md-color-scheme="slate"\] \.md-typeset h1[^{]*\{[^}]*color: var\(--md-default-fg-color\)/, 'the page title is not dimmed in the dark theme');
+    assert.match(css, /\.topo-numbers span \{[^}]*color: var\(--topo-muted\)/);
+  });
+});
+
 describe('the workflow files', () => {
   for (const name of readdirSync(join(repo, '.github/workflows')).filter((n) => n.endsWith('.yml'))) {
     it(`${name} is valid YAML, so GitHub will run it`, () => {
