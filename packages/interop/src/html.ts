@@ -255,7 +255,7 @@ restore();
 `;
 
 /** Views that list a kind of thing across the whole workspace, shown after the diagrams. */
-const CATALOGUES = new Set(['layers', 'data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'decision-log']);
+const CATALOGUES = new Set(['layers', 'data-model', 'api-catalogue', 'api-reference', 'event-catalogue', 'rule-catalogue', 'team-topology', 'decision-log']);
 
 /** A button that opens one searchable list of every view. It works the same with the mouse and the keyboard. */
 function viewsMenu(scenes: Scene[]): string {
