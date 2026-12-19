@@ -6,7 +6,11 @@ paths:
   /orders:
     get:
       operationId: listOrders
+      tags: [orders]
       summary: List the orders of the signed-in customer
+      description: Newest first. Only the signed-in customer's own orders are returned.
+      parameters:
+        - { name: limit, in: query, required: false, description: How many orders to return, schema: { type: integer } }
       responses:
         "200":
           description: OK
@@ -15,6 +19,7 @@ paths:
               schema: { type: array, items: { $ref: '#/components/schemas/Order' } }
     post:
       operationId: createOrder
+      tags: [orders]
       summary: Place an order from the basket
       requestBody:
         content:
@@ -30,7 +35,10 @@ paths:
   /orders/{id}:
     get:
       operationId: getOrder
+      tags: [orders]
       summary: Read one order
+      parameters:
+        - { name: id, in: path, required: true, description: The order number, schema: { type: string, format: uuid } }
       responses:
         "200":
           description: OK

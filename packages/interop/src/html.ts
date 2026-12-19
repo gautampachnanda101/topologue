@@ -39,6 +39,11 @@ aside li{margin-bottom:6px}
 #viewlist [role=option].active{background:var(--accent);color:var(--paper)}
 #viewlist .group{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 8px 2px}
 #viewlist [hidden]{display:none}
+.levelmenu{border:1px solid var(--accent);background:var(--box);padding:6px 10px;margin:0 0 10px;border-radius:6px}.levelmenu p{margin:0 0 4px;font-weight:700}.levelmenu ul{margin:0;padding-left:16px}
+.levelbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.levelbar button{flex:1;font-weight:700;border-color:var(--ink);color:var(--ink)}.levelbar button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--muted)}.levelbar .hint{flex:1 0 100%;margin:0;font-size:11.5px;color:var(--muted)}
+#crumbs{display:flex;align-items:center;gap:8px;padding:6px 16px;border-bottom:1px solid var(--muted);font-size:13px}#crumbs[hidden]{display:none}#crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}#crumbs li+li::before{content:"\\203A";margin-right:4px;color:var(--muted)}#crumbs [aria-current=page]{font-weight:700;color:var(--accent)}#crumbs button{padding:2px 8px;border-radius:10px;min-height:24px}
+.badge{cursor:pointer}.badge circle{fill:var(--box);stroke:var(--accent);stroke-width:1.5}.badge text{fill:var(--accent);font:700 10px system-ui,sans-serif;text-anchor:middle}
+.node.came{filter:drop-shadow(0 0 5px var(--accent))}.camelabel{fill:var(--accent);font:700 11px system-ui,sans-serif;text-anchor:middle}
 .drill{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
 .view svg{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .node{cursor:pointer}
@@ -102,7 +107,7 @@ function zoomToSelection(){const g=views[current].querySelector('.node.selected,
   const b=g.getBBox(),f=full(svgOf()),ratio=f[2]/f[3],pad=40;let w=b.width+2*pad,h=b.height+2*pad;
   if(w/h<ratio)w=h*ratio;else h=w/ratio;setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h])}
 document.getElementById('focuszoom').onclick=zoomToSelection;
-function overview(){const v=views[current];v.querySelectorAll('.dim,.selected,.pulse').forEach(n=>n.classList.remove('dim','selected','pulse'));focused('');
+function overview(){crumbsNav.hidden=true;const v=views[current];v.querySelectorAll('.dim,.selected,.pulse').forEach(n=>n.classList.remove('dim','selected','pulse'));focused('');
   list('All connections',[...v.querySelectorAll('.edge')].map(titleOf))}
 function chainOf(v,id){const edges=[...v.querySelectorAll('.edge')],on=new Set(),near=new Set([id]),back=[],ahead=[];
   const walk=(key,other,sink)=>{const seen=new Set([id]),todo=[id];while(todo.length){const at=todo.shift();edges.forEach(e=>{if(e.dataset[key]===at){on.add(e);sink.push(e);const o=e.dataset[other];near.add(o);if(!seen.has(o)){seen.add(o);todo.push(o)}}})}};
@@ -112,14 +117,60 @@ function selectBoundary(g){overview();const v=views[current],r=g.querySelector('
   v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!ids.has(n.dataset.id)));
   v.querySelectorAll('.edge').forEach(e=>e.classList.toggle('dim',!(ids.has(e.dataset.from)&&ids.has(e.dataset.to))));
   g.classList.add('selected','pulse');focused('Showing '+titleOf(g));list(titleOf(g),held.length?held.map(n=>'Holds: '+titleOf(n)):['Nothing is drawn inside it'])}
-function select(node){if(node.classList.contains('boundary'))return selectBoundary(node);overview();const v=views[current],id=node.dataset.id;let near=new Set([id]),found=[];
+/* Going down and up the levels: buttons, keys, a trail of links, a back list, a marker for where you came from, and the address bar. */
+const trail=[],crumbsNav=document.getElementById('crumbs'),crumbList=crumbsNav.querySelector('ol'),backButton=document.getElementById('back');
+let restoring=false;
+const sectionsOf=(n)=>{try{return JSON.parse(n.dataset.sections||'[]')}catch{return[]}};
+const levelOf=(n)=>{const s=sectionsOf(n),pick=(re)=>s.find((x)=>x.targets&&re.test(x.title));const u=pick(/^Go up/),d=pick(/^Go down/);return{up:(u?u.targets:[]).filter(findBox),down:(d?d.targets:[]).filter(findBox)}};
+const nameOf=(n)=>titleOf(n).split('. ')[0].replace(/\\.$/,'');
+const selectedNode=()=>views[current].querySelector('.node.selected');
+const announce=(t)=>{status.textContent=t};
+function leave(){document.querySelectorAll('.came').forEach(n=>n.classList.remove('came'));document.querySelectorAll('.camelabel').forEach(n=>n.remove())}
+function markCame(n,b){n.classList.add('came');const t=document.createElementNS(NS,'text');t.setAttribute('class','camelabel');t.setAttribute('aria-hidden','true');t.setAttribute('x',b.x+b.width/2);t.setAttribute('y',b.y+b.height+14);t.textContent='you came from here';n.append(t)}
+const here=()=>{const n=selectedNode();return '#v='+current+(n?'&p='+encodeURIComponent(n.dataset.path):'')};
+function stamp(replace){if(restoring)return;try{if(window.location.hash!==here())window.history[replace?'replaceState':'pushState'](null,'',here())}catch{}}
+function restore(){const m=/^#v=(\\d+)(?:&p=(.*))?$/.exec(window.location.hash);if(!m)return false;restoring=true;
+  try{const i=+m[1];if(i<views.length)show(i);if(m[2])reveal(decodeURIComponent(m[2]))}finally{restoring=false}return true}
+window.addEventListener('hashchange',restore);
+function crumbs(n){const chain=[];let at=n;for(let k=0;k<12;k++){const up=levelOf(at).up[0],f=up&&findBox(up);if(!f)break;chain.unshift({target:up,label:up.split('|')[1]});at=f[1]}
+  const items=chain.map((c)=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=c.label;b.onclick=()=>go(c.target,selectedNode(),'up');li.append(b);return li});
+  const now=document.createElement('li');now.setAttribute('aria-current','page');now.textContent=nameOf(n);crumbList.replaceChildren(...items,now);
+  backButton.disabled=!trail.length;crumbsNav.hidden=!chain.length&&!trail.length}
+function go(target,from,how){const f=findBox(target);if(!f)return false;const where=from&&from.getBBox();leave();if(from){trail.push({view:current,path:from.dataset.path});stamp(true)}
+  openBox(target);const n=selectedNode();if(from)markCame(from,where);backButton.disabled=!trail.length;crumbsNav.hidden=false;n.focus();
+  const kids=levelOf(n).down.length;announce((how==='up'?'Up: ':'Inside ')+nameOf(n)+(kids?', '+kids+(kids===1?' box':' boxes')+' inside':'')+'. Went '+how+' from '+(from?nameOf(from):'the view')+'.');stamp();return true}
+function goDown(){const n=selectedNode();if(!n)return false;const d=levelOf(n).down;
+  if(!d.length){announce(nameOf(n)+' has nothing inside.');return false}
+  if(d.length===1)return go(d[0],n,'down');
+  details.querySelectorAll('.levelmenu').forEach((m)=>m.remove());
+  const menu=document.createElement('div'),ask=document.createElement('p'),ul=document.createElement('ul');menu.className='levelmenu';menu.setAttribute('role','group');menu.setAttribute('aria-label','Choose what to open');ask.textContent='Open which one?';ul.dataset.level='down';
+  for(const t of d){const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='drill';b.textContent=t.split('|')[1];b.onclick=()=>go(t,n,'down');li.append(b);ul.append(li)}
+  menu.append(ask,ul);const bar=details.querySelector('.levelbar');if(bar)bar.after(menu);else details.prepend(menu);
+  ul.querySelector('button').focus();announce(nameOf(n)+' has '+d.length+' boxes inside. Choose one.');return true}
+function goUp(){const n=selectedNode();if(!n)return false;const u=levelOf(n).up;
+  if(!u.length){announce(nameOf(n)+' is the top: nothing is above it.');return false}
+  return go(u[0],n,'up')}
+function back(){const p=trail.pop();if(!p){announce('Nothing to go back to.');return false}
+  const n=[...views[p.view].querySelectorAll('.node')].find((m)=>m.dataset.path===p.path);if(!n){backButton.disabled=!trail.length;return false}
+  const from=selectedNode(),where=from&&from.getBBox();leave();if(p.view!==current)show(p.view);select(n);if(from&&from!==n)markCame(from,where);n.focus();announce('Back at '+nameOf(n)+'.');stamp();return true}
+backButton.onclick=back;
+function levelBar(n){const l=levelOf(n);if(!l.up.length&&!l.down.length)return null;const bar=document.createElement('div');bar.className='levelbar';
+  const mk=(id,text,on,title,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;b.disabled=!on;b.title=title;if(on)b.onclick=fn;return b};
+  const hint=document.createElement('p');hint.className='hint';hint.textContent='Keys: Alt+Down goes down, Alt+Up or Backspace goes up, Alt+Left goes back.';
+  bar.append(mk('go-up','\u2191 Go up',l.up.length>0,l.up.length?'Open the box this is part of (Alt+Up or Backspace)':'This is the top: nothing is above it',goUp),
+    mk('go-down','\u2193 Go down'+(l.down.length?' ('+l.down.length+')':''),l.down.length>0,l.down.length?'Open what is inside (Alt+Down, Enter again, or double-click)':'Nothing is drawn inside this box',goDown),hint);return bar}
+/* A small badge on every box that has something inside it, so you can see where you can go down. */
+function badges(v){if(v.dataset.badged)return;v.dataset.badged='1';
+  for(const n of v.querySelectorAll('.node')){const d=levelOf(n).down;if(!d.length)continue;const b=n.getBBox(),g=document.createElementNS(NS,'g'),c=document.createElementNS(NS,'circle'),t=document.createElementNS(NS,'text');
+    g.setAttribute('class','badge');g.setAttribute('aria-hidden','true');c.setAttribute('cx',b.x+b.width);c.setAttribute('cy',b.y);c.setAttribute('r',11);t.setAttribute('x',b.x+b.width);t.setAttribute('y',b.y+4);t.textContent='\u25BE'+d.length;g.append(c,t);n.append(g);n.setAttribute('aria-keyshortcuts','Alt+ArrowDown')}}
+function select(node){if(node.classList.contains('boundary'))return selectBoundary(node);overview();leave();const v=views[current],id=node.dataset.id;let near=new Set([id]),found=[];
   if(v.querySelector('svg[data-lineage]')){const c=chainOf(v,id);near=c.near;found=c.found;v.querySelectorAll('.edge').forEach(e=>e.classList.toggle('dim',!c.on.has(e)))}
   else v.querySelectorAll('.edge').forEach(e=>{const on=e.dataset.from===id||e.dataset.to===id;e.classList.toggle('dim',!on);
     if(on){near.add(e.dataset.from);near.add(e.dataset.to);found.push(titleOf(e))}});
   v.querySelectorAll('.node').forEach(n=>n.classList.toggle('dim',!near.has(n.dataset.id)));node.classList.add('selected','pulse');focused('Showing '+titleOf(node));
-  describe(node,found.length?found:['No connections in this view'])}
+  describe(node,found.length?found:['No connections in this view']);crumbs(node)}
 function drill(title,lines,targets,parts){const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');
-  for(const t of lines){const li=document.createElement('li'),at=targets[lines.indexOf(t)];if(findBox(at)){const b=document.createElement('button');b.type='button';b.className='drill';b.textContent=t;b.onclick=()=>openBox(at);li.append(b)}else li.textContent=t+' (not drawn in any view)';ul.append(li)}parts.push(h,ul)}
+  for(const t of lines){const li=document.createElement('li'),at=targets[lines.indexOf(t)];if(findBox(at)){const b=document.createElement('button');b.type='button';b.className='drill';b.textContent=t;b.onclick=()=>go(at,selectedNode(),/^Go up/.test(title)?'up':'down');li.append(b)}else li.textContent=t+' (not drawn in any view)';ul.append(li)}parts.push(h,ul)}
 function findBox(target){const[path,label]=target.split('|');const order=[...views.keys()].filter((i)=>i!==current).concat(current);
   for(const i of order){const n=[...views[i].querySelectorAll('.node')].find((m)=>m.dataset.path===path&&titleOf(m).startsWith(label+'.'));if(n)return[i,n]}
   return null}
@@ -127,12 +178,12 @@ function openBox(target){const found=findBox(target);if(!found)return false;cons
   if(i!==current)show(i);select(n);const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*3,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}
 function describe(node,found){let secs=[];try{secs=JSON.parse(node.dataset.sections||'[]')}catch{}
   if(!secs.length)return list(titleOf(node),found);const parts=[];const add=(title,lines)=>{const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');for(const t of lines){const li=document.createElement('li');li.textContent=t;ul.append(li)}parts.push(h,ul)};
-  const h=document.createElement('h2');h.textContent=titleOf(node);parts.push(h);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
+  const h=document.createElement('h2');h.textContent=titleOf(node);parts.push(h);const lb=levelBar(node);if(lb)parts.push(lb);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
 function filter(){const q=search.value.trim().toLowerCase();if(!q){status.textContent='';return overview()}
   overview();let n=0;views[current].querySelectorAll('.node').forEach(g=>{const hit=titleOf(g).toLowerCase().includes(q);g.classList.toggle('dim',!hit);if(hit)n++});
   status.textContent=n+' found'+(n?'':', try another view')}
-function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});if(tabs[i]&&tabs[i].scrollIntoView)tabs[i].scrollIntoView({inline:'nearest',block:'nearest'});drawMini();setBox(box());filter()}
-tabs.forEach((t,i)=>{t.onclick=()=>show(i);t.onkeydown=(e)=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});if(tabs[i]&&tabs[i].scrollIntoView)tabs[i].scrollIntoView({inline:'nearest',block:'nearest'});badges(views[i]);drawMini();setBox(box());filter()}
+tabs.forEach((t,i)=>{t.onclick=()=>{show(i);stamp()};t.onkeydown=(e)=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
   if(d){const j=(i+d+tabs.length)%tabs.length;show(j);tabs[j].focus()}}});
 /* The Views menu: every view in one searchable list, for when the row of tabs is too long to scan. */
 const viewBtn=document.getElementById('viewsbtn'),viewMenu=document.getElementById('viewmenu'),viewFilter=document.getElementById('viewfilter'),viewEmpty=document.getElementById('viewempty'),opts=[...document.querySelectorAll('#viewlist [role=option]')],groups=[...document.querySelectorAll('#viewlist .group')];
@@ -142,7 +193,7 @@ function fillMenu(){const q=viewFilter.value.trim().toLowerCase();opts.forEach(o
   groups.forEach(g=>{g.hidden=!opts.some(o=>o.dataset.group===g.dataset.group&&!o.hidden)});
   const v=visibleOpts();mark(v.find(o=>+o.dataset.i===current)||v[0]);viewEmpty.hidden=v.length>0}
 function menuOpen(on){viewMenu.hidden=!on;viewBtn.setAttribute('aria-expanded',String(on));if(on){viewFilter.value='';fillMenu();viewFilter.focus()}else viewBtn.focus()}
-const chooseView=(i)=>{show(i);menuOpen(false)};
+const chooseView=(i)=>{show(i);menuOpen(false);stamp()};
 viewBtn.onclick=()=>menuOpen(viewMenu.hidden);
 viewFilter.oninput=fillMenu;
 viewFilter.onkeydown=(e)=>{const v=visibleOpts(),at=v.findIndex(o=>o.classList.contains('active'));
@@ -162,8 +213,9 @@ views.forEach(v=>{let from=null,moved=false,pinch=null;const touches=new Map();
     if(!from)return;const p=point(e),[x,y,w,h]=box();const dx=from[0]-p[0],dy=from[1]-p[1];
     if(Math.abs(dx)+Math.abs(dy)>w/300)moved=true;if(moved)setBox([x+dx,y+dy,w,h])};
   v.onpointercancel=(e)=>{touches.delete(e.pointerId);pinch=null;from=null};
-  v.onpointerup=(e)=>{touches.delete(e.pointerId);pinch=null;from=null;if(moved)return;const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node,.boundary');n?select(n):overview()};
-  v.onkeydown=(e)=>{const n=e.target.closest('.node,.boundary');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(n)}}});
+  v.onpointerup=(e)=>{touches.delete(e.pointerId);pinch=null;from=null;if(moved)return;const hit=document.elementFromPoint(e.clientX,e.clientY),bd=hit&&hit.closest('.badge');if(bd){select(bd.closest('.node'));goDown();return}const n=hit?.closest('.node,.boundary');n?select(n):overview()};
+  v.ondblclick=(e)=>{const hit=document.elementFromPoint(e.clientX,e.clientY),n=hit&&hit.closest('.node');if(n&&levelOf(n).down.length){if(!n.classList.contains('selected'))select(n);goDown()}};
+  v.onkeydown=(e)=>{const n=e.target.closest('.node,.boundary');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(e.key==='Enter'&&n.classList.contains('selected')&&levelOf(n).down.length){goDown();return}select(n)}}});
 const centre=(g)=>{const b=g.getBBox();return[b.x+b.width/2,b.y+b.height/2]};
 const DIRECTIONS={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
 function neighbour(n,key){const[cx,cy]=centre(n),d=DIRECTIONS[key];let best=null,least=Infinity;
@@ -172,7 +224,10 @@ function neighbour(n,key){const[cx,cy]=centre(n),d=DIRECTIONS[key];let best=null
     if(along<=0||across>along*2)continue;if(along+across*2<least){least=along+across*2;best=m}}
   return best}
 function keepInView(n){const[x,y]=centre(n),[bx,by,w,h]=box();if(x<bx||x>bx+w||y<by||y>by+h)setBox([x-w/2,y-h/2,w,h])}
-document.onkeydown=(e)=>{if(e.target===search||(e.target.closest&&e.target.closest('input,select,textarea,[contenteditable],[role=tab]'))||e.ctrlKey||e.metaKey||e.altKey||e.target.getAttribute('role')==='tab')return;
+document.onkeydown=(e)=>{if(e.target===search||(e.target.closest&&e.target.closest('input,select,textarea,[contenteditable],[role=tab]'))||e.target.getAttribute('role')==='tab')return;
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey){const act={ArrowDown:goDown,ArrowUp:goUp,ArrowLeft:back}[e.key];if(act){e.preventDefault();act()}return}
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Backspace'){e.preventDefault();goUp();return}
   const here=e.target.closest&&e.target.closest('.node');
   if(here&&DIRECTIONS[e.key]){const next=neighbour(here,e.key);if(next){next.focus();keepInView(next)}e.preventDefault();return}
   const moves={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]};
@@ -196,6 +251,7 @@ const saveBoxes=()=>Object.fromEntries(boxes);
 const restoreBoxes=(saved)=>{for(const k in saved){const b=saved[k];if(+k<views.length&&Array.isArray(b)&&b.length===4&&b.every(Number.isFinite))boxes.set(+k,b)}setBox(box())};
 window.topologue={show,reveal,saveBoxes,restoreBoxes,views:()=>views.length,current:()=>current};
 show(0);
+restore();
 `;
 
 /** Views that list a kind of thing across the whole workspace, shown after the diagrams. */
@@ -225,10 +281,11 @@ export function html(title: string, scenes: Scene[]): string {
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
     '<button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme">Light / dark</button></header>',
+    '<nav id="crumbs" aria-label="Where you are" hidden><button type="button" id="back" title="Go back to the box you came from (Alt+Left)" disabled>\u2190 Back</button><ol></ol></nav>',
     '<main>',
     '<div id="stage">',
     ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),
     '<div id="focus" hidden><span id="focustext"></span><button type="button" id="focuszoom">Zoom to it</button><button type="button" id="focusclear">Clear</button></div>', '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
-    '<aside id="details" aria-live="polite"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
+    '<aside id="details"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
   ].join('\n') + '\n';
 }

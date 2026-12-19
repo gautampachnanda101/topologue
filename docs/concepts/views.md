@@ -36,7 +36,7 @@ view shop-inside "Inside the shop" {
 
 ## Drill down
 
-In the interactive page and the editor, click a box to see what connects to it. Click a boundary's title bar to see what it holds. Press **Zoom to it** to fill the view with your selection. Boxes that have an inside can be opened into a deeper level: click the box, then choose a name under **Go down** in the side panel. **Go up** takes you back out.
+In the interactive page and the editor, click a box to see what connects to it. Click a boundary's title bar to see what it holds. Press **Zoom to it** to fill the view with your selection. Boxes that have an inside can be opened into a deeper level: a small ▾ badge marks them. Click the box, then press **Go down** in the side panel (or double-click it, or press Alt+Down). **Go up** (Alt+Up or Backspace) takes you back out, and the trail above the diagram and the browser Back button take you back to where you were.
 
 To see your own architecture layers, add `layer experience`, `layer logic`, `layer data` and so on to your elements. The **Architecture layers** view draws a band for each layer, top to bottom, and selecting a box lights everything above and below it.
 
