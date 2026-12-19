@@ -434,7 +434,7 @@ describe('the docs build installs only locked packages', () => {
     assert.match(ci, /node scripts\/build-binary\.mjs/);
     assert.match(ci, /node scripts\/smoke-binary\.mjs/);
     assert.match(ci, /npm install --no-save --ignore-scripts esbuild@[\d.]+ postject@[\w.-]+/, 'the build tools are pinned and not saved');
-    assert.match(ci, /os: \[ubuntu-latest, macos-latest, windows-latest, macos-15-intel\]/, 'the program is built and run on every system it is released for, before a release and not first at one');
+    assert.match(ci, /os: \[ubuntu-latest, macos-latest, windows-latest\][^]*\{ os: macos-15-intel, node: 22 \}/, 'the program is built and run on every system it is released for, before a release and not first at one');
     assert.match(read('scripts/smoke-binary.mjs'), /once\('exit'[^]*server\.kill\(\);\s*await ended;[^]*maxRetries/, 'the server has ended before its folder is deleted, which Windows needs');
     assert.match(read('scripts/smoke-binary.mjs'), /PATH: process\.platform === 'win32' \? [^:]+ : '\/usr\/bin:\/bin'/);
   });
@@ -501,6 +501,9 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /SCOOP_BUCKET_GITHUB_TOKEN is not set[^\n]*skipping the bucket/);
     assert.match(release, /dry_run:[^]*default: true/, 'a manual run publishes nothing unless asked');
     assert.match(release, /needs: \[build, npm-package\][^]*if: \$\{\{ github\.event_name == 'push' \|\| !inputs\.dry_run \}\}/, 'only a tag, or a manual run with dry_run off, publishes');
+    assert.match(release, /label: Darwin_x86_64, ext: tar\.gz, exe: topo, node: 22 \}/, 'the Intel Mac program is built with the Node.js version macOS accepts');
+    assert.match(release, /fail-fast: false/, 'one platform failing does not hide the others');
+    assert.match(release, /node-version: \$\{\{ matrix\.node \}\}/);
     assert.match(release, /gh release edit "\$TAG" --prerelease="\$pre"/, 'a re-run sets the kind of release');
     assert.match(release, /git\/ref\/tags\/\$\{TAG\}[^]*does not exist/, 'a manual run needs a tag that exists');
     assert.equal((release.match(/git diff --cached --quiet/g) ?? []).length, 2, 'the tap and the bucket tell nothing-to-commit from a failed push');
