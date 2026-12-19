@@ -642,6 +642,25 @@ Good to know:
 - **Undo remembers one save, and only while the server runs.** If you stop it, undo with git or by hand.
 - **Press Ctrl+C in the terminal to stop.**
 
+## Get help from the program
+
+`topo help` lists every command. `topo help export` shows one command: what it is for, its options, examples to copy and what to do next. `topo export --help` shows the same page. If you mistype a command, `topo` suggests the right one. Output is coloured in a terminal; set `NO_COLOR=1` to turn that off.
+
+```sh
+topo help
+topo help export
+```
+
+## Keep your files in one place
+
+`topo` has a home folder, `~/.topo`. Create it once:
+
+```sh
+topo home --init
+```
+
+It holds a `workspaces` folder for your own workspaces, a copy of the examples, and `config.json` for your settings (the port `topo serve` uses and the format `topo export` uses). Put a workspace in `~/.topo/workspaces/my-shop`, then run `topo serve` from any folder to open it. `topo home` tells you where the folder is and what is in it. Set `TOPO_HOME` to use a different folder. See [`topo home`](reference/cli.md#home) for the details.
+
 ## Learn from the examples
 
 The `examples` folder has twenty-one workspaces. If you are not sure where to start, find your role in the first table. Open any of them in the browser editor, or export them:

@@ -8,6 +8,9 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+// No test reads or writes the real home folder of whoever runs them.
+process.env.TOPO_HOME = '/nonexistent/topo-home';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const bin = join(here, '../bin.js');
 const examples = join(resolve(here, '../../../..'), 'examples');

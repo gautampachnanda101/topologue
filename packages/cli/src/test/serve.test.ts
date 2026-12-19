@@ -11,6 +11,9 @@ import { run } from '../index.js';
 import { JS } from '../ui.js';
 import { MAX_BODY, createHandler, insertBefore, parseOps, workspaceTitle, workspacesIn, type Req } from '../serve.js';
 
+// No test reads or writes the real home folder of whoever runs them.
+process.env.TOPO_HOME = '/nonexistent/topo-home';
+
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const PORT = 4321;
 const TOKEN = 'secret-token';

@@ -11,6 +11,9 @@ import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
 import { parseAllDocuments } from 'yaml';
 import { run } from '../index.js';
 
+// No test reads or writes the real home folder of whoever runs them.
+process.env.TOPO_HOME = '/nonexistent/topo-home';
+
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const read = (file: string) => readFileSync(join(repo, file), 'utf8');
 const blocks = (file: string, language: string) => [...read(file).matchAll(new RegExp('```' + language + '\\n([\\s\\S]*?)```', 'g'))].map((m) => m[1]!);
@@ -381,6 +384,27 @@ describe('the docs build installs only locked packages', () => {
     assert.match(ci, /node scripts\/smoke-binary\.mjs/);
     assert.match(ci, /npm install --no-save --ignore-scripts esbuild@[\d.]+ postject@[\w.-]+/, 'the build tools are pinned and not saved');
     assert.match(read('scripts/smoke-binary.mjs'), /PATH: process\.platform === 'win32' \? [^:]+ : '\/usr\/bin:\/bin'/);
+  });
+
+  it('releases through GitHub, the Homebrew tap, the Scoop bucket and npm, and the install page says how to use each', () => {
+    const release = read('.github/workflows/release.yml');
+    const brew = read('packaging/homebrew/topo.rb'), scoop = read('packaging/scoop/topo.json');
+    // Every platform in the release has an archive the formula or the manifest names, and the workflow fills every placeholder.
+    const labels = [...release.matchAll(/label: (\w+),/g)].map((m) => m[1]!);
+    assert.deepEqual(labels, ['Linux_x86_64', 'Linux_arm64', 'Darwin_x86_64', 'Darwin_arm64', 'Windows_x86_64']);
+    for (const label of labels.filter((l) => !l.startsWith('Windows'))) assert.ok(brew.includes(`topo_${label}.tar.gz`), label);
+    assert.ok(scoop.includes('topo_Windows_x86_64.zip'));
+    for (const placeholder of new Set([...brew.matchAll(/__[A-Z0-9_]+__/g), ...scoop.matchAll(/__[A-Z0-9_]+__/g)].map((m) => m[0]))) assert.ok(release.includes(placeholder), `the release workflow never fills ${placeholder}`);
+    assert.doesNotThrow(() => JSON.parse(scoop.replaceAll('__', 'x')));
+    assert.match(brew, /license "BUSL-1\.1"/);
+    assert.match(release, /does not match packages\/cli\/package\.json/, 'the tag is checked against the version');
+    assert.match(release, /node scripts\/smoke-binary\.mjs[^]*upload-artifact/, 'each program is smoke-tested before it is attached');
+    for (const token of ['HOMEBREW_TAP_GITHUB_TOKEN', 'SCOOP_BUCKET_GITHUB_TOKEN', 'NPM_TOKEN']) assert.match(release, new RegExp(`${token} is not set; skipping`), token);
+    assert.match(release, /gautampachnanda101\/homebrew-tap/);
+    assert.match(release, /gautampachnanda101\/scoop-bucket/);
+    const install = read('docs/start/install.md');
+    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global topologue', 'npm link -w packages/cli']) assert.ok(install.includes(line), line);
+    assert.match(install, /No release is published yet/, 'the page does not claim a release that does not exist');
   });
 
   it('pins every package in docs-requirements.txt, with hashes, and the workflow demands them', () => {

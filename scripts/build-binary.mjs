@@ -9,9 +9,12 @@
  *
  * esbuild and postject are build tools only. They are not inside the result.
  * Run `npm run build` first, then `node scripts/build-binary.mjs`.
+ *
+ * `node scripts/build-binary.mjs --npm <dir>` writes the npm package instead: the same bundle as one
+ * script (topo.cjs) with a package.json, for `npm publish`. It needs Node.js 22.8 or later to run.
  */
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +35,9 @@ if (!existsSync(join(repo, 'packages/cli/dist/index.js'))) {
   process.exit(1);
 }
 const { build } = await tool('esbuild');
-const { inject } = await tool('postject');
+const npmAt = process.argv[2] === '--npm' ? process.argv[3] : undefined;
+if (process.argv[2] === '--npm' && !npmAt) { console.error('--npm needs a folder'); process.exit(1); }
+const { inject } = npmAt ? {} : await tool('postject');
 
 const work = mkdtempSync(join(tmpdir(), 'topo-binary-'));
 try {
@@ -40,6 +45,20 @@ try {
   writeFileSync(entry, `import { run } from ${JSON.stringify(join(repo, 'packages/cli/dist/index.js'))};\nprocess.exitCode = run(process.argv.slice(2));\n`);
   const bundle = join(work, 'topo.cjs');
   await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', target: 'node22', minify: true, outfile: bundle, logLevel: 'warning' });
+
+  if (npmAt) {
+    const { version } = JSON.parse(readFileSync(join(repo, 'packages/cli/package.json'), 'utf8'));
+    mkdirSync(npmAt, { recursive: true });
+    await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', target: 'node22', minify: true, outfile: join(npmAt, 'topo.cjs'), banner: { js: '#!/usr/bin/env node' }, logLevel: 'warning' });
+    copyFileSync(join(repo, 'LICENSE'), join(npmAt, 'LICENSE'));
+    writeFileSync(join(npmAt, 'package.json'), JSON.stringify({
+      name: 'topologue', version, description: 'Describe your software in plain text; get diagrams and documents', license: 'BUSL-1.1',
+      homepage: 'https://gautampachnanda101.github.io/topologue/', repository: { type: 'git', url: 'git+https://github.com/gautampachnanda101/topologue.git' },
+      bin: { topo: 'topo.cjs' }, files: ['topo.cjs', 'LICENSE'], engines: { node: '>=22.8' },
+    }, null, 2) + '\n');
+    console.log(npmAt);
+    process.exit(0);
+  }
 
   const config = join(work, 'sea-config.json');
   const blob = join(work, 'topo.blob');
