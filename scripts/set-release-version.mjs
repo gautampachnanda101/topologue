@@ -3,7 +3,7 @@
  * Checks a release tag and makes the program report it: `node scripts/set-release-version.mjs v0.1.0-alpha.1`.
  * The tag is vMAJOR.MINOR.PATCH, optionally followed by a pre-release such as -alpha.1, -beta.2 or -rc.1, and
  * MAJOR.MINOR.PATCH must be the version in packages/cli/package.json. The version the program reports (the VERSION in
- * packages/cli/src/kit.ts) is rewritten to the whole tag, so an alpha says it is an alpha. With --check nothing is written.
+ * packages/cli/src/kit.ts) is rewritten to the whole tag, so an alpha says it is an alpha. With --check nothing is written. With --kit <file> it rewrites that file instead (the tests use this).
  * It prints lines for $GITHUB_OUTPUT: version, prerelease (true or false) and disttag (the npm tag: alpha, beta, rc or latest).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -21,9 +21,10 @@ if (parts[1] !== have) stop(`tag ${tag} does not match packages/cli/package.json
 
 const version = tag.slice(1);
 if (!process.argv.includes('--check')) {
-  const file = join(repo, 'packages/cli/src/kit.ts');
+  const at = process.argv.indexOf('--kit');
+  const file = at > 0 ? process.argv[at + 1] : join(repo, 'packages/cli/src/kit.ts');
   const text = readFileSync(file, 'utf8');
-  if (!/export const VERSION = "[^"]*";/.test(text)) stop('packages/cli/src/kit.ts has no VERSION; run node scripts/embed-kit.mjs');
+  if (!/export const VERSION = "[^"]*";/.test(text)) stop(`${file} has no VERSION; run node scripts/embed-kit.mjs`);
   writeFileSync(file, text.replace(/export const VERSION = "[^"]*";/, `export const VERSION = ${JSON.stringify(version)};`));
 }
 console.log(`version=${version}\nprerelease=${parts[2] !== undefined}\ndisttag=${parts[2] === undefined ? 'latest' : parts[2].split('.')[0].toLowerCase()}`);

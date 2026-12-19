@@ -402,16 +402,13 @@ describe('the docs build installs only locked packages', () => {
     // Without --check it rewrites the version the program reports, in the file it is given.
     const copy = mkdtempSync(join(tmpdir(), 'topo-release-'));
     try {
-      mkdirSync(join(copy, 'scripts'));
-      mkdirSync(join(copy, 'packages/cli/src'), { recursive: true });
-      cpSync(script, join(copy, 'scripts/set-release-version.mjs'));
-      cpSync(join(repo, 'packages/cli/package.json'), join(copy, 'packages/cli/package.json'));
-      writeFileSync(join(copy, 'packages/cli/src/kit.ts'), `// x\nexport const VERSION = "${version}";\nexport const KIT = {};\n`);
-      const run = spawnSync(process.execPath, [join(copy, 'scripts/set-release-version.mjs'), `v${version}-alpha.3`], { encoding: 'utf8' });
+      const kit = join(copy, 'kit.ts');
+      writeFileSync(kit, `// x\nexport const VERSION = "${version}";\nexport const KIT = {};\n`);
+      const run = spawnSync(process.execPath, [script, `v${version}-alpha.3`, '--kit', kit], { encoding: 'utf8' });
       assert.equal(run.status, 0, run.stderr);
-      assert.equal(readFileSync(join(copy, 'packages/cli/src/kit.ts'), 'utf8'), `// x\nexport const VERSION = "${version}-alpha.3";\nexport const KIT = {};\n`);
-      writeFileSync(join(copy, 'packages/cli/src/kit.ts'), '// no version here\n');
-      const bad = spawnSync(process.execPath, [join(copy, 'scripts/set-release-version.mjs'), `v${version}`], { encoding: 'utf8' });
+      assert.equal(readFileSync(kit, 'utf8'), `// x\nexport const VERSION = "${version}-alpha.3";\nexport const KIT = {};\n`);
+      writeFileSync(kit, '// no version here\n');
+      const bad = spawnSync(process.execPath, [script, `v${version}`, '--kit', kit], { encoding: 'utf8' });
       assert.equal(bad.status, 1);
       assert.match(bad.stderr, /has no VERSION/);
     } finally { rmSync(copy, { recursive: true, force: true }); }
