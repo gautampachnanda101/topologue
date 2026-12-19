@@ -36,8 +36,9 @@ jobs:
           - { runner: ubuntu-latest, label: Linux_x86_64, ext: tar.gz, exe: topo, node: 24 }
           - { runner: ubuntu-24.04-arm, label: Linux_arm64, ext: tar.gz, exe: topo, node: 24 }
           # The program is a copy of the Node.js that builds it. Built with Node 24.24.0, the Intel Mac program is refused by macOS
-          # (dyld: unsupported thread-local, larger than 4GB); built with Node 22 it runs. CI builds it both ways to keep checking.
-          - { runner: macos-15-intel, label: Darwin_x86_64, ext: tar.gz, exe: topo, node: 22 }
+          # (dyld: unsupported thread-local, larger than 4GB); built with Node 22.24.0 it runs, and CI builds it with that same version.
+          # An exact version, so a later patch cannot change what is shipped without a change here and a green CI run.
+          - { runner: macos-15-intel, label: Darwin_x86_64, ext: tar.gz, exe: topo, node: 22.24.0 }
           - { runner: macos-latest, label: Darwin_arm64, ext: tar.gz, exe: topo, node: 24 }
           - { runner: windows-latest, label: Windows_x86_64, ext: zip, exe: topo.exe, node: 24 }
     steps:

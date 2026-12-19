@@ -73,8 +73,8 @@ jobs:
         node: [24]
         include:
           # The program is a copy of the Node.js that builds it. Built with Node 24.24.0, the Intel Mac program is refused by macOS
-          # (dyld: unsupported thread-local, larger than 4GB); built with Node 22 it runs. The release builds it with Node 22.
-          - { os: macos-15-intel, node: 22 }
+          # (dyld: unsupported thread-local, larger than 4GB); built with Node 22.24.0 it runs. The release builds it with that exact version.
+          - { os: macos-15-intel, node: 22.24.0 }
     steps:
       - uses: actions/checkout@v7
         with:
