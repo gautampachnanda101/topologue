@@ -52,7 +52,7 @@ try {
     await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', target: 'node22', minify: true, outfile: join(npmAt, 'topo.cjs'), banner: { js: '#!/usr/bin/env node' }, logLevel: 'warning' });
     copyFileSync(join(repo, 'LICENSE'), join(npmAt, 'LICENSE'));
     writeFileSync(join(npmAt, 'package.json'), JSON.stringify({
-      name: 'topologue', version, description: 'Describe your software in plain text; get diagrams and documents', license: 'BUSL-1.1',
+      name: '@gpachnanda/topologue', version, description: 'Describe your software in plain text; get diagrams and documents', license: 'BUSL-1.1',
       homepage: 'https://gautampachnanda101.github.io/topologue/', repository: { type: 'git', url: 'git+https://github.com/gautampachnanda101/topologue.git' },
       bin: { topo: 'topo.cjs' }, files: ['topo.cjs', 'LICENSE'], engines: { node: '>=22.8' },
     }, null, 2) + '\n');

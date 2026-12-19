@@ -3,7 +3,7 @@ name: Release
 # Push a tag such as v0.1.0 to publish. The tag must match the version in packages/cli/package.json.
 # A manual run (Actions, Release, Run workflow) builds and checks every platform and publishes nothing unless you turn dry_run off.
 # Each platform's program is built on that platform, smoke-tested, and attached to a GitHub release.
-# Then, only where a token is set as a repository secret, the Homebrew tap, the Scoop bucket and npm are updated.
+# Then, only where a token is set as a repository secret, the Homebrew tap and the Scoop bucket are updated. npm uses trusted publishing, which stores no token.
 on:
   push:
     tags: ['v*']
@@ -177,15 +177,39 @@ jobs:
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
           git add bucket/topo.json
           git commit -m "topo ${TAG}" && git push || echo "no manifest change"
+
+  # Like the Backstage plugins: no npm token is stored. npm trusted publishing gives this job a short-lived identity, and
+  # provenance records where the package was built. This job holds that identity, so it only publishes the package that the
+  # npm-package job built; it installs and runs nothing else.
+  npm:
+    name: Publish to npm
+    needs: [build, npm-package]
+    if: ${{ github.event_name == 'push' || !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Publish to npm (only if NPM_TOKEN is set)
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Require an npm that supports trusted publishing
+        run: node -e 'const [a,b,c]=require("child_process").execFileSync("npm",["--version"],{encoding:"utf8"}).trim().split(".").map(Number); if (!(a>11||a===11&&(b>5||b===5&&c>=1))) throw new Error("npm 11.5.1 or newer is needed for trusted publishing")'
+      - uses: actions/download-artifact@v7
+        with:
+          name: npm-package
+          path: npm-package
+      - name: Publish with provenance
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then echo "NPM_TOKEN is not set; skipping npm."; exit 0; fi
-          npm publish ./artifacts/npm-package --access public
+          name=$(node -p "require('./npm-package/package.json').name")
+          version=$(node -p "require('./npm-package/package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm."; exit 0; fi
+          if ! npm view "$name" name >/dev/null 2>&1; then
+            echo "::error::$name is not on npm yet. Trusted publishing cannot publish a first version: publish it by hand once, then add a Trusted Publisher for this repository and release.yml (see CONTRIBUTING.md)."
+            exit 1
+          fi
+          npm publish ./npm-package --access public --provenance

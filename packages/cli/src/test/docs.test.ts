@@ -399,13 +399,16 @@ describe('the docs build installs only locked packages', () => {
     assert.match(brew, /license "BUSL-1\.1"/);
     assert.match(release, /does not match packages\/cli\/package\.json/, 'the tag is checked against the version');
     assert.match(release, /node scripts\/smoke-binary\.mjs[^]*upload-artifact/, 'each program is smoke-tested before it is attached');
-    for (const token of ['HOMEBREW_TAP_GITHUB_TOKEN', 'SCOOP_BUCKET_GITHUB_TOKEN', 'NPM_TOKEN']) assert.match(release, new RegExp(`${token} is not set; skipping`), token);
+    assert.doesNotMatch(release, /NPM_TOKEN|NODE_AUTH_TOKEN/, 'npm uses trusted publishing, so no token is stored');
+    assert.match(release, /id-token: write[^]*npm publish \.\/npm-package --access public --provenance/, 'npm is published with an identity and provenance');
+    assert.match(release, /npm 11\.5\.1 or newer/);
+    for (const token of ['HOMEBREW_TAP_GITHUB_TOKEN', 'SCOOP_BUCKET_GITHUB_TOKEN']) assert.match(release, new RegExp(`${token} is not set; skipping`), token);
     assert.match(release, /dry_run:[^]*default: true/, 'a manual run publishes nothing unless asked');
     assert.match(release, /needs: \[build, npm-package\][^]*if: \$\{\{ github\.event_name == 'push' \|\| !inputs\.dry_run \}\}/, 'only a tag, or a manual run with dry_run off, publishes');
     assert.match(release, /gautampachnanda101\/homebrew-tap/);
     assert.match(release, /gautampachnanda101\/scoop-bucket/);
     const install = read('docs/start/install.md');
-    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global topologue', 'npm link -w packages/cli']) assert.ok(install.includes(line), line);
+    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global @gpachnanda/topologue', 'npm link -w packages/cli']) assert.ok(install.includes(line), line);
     assert.match(install, /No release is published yet/, 'the page does not claim a release that does not exist');
   });
 

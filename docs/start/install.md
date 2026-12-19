@@ -34,7 +34,7 @@ Pick the one that suits your computer.
 === "npm (any system with Node.js 22.8 or newer)"
 
     ```sh
-    npm install --global topologue
+    npm install --global @gpachnanda/topologue
     ```
 
     This installs one script with no other packages.
