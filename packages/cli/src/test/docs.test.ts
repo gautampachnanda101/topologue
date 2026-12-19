@@ -90,14 +90,10 @@ describe('the lines the examples suggest really break their rules', () => {
     });
   }
 
-  it('team-ownership keeps team types as tags only, and says drawing them is planned', () => {
-    const model = loadWorkspace(join(repo, 'examples/team-ownership'));
-    const teams = [...model.elements.values()].filter((e) => e.kind === 'team');
-    assert.equal(teams.length, 5);
-    const drawn = new Set(allViews(model).flatMap((v) => v.elements.map((e) => e.path)));
-    assert.deepEqual(teams.filter((t) => drawn.has(t.path)).map((t) => t.id), [], 'no view draws a team yet');
-    assert.match(read('examples/team-ownership/workspace.topo'), /That is planned; see SPEC\.md/);
-    assert.match(read('SPEC.md'), /\| FR-39 \| Planned \|/);
+  it('team-ownership draws its teams, their types and how they work together in a Team topology view', () => {
+    const svg = exportModel(loadWorkspace(join(repo, 'examples/team-ownership')), 'svg').files['team-topology.svg']!;
+    for (const text of ['Checkout team', 'Developer platform team', 'stream-aligned', 'complicated-subsystem', 'enabling', 'x-as-a-service', 'facilitating', 'collaboration']) assert.ok(svg.includes(text), `the picture says ${text}`);
+    assert.match(read('SPEC.md'), /\| FR-39 \| Planned \| Part built: a \*\*Team topology\*\* view/);
   });
 });
 
@@ -218,7 +214,7 @@ describe('shapes, the data model and the event catalogue', () => {
     }
     return total;
   };
-  const catalogue = (name: string) => /^(api-catalogue|api-reference|event-catalogue|rule-catalogue|decision-log|data-model)\.svg$/.test(name);
+  const catalogue = (name: string) => /^(api-catalogue|api-reference|event-catalogue|rule-catalogue|team-topology|decision-log|data-model)\.svg$/.test(name);
 
   it('no example has more crossings than it has now', () => {
     const total = crossingsIn((name) => !catalogue(name));

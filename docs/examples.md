@@ -114,7 +114,7 @@ For a transformation lead. A mainframe being replaced one product at a time. Eve
 
 ### team-ownership
 
-For an engineering manager. An organisation of domains and teams, each team tagged with the kind of team it is, and each system owned by one team. Two rules keep ownership clear. Team types and the ways teams work together are tags for now. Drawing them is planned and is not built yet.
+For an engineering manager. An organisation of domains and teams, each team tagged with the kind of team it is, and each system owned by one team. Lines between the teams say how they work together, and the **Team topology** view draws them. Two rules keep ownership clear.
 
 [Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/team-ownership){ .md-button }
 
