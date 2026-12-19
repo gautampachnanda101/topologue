@@ -375,6 +375,14 @@ describe('the workflow files', () => {
 });
 
 describe('the docs build installs only locked packages', () => {
+  it('builds the single-file program in CI and runs it with no Node.js on the path', () => {
+    const ci = read('.github/workflows/ci.yml');
+    assert.match(ci, /node scripts\/build-binary\.mjs/);
+    assert.match(ci, /node scripts\/smoke-binary\.mjs/);
+    assert.match(ci, /npm install --no-save --ignore-scripts esbuild@[\d.]+ postject@[\w.-]+/, 'the build tools are pinned and not saved');
+    assert.match(read('scripts/smoke-binary.mjs'), /PATH: process\.platform === 'win32' \? [^:]+ : '\/usr\/bin:\/bin'/);
+  });
+
   it('pins every package in docs-requirements.txt, with hashes, and the workflow demands them', () => {
     const lock = read('docs-requirements.lock');
     for (const line of read('docs-requirements.txt').split('\n').filter((l) => /==/.test(l))) {

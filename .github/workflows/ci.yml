@@ -61,3 +61,28 @@ jobs:
             e2e/report
             e2e/test-results
           retention-days: 7
+
+  binary:
+    name: Single-file program (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      # Not saved in package.json or the lock file: these two tools only build the program. The result holds neither.
+      - run: npm install --no-save --ignore-scripts esbuild@0.28.2 postject@1.0.0-alpha.6
+      - name: Build the single file
+        run: node scripts/build-binary.mjs
+      - name: Run it with no Node.js on the path
+        run: node scripts/smoke-binary.mjs
