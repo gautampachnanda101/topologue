@@ -173,13 +173,13 @@ jobs:
           git commit -m "topo ${TAG}" && git push || echo "no formula change"
       - name: Update the Scoop bucket (only if SCOOP_BUCKET_GITHUB_TOKEN is set)
         env:
-          GH_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN || secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${GH_TOKEN:-}" ]; then echo "SCOOP_BUCKET_GITHUB_TOKEN is not set; skipping the bucket."; exit 0; fi
+          if [ -z "${GH_TOKEN:-}" ]; then echo "SCOOP_BUCKET_GITHUB_TOKEN is not set (and neither is HOMEBREW_TAP_GITHUB_TOKEN, which it falls back to); skipping the bucket."; exit 0; fi
           name=topo; desc="Describe your software in plain text; get diagrams and documents"; pre=false
           case "$TAG" in *-*) name=topo-alpha; pre=true; desc="Pre-release of topo: describe your software in plain text; get diagrams and documents"; echo "$TAG is a pre-release, so the bucket gets it as $name and the stable topo is kept.";; esac
           bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"

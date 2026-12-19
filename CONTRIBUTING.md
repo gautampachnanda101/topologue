@@ -41,5 +41,5 @@ To rehearse, run the Release workflow by hand from the Actions tab. It builds an
 
 One-time setup before the first tag:
 
-1. Add the repository secrets `HOMEBREW_TAP_GITHUB_TOKEN` and `SCOOP_BUCKET_GITHUB_TOKEN`, each a token that can push to its repository. Without one, that step says it is skipping.
+1. Add the repository secret `HOMEBREW_TAP_GITHUB_TOKEN`: a token that can push to both `homebrew-tap` and `scoop-bucket`. One token is enough. To use a separate one for the bucket, also add `SCOOP_BUCKET_GITHUB_TOKEN`. Without a token, the step says it is skipping.
 2. Publish the first version of `@gpachnanda/topologue` to npm by hand, then on npmjs.com add a Trusted Publisher for this repository and `release.yml`. After that npm publishes through the workflow's own identity, with provenance, and no npm token is stored.
