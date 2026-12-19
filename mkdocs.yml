@@ -85,6 +85,7 @@ nav:
       - Describe APIs and events: guides/apis-and-events.md
       - Use it in your pipeline: guides/pipeline.md
       - Choose an export format: guides/exports.md
+      - Use your exports: guides/use-your-exports.md
       - Work across teams and repositories: guides/federation.md
       - Common questions: guides/faq.md
   - Examples: examples.md

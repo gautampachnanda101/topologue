@@ -5,7 +5,11 @@ description: Every command and option.
 
 # Command line
 
-Run from the project folder as `npm run topo -- <command>`.
+Run from the project folder as `npm run topo -- <command>`. Add `--help` to any command to print the usage and exit.
+
+```sh
+npm run topo -- --help
+```
 
 ## `export`
 
@@ -16,6 +20,14 @@ topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <di
 - `--format` takes one or more names, or `all`.
 - `--view` draws one view.
 - `--out` is needed for formats that write files.
+
+## `formats`
+
+```sh
+topo formats [format]
+```
+
+Says what to do with the files each format writes. Name a format to see only that one. After `topo export` writes up to three formats it prints the same hint for each, on the error output so the list of files stays clean. See [Use your exports](../guides/use-your-exports.md).
 
 ## `serve`
 

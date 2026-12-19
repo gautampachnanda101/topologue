@@ -21,7 +21,7 @@ npm run topo -- export my-shop --format all --out out
 | Other architecture tools | `structurizr`, `likec4`, `backstage`, `excalidraw` |
 | A program | `json`, `jsonschema` |
 
-The full list is in [Formats](../reference/formats.md).
+The full list is in [Formats](../reference/formats.md). Once you have the files, [Use your exports](use-your-exports.md) says what to do with each one, and `npm run topo -- formats` prints a one-line hint for every format.
 
 !!! honest "Checked by us, not by their tools"
     The diagram-language files follow each language's syntax, but we have not run them through those tools yet. If one rejects a file, tell us.

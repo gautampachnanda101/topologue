@@ -6,9 +6,11 @@ import { parseArgs } from 'node:util';
 import { QUIET_SHAPES, SHAPES, formatDiagnostic, loadWorkspace, placeGlyph, tileColour } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel, type ExportFormat } from '@topologue/interop';
 import { startServer, workspacesIn } from './serve.js';
+import { GUIDE, NEXT_STEP } from './steps.js';
 
 const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <dir>]
+       topo formats [format]
        topo icons [--out <dir>]
 
   workspace   folder containing workspace.topo, or a .topo file (default: .)
@@ -17,6 +19,9 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
   --out       folder to write to. Without it, a single text file is printed.
 
 With several formats, each one is written to its own folder under --out.
+
+formats says what to do with the files each format writes, so you know how to open or import them. Name a format to see only that one.
+export prints the same hint for each format it writes. The full steps are in the guide: ${GUIDE}
 
 icons lists the shapes Topologue draws. With --out it also writes icons.svg, a sheet showing every one.
 
@@ -56,8 +61,9 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
   const { values, positionals } = args;
   const [command, workspace = '.', ...extra] = positionals;
   if (values.help) { io.out(USAGE); return 0; }
-  if (command !== 'export' && command !== 'serve' && command !== 'icons') { io.err(USAGE); return 1; }
+  if (command !== 'export' && command !== 'serve' && command !== 'icons' && command !== 'formats') { io.err(USAGE); return 1; }
   if (command === 'icons') return icons(values.out, positionals[1], io, fail);
+  if (command === 'formats') return describeFormats(positionals[1], positionals[2], io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
   if (command === 'serve') return serve(resolve(workspace), values.port ?? '4321', io, fail);
   if (!values.format) return fail('export needs --format; see topo --help');
@@ -74,6 +80,7 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
   }
 
   let failed = 0;
+  const written: ExportFormat[] = [];
   for (const format of formats) {
     try {
       const result = exportModel(model, format, { view: values.view });
@@ -94,13 +101,25 @@ export function run(argv: string[], io: Io = { out: (t) => process.stdout.write(
           writeFileSync(path, data);
           io.out(join(values.out, formats.length > 1 ? format : '', name) + '\n');
         }
+        written.push(format);
       }
     } catch (error) {
       failed++;
       io.err(`topo: ${format}: ${(error as Error).message}\n`);
     }
   }
+  if (written.length && written.length <= 3) for (const f of written) io.err(`Next: ${f}: ${NEXT_STEP[f]}\n`);
+  else if (written.length) io.err('Next: run `topo formats` to see what to do with each format, or read ' + GUIDE + '\n');
   return failed ? 1 : 0;
+}
+
+/** `topo formats`: what to do with the files of each format. */
+function describeFormats(name: string | undefined, stray: string | undefined, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  if (name !== undefined && !EXPORT_FORMATS.includes(name as ExportFormat)) return fail(`unknown format '${name}'; run topo formats to list them`);
+  for (const f of name === undefined ? EXPORT_FORMATS : [name as ExportFormat]) io.out(`${f.padEnd(12)} ${NEXT_STEP[f]}\n`);
+  if (name !== undefined) io.out(`\nThe full steps are in the guide: ${GUIDE}\n`);
+  return 0;
 }
 
 /** `topo icons`: lists every shape, and with `--out` writes a sheet that shows them. */

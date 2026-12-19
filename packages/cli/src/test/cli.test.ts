@@ -19,6 +19,55 @@ const inTemp = (test: (dir: string) => void) => {
   try { test(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 
+describe('telling people what to do with an export', () => {
+  const FORMATS = ['json', 'jsonschema', 'backstage', 'structurizr', 'likec4', 'mermaid', 'html', 'svg', 'png', 'pdf', 'docx', 'markdown', 'confluence', 'notion', 'plantuml', 'c4plantuml', 'd2', 'graphviz', 'excalidraw', 'tikz', 'nomnoml', 'pikchr', 'ditaa', 'svgbob', 'goat', 'umlet', 'dbml', 'erd', 'bpmn', 'actdiag', 'seqdiag', 'blockdiag', 'nwdiag', 'vega', 'vegalite'];
+
+  it('topo formats says what to do next with every format', () => {
+    const result = topo('formats');
+    assert.equal(result.code, 0, result.err);
+    const lines = result.out.trim().split('\n');
+    for (const f of FORMATS) assert.ok(lines.some((l) => l.startsWith(f.padEnd(12) + ' ')), `a line for ${f}`);
+    assert.equal(lines.length, FORMATS.length);
+    for (const l of lines) assert.ok(l.slice(13).trim().length > 15, `${l} says something useful`);
+  });
+
+  it('topo formats <name> explains one format, and refuses a name it does not know', () => {
+    const one = topo('formats', 'notion');
+    assert.equal(one.code, 0, one.err);
+    assert.match(one.out, /^notion\b[^\n]*\n/);
+    assert.match(one.out, /import notion\.md as Markdown/);
+    assert.match(one.out, /use-your-exports/, 'and points to the full guide');
+    const bad = topo('formats', 'visio');
+    assert.equal(bad.code, 1);
+    assert.match(bad.err, /unknown format 'visio'/);
+    const extra = topo('formats', 'notion', 'drawio');
+    assert.equal(extra.code, 1);
+    assert.match(extra.err, /unexpected argument 'drawio'/);
+  });
+
+  it('topo export prints the next step for a few formats, on stderr so the file list stays clean', () => inTemp((dir) => {
+    const result = topo('export', retail, '--format', 'notion,dbml', '--out', dir);
+    assert.equal(result.code, 0, result.err);
+    assert.match(result.err, /Next: notion: /);
+    assert.match(result.err, /Next: dbml: /);
+    assert.doesNotMatch(result.out, /Next:/, 'the list of files on stdout is only paths');
+  }));
+
+  it('topo export points to topo formats when many formats were written', () => inTemp((dir) => {
+    const result = topo('export', retail, '--format', 'all', '--out', dir);
+    assert.match(result.err, /Next: run `topo formats`/);
+    assert.doesNotMatch(result.err, /Next: notion: /);
+  }));
+
+  it('says nothing about next steps when the text goes to the screen', () => {
+    assert.doesNotMatch(topo('export', retail, '--format', 'dbml').err, /Next:/);
+  });
+
+  it('lists the formats command in the help', () => {
+    assert.match(topo('--help').out, /topo formats \[format\]/);
+  });
+});
+
 describe('topo export', () => {
   it('writes files, including binary ones, under --out', () => inTemp((dir) => {
     const result = topo('export', retail, '--format', 'pdf,markdown', '--out', dir);

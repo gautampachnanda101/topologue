@@ -22,7 +22,9 @@ Use the name in the first column after `--format`, or `all` for everything. Ther
 
 **Confluence:** Topologue writes the files but does not publish them. Upload the pictures in `attachments` to your page. Then add the content of `page.xhtml`, which needs a way to edit the page's storage format. Your Confluence administrator can tell you how.
 
-**Notion:** import `notion.md` into your Notion workspace.
+**Notion:** import `notion.md` into Notion as Markdown. Topologue writes the file and does not send it anywhere.
+
+The steps for every format are in [Use your exports](../guides/use-your-exports.md). On the command line, `topo formats` prints one line for each format.
 
 ## For other tools
 
