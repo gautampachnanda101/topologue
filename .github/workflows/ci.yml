@@ -27,7 +27,16 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - run: node --version && nproc
       - run: npm run coverage
+        env:
+          NODE_V8_COVERAGE: ${{ runner.temp }}/v8
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: v8-coverage
+          path: ${{ runner.temp }}/v8
+          retention-days: 3
       - name: Export an example
         run: npm run topo -- export examples/acme-retail --format all --out "$(mktemp -d)"
       - name: Check that no connector runs through a box
