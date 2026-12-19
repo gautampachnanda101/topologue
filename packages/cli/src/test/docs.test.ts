@@ -406,6 +406,9 @@ describe('the docs build installs only locked packages', () => {
       assert.equal(result.status, 1, bad);
       assert.match(result.stderr, /bad tag|does not match packages\/cli\/package\.json/, bad);
     }
+    const bare = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+    assert.equal(bare.status, 1, 'no tag at all is refused');
+    assert.match(bare.stderr, /bad tag undefined/);
     // Without --check it rewrites the version the program reports, in the file it is given.
     const copy = mkdtempSync(join(tmpdir(), 'topo-release-'));
     try {
