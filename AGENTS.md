@@ -31,7 +31,8 @@ Coverage lists only files that a test loads, so every source file needs a test t
 
 ## Rule 3: 100% feature coverage
 
-- A feature is done when it has code, tests, an example and user documentation.
+- A feature is done when it has code, tests, an example, `--help` text, `docs/user-guide.md` and the public docs site (`docs/`, listed in `mkdocs.yml`). Docs, user guide, help and tests change in the same change as the code, never later.
+- Every export format says what to do with its files: in `topo formats`, in `docs/user-guide.md` and in `docs/guides/use-your-exports.md`. Do not assume a person knows the next step.
 - Each export format in `DIAGRAM_FORMATS` and `EXPORT_FORMATS` has a test of its content.
 - Record the status of each requirement in `SPEC.md` truthfully: planned, built or verified.
 - "Verified" for a diagram format means its real tool or renderer accepted the output.

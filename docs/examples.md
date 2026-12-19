@@ -1,15 +1,31 @@
 ---
 title: Examples
-description: Fourteen complete workspaces to open, read and copy.
+description: Twenty-one complete workspaces to open, read and copy, for every role.
 ---
 
 # Examples
 
-The repository has fifteen workspaces in `examples/`. Open one in the editor:
+The repository has twenty-one workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
 
 ```sh
 npm run topo -- serve examples/banking --port 5000
 ```
+
+| If you are | Start with |
+| --- | --- |
+| New to Topologue | `starter` |
+| An enterprise architect | `banking` |
+| A software architect | `acme-retail` |
+| An API or integration developer | `api-platform`, `event-driven` |
+| A platform, cloud or SRE engineer | `cloud-estate`, `reference-architectures` |
+| A security architect | `security-architecture` |
+| A data architect or engineer | `data-platform` |
+| An ML or AI engineer | `ai-platform` |
+| A transformation or migration lead | `migration-roadmap` |
+| An engineering manager | `team-ownership`, `federated` |
+| An IoT or network engineer | `iot-edge` |
+| A product manager or analyst | `product-journey` |
+| Someone who wants every symbol | `element-kinds`, `icon-gallery`, `views-gallery` |
 
 Point `topo serve` at the `examples` folder itself and the page opens the first one and has a **Workspace** menu in the header to switch. A folder that holds workspaces, but is not one itself, is treated this way.
 
@@ -72,4 +88,44 @@ A whole bank: five organisations and twenty-one teams.
 
 ## The rest
 
-The full table of all fifteen, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has.
+The full table of all twenty-one, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
+
+## Examples by role
+
+Each of these is a small, complete workspace for one kind of reader. They load with no problems, so they are safe to copy.
+
+### security-architecture
+
+For a security architect. A network edge (DDoS protection, firewall, gateway), a payments system with a key service and an encrypted card vault, an identity provider and security monitoring. Things in PCI scope are tagged, and three rules check that the card vault has an owner and that only the payments API reaches it. Try adding a call from the analyst straight to the payments API and read the warning in **Problems**.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/security-architecture){ .md-button }
+
+### ai-platform
+
+For an ML or AI engineer. A support assistant made of an agent, a retriever, an embedding service, a vector index and an output checker, calling a hosted model. Beside it, the training side: pipeline, feature store, model registry, notebooks and monitoring. One flow follows a question to its answer.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/ai-platform){ .md-button }
+
+### migration-roadmap
+
+For a transformation lead. A mainframe being replaced one product at a time. Every box has a lifecycle (`production`, `deprecated` or `experimental`), and two rules stop new, unproven software from depending on the old. Try adding a call from the statement renderer to the mainframe records.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/migration-roadmap){ .md-button }
+
+### team-ownership
+
+For an engineering manager. An organisation of domains and teams, each team tagged with the kind of team it is, and each system owned by one team. Two rules keep ownership clear. Team types and the ways teams work together are tags for now. Drawing them is planned and is not built yet.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/team-ownership){ .md-button }
+
+### iot-edge
+
+For an IoT or network engineer. Sensors and gateways on trucks, a router and an edge function at a depot, a cloud stream with a time-series store, and a deployment that shows which hardware runs what.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/iot-edge){ .md-button }
+
+### product-journey
+
+For a product manager or business analyst. A diner books a table. Two flows tell the journey in the customer's own words, and the systems behind each step are drawn from them.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/product-journey){ .md-button }

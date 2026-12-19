@@ -1,0 +1,108 @@
+// For a transformation lead: what is old, what is new, and what must stop calling what.
+// Look at the lifecycle of each box. "deprecated" means it is on its way out; "experimental" means it is not proven yet.
+workspace migration-roadmap "Moving off the mainframe" {
+  version 1
+}
+
+team legacy-team "Mainframe team" {
+  lead "@harriet"
+}
+team platform-team "Platform team" {
+  lead "@kofi"
+}
+
+person clerk "Branch clerk"
+person customer "Customer"
+
+system mainframe "Core mainframe" "Does everything today" {
+  owner legacy-team
+  lifecycle deprecated
+  tags [regulated]
+
+  container ledger "General ledger" {
+    shape mainframe
+    technology "COBOL"
+    lifecycle deprecated
+  }
+  datastore records "Customer records" {
+    technology "DB2"
+    lifecycle deprecated
+    tags [regulated]
+  }
+}
+
+system accounts-new "New accounts service" "Replaces the ledger, one product at a time" {
+  owner platform-team
+  lifecycle production
+  tags [regulated]
+
+  container api "Accounts API" {
+    technology "Kotlin"
+    lifecycle production
+  }
+  datastore store "Accounts database" {
+    technology "PostgreSQL"
+    lifecycle production
+  }
+}
+
+system statements "Statement generator" "Being rewritten" {
+  owner platform-team
+  lifecycle experimental
+
+  container renderer "Statement renderer" {
+    technology "Rust"
+    lifecycle experimental
+  }
+}
+
+system portal "Customer portal" {
+  owner platform-team
+  lifecycle production
+
+  website web "Portal" {
+    technology "React"
+    lifecycle production
+  }
+}
+
+system branch-tools "Branch tools" "Old screens the branches still use" {
+  owner legacy-team
+  lifecycle deprecated
+
+  container green-screen "Green-screen terminal" {
+    technology "3270 emulator"
+    lifecycle deprecated
+  }
+}
+
+customer -> portal.web "uses"
+clerk -> branch-tools.green-screen "uses"
+portal.web -> accounts-new.api "reads accounts" {
+  protocol https
+}
+portal.web -> mainframe.ledger "reads older accounts" {
+  protocol mq
+}
+branch-tools.green-screen -> mainframe.ledger "posts transactions"
+accounts-new.api -> accounts-new.store "reads and writes"
+accounts-new.api -> mainframe.ledger "syncs balances until cut-over" {
+  protocol mq
+}
+statements.renderer -> accounts-new.api "reads accounts"
+mainframe.ledger -> mainframe.records "reads and writes"
+
+// Rules that keep the migration moving one way. Production software may still call the mainframe while the move is under way.
+// The rules stop new, unproven software from depending on it. To see one fail, add:  statements.renderer -> mainframe.records "reads old records"
+rule nothing-new-leans-on-the-old "Experimental software does not depend on deprecated software" {
+  deny relationship when source.lifecycle == experimental where target.lifecycle == deprecated
+  severity warning
+}
+rule experimental-not-regulated "Experimental software stays off regulated paths" {
+  deny relationship when source.lifecycle == experimental where target.tags contains regulated
+  severity warning
+}
+
+view landscape "Today" {
+  type landscape
+}

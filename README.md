@@ -46,7 +46,7 @@ The page only runs on your own computer. Nothing leaves it. Run `make help` to s
 - [Documentation site](https://gautampachnanda101.github.io/topologue/): the same help as a searchable site, written for architects, engineers and developers. Build it with `make docs`.
 - [User guide](./docs/user-guide.md): a friendly walk-through, from the first diagram to every format.
 - [Topo language reference](./docs/dsl.md): the complete syntax.
-- [Examples](./examples): fifteen workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
+- [Examples](./examples): twenty-one workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
 - [Product specification](./SPEC.md): what we are building and how far along it is.
 
 ## What is in the repository

@@ -1,6 +1,10 @@
 // Element kinds tour: one small workspace that uses every kind the guide does not already show.
 workspace element-kinds "Every element kind" {
   version 1
+  // Your own kind: once it is here, "guild" can be used like any built-in kind.
+  vocabulary {
+    element guild group=organisation
+  }
 }
 
 enterprise tour "Tour Group" {
@@ -10,6 +14,7 @@ enterprise tour "Tour Group" {
         lead "@sam"
       }
       role on-call "On-call engineer"
+      guild reliability "Reliability guild"
     }
   }
 }

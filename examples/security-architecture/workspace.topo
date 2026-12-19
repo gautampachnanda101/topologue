@@ -1,0 +1,124 @@
+// For a security architect: who can reach what, where the secrets live, and the rules that keep it that way.
+// Open the landscape to see the trust boundary, then check "Problems" to see the rules at work.
+workspace security-architecture "Payments security architecture" {
+  version 1
+}
+
+team security "Security team" {
+  lead "@priya"
+}
+team payments-team "Payments team" {
+  lead "@omar"
+}
+
+person customer "Customer" "Pays for things on the website"
+person analyst "Fraud analyst" "Reviews flagged payments"
+external idp "Identity provider" "Signs people in with OpenID Connect" {
+  shape identity
+}
+
+system edge "Network edge" "Everything the internet can reach" {
+  owner security
+  lifecycle production
+
+  container ddos "DDoS protection" {
+    shape ddos
+    technology "Managed service"
+  }
+  container waf "Web application firewall" {
+    shape firewall
+    technology "WAF"
+  }
+  container gateway "API gateway" {
+    shape api-gateway
+    technology "Envoy"
+  }
+}
+
+system payments "Payments" "Takes and stores card payments" {
+  owner payments-team
+  lifecycle production
+  tags [pci, regulated]
+
+  container api "Payments API" {
+    technology "Go"
+    tags [pci]
+  }
+  container keys "Key service" "Holds the keys that encrypt card numbers" {
+    shape vault
+    technology "HSM-backed vault"
+    tags [pci]
+  }
+  datastore card-vault "Card vault" "Encrypted card numbers" {
+    technology "PostgreSQL, encrypted at rest"
+    tags [pci]
+  }
+}
+
+system monitoring "Security monitoring" {
+  owner security
+  lifecycle production
+
+  container siem "SIEM" "Collects and correlates security logs" {
+    shape siem
+    technology "Log analytics"
+  }
+  container alerts "Alert router" {
+    shape alert
+  }
+}
+
+customer -> edge.ddos "connects through" {
+  protocol https
+}
+edge.ddos -> edge.waf "forwards clean traffic" {
+  protocol https
+}
+edge.waf -> edge.gateway "forwards allowed requests" {
+  protocol https
+}
+edge.gateway -> idp "checks who is calling" {
+  protocol https
+  data restricted
+}
+edge.gateway -> payments.api "calls" {
+  protocol https
+  criticality high
+}
+payments.api -> payments.keys "asks for the key" {
+  protocol mtls
+  data secret
+}
+payments.api -> payments.card-vault "stores and reads encrypted cards" {
+  protocol tls
+  data pci
+}
+analyst -> edge.gateway "reviews flagged payments"
+payments.api ~> monitoring.siem "writes audit events"
+edge.waf ~> monitoring.siem "writes blocked requests"
+monitoring.siem -> monitoring.alerts "raises alarms"
+
+flow sign-in-and-pay "Sign in and pay" {
+  customer -> edge.gateway "presents a token"
+  edge.gateway -> idp "checks the token"
+  edge.gateway -> payments.api "sends the payment"
+  payments.api -> payments.keys "gets the key"
+  payments.api -> payments.card-vault "stores the card"
+  payments.api -> monitoring.siem "writes an audit event"
+}
+
+// The rules a security review checks. They run every time you open the workspace, and all of them pass here.
+// To see one fail, add a shortcut that skips the edge, such as:  analyst -> payments.api "opens the case tool directly"
+// The "Problems" tab then reports it, with the file and line.
+rule pci-needs-owner "Anything tagged pci must have an owner" {
+  require element when tags contains pci where owner exists
+  severity error
+}
+rule card-vault-is-private "Only the payments API may reach the card vault" {
+  deny relationship where target.id == card-vault and source.id != api
+  severity error
+}
+rule people-go-through-the-edge "People reach payments only through the gateway" {
+  deny relationship where target.system == payments and source.kind == person
+  severity warning
+}

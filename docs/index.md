@@ -31,7 +31,7 @@ hide:
   <div><strong>35</strong><span>formats from one description: SVG, PDF, Word, Mermaid, PlantUML, D2, Structurizr and more</span></div>
   <div><strong>106</strong><span>shapes, and 1,661 different cloud service icons, from AWS to Cloudflare</span></div>
   <div><strong>0</strong><span>servers, accounts or network calls needed to draw</span></div>
-  <div><strong>15</strong><span>complete example workspaces, from a shop to a whole bank</span></div>
+  <div><strong>21</strong><span>complete example workspaces, for every role, from a shop to a whole bank</span></div>
 </div>
 
 ## Why people use it

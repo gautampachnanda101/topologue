@@ -1,0 +1,109 @@
+// For an IoT or network engineer: devices at the edge, the network between, and the cloud behind.
+workspace iot-edge "Cold-chain monitoring" {
+  version 1
+}
+
+team field-team "Field engineering" {
+  lead "@mina"
+}
+team cloud-team "Cloud team" {
+  lead "@juan"
+}
+
+person operator "Warehouse operator"
+external carrier "Mobile network" "Carries data from the trucks"
+
+system trucks "Refrigerated trucks" "One set of devices per truck" {
+  owner field-team
+  lifecycle production
+
+  container sensor "Temperature sensor" {
+    shape sensor
+    technology "BLE thermistor"
+  }
+  container gateway "Truck gateway" "Collects readings and sends them on" {
+    shape iot
+    technology "Linux, MQTT client"
+  }
+}
+
+system depot "Depot" "Runs at each warehouse" {
+  owner field-team
+  lifecycle production
+
+  container router "Depot router" {
+    shape router
+    technology "Managed router"
+  }
+  container edge "Edge function" "Raises a local alarm if a reading is too warm" {
+    shape edge-function
+    technology "Rust"
+  }
+  container screen "Alarm screen" {
+    shape dashboard
+  }
+}
+
+system cloud "Cold-chain cloud" "Stores and analyses every reading" {
+  owner cloud-team
+  lifecycle production
+
+  queue ingest "Ingest stream" {
+    shape stream
+    technology "Kafka"
+  }
+  container processor "Reading processor" {
+    technology "Go"
+  }
+  datastore readings "Readings" {
+    shape time-series
+    technology "Time-series database"
+  }
+  container reports "Compliance reports" {
+    shape report
+    technology "Python"
+  }
+}
+
+operator -> depot.screen "watches"
+trucks.sensor -> trucks.gateway "sends a reading every 30 seconds" {
+  protocol ble
+}
+trucks.gateway -> carrier "sends readings" {
+  protocol mqtt
+}
+carrier -> cloud.ingest "delivers readings" {
+  protocol mqtt
+}
+depot.router -> depot.edge "forwards depot readings"
+depot.edge -> depot.screen "raises a local alarm"
+depot.edge ~> cloud.ingest "sends readings on" {
+  protocol mqtt
+}
+cloud.ingest ~> cloud.processor "delivers readings"
+cloud.processor -> cloud.readings "stores"
+cloud.reports -> cloud.readings "reads"
+
+flow too-warm "A reading is too warm" {
+  trucks.sensor -> trucks.gateway "sends a warm reading"
+  trucks.gateway -> carrier "forwards it"
+  carrier -> cloud.ingest "delivers it"
+  cloud.ingest -> cloud.processor "hands it over"
+  cloud.processor -> cloud.readings "stores it"
+}
+
+deployment sites "Where it runs" {
+  region depot-site "Depot" {
+    node depot-hw "Depot hardware" {
+      run depot.router
+      run depot.edge
+      run depot.screen
+    }
+  }
+  region truck-fleet "Trucks" {
+    node truck-hw "Truck unit" {
+      run trucks.sensor
+      run trucks.gateway
+    }
+  }
+}
