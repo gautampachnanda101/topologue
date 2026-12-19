@@ -455,6 +455,8 @@ describe('the docs build installs only locked packages', () => {
     for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global @gpachnanda/topologue']) assert.ok(install.includes(line), line);
     assert.match(install, /No release is published yet/, 'the page does not claim a release that does not exist');
     assert.ok(install.includes('npm install --global @gpachnanda/topologue@alpha'), 'the page says how to try a pre-release');
+    assert.ok(install.includes('npx @gpachnanda/topologue examples --out playground'), 'the page says how to run it without installing');
+    assert.match(read('scripts/build-binary.mjs'), /bin: \{ topo: 'topo\.cjs' \}/, 'the npm package has one program, so npx knows which to run');
     assert.match(read('CONTRIBUTING.md'), /Trusted Publisher[^]*no npm token is stored/, 'the release steps say how npm is set up');
   });
 

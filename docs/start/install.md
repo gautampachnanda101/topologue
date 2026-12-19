@@ -39,6 +39,8 @@ Pick the one that suits your computer.
 
     This installs one script with no other packages.
 
+    To try it without installing anything, run it with npx: `npx @gpachnanda/topologue examples --out playground`. The package has one program, `topo`, so npx runs it.
+
     Early builds are marked `alpha`, `beta` or `rc`. To try one, run `npm install --global @gpachnanda/topologue@alpha`, or install `topo-alpha` with Homebrew or Scoop, or download it from the GitHub releases page. `topo-alpha` and `topo` both install a program called `topo`, so you can have only one of them at a time.
 
 === "Download the file"
