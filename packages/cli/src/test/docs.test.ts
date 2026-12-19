@@ -503,11 +503,24 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /SCOOP_BUCKET_GITHUB_TOKEN \|\| secrets\.HOMEBREW_TAP_GITHUB_TOKEN/, 'one token can serve both the tap and the bucket');
     assert.match(release, /SCOOP_BUCKET_GITHUB_TOKEN is not set[^\n]*skipping the bucket/);
     assert.match(release, /dry_run:[^]*default: true/, 'a manual run publishes nothing unless asked');
-    assert.match(release, /needs: \[build, npm-package\][^]*if: \$\{\{ github\.event_name == 'push' \|\| !inputs\.dry_run \}\}/, 'only a tag, or a manual run with dry_run off, publishes');
     const build = (parseYaml(release) as { jobs: Record<string, { strategy: { 'fail-fast': boolean; matrix: { include: { label: string; node: number | string }[] } }; steps: { uses?: string; with?: Record<string, unknown> }[] }> }).jobs.build!;
     assert.equal(build.strategy['fail-fast'], false, 'one platform failing does not hide the others');
     assert.deepEqual(Object.fromEntries(build.strategy.matrix.include.map((entry) => [entry.label, entry.node])), { Linux_x86_64: 24, Linux_arm64: 24, Darwin_x86_64: '22.24.0', Darwin_arm64: 24, Windows_x86_64: 24 }, 'each platform is built with the Node.js version that was proven to run, the Intel Mac one pinned exactly');
     assert.equal(build.steps.find((step) => step.uses?.startsWith('actions/setup-node'))!.with!['node-version'], '${{ matrix.node }}');
+
+    const jobs = (parseYaml(release) as { jobs: Record<string, { if?: string; steps: { name?: string; env?: Record<string, string> }[] }> }).jobs;
+    for (const job of ['publish', 'npm']) assert.equal(jobs[job]!.if, undefined, `${job} always runs, so a manual run rehearses it`);
+    const rehearsing = "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}";
+    for (const [job, step] of [['publish', 'Publish the GitHub release'], ['publish', 'Update the Homebrew tap'], ['publish', 'Update the Scoop bucket'], ['npm', 'Publish with provenance']] as const) {
+      assert.equal(jobs[job]!.steps.find((s) => s.name?.startsWith(step))!.env!.REHEARSE, rehearsing, `${step} knows when it is a rehearsal`);
+    }
+    assert.match(release, /gh release create "\$draft" --draft/, 'a rehearsal uploads to a draft release');
+    assert.match(release, /trap '[^']*gh release delete[^']*--cleanup-tag[^']*' EXIT/, 'and removes it however the step ends');
+    assert.equal((release.match(/git push --dry-run/g) ?? []).length, 2, 'a rehearsal checks the tap and the bucket would accept a push, and pushes nothing');
+    assert.match(release, /ruby -c/);
+    assert.match(release, /jq -e \. /);
+    assert.match(release, /npm publish \.\/npm-package --access public --dry-run --tag/, 'a rehearsal asks npm what it would publish');
+    assert.match(release, /only a tag, or a manual run with dry_run off, publishes/, 'the workflow says what is and is not published');
     assert.match(release, /gh release edit "\$TAG" --prerelease="\$pre"/, 'a re-run sets the kind of release');
     assert.match(release, /git\/ref\/tags\/\$\{TAG\}[^]*does not exist/, 'a manual run needs a tag that exists');
     assert.equal((release.match(/git diff --cached --quiet/g) ?? []).length, 2, 'the tap and the bucket tell nothing-to-commit from a failed push');

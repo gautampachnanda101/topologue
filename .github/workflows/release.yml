@@ -2,7 +2,9 @@ name: Release
 
 # Push a tag such as v0.1.0-alpha.1 to publish. Its MAJOR.MINOR.PATCH must match the version in packages/cli/package.json.
 # A tag with a pre-release (-alpha.1, -beta.1, -rc.1) makes a GitHub pre-release and an npm package under that tag, and goes to Homebrew and Scoop as topo-alpha, so the stable topo is never replaced by it.
-# A manual run (Actions, Release, Run workflow) builds and checks every platform and publishes nothing unless you turn dry_run off.
+# A manual run (Actions, Release, Run workflow) with dry_run on is a rehearsal: it builds every platform and then goes through every
+# publish step as far as it can without publishing (a draft release it deletes, the tap and bucket files checked and a push tried
+# with --dry-run, npm asked what it would publish); only a tag, or a manual run with dry_run off, publishes.
 # Each platform's program is built on that platform, smoke-tested, and attached to a GitHub release.
 # Then, only where a token is set as a repository secret, the Homebrew tap and the Scoop bucket are updated. npm uses trusted publishing, which stores no token.
 on:
@@ -15,7 +17,7 @@ on:
         required: true
         type: string
       dry_run:
-        description: 'Build and check everything, but publish nothing'
+        description: 'Rehearse: build and check everything, and go through each publish step, but publish nothing'
         required: true
         type: boolean
         default: true
@@ -115,8 +117,7 @@ jobs:
   publish:
     name: Publish
     needs: [build, npm-package]
-    # A tag always publishes. A manual run publishes only when dry_run is turned off.
-    if: ${{ github.event_name == 'push' || !inputs.dry_run }}
+    # Always runs. In a rehearsal (a manual run with dry_run on) every step stops short of publishing.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -137,9 +138,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          REHEARSE: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         shell: bash
         run: |
           set -euo pipefail
+          if [ "$REHEARSE" = true ]; then
+            # Upload to a draft release, which nobody can see and which creates no tag, check what arrived, and remove it.
+            draft="rehearsal-${GITHUB_RUN_ID}"
+            trap 'gh release delete "$draft" --yes --cleanup-tag >/dev/null 2>&1 || true' EXIT
+            gh release create "$draft" --draft --target "$GITHUB_SHA" --title "rehearsal of $TAG" --notes "Rehearsal. Removed when the run ends." dist/topo_* dist/checksums.txt
+            have=$(gh release view "$draft" --json assets --jq '.assets|length'); want=$(ls dist | wc -l)
+            if [ "$have" != "$want" ]; then echo "::error::$have of $want files reached the draft release."; exit 1; fi
+            echo "Rehearsal: $have files uploaded to a draft release, which is now removed. Nothing was published."
+            exit 0
+          fi
           if ! gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then echo "::error::the tag $TAG does not exist; push it first so the release is built from it."; exit 1; fi
           pre=false; case "$TAG" in *-*) pre=true;; esac
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -157,6 +169,7 @@ jobs:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           REPO: ${{ github.repository }}
+          REHEARSE: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         shell: bash
         run: |
           set -euo pipefail
@@ -177,14 +190,22 @@ jobs:
               packaging/homebrew/topo.rb > "$tmp/Formula/${name}.rb"
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
+          ruby -c "Formula/${name}.rb"
           git add "Formula/${name}.rb"
-          if git diff --cached --quiet; then echo "Formula/${name}.rb is already up to date."; else git commit -m "topo ${TAG}"; git push; fi
+          if git diff --cached --quiet; then echo "Formula/${name}.rb is already up to date."; exit 0; fi
+          git commit -qm "topo ${TAG}"
+          if [ "$REHEARSE" = true ]; then
+            git diff --stat HEAD~1
+            # --dry-run contacts the repository and checks the token may push, and pushes nothing.
+            git push --dry-run && echo "Rehearsal: the tap would accept Formula/${name}.rb. Nothing was pushed."
+          else git push; fi
       - name: Update the Scoop bucket (only if SCOOP_BUCKET_GITHUB_TOKEN is set)
         env:
           GH_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN || secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
           TOKEN_NAME: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN && 'SCOOP_BUCKET_GITHUB_TOKEN' || 'HOMEBREW_TAP_GITHUB_TOKEN' }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           REPO: ${{ github.repository }}
+          REHEARSE: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         shell: bash
         run: |
           set -euo pipefail
@@ -205,8 +226,14 @@ jobs:
           if [ "$pre" = true ]; then jq 'del(.checkver, .autoupdate)' "$tmp/bucket/${name}.json" > "$tmp/alpha.json" && mv "$tmp/alpha.json" "$tmp/bucket/${name}.json"; fi
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
+          jq -e . "bucket/${name}.json" > /dev/null
           git add "bucket/${name}.json"
-          if git diff --cached --quiet; then echo "bucket/${name}.json is already up to date."; else git commit -m "topo ${TAG}"; git push; fi
+          if git diff --cached --quiet; then echo "bucket/${name}.json is already up to date."; exit 0; fi
+          git commit -qm "topo ${TAG}"
+          if [ "$REHEARSE" = true ]; then
+            git diff --stat HEAD~1
+            git push --dry-run && echo "Rehearsal: the bucket would accept bucket/${name}.json. Nothing was pushed."
+          else git push; fi
 
   # Like the Backstage plugins: no npm token is stored. npm trusted publishing gives this job a short-lived identity, and
   # provenance records where the package was built. This job holds that identity, so it only publishes the package that the
@@ -214,7 +241,6 @@ jobs:
   npm:
     name: Publish to npm
     needs: [build, npm-package]
-    if: ${{ github.event_name == 'push' || !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -232,6 +258,8 @@ jobs:
           name: npm-package
           path: npm-package
       - name: Publish with provenance
+        env:
+          REHEARSE: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         shell: bash
         run: |
           set -euo pipefail
@@ -244,4 +272,10 @@ jobs:
           fi
           # A pre-release goes under its own tag (alpha, beta, rc), so a plain npm install never picks it up.
           dist=latest; case "$version" in *-*) dist="${version#*-}"; dist="${dist%%.*}";; esac # alpha, beta or rc: scripts/set-release-version.mjs accepts no other pre-release
+          if [ "$REHEARSE" = true ]; then
+            # Lists what would be published and under which tag. Provenance and the sign-in are only checked by a real publish.
+            npm publish ./npm-package --access public --dry-run --tag "$dist"
+            echo "Rehearsal: $name@$version would be published under the tag $dist. Nothing was published."
+            exit 0
+          fi
           npm publish ./npm-package --access public --provenance --tag "$dist"
