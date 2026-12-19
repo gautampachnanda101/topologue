@@ -10,6 +10,9 @@ export const iconKey = (icon: string): string => icon.toLowerCase().replace(/[^a
 /** What makes an SVG unsafe to put in a page. The files are drawn as pictures, which cannot run scripts, but they are still refused. */
 const UNSAFE = /<script|<foreignObject|\son\w+\s*=|javascript:|<!ENTITY/i;
 
+/** Sorts names by code unit, the same on every machine (names are unique, so there are no ties). */
+export const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : 1);
+
 /**
  * Reads the author's own icons from `dir/<pack>/<name>.svg` (for example `icons/aws/lambda.svg`, downloaded from
  * the vendor under its own terms). Each good file becomes an image that `icon aws:lambda` draws. A file that is
@@ -22,10 +25,10 @@ export function loadIconPack(fs: FileSystem, dir: string, file: string, diagnost
     warn(`The icon folder ${dir} does not exist`);
     return pack;
   }
-  for (const provider of fs.readdir(dir).sort()) {
+  for (const provider of fs.readdir(dir).sort(byCodeUnit)) {
     const folder = fs.resolve(dir, provider);
     if (!fs.isDirectory(folder)) continue;
-    for (const name of fs.readdir(folder).sort()) {
+    for (const name of fs.readdir(folder).sort(byCodeUnit)) {
       if (!name.toLowerCase().endsWith('.svg')) continue;
       const text = fs.readFile(fs.resolve(folder, name));
       const where = `${provider}/${name}`;

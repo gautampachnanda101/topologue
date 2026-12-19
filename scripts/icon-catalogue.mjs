@@ -1,7 +1,7 @@
 // Writes examples/icon-catalogue/workspace.topo: one box for every different cloud and platform service icon, a system for each provider.
 // Run `make icon-catalogue` after the service list changes. A test fails when an icon is missing from the example.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SERVICE_MARKS, SERVICE_SHAPES } from '../packages/core/dist/index.js';
 
@@ -12,7 +12,7 @@ const PROVIDERS = {
   kubernetes: 'Kubernetes', openshift: 'OpenShift', vmware: 'VMware', snowflake: 'Snowflake', databricks: 'Databricks',
 };
 
-const keys = Object.keys(SERVICE_SHAPES).sort();
+const keys = Object.keys(SERVICE_SHAPES).sort((a, b) => (a < b ? -1 : 1));
 const seen = new Set();
 const lines = [
   '// Every different cloud and platform service icon Topologue draws, one box each, a system for every provider.',
@@ -49,7 +49,9 @@ for (const [provider, title] of Object.entries(PROVIDERS)) {
     lines.push('}');
   }
 }
-const dir = process.argv[2] ?? join(repo, 'examples', 'icon-catalogue');
+const dir = resolve(repo, process.argv[2] ?? join('examples', 'icon-catalogue'));
+const away = relative(repo, dir);
+if (away.startsWith('..') || isAbsolute(away)) throw new Error(`refusing to write outside the repository: ${dir}`);
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, 'workspace.topo'), lines.join('\n') + '\n');
 console.log(`wrote ${total} icons to ${dir}`);
