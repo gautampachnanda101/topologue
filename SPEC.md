@@ -414,7 +414,7 @@ Zoom is the main way to move between overview and detail, so it changes *what* i
 - **Editing works at any zoom.** Edit actions are available from Working level upwards; at Far and Overview, selecting a node offers "zoom to edit".
 - **Accessibility.** All zoom and pan works without a pointer (WCAG 2.5.7). It's announced to screen readers ("Zoom 150%, showing properties"). Browser zoom and reflow to 400% keep working (WCAG 1.4.4, 1.4.10), and reduced-motion users get instant transitions.
 - **Performance.** Zooming and panning stay at ≥30fps (NFR-1), because semantic levels cut how much is drawn at low zoom.
-- **Delivery:** the local app (`npx topologue`), a VS Code extension and a JetBrains plugin that open any spec file as a visual editor next to the text, and a Web Component for embedding.
+- **Delivery:** the local app (`npx @gpachnanda/topologue`), a VS Code extension and a JetBrains plugin that open any spec file as a visual editor next to the text, and a Web Component for embedding.
 
 ### 11.2 AI assistants (MCP)
 

@@ -136,12 +136,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if ! gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then echo "::error::the tag $TAG does not exist; push it first so the release is built from it."; exit 1; fi
+          pre=false; case "$TAG" in *-*) pre=true;; esac
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/topo_* dist/checksums.txt --clobber
           else
-            pre=""; case "$TAG" in *-*) pre="--prerelease";; esac
-            gh release create "$TAG" --title "topo $TAG" --generate-notes $pre dist/topo_* dist/checksums.txt
+            gh release create "$TAG" --title "topo $TAG" --generate-notes dist/topo_* dist/checksums.txt
           fi
+          # Say what kind of release it is every time, so a re-run puts right a release that was made by hand.
+          gh release edit "$TAG" --prerelease="$pre" --latest="$([ "$pre" = true ] && echo false || echo true)"
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -158,7 +161,8 @@ jobs:
           case "$TAG" in *-*) name=topo-alpha; class=TopoAlpha; other=topo; desc="Pre-release of topo: describe your software in plain text; get diagrams and documents"; echo "$TAG is a pre-release, so the tap gets it as $name and the stable topo is kept.";; esac
           bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"
           sha() { awk -v f="$1" '$2==f{print $1}' dist/checksums.txt; }
-          tmp=$(mktemp -d); git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/homebrew-tap.git" "$tmp"
+          tmp=$(mktemp -d)
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/homebrew-tap.git" "$tmp" 2>/dev/null || { echo "::error::could not clone homebrew-tap; the token in HOMEBREW_TAP_GITHUB_TOKEN needs write access to that repository."; exit 1; }
           mkdir -p "$tmp/Formula"
           sed -e "s|__VERSION__|${bare}|g" -e "s|__BASE__|${base}|g" \
               -e "s|__SHA_DARWIN_X86_64__|$(sha topo_Darwin_x86_64.tar.gz)|g" \
@@ -170,10 +174,11 @@ jobs:
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
           git add "Formula/${name}.rb"
-          git commit -m "topo ${TAG}" && git push || echo "no formula change"
+          if git diff --cached --quiet; then echo "Formula/${name}.rb is already up to date."; else git commit -m "topo ${TAG}"; git push; fi
       - name: Update the Scoop bucket (only if SCOOP_BUCKET_GITHUB_TOKEN is set)
         env:
           GH_TOKEN: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN || secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          TOKEN_NAME: ${{ secrets.SCOOP_BUCKET_GITHUB_TOKEN && 'SCOOP_BUCKET_GITHUB_TOKEN' || 'HOMEBREW_TAP_GITHUB_TOKEN' }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           REPO: ${{ github.repository }}
         shell: bash
@@ -184,7 +189,9 @@ jobs:
           case "$TAG" in *-*) name=topo-alpha; pre=true; desc="Pre-release of topo: describe your software in plain text; get diagrams and documents"; echo "$TAG is a pre-release, so the bucket gets it as $name and the stable topo is kept.";; esac
           bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"
           sha() { awk -v f="$1" '$2==f{print $1}' dist/checksums.txt; }
-          tmp=$(mktemp -d); git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/scoop-bucket.git" "$tmp"
+          tmp=$(mktemp -d)
+          echo "Using ${TOKEN_NAME} for the bucket."
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/gautampachnanda101/scoop-bucket.git" "$tmp" 2>/dev/null || { echo "::error::could not clone scoop-bucket; the token in ${TOKEN_NAME} needs write access to that repository."; exit 1; }
           mkdir -p "$tmp/bucket"
           sed -e "s|__VERSION__|${bare}|g" -e "s|__BASE__|${base}|g" \
               -e "s|__SHA_WINDOWS_X86_64__|$(sha topo_Windows_x86_64.zip)|g" \
@@ -195,7 +202,7 @@ jobs:
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
           git add "bucket/${name}.json"
-          git commit -m "topo ${TAG}" && git push || echo "no manifest change"
+          if git diff --cached --quiet; then echo "bucket/${name}.json is already up to date."; else git commit -m "topo ${TAG}"; git push; fi
 
   # Like the Backstage plugins: no npm token is stored. npm trusted publishing gives this job a short-lived identity, and
   # provenance records where the package was built. This job holds that identity, so it only publishes the package that the
@@ -228,9 +235,9 @@ jobs:
           version=$(node -p "require('./npm-package/package.json').version")
           if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm."; exit 0; fi
           if ! npm view "$name" name >/dev/null 2>&1; then
-            echo "::error::$name is not on npm yet. Trusted publishing cannot publish a first version: publish it by hand once, then add a Trusted Publisher for this repository and release.yml (see CONTRIBUTING.md)."
-            exit 1
+            echo "::warning::$name is not on npm yet, so it was not published there. Trusted publishing cannot publish a first version: publish it by hand once, then add a Trusted Publisher for this repository and release.yml (see CONTRIBUTING.md). The GitHub release, Homebrew and Scoop are not affected."
+            exit 0
           fi
           # A pre-release goes under its own tag (alpha, beta, rc), so a plain npm install never picks it up.
-          dist=latest; case "$version" in *-*) dist="${version#*-}"; dist="${dist%%.*}";; esac
+          dist=latest; case "$version" in *-*) dist="${version#*-}"; dist="${dist%%.*}";; esac # alpha, beta or rc: scripts/set-release-version.mjs accepts no other pre-release
           npm publish ./npm-package --access public --provenance --tag "$dist"

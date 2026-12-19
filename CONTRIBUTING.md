@@ -10,7 +10,7 @@ If you cannot agree to the third point, please open an issue instead of a pull r
 
 ## Set up
 
-Run `make setup`. It checks your Node.js version (22.8 or newer), installs the dependencies, builds the project and turns on two git hooks: a pre-commit check that builds and tests, and a pre-push check that runs the full 100% coverage gate. `git push --no-verify` skips the push check. `make help` lists every command. `make qa` checks that no line runs through a box.
+Run `make setup`. It checks your Node.js version (22.8 or newer), installs the dependencies, builds the project and turns on two git hooks: a pre-commit check that builds and tests, and a pre-push check that runs the full 100% coverage gate. `git push --no-verify` skips the push check. The coverage gate runs Node with `--no-flush-bytecode`. Without it, V8 can throw away compiled code during the long tests and then report lines that did run as missed, so a file such as `png.js` came out below 100% with no uncovered line listed. Node 22.8 and later accept the flag. `make help` lists every command. `make qa` checks that no line runs through a box.
 
 ## Run it from the source
 

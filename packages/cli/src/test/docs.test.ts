@@ -399,9 +399,9 @@ describe('the docs build installs only locked packages', () => {
     const check = (tag: string) => spawnSync(process.execPath, [script, tag, '--check'], { encoding: 'utf8' });
     assert.equal(check(`v${version}`).stdout, `version=${version}\nprerelease=false\ndisttag=latest\n`);
     assert.equal(check(`v${version}-alpha.1`).stdout, `version=${version}-alpha.1\nprerelease=true\ndisttag=alpha\n`);
-    assert.equal(check(`v${version}-RC.2`).stdout, `version=${version}-RC.2\nprerelease=true\ndisttag=rc\n`);
+    assert.equal(check(`v${version}-rc.2`).stdout, `version=${version}-rc.2\nprerelease=true\ndisttag=rc\n`);
     assert.equal(check(`v${version}-beta`).stdout.split('\n')[2], 'disttag=beta');
-    for (const bad of ['', '0.1.0', 'v1', `v${version}-`, `v${version}+x`, 'v9.9.9', 'v9.9.9-alpha.1']) {
+    for (const bad of ['', '0.1.0', 'v1', `v${version}-`, `v${version}+x`, `v${version}-1`, `v${version}-Alpha.1`, `v${version}-RC.2`, `v${version}-gamma.1`, 'v9.9.9', 'v9.9.9-alpha.1']) {
       const result = check(bad);
       assert.equal(result.status, 1, bad);
       assert.match(result.stderr, /bad tag|does not match packages\/cli\/package\.json/, bad);
@@ -452,6 +452,16 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /SCOOP_BUCKET_GITHUB_TOKEN is not set[^\n]*skipping the bucket/);
     assert.match(release, /dry_run:[^]*default: true/, 'a manual run publishes nothing unless asked');
     assert.match(release, /needs: \[build, npm-package\][^]*if: \$\{\{ github\.event_name == 'push' \|\| !inputs\.dry_run \}\}/, 'only a tag, or a manual run with dry_run off, publishes');
+    assert.match(release, /gh release edit "\$TAG" --prerelease="\$pre"/, 'a re-run sets the kind of release');
+    assert.match(release, /git\/ref\/tags\/\$\{TAG\}[^]*does not exist/, 'a manual run needs a tag that exists');
+    assert.equal((release.match(/git diff --cached --quiet/g) ?? []).length, 2, 'the tap and the bucket tell nothing-to-commit from a failed push');
+    assert.doesNotMatch(release, /git push \|\|/, 'a rejected push is not reported as success');
+    assert.match(release, /::warning::\$name is not on npm yet/, 'a missing first npm version warns and does not fail the release');
+    assert.match(release, /needs write access to that repository/, 'a token without access says so');
+    assert.match(read('CONTRIBUTING.md'), /--no-flush-bytecode/, 'the flag is explained');
+    assert.ok(read('package.json').includes('--no-flush-bytecode'));
+    assert.match(read('SPEC.md'), /npx @gpachnanda\/topologue/);
+    assert.doesNotMatch(read('SPEC.md'), /npx topologue/);
     assert.match(release, /gautampachnanda101\/homebrew-tap/);
     assert.match(release, /gautampachnanda101\/scoop-bucket/);
     const install = read('docs/start/install.md');
