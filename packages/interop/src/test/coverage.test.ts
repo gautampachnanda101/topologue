@@ -104,7 +104,7 @@ describe('drawing edge cases', () => {
   it('refuses a PNG that would be too large, and draws a zero-length line', () => {
     const at = (x: number) => new Map([['n0', { x: 0, y: 0 }], ['n1', { x, y: x }]]);
     const g = graph([node('n0', 'é'), node('n1', '☃')], []);
-    assert.throws(() => png(scene(g, at(10_000))), /too large for PNG/);
+    assert.throws(() => png(scene(g, at(10_000))), /too large for PNG \(\d+×\d+ pixels, the limit is 40,000,000\)\. Export it as SVG or PDF instead \(add --format svg\), or split it into smaller views\./);
     const s = scene(g, at(0));
     s.edges.push({ from: 'n0', to: 'n0', points: [[5, 5], [5, 5]], direction: 1, async: false, label: '☃\u0001', x: 9, y: 9, description: '' });
     assert.ok(png(s).data.length);

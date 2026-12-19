@@ -14,7 +14,7 @@ const SCALE = 2, MAX_PIXELS = 40_000_000;
 
 export function png(s: Scene): { data: Buffer; width: number; height: number } {
   const width = Math.ceil(s.width * SCALE), height = Math.ceil(s.height * SCALE);
-  if (width * height > MAX_PIXELS) throw new Error(`view '${s.name}' is too large for PNG (${width}×${height}); use SVG or PDF`);
+  if (width * height > MAX_PIXELS) throw new Error(`view '${s.name}' is too large for PNG (${width}×${height} pixels, the limit is ${MAX_PIXELS.toLocaleString('en-US')}). Export it as SVG or PDF instead (add --format svg), or split it into smaller views.`);
   // One filter byte (0) starts each row.
   const stride = width * 3 + 1;
   const px = Buffer.alloc(stride * height);
