@@ -21,7 +21,7 @@ function topo(...args) {
 }
 function expect(name, ok, detail = '') {
   console.log(ok ? 'ok   ' + name : 'FAIL ' + name);
-  if (!ok) { console.log(String(detail).replace(/[^\x20-\x7e]/g, ' ')); rmSync(home, { recursive: true, force: true }); process.exit(1); }
+  if (!ok) { console.log(String(detail).replace(/[^\x20-\x7e]/g, ' ')); rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); process.exit(1); }
 }
 
 const version = topo('--version');
@@ -44,6 +44,9 @@ for (let i = 0; i < 50 && !page; i++) {
   await new Promise((r) => setTimeout(r, 200));
   try { page = await (await fetch(`http://127.0.0.1:${port}/`)).text(); } catch { /* not up yet */ }
 }
+// Windows will not delete a folder while a program still has it as its working folder, so wait for the server to end first.
+const ended = new Promise((resolve) => server.once('exit', resolve));
 server.kill();
+await ended;
 expect('serve answers with the editor', page.includes('Topologue'), page.slice(0, 200));
-rmSync(home, { recursive: true, force: true });
+rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
