@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -178,5 +178,41 @@ describe('the program decides about colour by itself', () => {
     assert.ok(spawn({ FORCE_COLOR: '1' }, 'help', 'check').stdout.includes(ESC));
     assert.ok(!spawn({ FORCE_COLOR: '1', NO_COLOR: '1' }, 'help', 'check').stdout.includes(ESC));
     assert.ok(spawn({ FORCE_COLOR: '1' }, 'export', retail).stderr.includes(ESC), 'errors are painted too');
+  });
+});
+
+describe('topo version', () => {
+  const current = (JSON.parse(readFileSync(join(repo, 'packages/cli/package.json'), 'utf8')) as { version: string }).version;
+
+  it('says the version and what it runs on, for a bug report', () => {
+    const result = topo(false, 'version');
+    assert.equal(result.code, 0);
+    const [first, second, ...rest] = result.out.split('\n');
+    assert.equal(first, `topo ${current}`);
+    assert.match(second!, new RegExp(`^node ${process.version.replace(/\./g, '\\.')}, ${process.platform} ${process.arch}$`));
+    assert.deepEqual(rest, ['']);
+  });
+
+  it('is the one line --version prints that a script can read, without the extra line', () => {
+    assert.equal(topo(false, '--version').out, `${current}\n`);
+    assert.equal(topo(false, '-v').out, `${current}\n`);
+  });
+
+  it('has its own help page, and is listed in the usage', () => {
+    assert.ok('version' in PAGES);
+    assert.equal(topo(false, 'version', '--help').out, topo(false, 'help', 'version').out);
+    assert.match(topo(false, '--help').out, /^ {7}topo version$/m);
+    assert.equal(topo(false, 'version', 'extra').code, 1);
+  });
+});
+
+describe('the command list in the overview', () => {
+  it('says in one line what each command is for, grouped by when you need it', () => {
+    const out = topo(false, '--help').out;
+    const section = out.slice(out.indexOf('\nCommands\n'), out.indexOf('\nStart here\n'));
+    assert.ok(section.length > 0, 'there is a Commands section before Start here');
+    for (const name of Object.keys(PAGES)) assert.match(section, new RegExp(`^ {2}${name} {2,}\\S`, 'm'), `${name} has a line`);
+    assert.match(section, /^ {2}icons {2,}the shapes .*shape.*icon/m, 'icons says what it is for');
+    assert.ok(section.indexOf('  serve ') < section.indexOf('  icons '), 'the everyday commands come before the reference ones');
   });
 });

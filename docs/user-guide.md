@@ -651,6 +651,14 @@ topo help
 topo help export
 ```
 
+To report a problem, say which version you have and what it runs on:
+
+```sh
+topo version
+```
+
+It prints the version, then Node.js and your system. `topo --version` prints only the number, for scripts.
+
 ## Keep your files in one place
 
 `topo` has a home folder, `~/.topo`. Create it once:
