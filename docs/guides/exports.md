@@ -23,8 +23,8 @@ topo export my-shop --format all --out out
 
 The full list is in [Formats](../reference/formats.md). Once you have the files, [Use your exports](use-your-exports.md) says what to do with each one, and `topo formats` prints a one-line hint for every format.
 
-> **Not tried in their tools yet**
+> **Checked in real tools**
 >
-> We wrote these files to each language's syntax, but we haven't opened them in those tools yet. If one rejects a file, please tell us.
+> 13 formats have been accepted by a real tool on every example; the [formats page](../reference/formats.md) lists them. The rest follow each language's syntax, but we haven't opened them in their tools yet. If one rejects a file, please tell us.
 
 Long names are split over two lines when they sit beside an icon, and shortened with `…` when two lines are not enough. Connector labels are shortened after 24 letters. PNG and Word use a simple block font, and show other alphabets as `?`. Use SVG or HTML for those.

@@ -54,6 +54,6 @@ The steps for every format are in [Use your exports](../guides/use-your-exports.
 
 Data formats need at least one `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`.
 
-> **Not tried in the real tools yet**
+> **Which formats a real tool has accepted**
 >
-> Our tests check what is inside each file. We haven't opened the diagram files in the tools that read them yet, so we don't call them verified.
+> A real tool or reader has accepted 13 formats, on all 21 examples: `backstage`, `bpmn`, `confluence`, `dbml`, `docx`, `graphviz`, `jsonschema`, `nomnoml`, `pdf`, `png`, `svg`, `vega` and `vegalite`. CI repeats the check on every change. For every other format our tests check what is inside each file, but we haven't opened the files in the tool that reads them, so we don't call them verified. If one rejects a file, please tell us.

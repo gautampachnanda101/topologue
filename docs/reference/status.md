@@ -19,7 +19,7 @@ We would rather you know now.
 
 ## Not checked yet
 
-- No format is "verified" in its real tool.
+- 13 of the 35 formats are checked in a real tool (see [Formats](formats.md)). The other 22 are not yet.
 - The browser editor has been tested by scripts, not yet by many people.
 - Performance and size targets have not been measured.
 
