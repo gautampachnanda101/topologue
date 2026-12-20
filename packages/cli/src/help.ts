@@ -60,7 +60,7 @@ export const PAGES: Record<string, Page> = {
   agent: {
     usage: 'topo agent [name] [--out <dir>]',
     about: 'The steering and skills that let an AI agent draw with Topologue, exactly as they belong to this version. With no name it lists them. Name one to print it. With --out it writes all of them, with the language reference and a VERSION file, so you can use them on a remote machine.',
-    options: [['[name]', 'steering, scan-repository, draw-architecture or check-architecture'], ['--out, -o', 'write everything into this folder']],
+    options: [['[name]', 'steering, scan-repository, draw-architecture, check-architecture or write-architecture-docs'], ['--out, -o', 'write everything into this folder']],
     examples: [['topo agent', 'list them'], ['topo agent scan-repository', 'print one skill'], ['topo agent --out agent-kit', 'write them all']],
     next: 'Copy steering.md into your agent\u2019s instruction file and the skills folder to where it reads skills.',
   },

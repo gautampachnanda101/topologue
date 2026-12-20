@@ -22,7 +22,7 @@ An agent that draws pictures directly cannot show you what it changed. An agent 
     The folder has `steering.md`, `skills/`, `language.md` and a `VERSION` file. Then do the next two steps with it. If you would rather read the files in the repository, they are the same.
 
 2. Copy [`agent-kit/steering.md`](https://github.com/gautampachnanda101/topologue/blob/main/agent-kit/steering.md) into the instruction file your agent reads. These are the standing rules.
-3. Copy the [`agent-kit/skills`](https://github.com/gautampachnanda101/topologue/tree/main/agent-kit/skills) folder to where your agent looks for skills. There are three: **scan-repository** reads a codebase and drafts a workspace, **draw-architecture** writes and exports one, and **check-architecture** checks it.
+3. Copy the [`agent-kit/skills`](https://github.com/gautampachnanda101/topologue/tree/main/agent-kit/skills) folder to where your agent looks for skills. There are four: **scan-repository** reads a codebase and drafts a workspace, **draw-architecture** writes and exports one, **check-architecture** checks it, and **write-architecture-docs** writes the words that go with the pictures. It builds on the `markdown` export, uses only names found in the model or the code, and marks anything it inferred.
 4. Make sure the agent can run commands in the repository. It needs `topo check` and `topo export`.
 
 ## Ask for what you want

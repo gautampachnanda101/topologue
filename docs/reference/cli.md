@@ -96,7 +96,7 @@ Prints the Topo language reference that belongs to this program. Write to this, 
 topo agent [name] [--out <dir>]
 ```
 
-Lists the steering and skills for an AI agent. Name one (`steering`, `scan-repository`, `draw-architecture` or `check-architecture`) to print it. With `--out`, it writes all of them, the language reference and a `VERSION` file into a folder. They match this program, so run it on the machine where the agent works. See [Use Topologue with an AI agent](../guides/ai-agents.md).
+Lists the steering and skills for an AI agent. Name one (`steering`, `scan-repository`, `draw-architecture`, `check-architecture` or `write-architecture-docs`) to print it. With `--out`, it writes all of them, the language reference and a `VERSION` file into a folder. They match this program, so run it on the machine where the agent works. See [Use Topologue with an AI agent](../guides/ai-agents.md).
 
 ## `version`
 

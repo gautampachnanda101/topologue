@@ -40,6 +40,10 @@ topo agent --out agent-kit
 3. If diagrams are committed, run `topo check <workspace> --against <folder> --format <formats>` and commit the new files with the change.
 4. Report what you added, what you left out and what you are unsure of.
 
+## When you write text
+
+Architecture docs in prose follow the same rule as the diagrams: nothing that you cannot trace. Use the real names from the workspace and the code, write plainly, and mark what you inferred. The `write-architecture-docs` skill has the steps.
+
 ## Never
 
 - Never put secrets, tokens, customer data or personal data in a `.topo` file, a title or a description. While scanning, never open `.env` files or key files, and read the names of settings, never their values.
@@ -52,4 +56,4 @@ topo agent --out agent-kit
 - The language, for the program you have: `topo language` (the repository copy is `docs/dsl.md`)
 - Every command and option: `docs/reference/cli.md`
 - Working examples for every kind of reader: `examples/`
-- The three skills in this kit: `skills/scan-repository` (read a codebase), `skills/draw-architecture` (write and export) and `skills/check-architecture` (check and report)
+- The four skills in this kit: `skills/scan-repository` (read a codebase), `skills/draw-architecture` (write and export), `skills/check-architecture` (check and report) and `skills/write-architecture-docs` (write the words that go with the pictures)
