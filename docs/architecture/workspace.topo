@@ -1,0 +1,95 @@
+// Topologue's own architecture, written in Topo and drawn by Topologue.
+// Regenerate the pages with:  topo export docs/architecture --format markdown --out <folder>
+// A test checks that docs/architecture/index.md and its images match this file.
+workspace topologue "Topologue architecture" {
+  version "0.1"
+}
+
+team maintainers "Maintainers" {
+  lead "@gautampachnanda101"
+}
+
+person author "Author" "Writes .topo files"
+person reader "Reader" "Opens the diagrams and documents"
+
+external github "GitHub" "Holds the code, runs CI and hosts releases and the docs site"
+external npm "npm registry" "Hosts the @gpachnanda/topologue package"
+external homebrew "Homebrew tap" "Installs topo on macOS and Linux"
+external scoop "Scoop bucket" "Installs topo on Windows"
+external backstage "Backstage" "Reads the catalog file Topologue writes"
+external diagram-tools "Diagram tools" "Mermaid, PlantUML, D2, Structurizr and others"
+
+system topo "topo command line" "Reads a workspace and writes diagrams and documents" {
+  owner maintainers
+  lifecycle production
+
+  container cli "cli package" "Commands, help, the browser editor server and the home folder" {
+    technology "TypeScript"
+  }
+  container core "core package" "Lexer, parser, model, views, rules, edits and the service icon library" {
+    technology "TypeScript"
+  }
+  container interop "interop package" "Writes every export format, with our own SVG, PNG and PDF writers" {
+    technology "TypeScript"
+  }
+  website editor "Browser editor" "A single HTML page served by topo serve" {
+    technology "HTML and JavaScript"
+  }
+  datastore files "Workspace files" "The .topo files, and the OpenAPI, AsyncAPI and JSON Schema files they point at" {
+    technology "Plain text"
+  }
+}
+
+system delivery "Build and release" "Tests every change and publishes a release" {
+  owner maintainers
+  lifecycle production
+
+  container ci "CI workflow" "Build, 100% coverage, browser checks, single-file program on four systems, export checks" {
+    technology "GitHub Actions"
+  }
+  container release "Release workflow" "Builds five archives, then publishes them" {
+    technology "GitHub Actions"
+  }
+  container docs-site "Documentation site" "Built from docs/ with MkDocs" {
+    technology "MkDocs"
+  }
+}
+
+author -> topo.files "writes"
+topo.cli -> topo.files "reads"
+topo.cli -> topo.core "parses and checks with"
+topo.cli -> topo.interop "exports with"
+topo.interop -> topo.core "reads the model from"
+topo.cli -> topo.editor "serves"
+reader -> topo.editor "uses"
+topo.editor ~> topo.cli "sends edits to"
+topo.interop -> diagram-tools "writes files for"
+topo.interop -> backstage "writes catalog-info.yaml for"
+
+github -> delivery.ci "runs on every pull request"
+github -> delivery.release "runs when a version tag is pushed"
+delivery.release -> npm "publishes the package to"
+delivery.release -> homebrew "updates the formula in"
+delivery.release -> scoop "updates the manifest in"
+delivery.release ~> github "attaches five archives to a release on"
+github -> delivery.docs-site "publishes to GitHub Pages"
+delivery.ci -> topo.cli "builds, tests and exports examples with"
+author -> github "pushes changes to"
+
+flow export "Export a workspace" {
+  author -> topo.cli "runs topo export"
+  topo.cli -> topo.files "reads the .topo files"
+  topo.cli -> topo.core "parses, resolves and checks them"
+  topo.cli -> topo.interop "asks for the chosen formats"
+  topo.interop -> topo.core "reads the model"
+  topo.interop -> diagram-tools "writes the files"
+}
+
+flow release "Publish a release" {
+  author -> github "pushes a version tag"
+  github -> delivery.release "starts the release workflow"
+  delivery.release ~> github "attaches five archives"
+  delivery.release -> homebrew "updates the formula"
+  delivery.release -> scoop "updates the manifest"
+  delivery.release -> npm "publishes the package"
+}

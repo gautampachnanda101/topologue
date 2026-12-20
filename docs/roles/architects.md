@@ -35,4 +35,4 @@ You carry the big picture. It goes out of date the week after you draw it. Topol
 
 > **What is not here yet**
 >
-> Topologue does not compare two versions of your architecture, and it has no command that fails a build on a broken rule. Rules show up in the browser editor under **Problems**. See [Status](../reference/status.md).
+> Topologue does not compare two versions of your architecture. `topo check` stops a build on a broken rule, and the browser editor shows the same problems. See [Status](../reference/status.md).

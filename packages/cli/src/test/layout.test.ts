@@ -51,4 +51,29 @@ describe('how the examples are laid out', () => {
     assert.equal(total.along, 0, 'connectors along each other');
     assert.ok(total.cross <= 50, `${total.cross} crossings; the worst views are ${JSON.stringify(Object.entries(worst).sort((a, b) => b[1] - a[1]).slice(0, 4))}`);
   });
+
+  it('keeps every connector inside the picture, so none is cropped', () => {
+    const outside: string[] = [];
+    let views = 0;
+    for (const dir of ['examples/' + 'x', 'docs/architecture']) {
+      const roots = dir === 'examples/x' ? readdirSync(join(repo, 'examples')).map((e) => join(repo, 'examples', e)) : [join(repo, dir)];
+      for (const root of roots) {
+        for (const [file, svg] of Object.entries(exportModel(loadWorkspace(root), 'svg').files)) {
+          const [, w, h] = svg.match(/<svg[^>]* width="([\d.]+)" height="([\d.]+)"/)!;
+          views++;
+          for (const m of svg.matchAll(/<text class="label" x="([\d.]+)" y="[\d.]+">([^<]*)</g)) {
+            const half = ([...m[2]!].length * 7) / 2;
+            if (+m[1]! + half > +w! || +m[1]! - half < 0) outside.push(`${root.replace(repo, '')}/${file}: the label "${m[2]}" runs out of ${w}x${h}`);
+          }
+          for (const m of svg.matchAll(/<path d="(M [^"]+)"/g)) {
+            for (const p of m[1]!.matchAll(/[ML] ([\d.-]+) ([\d.-]+)/g)) {
+              if (+p[1]! > +w! || +p[2]! > +h! || +p[1]! < 0 || +p[2]! < 0) outside.push(`${root.replace(repo, '')}/${file}: ${p[1]},${p[2]} is outside ${w}x${h}`);
+            }
+          }
+        }
+      }
+    }
+    assert.ok(views > 250, `${views} views drawn`);
+    assert.deepEqual([...new Set(outside)].slice(0, 10), []);
+  });
 });

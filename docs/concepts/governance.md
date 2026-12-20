@@ -20,7 +20,7 @@ In the browser editor, broken rules show up under **Problems**, with the file an
 
 > **Export doesn't run your rules**
 >
-> `topo export` does not run your own rules, and there is no `topo check` command yet. Today you see rule results in the editor.
+> `topo export` does not run your own rules. `topo check` does, and exits 1 when one fails, so a pipeline can stop on it. The editor shows the same results.
 
 ## Decisions
 

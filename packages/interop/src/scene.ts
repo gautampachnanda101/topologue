@@ -229,7 +229,8 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
     groups,
     name: g.name, title: g.title, ...(g.lineage ? { lineage: true } : {}),
     description: edges.length ? edges.map((e) => e.description).join('; ') : g.nodes.map((n) => n.label).join(', '),
-    width: Math.max(...all.map((p) => p.x)) + BOX.w + PAD + 14 * depth,
+    // A connector can run past the last box, along a lane at the side, so the picture is as wide as the widest connector and label too.
+    width: Math.max(Math.max(...all.map((p) => p.x)) + BOX.w + PAD + 14 * depth, ...edges.flatMap((e) => [...e.points.map((p) => p[0] + 16), e.x + ([...e.label].length * LETTER) / 2 + 8])),
     height: Math.max(Math.max(...all.map((p) => p.y + p.h)) + PAD + 14 * depth, ...routes.map((r) => (r.lane ?? 0) + 16)),
     nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, h: height.get(node.id)!, detail: [node.kind, typeOf(node.shape, node.kind), node.technology, node.capacity].filter(Boolean).join(' · ') })),
     edges,
