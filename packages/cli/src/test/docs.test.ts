@@ -492,11 +492,11 @@ describe('the docs build installs only locked packages', () => {
     assert.match(brew, /license "BUSL-1\.1"/);
     assert.match(release, /node scripts\/set-release-version\.mjs "\$TAG"/, 'the tag is checked against the version');
     assert.match(release, /--prerelease/, 'an alpha is a GitHub pre-release');
-    assert.match(release, /is a pre-release, so the tap gets it as \$name and the stable topo is kept/);
-    assert.match(release, /is a pre-release, so the bucket gets it as \$name and the stable topo is kept/);
-    assert.match(release, /name=topo-alpha; class=TopoAlpha|name=topo-alpha; pre=true/, 'a pre-release is its own package in the tap and the bucket');
-    assert.match(release, /del\(\.checkver, \.autoupdate\)/, 'a pre-release does not follow the stable releases');
-    assert.match(brew, /conflicts_with "__OTHER__"/);
+    // A pre-release is a version, not a second package: the tap and the bucket have one topo, and an alpha is its newest version until a stable one replaces it.
+    assert.doesNotMatch(release, /topo-alpha|TopoAlpha|__OTHER__/, 'there is no separate package for a pre-release');
+    assert.match(release, /name=topo; class=Topo/);
+    assert.doesNotMatch(brew, /conflicts_with|__OTHER__/, 'nothing to conflict with');
+    assert.match(brew, /class __CLASS__ < Formula/);
     assert.match(release, /--provenance --tag "\$dist"/, 'a pre-release goes under its own npm tag');
     assert.match(release, /node scripts\/smoke-binary\.mjs[^]*upload-artifact/, 'each program is smoke-tested before it is attached');
     assert.doesNotMatch(release, /NPM_TOKEN|NODE_AUTH_TOKEN/, 'npm uses trusted publishing, so no token is stored');
@@ -537,10 +537,8 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /gautampachnanda101\/homebrew-tap/);
     assert.match(release, /gautampachnanda101\/scoop-bucket/);
     const install = read('docs/start/install.md');
-    // Only pre-releases are published, and a pre-release is its own package, so these are the commands that work today.
-    for (const line of ['brew install gautampachnanda101/tap/topo-alpha', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo-alpha', 'npm install --global @gpachnanda/topologue@alpha']) assert.ok(install.includes(line), line);
-    assert.doesNotMatch(install, /brew install gautampachnanda101\/tap\/topo\s*$/m, 'the stable formula does not exist until a stable release');
-    assert.doesNotMatch(install, /scoop install topo\s*$/m, 'the stable manifest does not exist until a stable release');
+    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global @gpachnanda/topologue@alpha']) assert.ok(install.includes(line), line);
+    assert.doesNotMatch(install, /topo-alpha/, 'a pre-release is a version of topo, not another package');
     assert.doesNotMatch(install, /No release is published yet|has not been published yet/, 'a pre-release is published');
     assert.match(install, /pre-release/, 'the page says what is published');
     assert.match(install, /topo --version[^]*0\.1\.0-alpha/, 'the page shows what the version looks like');

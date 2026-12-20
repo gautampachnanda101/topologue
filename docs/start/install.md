@@ -10,14 +10,14 @@ Topologue is one program, `topo`. It draws on your own computer and never needs 
 ## Get the program
 
 !!! honest "This is an early version"
-    What you can install today is a pre-release, `0.1.0-alpha`. It runs, but it will change, and some things will break. There is no stable release yet. That is why Homebrew and Scoop list it as `topo-alpha`.
+    What you can install today is a pre-release, `0.1.0-alpha`. It runs, but it will change, and some things will break. There is no stable release yet. Homebrew and Scoop install it as `topo`, like any other version.
 
 Pick the one that suits your computer.
 
 === "Homebrew (macOS and Linux)"
 
     ```sh
-    brew install gautampachnanda101/tap/topo-alpha
+    brew install gautampachnanda101/tap/topo
     ```
 
     This installs one file, `topo`. It needs nothing else, not even Node.js.
@@ -26,7 +26,7 @@ Pick the one that suits your computer.
 
     ```powershell
     scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket
-    scoop install topo-alpha
+    scoop install topo
     ```
 
     This installs one file, `topo.exe`. It needs nothing else, not even Node.js.
@@ -44,8 +44,6 @@ Pick the one that suits your computer.
 === "Download the file"
 
     Each release on [GitHub](https://github.com/gautampachnanda101/topologue/releases) has one archive for each system: `topo_Darwin_arm64.tar.gz`, `topo_Darwin_x86_64.tar.gz`, `topo_Linux_arm64.tar.gz`, `topo_Linux_x86_64.tar.gz` and `topo_Windows_x86_64.zip`, and a `checksums.txt` file. Unpack the archive and put `topo` somewhere on your path.
-
-Whichever you pick, the command you run is `topo`. You can have `topo-alpha` or the stable `topo` installed, not both.
 
 ## Check that it works
 
@@ -69,7 +67,6 @@ You should see a version that starts with `0.1.0-alpha`, then a short descriptio
 | --- | --- |
 | `node: command not found` (npm only) | Install Node.js 22.8 or newer from [nodejs.org](https://nodejs.org/). Homebrew, Scoop and the downloaded file do not need Node.js. |
 | A message about the Node.js version (npm only) | Switch to 22.8 or newer. Version managers such as asdf and nvm both work. |
-| `No available formula` or `no manifest` | You asked for `topo`. Use `topo-alpha` until a stable release is published. |
 | `topo: command not found` | Open a new terminal, so your path is read again. If that does not help, check that the folder the installer used is on your path. |
 | `address already in use` | Another program has port 4321. Add `--port 5000` (or any free port) to the command. |
 

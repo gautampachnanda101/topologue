@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag such as v0.1.0-alpha.1 to publish. Its MAJOR.MINOR.PATCH must match the version in packages/cli/package.json.
-# A tag with a pre-release (-alpha.1, -beta.1, -rc.1) makes a GitHub pre-release and an npm package under that tag, and goes to Homebrew and Scoop as topo-alpha, so the stable topo is never replaced by it.
+# A tag with a pre-release (-alpha.1, -beta.1, -rc.1) makes a GitHub pre-release and an npm package under that tag, and goes to Homebrew and Scoop as the newest version of topo.
 # A manual run (Actions, Release, Run workflow) with dry_run on is a rehearsal: it builds every platform and then goes through every
 # publish step as far as it can without publishing (a draft release it deletes, the tap and bucket files checked and a push tried
 # with --dry-run, npm asked what it would publish); only a tag, or a manual run with dry_run off, publishes.
@@ -174,8 +174,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then echo "HOMEBREW_TAP_GITHUB_TOKEN is not set; skipping the tap."; exit 0; fi
-          name=topo; class=Topo; other=topo-alpha; desc="Describe your software in plain text; get diagrams and documents"
-          case "$TAG" in *-*) name=topo-alpha; class=TopoAlpha; other=topo; desc="Pre-release of topo: describe your software in plain text; get diagrams and documents"; echo "$TAG is a pre-release, so the tap gets it as $name and the stable topo is kept.";; esac
+          name=topo; class=Topo; desc="Describe your software in plain text; get diagrams and documents"
           bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"
           sha() { awk -v f="$1" '$2==f{print $1}' dist/checksums.txt; }
           tmp=$(mktemp -d)
@@ -186,7 +185,7 @@ jobs:
               -e "s|__SHA_DARWIN_ARM64__|$(sha topo_Darwin_arm64.tar.gz)|g" \
               -e "s|__SHA_LINUX_X86_64__|$(sha topo_Linux_x86_64.tar.gz)|g" \
               -e "s|__SHA_LINUX_ARM64__|$(sha topo_Linux_arm64.tar.gz)|g" \
-              -e "s|__CLASS__|${class}|g" -e "s|__OTHER__|${other}|g" -e "s|__DESC__|${desc}|g" \
+              -e "s|__CLASS__|${class}|g" -e "s|__DESC__|${desc}|g" \
               packaging/homebrew/topo.rb > "$tmp/Formula/${name}.rb"
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
@@ -210,8 +209,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then echo "SCOOP_BUCKET_GITHUB_TOKEN is not set (and neither is HOMEBREW_TAP_GITHUB_TOKEN, which it falls back to); skipping the bucket."; exit 0; fi
-          name=topo; desc="Describe your software in plain text; get diagrams and documents"; pre=false
-          case "$TAG" in *-*) name=topo-alpha; pre=true; desc="Pre-release of topo: describe your software in plain text; get diagrams and documents"; echo "$TAG is a pre-release, so the bucket gets it as $name and the stable topo is kept.";; esac
+          name=topo; desc="Describe your software in plain text; get diagrams and documents"
           bare="${TAG#v}"; base="https://github.com/${REPO}/releases/download/${TAG}"
           sha() { awk -v f="$1" '$2==f{print $1}' dist/checksums.txt; }
           tmp=$(mktemp -d)
@@ -222,8 +220,6 @@ jobs:
               -e "s|__SHA_WINDOWS_X86_64__|$(sha topo_Windows_x86_64.zip)|g" \
               -e "s|__DESC__|${desc}|g" \
               packaging/scoop/topo.json > "$tmp/bucket/${name}.json"
-          # A pre-release must not follow the stable releases, so it has no checkver or autoupdate.
-          if [ "$pre" = true ]; then jq 'del(.checkver, .autoupdate)' "$tmp/bucket/${name}.json" > "$tmp/alpha.json" && mv "$tmp/alpha.json" "$tmp/bucket/${name}.json"; fi
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
           jq -e . "bucket/${name}.json" > /dev/null
