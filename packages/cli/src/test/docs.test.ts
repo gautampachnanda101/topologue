@@ -498,6 +498,9 @@ describe('the docs build installs only locked packages', () => {
     assert.doesNotMatch(brew, /conflicts_with|__OTHER__/, 'nothing to conflict with');
     assert.match(brew, /class __CLASS__ < Formula/);
     assert.match(release, /--provenance --tag "\$dist"/, 'a pre-release goes under its own npm tag');
+    // While npm holds no stable version, the newest pre-release is what a plain install gets. After a stable one, a pre-release never takes latest from it.
+    assert.match(release, /npm view "\$name" versions --json/, 'the workflow asks npm whether a stable version exists');
+    assert.match(release, /if \[ "\$stable" = no \]; then dist=latest; fi/, 'only then does a pre-release go under latest');
     assert.match(release, /node scripts\/smoke-binary\.mjs[^]*upload-artifact/, 'each program is smoke-tested before it is attached');
     assert.doesNotMatch(release, /NPM_TOKEN|NODE_AUTH_TOKEN/, 'npm uses trusted publishing, so no token is stored');
     assert.match(release, /id-token: write[^]*npm publish \.\/npm-package --access public --provenance/, 'npm is published with an identity and provenance');
@@ -551,12 +554,12 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /gautampachnanda101\/homebrew-tap/);
     assert.match(release, /gautampachnanda101\/scoop-bucket/);
     const install = read('docs/start/install.md');
-    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global @gpachnanda/topologue@alpha']) assert.ok(install.includes(line), line);
+    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global @gpachnanda/topologue']) assert.ok(install.includes(line), line);
     assert.doesNotMatch(install, /topo-alpha/, 'a pre-release is a version of topo, not another package');
     assert.doesNotMatch(install, /No release is published yet|has not been published yet/, 'a pre-release is published');
     assert.match(install, /pre-release/, 'the page says what is published');
     assert.match(install, /topo --version[^]*0\.1\.0-alpha/, 'the page shows what the version looks like');
-    assert.ok(install.includes('npx @gpachnanda/topologue@alpha examples --out playground'), 'the page says how to run it without installing');
+    assert.ok(install.includes('npx @gpachnanda/topologue examples --out playground'), 'the page says how to run it without installing');
     assert.match(read('scripts/build-binary.mjs'), /bin: \{ topo: 'topo\.cjs' \}/, 'the npm package has one program, so npx knows which to run');
     assert.match(read('CONTRIBUTING.md'), /Trusted Publisher[^]*no npm token is stored/, 'the release steps say how npm is set up');
     const boot = read('scripts/bootstrap-npm.sh');

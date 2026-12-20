@@ -268,8 +268,15 @@ jobs:
             echo "::warning::$name is not on npm yet, so it was not published there. Trusted publishing cannot publish a first version: publish it by hand once, then add a Trusted Publisher for this repository and release.yml (see CONTRIBUTING.md). The GitHub release, Homebrew and Scoop are not affected."
             exit 0
           fi
-          # A pre-release goes under its own tag (alpha, beta, rc), so a plain npm install never picks it up.
-          dist=latest; case "$version" in *-*) dist="${version#*-}"; dist="${dist%%.*}";; esac # alpha, beta or rc: scripts/set-release-version.mjs accepts no other pre-release
+          # latest is what a plain npm install gets. A stable version always goes there. A pre-release (-alpha.N, -beta.N, -rc.N) goes there too
+          # while npm holds no stable version, so the newest early build is what people get. Once a stable version exists a pre-release goes under
+          # its own tag instead, and never takes latest away from it.
+          dist=latest
+          case "$version" in *-*)
+            dist="${version#*-}"; dist="${dist%%.*}"
+            stable=$(npm view "$name" versions --json | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log([].concat(JSON.parse(s)).some((v)=>!v.includes("-"))?"yes":"no"))')
+            if [ "$stable" = no ]; then dist=latest; fi;;
+          esac
           if [ "$REHEARSE" = true ]; then
             # Lists what would be published and under which tag. Provenance and the sign-in are only checked by a real publish.
             npm publish ./npm-package --access public --dry-run --tag "$dist"

@@ -34,12 +34,12 @@ Pick the one that suits your computer.
 === "npm (any system with Node.js 22.8 or newer)"
 
     ```sh
-    npm install --global @gpachnanda/topologue@alpha
+    npm install --global @gpachnanda/topologue
     ```
 
     This installs one script with no other packages.
 
-    To try it without installing anything, run it with npx: `npx @gpachnanda/topologue@alpha examples --out playground`. The package has one program, `topo`, so npx runs it.
+    To try it without installing anything, run it with npx: `npx @gpachnanda/topologue examples --out playground`. The package has one program, `topo`, so npx runs it.
 
 === "Download the file"
 
