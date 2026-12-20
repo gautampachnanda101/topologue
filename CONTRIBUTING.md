@@ -35,7 +35,7 @@ CI builds the program and runs it with no Node.js on the path, on Linux and macO
 
 ## Release
 
-Push a tag that matches the version in `packages/cli/package.json`: `v0.1.0` for a release, or `v0.1.0-alpha.1`, `-beta.1` or `-rc.1` for a pre-release. `.github/workflows/release.yml` builds each platform and attaches the archives to a GitHub release. A pre-release is marked as one on GitHub and goes to npm under its own tag (`alpha`, `beta` or `rc`), so `npm install` without a tag never picks it up. Homebrew and Scoop get a pre-release as `topo-alpha`, a separate package that conflicts with `topo`, so a stable install is never replaced by it.
+Push a tag that matches the version in `packages/cli/package.json`: `v0.1.0` for a release, or `v0.1.0-alpha.1`, `-beta.1` or `-rc.1` for a pre-release. `.github/workflows/release.yml` builds each platform and attaches the archives to a GitHub release. A pre-release is marked as one on GitHub and goes to npm under its own tag (`alpha`, `beta` or `rc`), so `npm install` without a tag never picks it up. Homebrew and Scoop have one `topo` and give it the newest version, a pre-release or not. A pre-release is only a version.
 
 To rehearse, run the Release workflow by hand from the Actions tab. It builds and checks everything and publishes nothing unless you turn `dry_run` off.
 

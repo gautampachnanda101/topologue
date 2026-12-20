@@ -8,7 +8,10 @@ const CSS = `
 *{box-sizing:border-box}
 body{margin:0;display:flex;flex-direction:column;height:100vh;background:var(--paper);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#101c24;color:#f4f1ea}
-h1{font-size:16px;margin:0 16px 0 0}
+h1{font-size:16px;margin:0 16px 0 0;flex:1 1 0;min-width:64px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#search{flex:1 1 0;min-width:90px;max-width:220px}
+.tools{display:flex;align-items:center;gap:8px;flex:none}
+@media (max-width:1400px){.brand small{display:none}}
 .brand{display:inline-flex;align-items:center;gap:10px;margin-right:14px;padding-right:18px;border-right:1px solid #2f4350;color:#f4f1ea}.brand svg{width:34px;height:34px;display:block;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.45)}.brand .name{display:flex;flex-direction:column;line-height:1.15}.brand b{font-size:17px;font-weight:700;letter-spacing:.01em}.brand b i{font-style:normal;color:#c8a64b}.brand small{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#8fa1ad}@media(max-width:900px){.brand small{display:none}}
 button,input{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #8f989e;background:transparent;color:inherit}
 button{cursor:pointer}
@@ -71,10 +74,12 @@ let current=0;
 const boxes=new Map();
 const svgOf=()=>views[current].querySelector('svg');
 const full=(s)=>[0,0,+s.getAttribute('width'),+s.getAttribute('height')];
+/* The whole diagram, never larger than it is drawn: one box on a big screen stays box-sized, centred, instead of filling the canvas. */
+const fitted=(s)=>{const f=full(s),vw=s.clientWidth,vh=s.clientHeight;if(!vw||!vh||f[2]>=vw||f[3]>=vh)return f;return[f[2]/2-vw/2,f[3]/2-vh/2,vw,vh]};
 const mini=document.getElementById('mini'),zoomLevel=document.getElementById('zoomlevel');
 let viewport=null;
 const setBox=(b)=>{boxes.set(current,b);svgOf().setAttribute('viewBox',b.join(' '));
-  zoomLevel.textContent=Math.round(full(svgOf())[2]/b[2]*100)+'%';
+  zoomLevel.textContent=Math.round(fitted(svgOf())[2]/b[2]*100)+'%';
   if(viewport){viewport.setAttribute('x',b[0]);viewport.setAttribute('y',b[1]);viewport.setAttribute('width',b[2]);viewport.setAttribute('height',b[3])}};
 const NS='http://www.w3.org/2000/svg';
 const rect=(attrs)=>{const r=document.createElementNS(NS,'rect');for(const k in attrs)r.setAttribute(k,attrs[k]);return r};
@@ -91,7 +96,7 @@ let dragging=false;
 mini.onpointerdown=(e)=>{dragging=true;mini.setPointerCapture(e.pointerId);centreOn(miniPoint(e))};
 mini.onpointermove=(e)=>{if(dragging)centreOn(miniPoint(e))};
 mini.onpointerup=()=>{dragging=false};
-const box=()=>boxes.get(current)||full(svgOf());
+const box=()=>boxes.get(current)||fitted(svgOf());
 const zoom=(f,cx,cy)=>{const[x,y,w,h]=box();const px=cx===undefined?x+w/2:cx,py=cy===undefined?y+h/2:cy;
   const max=full(svgOf())[2]*4;if((f>1&&w>max)||(f<1&&w<150))return;setBox([px-(px-x)*f,py-(py-y)*f,w*f,h*f])};
 const pan=(dx,dy)=>{const[x,y,w,h]=box();setBox([x+dx*w,y+dy*h,w,h])};
@@ -231,11 +236,11 @@ document.onkeydown=(e)=>{if(e.target===search||(e.target.closest&&e.target.close
   const here=e.target.closest&&e.target.closest('.node');
   if(here&&DIRECTIONS[e.key]){const next=neighbour(here,e.key);if(next){next.focus();keepInView(next)}e.preventDefault();return}
   const moves={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]};
-  if(e.key==='+'||e.key==='=')zoom(1/1.2);else if(e.key==='-')zoom(1.2);else if(e.key==='0')setBox(full(svgOf()));
+  if(e.key==='+'||e.key==='=')zoom(1/1.2);else if(e.key==='-')zoom(1.2);else if(e.key==='0')setBox(fitted(svgOf()));
   else if(e.key==='Escape')overview();else if(e.key==='/'){search.focus()}else if(moves[e.key])pan(...moves[e.key]);else return;e.preventDefault()};
 document.getElementById('in').onclick=()=>zoom(1/1.2);
 document.getElementById('out').onclick=()=>zoom(1.2);
-document.getElementById('fit').onclick=()=>setBox(full(svgOf()));
+document.getElementById('fit').onclick=()=>setBox(fitted(svgOf()));
 const root=document.documentElement;
 const stored=(()=>{try{return localStorage.getItem('topologue-theme')}catch{return null}})();
 root.dataset.theme=stored||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
@@ -280,7 +285,7 @@ export function html(title: string, scenes: readonly Scene[]): string {
     ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}"${CATALOGUES.has(s.name) ? ` class="catalogue${scenes.findIndex((o) => CATALOGUES.has(o.name)) === i ? ' first-catalogue' : ''}"` : ''}>${xml(s.title)}</button>`),
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
-    '<button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme">Light / dark</button></header>',
+    '<span class="tools"><button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme">Light / dark</button></span></header>',
     '<nav id="crumbs" aria-label="Where you are" hidden><button type="button" id="back" title="Go back to the box you came from (Alt+Left)" disabled>\u2190 Back</button><ol></ol></nav>',
     '<main>',
     '<div id="stage">',

@@ -9,8 +9,8 @@ Topologue is one program, `topo`. It draws on your own computer and never needs 
 
 ## Get the program
 
-!!! honest "No release is published yet"
-    The commands below work from the first release, `v0.1.0`, which has not been published yet. Until then you can build the program from its source; [CONTRIBUTING.md](https://github.com/gautampachnanda101/topologue/blob/main/CONTRIBUTING.md) has the steps.
+!!! honest "This is an early version"
+    What you can install today is a pre-release, `0.1.0-alpha`. It runs, but it will change, and some things will break. There is no stable release yet. Homebrew and Scoop install it as `topo`, like any other version.
 
 Pick the one that suits your computer.
 
@@ -34,14 +34,12 @@ Pick the one that suits your computer.
 === "npm (any system with Node.js 22.8 or newer)"
 
     ```sh
-    npm install --global @gpachnanda/topologue
+    npm install --global @gpachnanda/topologue@alpha
     ```
 
     This installs one script with no other packages.
 
-    To try it without installing anything, run it with npx: `npx @gpachnanda/topologue examples --out playground`. The package has one program, `topo`, so npx runs it.
-
-    Early builds are marked `alpha`, `beta` or `rc`. To try one, run `npm install --global @gpachnanda/topologue@alpha`, or install `topo-alpha` with Homebrew or Scoop, or download it from the GitHub releases page. `topo-alpha` and `topo` both install a program called `topo`, so you can have only one of them at a time.
+    To try it without installing anything, run it with npx: `npx @gpachnanda/topologue@alpha examples --out playground`. The package has one program, `topo`, so npx runs it.
 
 === "Download the file"
 
@@ -54,7 +52,7 @@ topo --version
 topo --help
 ```
 
-You should see the version, then a short description of every command and a list of formats. If you do, you are ready.
+You should see a version that starts with `0.1.0-alpha`, then a short description of every command and a list of formats. If you do, you are ready.
 
 !!! tip "Try it on a real example straight away"
     ```sh
@@ -67,8 +65,8 @@ You should see the version, then a short description of every command and a list
 
 | What you see | What to do |
 | --- | --- |
-| `node: command not found` | Install Node.js 22.8 or newer from [nodejs.org](https://nodejs.org/). |
-| A message about the Node.js version | Switch to 22.8 or newer. Version managers such as asdf and nvm both work. |
+| `node: command not found` (npm only) | Install Node.js 22.8 or newer from [nodejs.org](https://nodejs.org/). Homebrew, Scoop and the downloaded file do not need Node.js. |
+| A message about the Node.js version (npm only) | Switch to 22.8 or newer. Version managers such as asdf and nvm both work. |
 | `topo: command not found` | Open a new terminal, so your path is read again. If that does not help, check that the folder the installer used is on your path. |
 | `address already in use` | Another program has port 4321. Add `--port 5000` (or any free port) to the command. |
 

@@ -503,3 +503,30 @@ test.describe('choosing a workspace, then a view', () => {
     expect(problems).toEqual([]);
   });
 });
+
+test.describe('the first workspace of a collection looks right on a laptop screen', () => {
+  test.use({ viewport: { width: 1288, height: 760 } });
+
+  test('the header controls stay in one row, with the views on the row below', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(COLLECTION);
+    const top = async (selector) => (await page.locator(selector).boundingBox()).y;
+    const row = await top('header .brand');
+    for (const selector of ['#workspace-select', '#viewsbtn', '#search', '#fit', '#overview', '#theme']) {
+      expect(Math.abs((await top(selector)) - row), `${selector} is in the first row`).toBeLessThan(30);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  test('a view with one box shows it at a sensible size, not magnified to fill the screen', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(COLLECTION);
+    const canvas = await shown(page).boundingBox();
+    const node = await shown(page).locator('.node').first().boundingBox();
+    expect(node.width, 'one box is well under the width of the canvas').toBeLessThan(canvas.width * 0.5);
+    await page.locator('#fit').click();
+    const fitted = await shown(page).locator('.node').first().boundingBox();
+    expect(fitted.width, 'Fit does not magnify it either').toBeLessThan(canvas.width * 0.5);
+    expect(problems).toEqual([]);
+  });
+});
