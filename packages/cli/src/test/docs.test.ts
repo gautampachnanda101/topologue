@@ -523,6 +523,13 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /ruby -c/);
     assert.match(release, /jq -e \. /);
     assert.match(release, /npm publish \.\/npm-package --access public --dry-run --tag/, 'a rehearsal asks npm what it would publish');
+    // The npm job signs in with the workflow's own identity. A registry-url on setup-node writes an .npmrc that names a placeholder
+    // token, and the publish then fails with a 404 instead of using that identity. The repository that publishes this way works without it.
+    const npmJob = (parseYaml(release) as { jobs: Record<string, { steps: { uses?: string; with?: Record<string, unknown> }[] }> }).jobs.npm!;
+    const setupNode = npmJob.steps.find((st) => st.uses?.startsWith('actions/setup-node'));
+    assert.ok(setupNode, 'the npm job sets up Node.js');
+    assert.equal(setupNode!.with?.['registry-url'], undefined, 'no placeholder token is written for npm');
+    assert.match(release, /npm publish \.\/npm-package --access public --provenance --tag "\$dist" --registry https:\/\/registry\.npmjs\.org --ignore-scripts/, 'the registry is named, and no script of the package runs');
     assert.match(release, /only a tag, or a manual run with dry_run off, publishes/, 'the workflow says what is and is not published');
     assert.match(release, /gh release edit "\$TAG" --prerelease="\$pre"/, 'a re-run sets the kind of release');
     assert.match(release, /git\/ref\/tags\/\$\{TAG\}[^]*does not exist/, 'a manual run needs a tag that exists');
