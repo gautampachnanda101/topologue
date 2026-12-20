@@ -23,7 +23,8 @@ topo export my-shop --format all --out out
 
 The full list is in [Formats](../reference/formats.md). Once you have the files, [Use your exports](use-your-exports.md) says what to do with each one, and `topo formats` prints a one-line hint for every format.
 
-!!! honest "Checked by us, not by their tools"
-    The diagram-language files follow each language's syntax, but we have not run them through those tools yet. If one rejects a file, tell us.
+> **Not tried in their tools yet**
+>
+> We wrote these files to each language's syntax, but we haven't opened them in those tools yet. If one rejects a file, please tell us.
 
 Long names are split over two lines when they sit beside an icon, and shortened with `…` when two lines are not enough. Connector labels are shortened after 24 letters. PNG and Word use a simple block font, and show other alphabets as `?`. Use SVG or HTML for those.

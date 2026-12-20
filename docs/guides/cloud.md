@@ -56,5 +56,6 @@ workspace estate "Cloud estate" {
 
 Any element with `icon aws:step-functions` now shows your file. Files that are too big (over 64 KB), not SVG, or unsafe are skipped with a warning.
 
-!!! honest "Where your icons show"
-    Your own icons appear in SVG and the interactive HTML page. PNG and PDF still draw Topologue's built-in shape. Topologue does not bundle any vendor artwork, and a provider that is not in the list above still needs your own icon folder.
+> **Where your icons show**
+>
+> Your own icons appear in SVG and the interactive HTML page. PNG and PDF still draw Topologue's built-in shape. Topologue does not bundle any vendor artwork, and a provider that is not in the list above still needs your own icon folder.

@@ -54,5 +54,6 @@ The steps for every format are in [Use your exports](../guides/use-your-exports.
 
 Data formats need at least one `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`.
 
-!!! honest "Not yet checked in the real tools"
-    Our tests check each format's content. We have not yet opened the diagram-language files in the tools that read them, so we do not call them verified.
+> **Not tried in the real tools yet**
+>
+> Our tests check what is inside each file. We haven't opened the diagram files in the tools that read them yet, so we don't call them verified.

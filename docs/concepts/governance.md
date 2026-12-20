@@ -18,8 +18,9 @@ rule datastores-stay-in-domain "Datastores are only used inside their own domain
 
 In the browser editor, broken rules show up under **Problems**, with the file and line. Rules can look at kind, owner, domain, lifecycle, tags, technology and more.
 
-!!! honest "Rules are not checked on export"
-    `topo export` does not run your own rules, and there is no `topo check` command yet. Today you see rule results in the editor.
+> **Export doesn't run your rules**
+>
+> `topo export` does not run your own rules, and there is no `topo check` command yet. Today you see rule results in the editor.
 
 ## Decisions
 

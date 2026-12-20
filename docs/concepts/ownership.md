@@ -39,5 +39,6 @@ Parts inside the system inherit the owner. You only repeat it when a part belong
   <figcaption>The banking example has five organisations, eleven domains and twenty-one teams.</figcaption>
 </figure>
 
-!!! honest "Visibility rules"
-    The language describes `visibility` (public, partner, internal, private) and Topologue reports a `visibility-violation` when a relationship breaks it. Read [the language reference](../dsl.md#52-visibility-across-organisations) for the exact meaning.
+> **Visibility rules**
+>
+> The language describes `visibility` (public, partner, internal, private) and Topologue reports a `visibility-violation` when a relationship breaks it. Read [the language reference](../dsl.md#52-visibility-across-organisations) for the exact meaning.

@@ -675,3 +675,12 @@ describe('notation shapes are documented and shown', () => {
     }
   });
 });
+
+describe('the pages read the same on GitHub as on the site', () => {
+  // GitHub shows a page as plain Markdown. A tab (=== "x") or a note (!!! kind) is MkDocs-only, and shows up there as stray text with broken code blocks.
+  const pages = (dir: string): string[] => readdirSync(join(repo, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? pages(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
+  it('use no tabs and no notes that only the site understands', () => {
+    const bad = [...pages('docs'), 'README.md', 'CONTRIBUTING.md'].flatMap((page) => read(page).split('\n').map((line, i) => ({ page, line, n: i + 1 })).filter(({ line }) => /^(=== "|!!! |\?\?\? )/.test(line)).map(({ page, n }) => `${page}:${n}`));
+    assert.deepEqual(bad, []);
+  });
+});

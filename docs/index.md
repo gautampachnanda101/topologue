@@ -135,5 +135,6 @@ shop.orders -> shop.db "saves the order"
 
 That is all it takes. Run `topo export` and you get a landscape view, a container view, and a file for every tool listed on the [formats page](reference/formats.md).
 
-!!! honest "We are early, and we will tell you where"
-    Topologue is a young project. The language, the drawings, the exports and the browser editor all work today. Editing OpenAPI and AsyncAPI files from the diagram, comparing two versions of a model, and an AI assistant interface are planned and **not built yet**. The page called [what is built and what is planned](reference/status.md) is kept honest, line by line.
+> **This is early software**
+>
+> The language, the drawings, the exports and the browser editor all work today. Editing OpenAPI and AsyncAPI files from the diagram, comparing two versions of a model, and an AI assistant interface are **not built yet**. The [status page](reference/status.md) lists what works and what doesn't.

@@ -35,5 +35,6 @@ shop.web -> shop.orders-api."POST /orders" "creates the order"
 
 The part in quotes is checked against the file.
 
-!!! honest "Limits"
-    Files are read, not written. `oneOf`, `anyOf`, Avro and Protobuf payloads are not drawn. Request headers and security schemes are not drawn.
+> **Limits**
+>
+> Files are read, not written. `oneOf`, `anyOf`, Avro and Protobuf payloads are not drawn. Request headers and security schemes are not drawn.

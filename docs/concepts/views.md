@@ -31,8 +31,9 @@ view shop-inside "Inside the shop" {
 }
 ```
 
-!!! warning "Your views replace the automatic ones"
-    Once you define a view, your views replace the automatic landscape and system views. Flows and deployments are still drawn. Add every view you want to keep.
+> **Your views replace the automatic ones**
+>
+> Once you define a view, your views replace the automatic landscape and system views. Flows and deployments are still drawn. Add every view you want to keep.
 
 ## Drill down
 

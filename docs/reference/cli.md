@@ -125,5 +125,6 @@ topo icons [--out <dir>]
 
 Lists the shapes you can give a box in a `.topo` file, as the `shape` or `icon` property (`database`, `queue`, `browser` and so on). You only need it while writing a workspace by hand, to find a name. With `--out` it also writes `icons.svg`, a sheet that shows each one.
 
-!!! honest "Other commands"
-    The language reference lists more commands (`fmt`, `import`, `query`, `edit`, `mcp`). They are planned and do not exist yet.
+> **Other commands**
+>
+> The language reference lists more commands (`fmt`, `import`, `query`, `edit`, `mcp`). They are planned and do not exist yet.

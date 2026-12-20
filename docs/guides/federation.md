@@ -18,5 +18,6 @@ Things from an import are referred to as `platform.something`. They are marked *
 
 The [federated](https://github.com/gautampachnanda101/topologue/tree/main/examples/federated) and [banking](https://github.com/gautampachnanda101/topologue/tree/main/examples/banking) examples show it working.
 
-!!! honest "Local paths only"
-    Imports from a local path work. Imports from a git address, and pinning them in a lock file, are planned.
+> **Local paths only**
+>
+> Imports from a local path work. Imports from a git address, and pinning them in a lock file, are planned.
