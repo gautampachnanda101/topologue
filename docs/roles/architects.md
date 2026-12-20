@@ -33,5 +33,6 @@ You carry the big picture. It goes out of date the week after you draw it. Topol
 
 `topo export --format html` makes one file that works offline. `pdf` and `docx` make documents. `confluence` and `notion` make pages you can import. See [Exports](../guides/exports.md).
 
-!!! honest "What is not here yet"
-    Topologue does not compare two versions of your architecture, and it has no command that fails a build on a broken rule. Rules show up in the browser editor under **Problems**. See [Status](../reference/status.md).
+> **What is not here yet**
+>
+> Topologue does not compare two versions of your architecture, and it has no command that fails a build on a broken rule. Rules show up in the browser editor under **Problems**. See [Status](../reference/status.md).

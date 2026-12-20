@@ -122,5 +122,6 @@ topo icons [--out <dir>]
 
 Lists the built-in shapes, or writes them to a folder.
 
-!!! honest "Other commands"
-    The language reference lists more commands (`fmt`, `import`, `query`, `edit`, `mcp`). They are planned and do not exist yet.
+> **Other commands**
+>
+> The language reference lists more commands (`fmt`, `import`, `query`, `edit`, `mcp`). They are planned and do not exist yet.

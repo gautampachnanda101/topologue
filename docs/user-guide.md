@@ -450,7 +450,7 @@ topo formats
 
 Add a name to see one format, for example `topo formats notion`. After an export of up to three formats, Topologue prints the same hint for each one on the error output, so the list of files stays clean.
 
-**What we have and have not checked.** Our tests check what is inside each file. We have not opened every file in the other tool it is meant for, so the steps below for other people's tools describe how those tools usually work. Menus change. If a step does not match what you see, use that tool's own help, and tell us so we can fix this page.
+**What we have and have not checked.** Our tests check what is inside each file. We haven't opened every file in the tool it is meant for, so the steps below describe how those tools usually work. Menus change. If a step doesn't match what you see, use that tool's own help, and tell us so we can fix this page.
 
 #### Share something people can look at
 

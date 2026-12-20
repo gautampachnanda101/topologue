@@ -7,8 +7,9 @@ description: What to do with each file Topologue writes, step by step.
 
 Topologue writes files. It does not log in to anything or send anything anywhere, so the last step is always yours: open the file, or put it where you want it. This page tells you that last step for every format.
 
-!!! tip "Short on time?"
-    Run `topo formats` to see one line for every format. Add a name to see one format, for example `topo formats notion`. After an export, Topologue prints the same hint for the formats it just wrote.
+> **Short on time?**
+>
+> Run `topo formats` to see one line for every format. Add a name to see one format, for example `topo formats notion`. After an export, Topologue prints the same hint for the formats it just wrote.
 
 ## Make the files
 
@@ -20,8 +21,9 @@ You get one folder for each format inside `out`, for example `out/html/architect
 
 To see every format at once, use `--format all`. The names are listed in [Formats](../reference/formats.md).
 
-!!! honest "What we have and have not checked"
-    Our tests check what is inside each file. We have not opened every file in the other tool it is meant for, so the steps below for other people's tools describe how those tools usually work. Menus change. If a step does not match what you see, use that tool's own help, and tell us so we can fix this page.
+> **What we haven't tried**
+>
+> Our tests check what is inside each file. We haven't opened every file in the tool it is meant for, so the steps below describe how those tools usually work. Menus change. If a step doesn't match what you see, use that tool's own help, and tell us so we can fix this page.
 
 ## Share something people can look at
 

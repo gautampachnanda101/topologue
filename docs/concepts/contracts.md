@@ -42,5 +42,6 @@ Types include `string`, `integer`, `number`, `decimal`, `boolean`, `date`, `date
   <figcaption>The data model view.</figcaption>
 </figure>
 
-!!! honest "Reading only"
-    Topologue reads OpenAPI, AsyncAPI and JSON Schema. It does not yet write changes back to those files. The limits of what is drawn (for example `oneOf`, Avro and Protobuf) are listed in the [user guide](../user-guide.md#look-at-your-data-and-your-events).
+> **Reading only**
+>
+> Topologue reads OpenAPI, AsyncAPI and JSON Schema. It does not yet write changes back to those files. The limits of what is drawn (for example `oneOf`, Avro and Protobuf) are listed in the [user guide](../user-guide.md#look-at-your-data-and-your-events).

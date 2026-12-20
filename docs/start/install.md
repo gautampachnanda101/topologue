@@ -5,45 +5,46 @@ description: Get the topo program running on your computer in a few minutes.
 
 # Install Topologue
 
-Topologue is one program, `topo`. It draws on your own computer and never needs an account or a network connection. Every guide on this site uses `topo` and nothing else.
+Topologue is one program, `topo`. It draws on your own computer and never needs an account or a network connection. Every guide here uses `topo` and nothing else.
 
 ## Get the program
 
-!!! honest "This is an early version"
-    What you can install today is a pre-release, `0.1.0-alpha`. It runs, but it will change, and some things will break. There is no stable release yet. Homebrew and Scoop install it as `topo`, like any other version.
+> **This is an early version.** What you can install today is a pre-release, `0.1.0-alpha`. It works, but expect rough edges, and things will change. There is no stable release yet, so every route below gives you the newest alpha.
 
-Pick the one that suits your computer.
+Pick one.
 
-=== "Homebrew (macOS and Linux)"
+### Homebrew (macOS and Linux)
 
-    ```sh
-    brew install gautampachnanda101/tap/topo
-    ```
+```sh
+brew install gautampachnanda101/tap/topo
+```
 
-    This installs one file, `topo`. It needs nothing else, not even Node.js.
+This installs one file, `topo`. You don't need Node.js. To update later, run `brew upgrade topo`.
 
-=== "Scoop (Windows)"
+### Scoop (Windows)
 
-    ```powershell
-    scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket
-    scoop install topo
-    ```
+```powershell
+scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket
+scoop install topo
+```
 
-    This installs one file, `topo.exe`. It needs nothing else, not even Node.js.
+This installs one file, `topo.exe`. You don't need Node.js. To update later, run `scoop update topo`.
 
-=== "npm (any system with Node.js 22.8 or newer)"
+### npm (needs Node.js 22.8 or newer)
 
-    ```sh
-    npm install --global @gpachnanda/topologue
-    ```
+```sh
+npm install --global @gpachnanda/topologue
+```
 
-    This installs one script with no other packages.
+This installs one script and nothing else. To update later, run the same command again.
 
-    To try it without installing anything, run it with npx: `npx @gpachnanda/topologue examples --out playground`. The package has one program, `topo`, so npx runs it.
+To try it without installing anything, use npx: `npx @gpachnanda/topologue examples --out playground`. The package has one program, `topo`, so npx runs that.
 
-=== "Download the file"
+Early builds are named `alpha`, `beta` or `rc`. Until a stable release exists, a plain install gets the newest one. After that, a plain install gets the stable version, and you can ask for an early build by name, for example `@gpachnanda/topologue@alpha`.
 
-    Each release on [GitHub](https://github.com/gautampachnanda101/topologue/releases) has one archive for each system: `topo_Darwin_arm64.tar.gz`, `topo_Darwin_x86_64.tar.gz`, `topo_Linux_arm64.tar.gz`, `topo_Linux_x86_64.tar.gz` and `topo_Windows_x86_64.zip`, and a `checksums.txt` file. Unpack the archive and put `topo` somewhere on your path.
+### Download the file
+
+Each release on [GitHub](https://github.com/gautampachnanda101/topologue/releases) has one archive for each system: `topo_Darwin_arm64.tar.gz`, `topo_Darwin_x86_64.tar.gz`, `topo_Linux_arm64.tar.gz`, `topo_Linux_x86_64.tar.gz` and `topo_Windows_x86_64.zip`, plus a `checksums.txt` file. Unpack the archive and put `topo` somewhere on your path.
 
 ## Check that it works
 
@@ -52,14 +53,16 @@ topo --version
 topo --help
 ```
 
-You should see a version that starts with `0.1.0-alpha`, then a short description of every command and a list of formats. If you do, you are ready.
+`topo --version` prints the version, which starts with `0.1.0-alpha` for now. `topo --help` lists every command and the formats you can export.
 
-!!! tip "Try it on a real example straight away"
-    ```sh
-    topo examples --out playground
-    topo serve playground
-    ```
-    The first command writes a copy of the twenty-one examples. The second opens them in your browser. You can click around and change things without touching anything else.
+Then try it on an example:
+
+```sh
+topo examples --out playground
+topo serve playground
+```
+
+The first command writes a copy of the twenty-one examples. The second opens them in your browser, where you can click around and change things without touching anything else.
 
 ## If something goes wrong
 

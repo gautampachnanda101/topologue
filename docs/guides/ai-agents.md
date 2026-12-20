@@ -55,5 +55,6 @@ Read them in full before you rely on them. They are short.
 
 An agent can still be wrong about your system. Look at the diff for invented systems, wrong directions on a connection and an owner that is a guess. `topo check` finds broken references and broken rules. It cannot tell you that a connection is not real.
 
-!!! note "Not built yet"
-    There is no server that lets an agent call Topologue as a tool. It is planned and not built; see the [status page](../reference/status.md). Today the agent uses the command line.
+> **Not built yet**
+>
+> There is no server that lets an agent call Topologue as a tool. It is planned and not built; see the [status page](../reference/status.md). Today the agent uses the command line.

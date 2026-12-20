@@ -46,7 +46,8 @@ Open **Edit** and use **Add a diagram**. Pick the type, give it a name, and say 
 - Topologue refuses a change that would break the workspace, and tells you why.
 - Save writes real files. Serve a copy while you learn: `topo examples --out playground` writes one, and `topo serve playground` opens it with a **Workspace** menu in the header to switch between every example.
 
-!!! honest "What the editor cannot do yet"
-    You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. Undo remembers one save, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
+> **What the editor cannot do yet**
+>
+> You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. Undo remembers one save, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
 
 The full list of keys and gestures is in the [user guide](../user-guide.md#explore-the-interactive-page).

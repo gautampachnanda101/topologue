@@ -27,5 +27,6 @@ You want to know what your service depends on, who depends on it, and what its A
 2. Point it at its contract: `provides api orders-api { openapi "./orders.yaml" }`.
 3. Run `topo serve` and click through.
 
-!!! honest "Read, not write"
-    Topologue reads OpenAPI, AsyncAPI and JSON Schema files. It does not yet write changes back to them.
+> **Read, not write**
+>
+> Topologue reads OpenAPI, AsyncAPI and JSON Schema files. It does not yet write changes back to them.
