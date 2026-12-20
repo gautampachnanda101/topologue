@@ -64,9 +64,15 @@ export const PAGES: Record<string, Page> = {
     examples: [['topo agent', 'list them'], ['topo agent scan-repository', 'print one skill'], ['topo agent --out agent-kit', 'write them all']],
     next: 'Copy steering.md into your agent\u2019s instruction file and the skills folder to where it reads skills.',
   },
+  version: {
+    usage: 'topo version',
+    about: 'Says which version of topo this is and what it runs on: the version, Node.js and the system. Put it in a bug report. For a script, topo --version prints only the version number.',
+    examples: [['topo version', 'two lines: the version, then what it runs on'], ['topo version | head -1', 'just the first line']],
+    next: 'Early versions are named alpha, beta or rc. To update, use the way you installed it: brew upgrade topo, scoop update topo, or npm install --global @gpachnanda/topologue.',
+  },
   icons: {
     usage: 'topo icons [--out <dir>]',
-    about: 'Lists every shape Topologue can draw on a box. With --out it also writes icons.svg, a sheet that shows each one.',
+    about: 'Lists the shapes you can give a box in a .topo file, as the shape or icon property, such as database, queue or browser. You only need it while writing a workspace by hand, to find a name. With --out it also writes icons.svg, a sheet that shows each one.',
     options: [['--out, -o', 'write icons.svg into this folder']],
     examples: [['topo icons', 'list the shapes'], ['topo icons --out shapes', 'write the sheet']],
     next: 'Use a shape name in your workspace with the shape property.',

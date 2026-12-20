@@ -44,7 +44,7 @@ topo help [command]
 topo <command> --help
 ```
 
-`topo help` shows every command, three steps to start with, and where more help is. `topo help export` (or `topo export --help`) shows one page: what the command is for, its options, examples you can copy, and what to do next. If you mistype a command, `topo` suggests the one you probably meant.
+`topo help` shows the usage, then every command in one line each, three steps to start with, and where more help is. `topo help export` (or `topo export --help`) shows one page: what the command is for, its options, examples you can copy, and what to do next. If you mistype a command, `topo` suggests the one you probably meant.
 
 ## Colour
 
@@ -98,13 +98,16 @@ topo agent [name] [--out <dir>]
 
 Lists the steering and skills for an AI agent. Name one (`steering`, `scan-repository`, `draw-architecture` or `check-architecture`) to print it. With `--out`, it writes all of them, the language reference and a `VERSION` file into a folder. They match this program, so run it on the machine where the agent works. See [Use Topologue with an AI agent](../guides/ai-agents.md).
 
-## `--version`
+## `version`
 
 ```sh
+topo version
 topo --version
 ```
 
-Prints the version of this program.
+`topo version` prints two lines: the version, then what it runs on (Node.js, the system and its chip). Put both in a bug report. `topo --version` (or `-v`) prints only the version number, for a script to read.
+
+Early versions are named `alpha`, `beta` or `rc`. To update, use the way you installed topo: `brew upgrade topo`, `scoop update topo` or `npm install --global @gpachnanda/topologue`.
 
 ## `serve`
 
@@ -120,7 +123,7 @@ Opens the browser editor on `127.0.0.1`. Default port 4321.
 topo icons [--out <dir>]
 ```
 
-Lists the built-in shapes, or writes them to a folder.
+Lists the shapes you can give a box in a `.topo` file, as the `shape` or `icon` property (`database`, `queue`, `browser` and so on). You only need it while writing a workspace by hand, to find a name. With `--out` it also writes `icons.svg`, a sheet that shows each one.
 
 > **Other commands**
 >

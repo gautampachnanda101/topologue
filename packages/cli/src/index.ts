@@ -20,6 +20,7 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo home [--init]
        topo language
        topo agent [name] [--out <dir>]
+       topo version
        topo --version
        topo icons [--out <dir>]
 
@@ -33,19 +34,20 @@ With several formats, each one is written to its own folder under --out.
 check lists the errors and warnings, including your rule blocks, and exits 1 on an error (or on a warning with --strict).
 With --against it also exports the formats and fails if a file in <dir> is missing or differs, so a pipeline can catch diagrams that are out of date.
 
-examples lists the example workspaces that come with this program. Name one to print its workspace.topo, or add --out to write it (or all of them) into a folder, ready for topo serve.
-home prints where topo keeps its settings, the examples and your workspaces: ~/.topo, or the folder in TOPO_HOME. Add --init to create it. config.json there can set port (for topo serve) and format (for topo export). With no workspace given, topo serve opens the workspaces in your home folder when the current folder has none.
-language prints the Topo language reference that belongs to this program, so a person or an AI agent writes what this version reads.
-agent lists the steering and skills for an AI agent. Name one to print it, or add --out to write all of them, with the language reference and a VERSION file, into a folder. They match this program, so use them on a remote machine.
+Commands
+  serve      open the editor in your browser, on this computer (port 4321)
+  export     write the workspace as pictures, documents and diagram files
+  check      list what is wrong in a workspace; exits 1, so a build can stop on it
 
-formats says what to do with the files each format writes, so you know how to open or import them. Name a format to see only that one.
-export prints the same hint for each format it writes. The full steps are in the guide: ${GUIDE}
+  examples   the example workspaces that come with this program
+  formats    what to do with the files each export format writes
+  language   the Topo language reference for this version
+  icons      the shapes (shape, icon) you can give a box in a .topo file
+  home       where topo keeps its settings, the examples and your workspaces
+  agent      steering and skills so an AI agent can draw with topo
+  version    the version, and what it runs on
 
-icons lists the shapes Topologue draws. With --out it also writes icons.svg, a sheet showing every one.
-
-serve opens the workspace in your browser at http://127.0.0.1:<port>/ (default port 4321).
-Give it a folder of workspaces, such as examples, and the page opens the first one, with a selector in the header to switch.
-You can look at every view and change the workspace. Saved changes are written to your .topo files.
+What to do with each export format is in the guide: ${GUIDE}
 `;
 
 export interface Io {
@@ -84,6 +86,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   const [command, workspace = '.', ...extra] = positionals;
   if (values.help) { io.out(command !== undefined && command in PAGES ? render(command, sOut) : overview(sOut)); return 0; }
   if (values.version) { io.out(`${version()}\n`); return 0; }
+  if (command === 'version') return positionals[1] === undefined ? (io.out(`topo ${version()}\nnode ${process.version}, ${process.platform} ${process.arch}\n`), 0) : fail(`unexpected argument '${positionals[1]}'`);
   if (command === 'help') return help(positionals[1], positionals[2], sOut, io, fail);
   if (command !== undefined && !(command in PAGES)) {
     fail(`unknown command '${command}'.${didYouMean(command, [...Object.keys(PAGES), 'help'])} Run topo help to see every command.`);
@@ -336,7 +339,7 @@ function painted(io: Io): Io {
 
 /** The overview: the usage lines, where to start, and where more help is. */
 function overview(s: Style): string {
-  const usage = USAGE.replace(/^Usage:/, s.bold('Usage:')).replace(/\btopo (serve|export|check|formats|examples|home|language|agent|icons)\b/g, (m) => s.cyan(m));
+  const usage = USAGE.replace(/^Usage:/, s.bold('Usage:')).replace(/^Commands$/m, s.bold('Commands')).replace(/\btopo (serve|export|check|formats|examples|home|language|agent|icons|version)\b/g, (m) => s.cyan(m));
   const start = START.map(([command, what]) => `  ${s.cyan(command)}\n      ${s.dim(what)}`).join('\n');
   return `${usage}\n${s.bold('Start here')}\n${start}\n\n${s.bold('More help')}\n  ${s.cyan('topo help <command>')}   a page for one command, with examples (also: topo <command> --help)\n  ${s.cyan('topo formats')}          what to do with each export format\n  Guide: ${GUIDE}\n\n${s.bold('Colour')}\n  Colour shows only in a terminal. Set NO_COLOR=1 to turn it off, or FORCE_COLOR=1 to keep it when you pipe the output.\n`;
 }

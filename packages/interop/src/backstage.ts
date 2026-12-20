@@ -24,21 +24,29 @@ export function toBackstage(model: Model, options: { namespace?: string; include
   const notes: MappingNote[] = [];
   const entities: Entity[] = [];
   const els = model.elements;
+  /**
+   * The Backstage name of an element by path. A thing imported from another workspace is named by its path in that workspace,
+   * so the name is the one that workspace's own export gives it, and registering both catalogs makes the references meet.
+   */
+  const nm = (path: string): string => {
+    const e = els.get(path);
+    return backstageName(e && e.readOnly && e.workspace && path.startsWith(`${e.workspace}.`) ? path.slice(e.workspace.length + 1) : path);
+  };
   const include = (e: Element) => options.includeImported || !e.readOnly;
   const meta = (e: Element, extra: Record<string, unknown> = {}) => {
     const annotations: Record<string, string> = { 'topologue.dev/path': e.path, 'topologue.dev/source': `${e.location.file}` };
     if (e.icon) annotations['topologue.dev/icon'] = e.icon;
-    const m: Record<string, unknown> = { name: backstageName(e.path), ...(options.namespace ? { namespace: options.namespace } : {}) };
+    const m: Record<string, unknown> = { name: nm(e.path), ...(options.namespace ? { namespace: options.namespace } : {}) };
     if (e.title) m.title = e.title;
     if (e.description) m.description = e.description;
     if (e.tags.length) m.tags = e.tags.map((t) => t.toLowerCase().replace(/[^a-z0-9-]/g, '-'));
     m.annotations = annotations;
     return { ...m, ...extra };
   };
-  const ownerRef = (e: Element): string => (e.owner ? `group:${backstageName(e.owner)}` : 'group:unowned');
+  const ownerRef = (e: Element): string => (e.owner ? `group:${nm(e.owner)}` : 'group:unowned');
   const systemOf = (e: Element) => {
     const s = e.system && els.get(e.system);
-    return s && s.kind === 'system' ? backstageName(s.path) : undefined;
+    return s && s.kind === 'system' ? nm(s.path) : undefined;
   };
   let needUnowned = false;
 
@@ -47,8 +55,8 @@ export function toBackstage(model: Model, options: { namespace?: string; include
     if (!ORG_KINDS.has(e.kind) || e.kind === 'role') continue;
     const parent = e.parent ? els.get(e.parent) : undefined;
     const type = { enterprise: 'enterprise', org: 'organization', domain: 'domain', pod: 'team', team: 'team' }[e.kind as 'enterprise' | 'org' | 'domain' | 'pod' | 'team'];
-    const spec: Record<string, unknown> = { type, children: e.children.filter((c) => ORG_KINDS.has(els.get(c)!.kind)).map((c) => backstageName(c)) };
-    if (parent) spec.parent = backstageName(parent.path);
+    const spec: Record<string, unknown> = { type, children: e.children.filter((c) => ORG_KINDS.has(els.get(c)!.kind) && els.get(c)!.kind !== 'role').map((c) => nm(c)) };
+    if (parent) spec.parent = nm(parent.path);
     if (e.title) spec.profile = { displayName: e.title };
     const annotations: Record<string, string> = {};
     const lead = e.properties.lead?.[0];
@@ -59,7 +67,7 @@ export function toBackstage(model: Model, options: { namespace?: string; include
     Object.assign(md.annotations as Record<string, string>, annotations);
     entities.push({ apiVersion: 'backstage.io/v1alpha1', kind: 'Group', metadata: md, spec });
     if (e.kind === 'domain') {
-      entities.push({ apiVersion: 'backstage.io/v1alpha1', kind: 'Domain', metadata: meta(e), spec: { owner: `group:${backstageName(e.path)}` } });
+      entities.push({ apiVersion: 'backstage.io/v1alpha1', kind: 'Domain', metadata: meta(e), spec: { owner: `group:${nm(e.path)}` } });
     }
     if (e.properties.members?.length) notes.push({ level: 'dropped', item: e.path, message: 'members are not exported (Backstage User entities come from your identity provider); lead/channel are kept as annotations' });
   }
@@ -70,10 +78,10 @@ export function toBackstage(model: Model, options: { namespace?: string; include
   const provides = new Map<string, Set<string>>();
   const add = (m: Map<string, Set<string>>, k: string, v: string) => (m.get(k) ?? m.set(k, new Set()).get(k)!).add(v);
   const entityRef = (e: Element): string | undefined => {
-    if (e.kind === 'system' || e.kind === 'external') return `system:${backstageName(e.path)}`;
-    if (e.kind === 'datastore' || e.kind === 'queue') return `resource:${backstageName(e.path)}`;
-    if (e.kind === 'api' || e.kind === 'events') return `api:${backstageName(e.path)}`;
-    if (SOFTWARE_KINDS.has(e.kind)) return `component:${backstageName(e.path)}`;
+    if (e.kind === 'system' || e.kind === 'external') return `system:${nm(e.path)}`;
+    if (e.kind === 'datastore' || e.kind === 'queue') return `resource:${nm(e.path)}`;
+    if (e.kind === 'api' || e.kind === 'events') return `api:${nm(e.path)}`;
+    if (SOFTWARE_KINDS.has(e.kind)) return `component:${nm(e.path)}`;
     return undefined;
   };
   for (const r of model.relationships) {
@@ -102,13 +110,13 @@ export function toBackstage(model: Model, options: { namespace?: string; include
     if (e.kind === 'system') {
       needUnowned ||= !e.owner;
       const spec: Record<string, unknown> = { owner: ownerRef(e) };
-      if (e.domain) spec.domain = backstageName(e.domain);
+      if (e.domain) spec.domain = nm(e.domain);
       entities.push({ apiVersion: 'backstage.io/v1alpha1', kind: 'System', metadata: meta(e), spec });
       continue;
     }
     if (e.kind === 'api' || e.kind === 'events') {
       const provider = e.parent ? els.get(e.parent) : undefined;
-      if (provider) add(provides, provider.path, `api:${backstageName(e.path)}`);
+      if (provider) add(provides, provider.path, `api:${nm(e.path)}`);
       needUnowned ||= !e.owner;
       const spec: Record<string, unknown> = {
         type: e.contract?.format ?? (e.kind === 'events' ? 'asyncapi' : 'openapi'),
@@ -132,7 +140,7 @@ export function toBackstage(model: Model, options: { namespace?: string; include
       const sys = systemOf(e);
       if (sys) spec.system = sys;
       const parent = e.parent ? els.get(e.parent) : undefined;
-      if (!isResource && parent && SOFTWARE_KINDS.has(parent.kind) && parent.kind !== 'system') spec.subcomponentOf = `component:${backstageName(parent.path)}`;
+      if (!isResource && parent && SOFTWARE_KINDS.has(parent.kind) && parent.kind !== 'system') spec.subcomponentOf = `component:${nm(parent.path)}`;
       if (!isResource) {
         if (consumes.has(e.path)) spec.consumesApis = [...consumes.get(e.path)!].sort();
       }
