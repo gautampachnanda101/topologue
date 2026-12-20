@@ -11,22 +11,20 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 **In this view**
 
-- **Author** (person): Writes .topo files and runs topo.
 - **Backstage** (external): Reads the catalog-info.yaml that topo export writes.
 - **Workflows** (system): The three GitHub Actions workflows in .github/workflows. Owner: Maintainers.
+- **@gautampachnanda101** (person): Maintainer: writes .topo files, runs topo, pushes to GitHub.
 - **GitHub** (external): Holds the code, runs the workflows, hosts releases and the docs site.
 - **Homebrew tap** (external): gautampachnanda101/homebrew-tap, installs topo with brew.
 - **npm registry** (external): Hosts @gpachnanda/topologue.
-- **Reader** (person): Opens the exported pictures and documents.
 - **Scoop bucket** (external): gautampachnanda101/scoop-bucket, installs topo with scoop.
 - **topo** (system): The Topologue command line: reads a workspace and writes diagrams and documents. Owner: Maintainers.
 
 **How they connect**
 
-- Author to topo: writes
-- Reader to topo: uses
+- @gautampachnanda101 to topo: writes
 - topo to Backstage: writes catalog-info.yaml for
-- Author to GitHub: pushes changes to
+- @gautampachnanda101 to GitHub: pushes changes to
 - GitHub to Workflows: runs on every pull request
 - Workflows to npm registry: publishes the package to
 - Workflows to Homebrew tap: updates the formula in
@@ -40,16 +38,14 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 **In this view**
 
-- **Author** (person): Writes .topo files and runs topo.
 - **Backstage** (external): Reads the catalog-info.yaml that topo export writes.
 - **Workflows** (system): The three GitHub Actions workflows in .github/workflows. Owner: Maintainers.
-- **Reader** (person): Opens the exported pictures and documents.
+- **@gautampachnanda101** (person): Maintainer: writes .topo files, runs topo, pushes to GitHub.
 - **topo** (system): The Topologue command line: reads a workspace and writes diagrams and documents. Owner: Maintainers.
 
 **How they connect**
 
-- Author to topo: writes
-- Reader to topo: uses
+- @gautampachnanda101 to topo: writes
 - topo to Backstage: writes catalog-info.yaml for
 - Workflows to topo: builds, tests and exports examples with
 
@@ -59,10 +55,9 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 **In this view**
 
-- **Author** (person): Writes .topo files and runs topo.
 - **Backstage** (external): Reads the catalog-info.yaml that topo export writes.
 - **Workflows** (system): The three GitHub Actions workflows in .github/workflows. Owner: Maintainers.
-- **Reader** (person): Opens the exported pictures and documents.
+- **@gautampachnanda101** (person): Maintainer: writes .topo files, runs topo, pushes to GitHub.
 - **@topologue/cli** (container, TypeScript): The topo command line. Owner: Maintainers.
 - **@topologue/core** (container, TypeScript): Topo language: lexer, parser, formatter, model, resolver, rules and format-preserving edits. Owner: Maintainers.
 - **Browser editor** (website, HTML and JavaScript): The page topo serve opens in your browser. Owner: Maintainers.
@@ -71,13 +66,13 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 **How they connect**
 
-- Author to Workspace files: writes
+- @gautampachnanda101 to Workspace files: writes
 - @topologue/cli to Workspace files: reads
 - @topologue/cli to @topologue/core: parses and checks with
 - @topologue/cli to @topologue/interop: exports with
 - @topologue/interop to @topologue/core: reads the model from
 - @topologue/cli to Browser editor: serves
-- Reader to Browser editor: uses
+- @gautampachnanda101 to Browser editor: uses
 - Browser editor to @topologue/cli: sends edits to (asynchronous)
 - @topologue/interop to Backstage: writes catalog-info.yaml for
 - Workflows to @topologue/cli: builds, tests and exports examples with
@@ -137,8 +132,8 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 **In this view**
 
-- **Author** (person): Writes .topo files and runs topo.
 - **Backstage** (external): Reads the catalog-info.yaml that topo export writes.
+- **@gautampachnanda101** (person): Maintainer: writes .topo files, runs topo, pushes to GitHub.
 - **@topologue/cli** (container, TypeScript): The topo command line. Owner: Maintainers.
 - **@topologue/core** (container, TypeScript): Topo language: lexer, parser, formatter, model, resolver, rules and format-preserving edits. Owner: Maintainers.
 - **Workspace files** (datastore, Plain text): The .topo files, and the OpenAPI, AsyncAPI and JSON Schema files they point at. Owner: Maintainers.
@@ -146,7 +141,7 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 **How they connect**
 
-1. Author to @topologue/cli: runs topo export
+1. @gautampachnanda101 to @topologue/cli: runs topo export
 2. @topologue/cli to Workspace files: reads the .topo files
 3. @topologue/cli to @topologue/core: parses, resolves and checks them
 4. @topologue/cli to @topologue/interop: asks for the chosen formats
@@ -159,8 +154,8 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 **In this view**
 
-- **Author** (person): Writes .topo files and runs topo.
 - **Release** (container, GitHub Actions): On a version tag: builds five archives, then publishes them. Owner: Maintainers.
+- **@gautampachnanda101** (person): Maintainer: writes .topo files, runs topo, pushes to GitHub.
 - **GitHub** (external): Holds the code, runs the workflows, hosts releases and the docs site.
 - **Homebrew tap** (external): gautampachnanda101/homebrew-tap, installs topo with brew.
 - **npm registry** (external): Hosts @gpachnanda/topologue.
@@ -168,7 +163,7 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 **How they connect**
 
-1. Author to GitHub: pushes a version tag
+1. @gautampachnanda101 to GitHub: pushes a version tag
 2. GitHub to Release: starts the Release workflow
 3. Release to GitHub: attaches five archives (asynchronous)
 4. Release to Homebrew tap: updates the formula

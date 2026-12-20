@@ -11,8 +11,8 @@ team maintainers "Maintainers" {
   lead "@gautampachnanda101"
 }
 
-person author "Author" "Writes .topo files and runs topo"
-person reader "Reader" "Opens the exported pictures and documents"
+// The only person the repository names, in SPEC.md and in the git history.
+person gautampachnanda101 "@gautampachnanda101" "Maintainer: writes .topo files, runs topo, pushes to GitHub"
 
 external github "GitHub" "Holds the code, runs the workflows, hosts releases and the docs site"
 external npm "npm registry" "Hosts @gpachnanda/topologue"
@@ -56,17 +56,17 @@ system delivery "Workflows" "The three GitHub Actions workflows in .github/workf
   }
 }
 
-author -> topo.files "writes"
+gautampachnanda101 -> topo.files "writes"
 topo.cli -> topo.files "reads"
 topo.cli -> topo.core "parses and checks with"
 topo.cli -> topo.interop "exports with"
 topo.interop -> topo.core "reads the model from"
 topo.cli -> topo.editor "serves"
-reader -> topo.editor "uses"
+gautampachnanda101 -> topo.editor "uses"
 topo.editor ~> topo.cli "sends edits to"
 topo.interop -> backstage "writes catalog-info.yaml for"
 
-author -> github "pushes changes to"
+gautampachnanda101 -> github "pushes changes to"
 github -> delivery.ci "runs on every pull request"
 github -> delivery.release "runs when a version tag is pushed"
 github -> delivery.docs-site "runs when the docs change on main"
@@ -78,7 +78,7 @@ delivery.docs-site ~> github "publishes the site to GitHub Pages on"
 delivery.ci -> topo.cli "builds, tests and exports examples with"
 
 flow export "Export a workspace" {
-  author -> topo.cli "runs topo export"
+  gautampachnanda101 -> topo.cli "runs topo export"
   topo.cli -> topo.files "reads the .topo files"
   topo.cli -> topo.core "parses, resolves and checks them"
   topo.cli -> topo.interop "asks for the chosen formats"
@@ -87,7 +87,7 @@ flow export "Export a workspace" {
 }
 
 flow release "Publish a release" {
-  author -> github "pushes a version tag"
+  gautampachnanda101 -> github "pushes a version tag"
   github -> delivery.release "starts the Release workflow"
   delivery.release ~> github "attaches five archives"
   delivery.release -> homebrew "updates the formula"
