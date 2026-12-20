@@ -2,7 +2,7 @@
 // Proves the exports: writes every example in every format and gives each file to a real tool that reads that format.
 // "verified" means the tool accepted the file. A format with no tool here is listed as "not verified", never skipped quietly.
 //
-//   npm install --no-save --ignore-scripts @backstage/catalog-model @dbml/core bpmn-moddle vega vega-lite @viz-js/viz nomnoml pdfjs-dist pngjs mammoth ajv yaml
+//   npm install --no-save --ignore-scripts @backstage/catalog-model@1.10.4 @dbml/core@13.1.1 bpmn-moddle@10.4.0 vega@6.4.3 vega-lite@6.5.0 @viz-js/viz@3.32.0 nomnoml@1.7.0 pdfjs-dist@6.5.438 pngjs@7.0.0 mammoth@1.13.1 ajv@8.20.0 yaml@2.9.1
 //   node scripts/prove-exports.mjs [--examples acme-retail,banking] [--json report.json]
 //
 // The tools are not dependencies of Topologue: they are only installed to run this check.
@@ -29,6 +29,8 @@ const need = (module, name) => { if (!module) throw Object.assign(new Error(`${n
 const [catalog, yaml, dbml, bpmn, vega, vegaLite, viz, nomnoml, pdfjs, pngjs, mammoth, ajv] = await Promise.all(
   ['@backstage/catalog-model', 'yaml', '@dbml/core', 'bpmn-moddle', 'vega', 'vega-lite', '@viz-js/viz', 'nomnoml', 'pdfjs-dist/legacy/build/pdf.mjs', 'pngjs', 'mammoth', 'ajv'].map(tool),
 );
+// A fixed path, so a program earlier on PATH is never run.
+const XMLLINT = '/usr/bin/xmllint';
 const dflt = (m) => m?.default ?? m;
 
 /** For each format: the tool that reads it, and a function that throws when the tool rejects a file. */
@@ -47,11 +49,11 @@ const CHECKS = {
     }
     ctx.catalogs.set(ctx.example, { docs, known, cm });
   } },
-  svg: { tool: 'xmllint', match: /\.svg$/, check(f) { const r = spawnSync('xmllint', ['--noout', f], { encoding: 'utf8' }); if (r.error) throw Object.assign(r.error, { missing: true }); if (r.status !== 0) throw new Error(r.stderr.split('\n')[0]); } },
+  svg: { tool: 'xmllint', match: /\.svg$/, check(f) { const r = spawnSync(XMLLINT, ['--noout', f], { encoding: 'utf8' }); if (r.error) throw Object.assign(r.error, { missing: true }); if (r.status !== 0) throw new Error(r.stderr.split('\n')[0]); } },
   confluence: { tool: 'xmllint', match: /page\.xhtml$/, check(f) {
     // Confluence storage format is XML with the ac: and ri: prefixes declared by Confluence, so declare them for the check.
     const body = `<root xmlns:ac="http://atlassian.com/content" xmlns:ri="http://atlassian.com/resource">${text(f)}</root>`;
-    const r = spawnSync('xmllint', ['--noout', '-'], { input: body, encoding: 'utf8' }); if (r.error) throw Object.assign(r.error, { missing: true }); if (r.status !== 0) throw new Error(r.stderr.split('\n')[0]);
+    const r = spawnSync(XMLLINT, ['--noout', '-'], { input: body, encoding: 'utf8' }); if (r.error) throw Object.assign(r.error, { missing: true }); if (r.status !== 0) throw new Error(r.stderr.split('\n')[0]);
   } },
   png: { tool: 'pngjs', match: /\.png$/, check(f) { const { PNG } = dflt(need(pngjs, 'pngjs')); const p = PNG.sync.read(readFileSync(f)); if (!(p.width > 0 && p.height > 0)) throw new Error('empty image'); } },
   pdf: { tool: 'pdf.js', match: /\.pdf$/, async check(f) {
