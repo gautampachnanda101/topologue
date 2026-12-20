@@ -19,7 +19,7 @@ We would rather you know now.
 
 ## Not checked yet
 
-- 13 of the 35 formats are verified in a real tool (see [Formats](formats.md)). The other 22 are awaiting user feedback: they are supported, but no real tool has accepted them yet.
+- 13 of the 35 formats are verified in a real tool (see [Formats](formats.md)). The other 22 are awaiting user feedback: they are supported, but no real tool has accepted them yet. [Tell us how one worked for you](https://github.com/gautampachnanda101/topologue/issues/new?template=format-feedback.yml).
 - The browser editor has been tested by scripts, not yet by many people.
 - Performance and size targets have not been measured.
 

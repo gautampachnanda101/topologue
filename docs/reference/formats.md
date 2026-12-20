@@ -56,4 +56,4 @@ Data formats need at least one `schema` with fields. Flow formats need a `flow`.
 
 > **Verified, and awaiting user feedback**
 >
-> A real tool or reader has accepted 13 formats, on all 21 examples: `backstage`, `bpmn`, `confluence`, `dbml`, `docx`, `graphviz`, `jsonschema`, `nomnoml`, `pdf`, `png`, `svg`, `vega` and `vegalite`. CI repeats the check on every change. The other 22 are awaiting user feedback. Our tests check what is inside each file, but we haven't opened the files in the tool that reads them, so we don't call them verified. If one rejects a file, please tell us.
+> A real tool or reader has accepted 13 formats, on all 21 examples: `backstage`, `bpmn`, `confluence`, `dbml`, `docx`, `graphviz`, `jsonschema`, `nomnoml`, `pdf`, `png`, `svg`, `vega` and `vegalite`. CI repeats the check on every change. The other 22 are awaiting user feedback. Our tests check what is inside each file, but we haven't opened the files in the tool that reads them, so we don't call them verified. Please [tell us how a format worked for you](https://github.com/gautampachnanda101/topologue/issues/new?template=format-feedback.yml), whether it worked or not.
