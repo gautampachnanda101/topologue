@@ -537,10 +537,14 @@ describe('the docs build installs only locked packages', () => {
     assert.match(release, /gautampachnanda101\/homebrew-tap/);
     assert.match(release, /gautampachnanda101\/scoop-bucket/);
     const install = read('docs/start/install.md');
-    for (const line of ['brew install gautampachnanda101/tap/topo', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo', 'npm install --global @gpachnanda/topologue']) assert.ok(install.includes(line), line);
-    assert.match(install, /No release is published yet/, 'the page does not claim a release that does not exist');
-    assert.ok(install.includes('npm install --global @gpachnanda/topologue@alpha'), 'the page says how to try a pre-release');
-    assert.ok(install.includes('npx @gpachnanda/topologue examples --out playground'), 'the page says how to run it without installing');
+    // Only pre-releases are published, and a pre-release is its own package, so these are the commands that work today.
+    for (const line of ['brew install gautampachnanda101/tap/topo-alpha', 'scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket', 'scoop install topo-alpha', 'npm install --global @gpachnanda/topologue@alpha']) assert.ok(install.includes(line), line);
+    assert.doesNotMatch(install, /brew install gautampachnanda101\/tap\/topo\s*$/m, 'the stable formula does not exist until a stable release');
+    assert.doesNotMatch(install, /scoop install topo\s*$/m, 'the stable manifest does not exist until a stable release');
+    assert.doesNotMatch(install, /No release is published yet|has not been published yet/, 'a pre-release is published');
+    assert.match(install, /pre-release/, 'the page says what is published');
+    assert.match(install, /topo --version[^]*0\.1\.0-alpha/, 'the page shows what the version looks like');
+    assert.ok(install.includes('npx @gpachnanda/topologue@alpha examples --out playground'), 'the page says how to run it without installing');
     assert.match(read('scripts/build-binary.mjs'), /bin: \{ topo: 'topo\.cjs' \}/, 'the npm package has one program, so npx knows which to run');
     assert.match(read('CONTRIBUTING.md'), /Trusted Publisher[^]*no npm token is stored/, 'the release steps say how npm is set up');
     const boot = read('scripts/bootstrap-npm.sh');

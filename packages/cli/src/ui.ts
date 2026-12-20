@@ -63,12 +63,15 @@ export function datalists(model: Model): string {
 }
 
 /** What is in the workspace and what is wrong with it, shown before anything is selected. */
+/** "1 thing", "2 things". */
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 export function overviewHtml(model: Model): string {
   const counts: Record<string, number> = {};
   for (const e of model.elements.values()) counts[e.kind] = (counts[e.kind] ?? 0) + 1;
   const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<tr><th scope="row">${esc(k)}</th><td>${n}</td></tr>`).join('');
   return `<h2>${esc(model.workspace.title ?? model.workspace.id ?? 'Workspace')}</h2><p class="muted">Click a box or an item in the list to see its details, then use the Edit tab to change it.</p>` +
-    `<p>${model.elements.size} things, ${model.relationships.filter((r) => !r.flow).length} connections.</p><table><tbody>${rows}</tbody></table>`;
+    `<p>${count(model.elements.size, 'thing')}, ${count(model.relationships.filter((r) => !r.flow).length, 'connection')}.</p><table><tbody>${rows}</tbody></table>`;
 }
 
 const list = (title: string, items: string[]) => (items.length ? `<h3>${esc(title)}</h3><ul class="links">${items.join('')}</ul>` : '');

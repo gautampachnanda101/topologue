@@ -6,11 +6,16 @@ import { svg, xml } from './svg.js';
 
 /** Escapes text so that untrusted titles can't become Markdown or HTML. */
 const md = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/[\\`*_[\]#|!]/g, '\\$&');
+/** A step of a sequence ("1. A to B") is a numbered item; anything else is a bullet. A bullet holding a number renders as a list inside a list. */
+const item = (b: string) => {
+  const step = /^(\d+)\. ([^]*)$/.exec(b);
+  return step ? `${step[1]}. ${md(step[2]!)}` : `- ${md(b)}`;
+};
 const bullets = (s: Scene) => (s.edges.length ? s.edges.map((e) => e.description) : s.nodes.map((n) => n.node.label));
 
 export function markdown(title: string, scenes: readonly Scene[]): Record<string, string> {
   const text = [`# ${md(title)}`, ...scenes.flatMap((s) => [
-    `## ${md(s.title)}`, `![${md(s.title)}](images/${s.name}.svg)`, bullets(s).map((b) => `- ${md(b)}`).join('\n'),
+    `## ${md(s.title)}`, `![${md(s.title)}](images/${s.name}.svg)`, bullets(s).map(item).join('\n'),
   ])].join('\n\n') + '\n';
   return { 'architecture.md': text, ...Object.fromEntries(scenes.map((s) => [`images/${s.name}.svg`, svg(s)])) };
 }
@@ -18,7 +23,7 @@ export function markdown(title: string, scenes: readonly Scene[]): Record<string
 /** Notion draws Mermaid code blocks itself, so its Markdown needs no image files. */
 export function notion(title: string, scenes: readonly Scene[], mermaid: (s: Scene) => string): Record<string, string> {
   const text = [`# ${md(title)}`, ...scenes.flatMap((s) => [
-    `## ${md(s.title)}`, '```mermaid\n' + mermaid(s).replace(/`/g, "'").trimEnd() + '\n```', bullets(s).map((b) => `- ${md(b)}`).join('\n'),
+    `## ${md(s.title)}`, '```mermaid\n' + mermaid(s).replace(/`/g, "'").trimEnd() + '\n```', bullets(s).map(item).join('\n'),
   ])].join('\n\n') + '\n';
   return { 'notion.md': text };
 }

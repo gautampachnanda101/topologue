@@ -75,6 +75,18 @@ describe('an empty workspace', () => {
   });
 });
 
+describe('the steps of a sequence in Markdown', () => {
+  it('are a numbered list, not a bullet that holds a number', () => {
+    const model = load('workspace w {}\nperson a "A"\nsystem b "B"\nflow f "F" {\n  a -> b "asks"\n  b -> a "answers"\n}\nview s "S" {\n  type dynamic\n  scope f\n}\n');
+    for (const [format, file] of [['markdown', 'architecture.md'], ['notion', 'notion.md']] as const) {
+      const out = exportModel(model, format).files[file]!;
+      assert.match(out, /^1\. A to B: asks$/m, format);
+      assert.match(out, /^2\. B to A: answers$/m, format);
+      assert.doesNotMatch(out, /^- \d+\. /m, format);
+    }
+  });
+});
+
 describe('drawing edge cases', () => {
   it('names elements a view mentions but the model lacks', () => {
     const view: ComputedView = { id: '!', title: '', type: 'dynamic', elements: [], edges: [{ source: 'ghost', target: 'ghost', async: true, relationships: [] }] };

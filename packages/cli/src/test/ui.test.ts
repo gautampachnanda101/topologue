@@ -40,6 +40,14 @@ const load = (source: string) => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 };
 
+describe('the overview counts', () => {
+  it('say one thing and one connection, not "1 connections"', () => {
+    assert.match(overviewHtml(load('system a\nsystem b\na -> b "x"\n')), /2 things, 1 connection\./);
+    assert.match(overviewHtml(load('system a\n')), /1 thing, 0 connections\./);
+    assert.match(overviewHtml(load('system a\nsystem b\nsystem c\na -> b "x"\nb -> c "y"\n')), /3 things, 2 connections\./);
+  });
+});
+
 describe('escaping', () => {
   it('turns every special character into a harmless one', () => {
     assert.equal(esc(`<a href="x" onclick='y'>&</a>`), '&#60;a href=&#34;x&#34; onclick=&#39;y&#39;&#62;&#38;&#60;/a&#62;');
