@@ -513,6 +513,13 @@ describe('the docs build installs only locked packages', () => {
 
     const jobs = (parseYaml(release) as { jobs: Record<string, { if?: string; steps: { name?: string; env?: Record<string, string> }[] }> }).jobs;
     for (const job of ['publish', 'npm']) assert.equal(jobs[job]!.if, undefined, `${job} always runs, so a manual run rehearses it`);
+    // Checking out cleans the workspace, which deletes dist/ and the checksums in it. The first release was published with empty checksums because of that.
+    const publishSteps = (parseYaml(release) as { jobs: Record<string, { steps: { name?: string; uses?: string }[] }> }).jobs.publish!.steps;
+    const at = (match: (st: { name?: string; uses?: string }) => boolean) => publishSteps.findIndex(match);
+    assert.ok(at((st) => st.uses?.startsWith('actions/checkout') === true) < at((st) => st.name?.startsWith('Collect the files') === true), 'checkout comes before the checksums are made');
+    assert.equal(publishSteps.filter((st) => st.uses?.startsWith('actions/checkout')).length, 1, 'and nothing cleans the workspace afterwards');
+    assert.match(release, /grep -Eq 'sha256 ""' "Formula/, 'a formula with an empty checksum stops the release');
+    assert.match(release, /grep -Eq '"hash": ""' "bucket/, 'and so does a manifest');
     const rehearsing = "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}";
     for (const [job, step] of [['publish', 'Publish the GitHub release'], ['publish', 'Update the Homebrew tap'], ['publish', 'Update the Scoop bucket'], ['npm', 'Publish with provenance']] as const) {
       assert.equal(jobs[job]!.steps.find((s) => s.name?.startsWith(step))!.env!.REHEARSE, rehearsing, `${step} knows when it is a rehearsal`);

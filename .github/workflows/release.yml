@@ -123,6 +123,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      # First, because checking out cleans the workspace and would delete dist/ and its checksums.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
           path: artifacts
@@ -161,9 +165,6 @@ jobs:
           fi
           # Say what kind of release it is every time, so a re-run puts right a release that was made by hand.
           gh release edit "$TAG" --prerelease="$pre" --latest="$([ "$pre" = true ] && echo false || echo true)"
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - name: Update the Homebrew tap (only if HOMEBREW_TAP_GITHUB_TOKEN is set)
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
@@ -190,6 +191,7 @@ jobs:
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
           ruby -c "Formula/${name}.rb"
+          if grep -Eq 'sha256 ""' "Formula/${name}.rb"; then echo "::error::Formula/${name}.rb has an empty checksum; dist/checksums.txt was not found or has no line for an archive."; exit 1; fi
           git add "Formula/${name}.rb"
           if git diff --cached --quiet; then echo "Formula/${name}.rb is already up to date."; exit 0; fi
           git commit -qm "topo ${TAG}"
@@ -223,6 +225,7 @@ jobs:
           cd "$tmp"
           git config user.name "release-bot"; git config user.email "release-bot@users.noreply.github.com"
           jq -e . "bucket/${name}.json" > /dev/null
+          if grep -Eq '"hash": ""' "bucket/${name}.json"; then echo "::error::bucket/${name}.json has an empty checksum; dist/checksums.txt was not found or has no line for the archive."; exit 1; fi
           git add "bucket/${name}.json"
           if git diff --cached --quiet; then echo "bucket/${name}.json is already up to date."; exit 0; fi
           git commit -qm "topo ${TAG}"
