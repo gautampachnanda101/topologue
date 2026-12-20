@@ -9,92 +9,176 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 
 ![System landscape](images/landscape.svg)
 
-- Author to topo command line: writes
-- Reader to topo command line: uses
-- topo command line to Diagram tools: writes files for
-- topo command line to Backstage: writes catalog-info.yaml for
-- GitHub to Build and release: runs on every pull request
-- Build and release to npm registry: publishes the package to
-- Build and release to Homebrew tap: updates the formula in
-- Build and release to Scoop bucket: updates the manifest in
-- Build and release to GitHub: attaches five archives to a release on (asynchronous)
-- Build and release to topo command line: builds, tests and exports examples with
+**In this view**
+
+- **Author** (person): Writes .topo files and runs topo.
+- **Backstage** (external): Reads the catalog-info.yaml that topo export writes.
+- **Workflows** (system): The three GitHub Actions workflows in .github/workflows. Owner: Maintainers.
+- **GitHub** (external): Holds the code, runs the workflows, hosts releases and the docs site.
+- **Homebrew tap** (external): gautampachnanda101/homebrew-tap, installs topo with brew.
+- **npm registry** (external): Hosts @gpachnanda/topologue.
+- **Reader** (person): Opens the exported pictures and documents.
+- **Scoop bucket** (external): gautampachnanda101/scoop-bucket, installs topo with scoop.
+- **topo** (system): The Topologue command line: reads a workspace and writes diagrams and documents. Owner: Maintainers.
+
+**How they connect**
+
+- Author to topo: writes
+- Reader to topo: uses
+- topo to Backstage: writes catalog-info.yaml for
 - Author to GitHub: pushes changes to
+- GitHub to Workflows: runs on every pull request
+- Workflows to npm registry: publishes the package to
+- Workflows to Homebrew tap: updates the formula in
+- Workflows to Scoop bucket: updates the manifest in
+- Workflows to GitHub: attaches five archives to a release on (asynchronous)
+- Workflows to topo: builds, tests and exports examples with
 
-## Context: topo command line
+## Context: topo
 
-![Context: topo command line](images/context-topo.svg)
+![Context: topo](images/context-topo.svg)
 
-- Author to topo command line: writes
-- Reader to topo command line: uses
-- topo command line to Diagram tools: writes files for
-- topo command line to Backstage: writes catalog-info.yaml for
-- Build and release to topo command line: builds, tests and exports examples with
+**In this view**
 
-## Container: topo command line
+- **Author** (person): Writes .topo files and runs topo.
+- **Backstage** (external): Reads the catalog-info.yaml that topo export writes.
+- **Workflows** (system): The three GitHub Actions workflows in .github/workflows. Owner: Maintainers.
+- **Reader** (person): Opens the exported pictures and documents.
+- **topo** (system): The Topologue command line: reads a workspace and writes diagrams and documents. Owner: Maintainers.
 
-![Container: topo command line](images/container-topo.svg)
+**How they connect**
+
+- Author to topo: writes
+- Reader to topo: uses
+- topo to Backstage: writes catalog-info.yaml for
+- Workflows to topo: builds, tests and exports examples with
+
+## Container: topo
+
+![Container: topo](images/container-topo.svg)
+
+**In this view**
+
+- **Author** (person): Writes .topo files and runs topo.
+- **Backstage** (external): Reads the catalog-info.yaml that topo export writes.
+- **Workflows** (system): The three GitHub Actions workflows in .github/workflows. Owner: Maintainers.
+- **Reader** (person): Opens the exported pictures and documents.
+- **@topologue/cli** (container, TypeScript): The topo command line. Owner: Maintainers.
+- **@topologue/core** (container, TypeScript): Topo language: lexer, parser, formatter, model, resolver, rules and format-preserving edits. Owner: Maintainers.
+- **Browser editor** (website, HTML and JavaScript): The page topo serve opens in your browser. Owner: Maintainers.
+- **Workspace files** (datastore, Plain text): The .topo files, and the OpenAPI, AsyncAPI and JSON Schema files they point at. Owner: Maintainers.
+- **@topologue/interop** (container, TypeScript): Topologue interoperability: Backstage, Structurizr, LikeC4, Mermaid, JSON and JSON Schema, and the SVG, PNG, PDF and document writers. Owner: Maintainers.
+
+**How they connect**
 
 - Author to Workspace files: writes
-- cli package to Workspace files: reads
-- cli package to core package: parses and checks with
-- cli package to interop package: exports with
-- interop package to core package: reads the model from
-- cli package to Browser editor: serves
+- @topologue/cli to Workspace files: reads
+- @topologue/cli to @topologue/core: parses and checks with
+- @topologue/cli to @topologue/interop: exports with
+- @topologue/interop to @topologue/core: reads the model from
+- @topologue/cli to Browser editor: serves
 - Reader to Browser editor: uses
-- Browser editor to cli package: sends edits to (asynchronous)
-- interop package to Diagram tools: writes files for
-- interop package to Backstage: writes catalog-info.yaml for
-- Build and release to cli package: builds, tests and exports examples with
+- Browser editor to @topologue/cli: sends edits to (asynchronous)
+- @topologue/interop to Backstage: writes catalog-info.yaml for
+- Workflows to @topologue/cli: builds, tests and exports examples with
 
-## Context: Build and release
+## Context: Workflows
 
-![Context: Build and release](images/context-delivery.svg)
+![Context: Workflows](images/context-delivery.svg)
 
-- GitHub to Build and release: runs on every pull request
-- Build and release to npm registry: publishes the package to
-- Build and release to Homebrew tap: updates the formula in
-- Build and release to Scoop bucket: updates the manifest in
-- Build and release to GitHub: attaches five archives to a release on (asynchronous)
-- Build and release to topo command line: builds, tests and exports examples with
+**In this view**
 
-## Container: Build and release
+- **Workflows** (system): The three GitHub Actions workflows in .github/workflows. Owner: Maintainers.
+- **GitHub** (external): Holds the code, runs the workflows, hosts releases and the docs site.
+- **Homebrew tap** (external): gautampachnanda101/homebrew-tap, installs topo with brew.
+- **npm registry** (external): Hosts @gpachnanda/topologue.
+- **Scoop bucket** (external): gautampachnanda101/scoop-bucket, installs topo with scoop.
+- **topo** (system): The Topologue command line: reads a workspace and writes diagrams and documents. Owner: Maintainers.
 
-![Container: Build and release](images/container-delivery.svg)
+**How they connect**
 
-- GitHub to CI workflow: runs on every pull request
-- GitHub to Release workflow: runs when a version tag is pushed
-- Release workflow to npm registry: publishes the package to
-- Release workflow to Homebrew tap: updates the formula in
-- Release workflow to Scoop bucket: updates the manifest in
-- Release workflow to GitHub: attaches five archives to a release on (asynchronous)
-- GitHub to Documentation site: publishes to GitHub Pages
-- CI workflow to topo command line: builds, tests and exports examples with
+- GitHub to Workflows: runs on every pull request
+- Workflows to npm registry: publishes the package to
+- Workflows to Homebrew tap: updates the formula in
+- Workflows to Scoop bucket: updates the manifest in
+- Workflows to GitHub: attaches five archives to a release on (asynchronous)
+- Workflows to topo: builds, tests and exports examples with
+
+## Container: Workflows
+
+![Container: Workflows](images/container-delivery.svg)
+
+**In this view**
+
+- **CI** (container, GitHub Actions): On each change: build and tests, browser checks, exports checked in real tools, and the single-file program on four systems. Owner: Maintainers.
+- **Documentation site** (container, GitHub Actions): Builds the docs folder and publishes it to GitHub Pages. Owner: Maintainers.
+- **Release** (container, GitHub Actions): On a version tag: builds five archives, then publishes them. Owner: Maintainers.
+- **GitHub** (external): Holds the code, runs the workflows, hosts releases and the docs site.
+- **Homebrew tap** (external): gautampachnanda101/homebrew-tap, installs topo with brew.
+- **npm registry** (external): Hosts @gpachnanda/topologue.
+- **Scoop bucket** (external): gautampachnanda101/scoop-bucket, installs topo with scoop.
+- **topo** (system): The Topologue command line: reads a workspace and writes diagrams and documents. Owner: Maintainers.
+
+**How they connect**
+
+- GitHub to CI: runs on every pull request
+- GitHub to Release: runs when a version tag is pushed
+- GitHub to Documentation site: runs when the docs change on main
+- Release to npm registry: publishes the package to
+- Release to Homebrew tap: updates the formula in
+- Release to Scoop bucket: updates the manifest in
+- Release to GitHub: attaches five archives to a release on (asynchronous)
+- Documentation site to GitHub: publishes the site to GitHub Pages on (asynchronous)
+- CI to topo: builds, tests and exports examples with
 
 ## Export a workspace
 
 ![Export a workspace](images/export.svg)
 
-1. Author to cli package: runs topo export
-2. cli package to Workspace files: reads the .topo files
-3. cli package to core package: parses, resolves and checks them
-4. cli package to interop package: asks for the chosen formats
-5. interop package to core package: reads the model
-6. interop package to Diagram tools: writes the files
+**In this view**
+
+- **Author** (person): Writes .topo files and runs topo.
+- **Backstage** (external): Reads the catalog-info.yaml that topo export writes.
+- **@topologue/cli** (container, TypeScript): The topo command line. Owner: Maintainers.
+- **@topologue/core** (container, TypeScript): Topo language: lexer, parser, formatter, model, resolver, rules and format-preserving edits. Owner: Maintainers.
+- **Workspace files** (datastore, Plain text): The .topo files, and the OpenAPI, AsyncAPI and JSON Schema files they point at. Owner: Maintainers.
+- **@topologue/interop** (container, TypeScript): Topologue interoperability: Backstage, Structurizr, LikeC4, Mermaid, JSON and JSON Schema, and the SVG, PNG, PDF and document writers. Owner: Maintainers.
+
+**How they connect**
+
+1. Author to @topologue/cli: runs topo export
+2. @topologue/cli to Workspace files: reads the .topo files
+3. @topologue/cli to @topologue/core: parses, resolves and checks them
+4. @topologue/cli to @topologue/interop: asks for the chosen formats
+5. @topologue/interop to @topologue/core: reads the model
+6. @topologue/interop to Backstage: writes catalog-info.yaml
 
 ## Publish a release
 
 ![Publish a release](images/release.svg)
 
+**In this view**
+
+- **Author** (person): Writes .topo files and runs topo.
+- **Release** (container, GitHub Actions): On a version tag: builds five archives, then publishes them. Owner: Maintainers.
+- **GitHub** (external): Holds the code, runs the workflows, hosts releases and the docs site.
+- **Homebrew tap** (external): gautampachnanda101/homebrew-tap, installs topo with brew.
+- **npm registry** (external): Hosts @gpachnanda/topologue.
+- **Scoop bucket** (external): gautampachnanda101/scoop-bucket, installs topo with scoop.
+
+**How they connect**
+
 1. Author to GitHub: pushes a version tag
-2. GitHub to Release workflow: starts the release workflow
-3. Release workflow to GitHub: attaches five archives (asynchronous)
-4. Release workflow to Homebrew tap: updates the formula
-5. Release workflow to Scoop bucket: updates the manifest
-6. Release workflow to npm registry: publishes the package
+2. GitHub to Release: starts the Release workflow
+3. Release to GitHub: attaches five archives (asynchronous)
+4. Release to Homebrew tap: updates the formula
+5. Release to Scoop bucket: updates the manifest
+6. Release to npm registry: publishes the package
 
 ## Team topology
 
 ![Team topology](images/team-topology.svg)
 
-- Maintainers
+**In this view**
+
+- **Maintainers** (team, team).

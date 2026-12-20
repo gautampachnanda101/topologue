@@ -541,7 +541,7 @@ function blockdiag(model: Model, viewId: string | undefined, notes: MappingNote[
   const files: Files = {};
   for (const g of graphs(model, viewId, notes, (v) => v.type === 'container' || v.type === 'component')) {
     files[`${g.name}.blockdiag`] = lines([
-      'blockdiag {', '  default_node_multiline = true;',
+      'blockdiag {',
       ...g.nodes.map((n) => `  ${n.id} [label = ${bd(n.label)}];`),
       ...g.edges.map((e) => `  ${e.from} -> ${e.to} [label = ${bd(e.label)}${e.async ? ', style = dashed' : ''}];`),
       ...byGroup(g).filter(([group]) => group).flatMap(([group, ns]) => ['  group {', `    label = ${bd(group!)};`, ...ns.map((n) => `    ${n.id};`), '  }']),
@@ -588,9 +588,12 @@ function tikz(model: Model, viewId: string | undefined, notes: MappingNote[]): F
   const files: Files = {};
   for (const g of graphs(model, viewId, notes, () => true)) {
     const at = layout(g, 6, 2);
+    // The layout leaves a wide gap between boundaries. On paper that is metres, which TeX cannot curve a line across, so large gaps are shortened.
+    const rows = [...new Set([...at.values()].map((p) => p.y))].sort((u, v) => u - v);
+    const row = new Map(rows.map((y, i) => [y, rows.slice(1, i + 1).reduce((sum, r, k) => sum + Math.min(r - rows[k]!, 5), 0)]));
     files[`${g.name}.tex`] = lines([
       '\\documentclass[tikz,border=4mm]{standalone}', '\\begin{document}', '\\begin{tikzpicture}[>=stealth, box/.style={draw, rectangle, minimum width=32mm, minimum height=10mm, align=center}]',
-      ...g.nodes.map((n) => `  \\node[box] (${n.id}) at (${at.get(n.id)!.x},${0 - at.get(n.id)!.y}) {${tex(n.label)}};`),
+      ...g.nodes.map((n) => `  \\node[box] (${n.id}) at (${at.get(n.id)!.x},${0 - row.get(at.get(n.id)!.y)!}) {${tex(n.label)}};`),
       ...g.edges.map((e) => `  \\draw[->${e.async ? ', dashed' : ''}] (${e.from}) to[bend left=8] node[midway, above, font=\\scriptsize] {${tex(stepLabel(e))}} (${e.to});`),
       '\\end{tikzpicture}', '\\end{document}',
     ]);

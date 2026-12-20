@@ -471,6 +471,8 @@ Add a name to see one format, for example `topo formats notion`. After an export
 1. Copy `architecture.md` and the whole `images` folder into your repository. Keep them side by side, because the page points to the pictures by their folder name.
 2. Commit them. GitHub and GitLab show the page with its pictures.
 
+Under each picture the page says in words what is in it: every box with its kind, technology, description and owner, then how the boxes connect. The `notion` and `confluence` pages say the same. A box with no description or owner is listed without one. Topologue never makes one up.
+
 **`confluence`: for Confluence.** You get a `page.xhtml` file and an `attachments` folder of pictures. Topologue cannot publish for you, and Confluence gives you two separate jobs to do.
 
 1. Create a page in Confluence.

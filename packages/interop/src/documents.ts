@@ -12,10 +12,24 @@ const item = (b: string) => {
   return step ? `${step[1]}. ${md(step[2]!)}` : `- ${md(b)}`;
 };
 const bullets = (s: Scene) => (s.edges.length ? s.edges.map((e) => e.description) : s.nodes.map((n) => n.node.label));
+/** What each box is: its name, its kind and technology, what it does and who owns it. Written once for every text format. */
+const things = (s: Scene) => s.nodes.map(({ node: n }) => ({
+  name: n.label,
+  what: [n.kind, n.technology].filter(Boolean).join(', '),
+  description: n.description.trim(),
+  owner: n.lane && n.lane.toLowerCase() !== 'unowned' ? n.lane : '',
+}));
+const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
+const thing = (t: ReturnType<typeof things>[number]) => ` (${md(t.what)})${t.description ? `: ${md(sentence(t.description))}` : '.'}${t.owner ? ` Owner: ${md(t.owner)}.` : ''}`;
+/** The part of a view's section that says in words what the picture shows. */
+const words = (s: Scene) => [
+  '**In this view**', things(s).map((t) => `- **${md(t.name)}**${thing(t)}`).join('\n'),
+  ...(s.edges.length ? ['**How they connect**', s.edges.map((e) => e.description).map(item).join('\n')] : []),
+];
 
 export function markdown(title: string, scenes: readonly Scene[]): Record<string, string> {
   const text = [`# ${md(title)}`, ...scenes.flatMap((s) => [
-    `## ${md(s.title)}`, `![${md(s.title)}](images/${s.name}.svg)`, bullets(s).map(item).join('\n'),
+    `## ${md(s.title)}`, `![${md(s.title)}](images/${s.name}.svg)`, ...words(s),
   ])].join('\n\n') + '\n';
   return { 'architecture.md': text, ...Object.fromEntries(scenes.map((s) => [`images/${s.name}.svg`, svg(s)])) };
 }
@@ -23,7 +37,7 @@ export function markdown(title: string, scenes: readonly Scene[]): Record<string
 /** Notion draws Mermaid code blocks itself, so its Markdown needs no image files. */
 export function notion(title: string, scenes: readonly Scene[], mermaid: (s: Scene) => string): Record<string, string> {
   const text = [`# ${md(title)}`, ...scenes.flatMap((s) => [
-    `## ${md(s.title)}`, '```mermaid\n' + mermaid(s).replace(/`/g, "'").trimEnd() + '\n```', bullets(s).map(item).join('\n'),
+    `## ${md(s.title)}`, '```mermaid\n' + mermaid(s).replace(/`/g, "'").trimEnd() + '\n```', ...words(s),
   ])].join('\n\n') + '\n';
   return { 'notion.md': text };
 }
@@ -33,7 +47,9 @@ export function confluence(scenes: readonly Scene[]): { files: Record<string, st
   const body = scenes.flatMap((s) => [
     `<h2>${xml(s.title)}</h2>`,
     `<p><ac:image ac:alt="${xml(s.description)}"><ri:attachment ri:filename="${xml(s.name)}.png" /></ac:image></p>`,
-    `<ul>${bullets(s).map((b) => `<li>${xml(b)}</li>`).join('')}</ul>`,
+    '<p><strong>In this view</strong></p>',
+    `<ul>${things(s).map((t) => `<li><strong>${xml(t.name)}</strong>${xml(thing(t).replace(/\\(.)/g, '$1'))}</li>`).join('')}</ul>`,
+    ...(s.edges.length ? ['<p><strong>How they connect</strong></p>', `<ul>${s.edges.map((e) => `<li>${xml(e.description)}</li>`).join('')}</ul>`] : []),
   ]).join('\n') + '\n';
   return { files: { 'page.xhtml': body }, binary: Object.fromEntries(scenes.map((s) => [`attachments/${s.name}.png`, png(s).data])) };
 }

@@ -412,5 +412,22 @@ describe('diagram exports', () => {
     assert.deepEqual(result.files, {});
     assert.equal(result.notes[0]?.level, 'info');
   });
-});
 
+  it('writes blockdiag files that use only attributes blockdiag has', () => {
+    const files = Object.values(exportModel(retail(), 'blockdiag').files);
+    assert.ok(files.length);
+    for (const text of files) {
+      assert.match(text, /^blockdiag \{\n/);
+      assert.doesNotMatch(text, /default_node_multiline/, 'blockdiag 3.0 rejects this attribute');
+      assert.match(text, /\w+ \[label = "[^"]+"\];/);
+    }
+  });
+
+  it('writes TikZ pictures small enough for LaTeX to draw', () => {
+    for (const [name, text] of Object.entries(exportModel(retail(), 'tikz').files)) {
+      for (const m of text.matchAll(/at \(([\d.-]+),([\d.-]+)\)/g)) {
+        assert.ok(Math.abs(+m[1]!) <= 25 && Math.abs(+m[2]!) <= 25, `${name}: ${m[0]} is too far from the start for LaTeX`);
+      }
+    }
+  });
+});
