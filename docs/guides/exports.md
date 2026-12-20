@@ -25,6 +25,6 @@ The full list is in [Formats](../reference/formats.md). Once you have the files,
 
 > **Checked in real tools**
 >
-> 13 formats have been accepted by a real tool on every example; the [formats page](../reference/formats.md) lists them. The rest follow each language's syntax, but we haven't opened them in their tools yet. If one rejects a file, please tell us.
+> 35 formats are supported. 13 are verified: a real tool accepted them on every example, and the [formats page](../reference/formats.md) lists them. The other 22 are awaiting user feedback. They follow each language's syntax, but we haven't opened them in their tools yet. If one rejects a file, please tell us.
 
 Long names are split over two lines when they sit beside an icon, and shortened with `…` when two lines are not enough. Connector labels are shortened after 24 letters. PNG and Word use a simple block font, and show other alphabets as `?`. Use SVG or HTML for those.

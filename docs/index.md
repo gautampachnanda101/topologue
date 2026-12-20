@@ -28,7 +28,7 @@ hide:
 </figure>
 
 <div class="topo-numbers" markdown="0">
-  <div><strong>35</strong><span>export formats from one description: SVG, PDF, Word, Mermaid, PlantUML, D2, Structurizr and more. 13 are checked in real tools so far; the rest are not yet</span></div>
+  <div><strong>35</strong><span>formats supported from one description: SVG, PDF, Word, Mermaid, PlantUML, D2, Structurizr and more. 13 are verified in real tools; 22 are awaiting user feedback</span></div>
   <div><strong>106</strong><span>shapes, and 1,661 different cloud service icons, from AWS to Cloudflare</span></div>
   <div><strong>0</strong><span>servers, accounts or network calls needed to draw</span></div>
   <div><strong>21</strong><span>complete example workspaces, for every role, from a shop to a whole bank</span></div>

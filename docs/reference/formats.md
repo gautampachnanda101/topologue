@@ -5,7 +5,7 @@ description: Every export format, what it makes and what it is good for.
 
 # Formats
 
-Use the name in the first column after `--format`, or `all` for everything. There are 35. Real tools have accepted 13 of them so far (see the note at the end of this page).
+Use the name in the first column after `--format`, or `all` for everything. There are 35. All 35 are supported. 13 are verified in a real tool and 22 are awaiting user feedback (see the note at the end of this page).
 
 ## For reading and sharing
 
@@ -54,6 +54,6 @@ The steps for every format are in [Use your exports](../guides/use-your-exports.
 
 Data formats need at least one `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`.
 
-> **Which formats a real tool has accepted**
+> **Verified, and awaiting user feedback**
 >
-> A real tool or reader has accepted 13 formats, on all 21 examples: `backstage`, `bpmn`, `confluence`, `dbml`, `docx`, `graphviz`, `jsonschema`, `nomnoml`, `pdf`, `png`, `svg`, `vega` and `vegalite`. CI repeats the check on every change. For every other format our tests check what is inside each file, but we haven't opened the files in the tool that reads them, so we don't call them verified. If one rejects a file, please tell us.
+> A real tool or reader has accepted 13 formats, on all 21 examples: `backstage`, `bpmn`, `confluence`, `dbml`, `docx`, `graphviz`, `jsonschema`, `nomnoml`, `pdf`, `png`, `svg`, `vega` and `vegalite`. CI repeats the check on every change. The other 22 are awaiting user feedback. Our tests check what is inside each file, but we haven't opened the files in the tool that reads them, so we don't call them verified. If one rejects a file, please tell us.
