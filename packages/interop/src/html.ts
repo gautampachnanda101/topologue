@@ -8,8 +8,8 @@ const CSS = `
 *{box-sizing:border-box}
 body{margin:0;display:flex;flex-direction:column;height:100vh;background:var(--paper);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#101c24;color:#f4f1ea}
-h1{font-size:16px;margin:0 16px 0 0;flex:0 1 auto;width:clamp(96px,9vw,260px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#search{flex:1 1 100px;min-width:90px;max-width:220px}
+h1{font-size:16px;margin:0 16px 0 0;flex:1 1 0;min-width:64px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#search{flex:1 1 0;min-width:90px;max-width:220px}
 .tools{display:flex;align-items:center;gap:8px;flex:none}
 @media (max-width:1400px){.brand small{display:none}}
 .brand{display:inline-flex;align-items:center;gap:10px;margin-right:14px;padding-right:18px;border-right:1px solid #2f4350;color:#f4f1ea}.brand svg{width:34px;height:34px;display:block;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.45)}.brand .name{display:flex;flex-direction:column;line-height:1.15}.brand b{font-size:17px;font-weight:700;letter-spacing:.01em}.brand b i{font-style:normal;color:#c8a64b}.brand small{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#8fa1ad}@media(max-width:900px){.brand small{display:none}}
