@@ -1,38 +1,39 @@
 // Topologue's own architecture, written in Topo and drawn by Topologue.
+// Everything here comes from the repository: package.json, the workflows and the README. Nothing is a guess.
 // Regenerate the pages with:  topo export docs/architecture --format markdown --out <folder>
 // A test checks that docs/architecture/index.md and its images match this file.
 workspace topologue "Topologue architecture" {
   version "0.1"
 }
 
+// SPEC.md names @gautampachnanda101 as the owner, and the repository has no CODEOWNERS file.
 team maintainers "Maintainers" {
   lead "@gautampachnanda101"
 }
 
-person author "Author" "Writes .topo files"
-person reader "Reader" "Opens the diagrams and documents"
+// The only person the repository names, in SPEC.md and in the git history.
+person gautampachnanda101 "@gautampachnanda101" "Maintainer: writes .topo files, runs topo, pushes to GitHub"
 
-external github "GitHub" "Holds the code, runs CI and hosts releases and the docs site"
-external npm "npm registry" "Hosts the @gpachnanda/topologue package"
-external homebrew "Homebrew tap" "Installs topo on macOS and Linux"
-external scoop "Scoop bucket" "Installs topo on Windows"
-external backstage "Backstage" "Reads the catalog file Topologue writes"
-external diagram-tools "Diagram tools" "Mermaid, PlantUML, D2, Structurizr and others"
+external github "GitHub" "Holds the code, runs the workflows, hosts releases and the docs site"
+external npm "npm registry" "Hosts @gpachnanda/topologue"
+external homebrew "Homebrew tap" "gautampachnanda101/homebrew-tap, installs topo with brew"
+external scoop "Scoop bucket" "gautampachnanda101/scoop-bucket, installs topo with scoop"
+external backstage "Backstage" "Reads the catalog-info.yaml that topo export writes"
 
-system topo "topo command line" "Reads a workspace and writes diagrams and documents" {
+system topo "topo" "The Topologue command line: reads a workspace and writes diagrams and documents" {
   owner maintainers
   lifecycle production
 
-  container cli "cli package" "Commands, help, the browser editor server and the home folder" {
+  container cli "@topologue/cli" "The topo command line" {
     technology "TypeScript"
   }
-  container core "core package" "Lexer, parser, model, views, rules, edits and the service icon library" {
+  container core "@topologue/core" "Topo language: lexer, parser, formatter, model, resolver, rules and format-preserving edits" {
     technology "TypeScript"
   }
-  container interop "interop package" "Writes every export format, with our own SVG, PNG and PDF writers" {
+  container interop "@topologue/interop" "Topologue interoperability: Backstage, Structurizr, LikeC4, Mermaid, JSON and JSON Schema, and the SVG, PNG, PDF and document writers" {
     technology "TypeScript"
   }
-  website editor "Browser editor" "A single HTML page served by topo serve" {
+  website editor "Browser editor" "The page topo serve opens in your browser" {
     technology "HTML and JavaScript"
   }
   datastore files "Workspace files" "The .topo files, and the OpenAPI, AsyncAPI and JSON Schema files they point at" {
@@ -40,54 +41,54 @@ system topo "topo command line" "Reads a workspace and writes diagrams and docum
   }
 }
 
-system delivery "Build and release" "Tests every change and publishes a release" {
+system delivery "Workflows" "The three GitHub Actions workflows in .github/workflows" {
   owner maintainers
   lifecycle production
 
-  container ci "CI workflow" "Build, 100% coverage, browser checks, single-file program on four systems, export checks" {
+  container ci "CI" "On each change: build and tests, browser checks, exports checked in real tools, and the single-file program on four systems" {
     technology "GitHub Actions"
   }
-  container release "Release workflow" "Builds five archives, then publishes them" {
+  container release "Release" "On a version tag: builds five archives, then publishes them" {
     technology "GitHub Actions"
   }
-  container docs-site "Documentation site" "Built from docs/ with MkDocs" {
-    technology "MkDocs"
+  container docs-site "Documentation site" "Builds the docs folder and publishes it to GitHub Pages" {
+    technology "GitHub Actions"
   }
 }
 
-author -> topo.files "writes"
+gautampachnanda101 -> topo.files "writes"
 topo.cli -> topo.files "reads"
 topo.cli -> topo.core "parses and checks with"
 topo.cli -> topo.interop "exports with"
 topo.interop -> topo.core "reads the model from"
 topo.cli -> topo.editor "serves"
-reader -> topo.editor "uses"
+gautampachnanda101 -> topo.editor "uses"
 topo.editor ~> topo.cli "sends edits to"
-topo.interop -> diagram-tools "writes files for"
 topo.interop -> backstage "writes catalog-info.yaml for"
 
+gautampachnanda101 -> github "pushes changes to"
 github -> delivery.ci "runs on every pull request"
 github -> delivery.release "runs when a version tag is pushed"
+github -> delivery.docs-site "runs when the docs change on main"
 delivery.release -> npm "publishes the package to"
 delivery.release -> homebrew "updates the formula in"
 delivery.release -> scoop "updates the manifest in"
 delivery.release ~> github "attaches five archives to a release on"
-github -> delivery.docs-site "publishes to GitHub Pages"
+delivery.docs-site ~> github "publishes the site to GitHub Pages on"
 delivery.ci -> topo.cli "builds, tests and exports examples with"
-author -> github "pushes changes to"
 
 flow export "Export a workspace" {
-  author -> topo.cli "runs topo export"
+  gautampachnanda101 -> topo.cli "runs topo export"
   topo.cli -> topo.files "reads the .topo files"
   topo.cli -> topo.core "parses, resolves and checks them"
   topo.cli -> topo.interop "asks for the chosen formats"
   topo.interop -> topo.core "reads the model"
-  topo.interop -> diagram-tools "writes the files"
+  topo.interop -> backstage "writes catalog-info.yaml"
 }
 
 flow release "Publish a release" {
-  author -> github "pushes a version tag"
-  github -> delivery.release "starts the release workflow"
+  gautampachnanda101 -> github "pushes a version tag"
+  github -> delivery.release "starts the Release workflow"
   delivery.release ~> github "attaches five archives"
   delivery.release -> homebrew "updates the formula"
   delivery.release -> scoop "updates the manifest"

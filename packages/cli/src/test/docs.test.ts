@@ -321,11 +321,11 @@ describe('the browser editor in the guide', () => {
 });
 
 describe('the agent kit', () => {
-  const kit = ['agent-kit/README.md', 'agent-kit/steering.md', 'agent-kit/skills/scan-repository/SKILL.md', 'agent-kit/skills/draw-architecture/SKILL.md', 'agent-kit/skills/check-architecture/SKILL.md', 'docs/guides/ai-agents.md'];
+  const kit = ['agent-kit/README.md', 'agent-kit/steering.md', 'agent-kit/skills/scan-repository/SKILL.md', 'agent-kit/skills/draw-architecture/SKILL.md', 'agent-kit/skills/check-architecture/SKILL.md', 'agent-kit/skills/write-architecture-docs/SKILL.md', 'docs/guides/ai-agents.md'];
 
   it('has every file, and each skill names itself and says when to use it', () => {
     for (const file of kit) assert.ok(existsSync(join(repo, file)), file);
-    for (const skill of ['scan-repository', 'draw-architecture', 'check-architecture']) {
+    for (const skill of ['scan-repository', 'draw-architecture', 'check-architecture', 'write-architecture-docs']) {
       const text = read(`agent-kit/skills/${skill}/SKILL.md`);
       assert.match(text, new RegExp(`^---\\nname: ${skill}\\ndescription: [^\\n]*Use when[^\\n]*\\n---`));
     }

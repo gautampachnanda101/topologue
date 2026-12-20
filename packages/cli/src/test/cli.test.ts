@@ -276,7 +276,7 @@ describe('topo language, agent and --version', () => {
   it('agent lists the steering and each skill, and prints one when it is named', () => {
     const list = topo('agent');
     assert.equal(list.code, 0);
-    for (const item of ['steering', 'scan-repository', 'draw-architecture', 'check-architecture']) assert.match(list.out, new RegExp(`^${item} `, 'm'), item);
+    for (const item of ['steering', 'scan-repository', 'draw-architecture', 'check-architecture', 'write-architecture-docs']) assert.match(list.out, new RegExp(`^${item} `, 'm'), item);
     assert.equal(topo('agent', 'steering').out, text('agent-kit/steering.md'));
     assert.equal(topo('agent', 'scan-repository').out, text('agent-kit/skills/scan-repository/SKILL.md'));
     assert.match(topo('agent', 'nope').err, /unknown item 'nope'/);
@@ -287,7 +287,7 @@ describe('topo language, agent and --version', () => {
     const out = join(dir, 'kit');
     const result = topo('agent', '--out', out);
     assert.equal(result.code, 0, result.err);
-    for (const file of ['steering.md', 'language.md', 'README.md', 'skills/draw-architecture/SKILL.md', 'skills/scan-repository/SKILL.md', 'skills/check-architecture/SKILL.md']) {
+    for (const file of ['steering.md', 'language.md', 'README.md', 'skills/draw-architecture/SKILL.md', 'skills/scan-repository/SKILL.md', 'skills/check-architecture/SKILL.md', 'skills/write-architecture-docs/SKILL.md']) {
       assert.equal(readFileSync(join(out, file), 'utf8'), KIT[file], file);
       assert.ok(result.out.includes(join(out, file)), `${file} is listed`);
     }
@@ -297,7 +297,7 @@ describe('topo language, agent and --version', () => {
   }));
 
   it('embeds the files as they are now, so what a remote agent gets matches the repository', () => {
-    for (const [name, source] of [['language.md', 'docs/dsl.md'], ['steering.md', 'agent-kit/steering.md'], ['README.md', 'agent-kit/README.md'], ['skills/scan-repository/SKILL.md', 'agent-kit/skills/scan-repository/SKILL.md'], ['skills/draw-architecture/SKILL.md', 'agent-kit/skills/draw-architecture/SKILL.md'], ['skills/check-architecture/SKILL.md', 'agent-kit/skills/check-architecture/SKILL.md']] as const) {
+    for (const [name, source] of [['language.md', 'docs/dsl.md'], ['steering.md', 'agent-kit/steering.md'], ['README.md', 'agent-kit/README.md'], ['skills/scan-repository/SKILL.md', 'agent-kit/skills/scan-repository/SKILL.md'], ['skills/draw-architecture/SKILL.md', 'agent-kit/skills/draw-architecture/SKILL.md'], ['skills/check-architecture/SKILL.md', 'agent-kit/skills/check-architecture/SKILL.md'], ['skills/write-architecture-docs/SKILL.md', 'agent-kit/skills/write-architecture-docs/SKILL.md']] as const) {
       assert.equal(KIT[name], text(source), `${name} is out of date; run make kit`);
     }
   });

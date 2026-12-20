@@ -248,6 +248,7 @@ const AGENT_ITEMS: Record<string, [string, string]> = {
   'scan-repository': ['skills/scan-repository/SKILL.md', 'read a codebase and draft a workspace from the evidence'],
   'draw-architecture': ['skills/draw-architecture/SKILL.md', 'write a workspace and export the pictures'],
   'check-architecture': ['skills/check-architecture/SKILL.md', 'check a workspace and committed diagrams'],
+  'write-architecture-docs': ['skills/write-architecture-docs/SKILL.md', 'write plain, grounded architecture docs from a workspace and the code'],
 };
 
 /** `topo agent`: the steering and skills for an AI agent, as they belong to this version of the program. */
