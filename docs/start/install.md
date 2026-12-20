@@ -9,8 +9,8 @@ Topologue is one program, `topo`. It draws on your own computer and never needs 
 
 ## Get the program
 
-!!! honest "Only a pre-release is published"
-    Topologue is at `0.1.0-alpha`. It works, and it is early: expect rough edges and changes between builds. There is no stable `v0.1.0` yet, so the program is called `topo-alpha` in Homebrew and Scoop. Once a stable release exists, `topo` takes its place.
+!!! honest "This is an early version"
+    What you can install today is a pre-release, `0.1.0-alpha`. It runs, but it will change, and some things will break. There is no stable release yet. That is why Homebrew and Scoop list it as `topo-alpha`.
 
 Pick the one that suits your computer.
 
@@ -45,7 +45,7 @@ Pick the one that suits your computer.
 
     Each release on [GitHub](https://github.com/gautampachnanda101/topologue/releases) has one archive for each system: `topo_Darwin_arm64.tar.gz`, `topo_Darwin_x86_64.tar.gz`, `topo_Linux_arm64.tar.gz`, `topo_Linux_x86_64.tar.gz` and `topo_Windows_x86_64.zip`, and a `checksums.txt` file. Unpack the archive and put `topo` somewhere on your path.
 
-Whichever you choose, you get a program called `topo`. `topo-alpha` and a later stable `topo` both install it, so you can have only one of them at a time.
+Whichever you pick, the command you run is `topo`. You can have `topo-alpha` or the stable `topo` installed, not both.
 
 ## Check that it works
 
