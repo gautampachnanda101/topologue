@@ -93,6 +93,7 @@ Which formats can draw what depends on your model. Data formats need a `schema` 
 
 1. Copy `catalog-info.yaml` into the root of the repository it describes.
 2. In Backstage, register that file's address.
+3. If your workspace imports another workspace, its file refers to things that live in the other workspace's catalog, by the names that workspace gives them. Export and register the imported workspaces too, or those references show as missing in Backstage. A group that two workspaces both export, such as a shared organisation, is kept once, and Backstage warns about the second copy.
 
 **`json` and `jsonschema`: for programs.** `topo.model.json` holds your whole model. `schemas.json` holds your schemas. Read them from your own script, or give `schemas.json` to any JSON Schema validator.
 

@@ -1,7 +1,29 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { backstageName, fromBackstage, toBackstage } from '../index.js';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadWorkspace } from '@topologue/core';
+import { parseAllDocuments } from 'yaml';
 import { all, load } from './fixture.js';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+type Entity = { kind: string; metadata: { name: string; namespace?: string }; spec?: Record<string, unknown> };
+const entitiesOf = (example: string, options: { includeImported?: boolean } = {}): Entity[] =>
+  parseAllDocuments(toBackstage(loadWorkspace(join(repo, 'examples', example)), options).files['catalog-info.yaml']!).map((d) => d.toJS() as Entity);
+const ref = (e: Entity) => `${e.kind.toLowerCase()}:${e.metadata.namespace ?? 'default'}/${e.metadata.name}`;
+const KIND_OF: Record<string, string> = { system: 'system', domain: 'domain', consumesApis: 'api', providesApis: 'api', owner: 'group', parent: 'group', children: 'group' };
+/** Every reference an entity makes, as kind:default/name. */
+const refsOf = (e: Entity): string[] => {
+  const spec = e.spec ?? {};
+  const one = (field: string, value: unknown): string[] => {
+    if (typeof value !== 'string') return [];
+    if (value.includes(':')) return [value.includes('/') ? value : value.replace(':', ':default/')];
+    return [`${KIND_OF[field] ?? 'component'}:default/${value}`];
+  };
+  const many = (field: string) => ((spec[field] as unknown[] | undefined) ?? []).flatMap((v) => one(field, v));
+  return ['owner', 'system', 'domain', 'parent', 'subcomponentOf'].flatMap((f) => one(f, spec[f])).concat(['children', 'consumesApis', 'providesApis', 'dependsOn'].flatMap(many));
+};
 
 const catalog = `
 kind: Group
@@ -155,5 +177,24 @@ describe('Backstage edge cases', () => {
     assert.match(yaml, /lifecycle: retired/);
     assert.match(yaml, /name: loose/);
     assert.match(yaml, /name: toplevel/);
+  });
+});
+
+describe('the references in an exported catalog', () => {
+  it('all point at an entity in the same file, in a workspace that imports nothing', () => {
+    for (const example of ['team-ownership', 'element-kinds', 'acme-payments']) {
+      const entities = entitiesOf(example);
+      const known = new Set(entities.map(ref));
+      const dangling = entities.flatMap((e) => refsOf(e).filter((r) => !known.has(r)).map((r) => `${ref(e)} -> ${r}`));
+      assert.deepEqual(dangling, [], example);
+    }
+  });
+
+  it('name an imported thing as its own workspace does, so registering both workspaces resolves them', () => {
+    const own = new Set(entitiesOf('acme-payments').map(ref));
+    const retail = entitiesOf('acme-retail');
+    const known = new Set([...own, ...retail.map(ref)]);
+    const dangling = retail.flatMap((e) => refsOf(e).filter((r) => !known.has(r)).map((r) => `${ref(e)} -> ${r}`));
+    assert.deepEqual(dangling, []);
   });
 });
