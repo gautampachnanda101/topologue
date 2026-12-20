@@ -330,13 +330,12 @@ rule <id> "<description>" {
 
 ## 9. Tooling contract
 
-**Built today:** `topo export`, `topo serve` and `topo icons`. Every other command in this list is planned and does not exist yet.
+**Built today:** `topo serve`, `topo export`, `topo check`, `topo formats`, `topo examples`, `topo home`, `topo language`, `topo agent`, `topo version` and `topo icons`. The commands marked *planned* below do not exist yet.
 
-- `topo validate <workspace>`: parse, resolve and run built-in rules.
-- `topo check <workspace>`: validate plus custom rules; non-zero exit on errors (for CI).
-- `topo fmt <files>`: canonical formatting, preserving comments; `--check` for CI.
-- `topo export [workspace] --format <format>[,<format>…]|all [--view <id>] [--out <dir>]`: write diagrams and documents. `topo --help` lists the formats.
-- `topo import --from backstage <catalog files> [--out <file>]`.
-- `topo query <workspace> <expression>`: the rule condition language, used as a query.
-- `topo edit <workspace> --ops <ops.json> [--write]`: apply typed edit operations as minimal text patches. Prints a unified diff; writes files only with `--write`.
-- `topo mcp`: run the MCP server (stdio) exposing the same capabilities to AI assistants.
+- *Built:* `topo check [workspace] [--strict] [--against <dir> --format <format>]`: parse, resolve and run built-in and custom rules; non-zero exit on an error, or a warning with `--strict`; `--against` fails when committed exports are out of date.
+- *Planned:* `topo fmt <files>`: canonical formatting, preserving comments; `--check` for CI.
+- *Built:* `topo export [workspace] --format <format>[,<format>…]|all [--view <id>] [--out <dir>]`: write diagrams and documents. `topo --help` lists the formats.
+- *Planned:* `topo import --from backstage <catalog files> [--out <file>]`.
+- *Planned:* `topo query <workspace> <expression>`: the rule condition language, used as a query.
+- *Planned:* `topo edit <workspace> --ops <ops.json> [--write]`: apply typed edit operations as minimal text patches. Prints a unified diff; writes files only with `--write`.
+- *Planned:* `topo mcp`: run the MCP server (stdio) exposing the same capabilities to AI assistants.

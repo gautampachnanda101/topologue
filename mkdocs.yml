@@ -76,6 +76,14 @@ nav:
       - For architects: roles/architects.md
       - For engineers: roles/engineers.md
       - For developers: roles/developers.md
+      - For security architects: roles/security-architects.md
+      - For ML and AI engineers: roles/ml-engineers.md
+      - For data engineers: roles/data-engineers.md
+      - For platform engineers: roles/platform-engineers.md
+      - For engineering managers: roles/engineering-managers.md
+      - For transformation leads: roles/transformation-leads.md
+      - For product managers: roles/product-managers.md
+      - For IoT and network engineers: roles/iot-engineers.md
   - Concepts:
       - How Topologue thinks: concepts/how-it-thinks.md
       - Views: concepts/views.md
@@ -94,6 +102,7 @@ nav:
       - Work across teams and repositories: guides/federation.md
       - Common questions: guides/faq.md
   - Examples: examples.md
+  - How Topologue is built: architecture/index.md
   - Reference:
       - The command line: reference/cli.md
       - Export formats: reference/formats.md

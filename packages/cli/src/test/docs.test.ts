@@ -685,6 +685,33 @@ describe('the pages read the same on GitHub as on the site', () => {
   });
 });
 
+describe('the architecture pages are drawn from the workspace beside them', () => {
+  it('has no problems, and the committed pages match a fresh export byte for byte', () => {
+    const out = mkdtempSync(join(tmpdir(), 'topo-arch-'));
+    try {
+      const run = spawnSync(process.execPath, [join(repo, 'packages/cli/dist/bin.js'), 'export', join(repo, 'docs/architecture'), '--format', 'markdown', '--out', out], { encoding: 'utf8' });
+      assert.equal(run.status, 0, run.stderr);
+      const front = '---\ntitle: How Topologue is built\ndescription: Topologue\'s own architecture, written in Topo and drawn by Topologue.\n---\n\n';
+      assert.equal(read('docs/architecture/index.md'), front + readFileSync(join(out, 'architecture.md'), 'utf8'), 'export again, then put the front matter and architecture.md in docs/architecture/index.md');
+      for (const image of readdirSync(join(out, 'images'))) {
+        assert.equal(readFileSync(join(repo, 'docs/architecture/images', image), 'utf8'), readFileSync(join(out, 'images', image), 'utf8'), image);
+      }
+      assert.deepEqual(readdirSync(join(repo, 'docs/architecture/images')).sort(), readdirSync(join(out, 'images')).sort());
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('no page says a command is missing when it exists', () => {
+  it('does not say that topo check is missing', () => {
+    const pages = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? pages(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
+    for (const file of pages(join(repo, 'docs'))) {
+      assert.doesNotMatch(readFileSync(file, 'utf8'), /no `topo check`|`topo check` (command )?yet|has no command that fails a build/i, file);
+    }
+  });
+});
+
 describe('the front page does not claim more than has been checked', () => {
   it('says how many formats a real tool has accepted next to the count of formats', () => {
     const index = read('docs/index.md');

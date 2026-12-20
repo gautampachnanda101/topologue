@@ -30,6 +30,6 @@ You want to know what runs where, who calls whom, and what breaks if you change 
 topo export my-shop --format mermaid,svg --out out
 ```
 
-> **Not in a pipeline yet**
+> **Stop a build on a problem**
 >
-> There is no `topo check` command yet, so you cannot fail a build on a broken rule. Exports still fail if the description does not resolve, for example when an arrow points at a name that does not exist.
+> `topo check` exits 1 on a broken arrow or a broken rule, so a pipeline can stop on it. See [Use it in your pipeline](../guides/pipeline.md).
