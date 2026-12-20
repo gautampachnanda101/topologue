@@ -353,7 +353,7 @@ The status is **Planned**, **Built** or **Verified**. *Built* means code, tests,
 | FR-12 | Planned | Part built: Topo edits change only the bytes needed and the formatter keeps comments. Nothing for OpenAPI or AsyncAPI files. |
 | FR-13 | Planned | Nothing built. |
 | FR-14 | Planned | Part built: the `topo serve` Edit tab has a form for each edit operation (title, rename, add, connect, set or remove a property, remove), for Topo sources only. |
-| FR-15 | Planned | Part built: `topo export` writes every view of a workspace in every format. No current-view state, filters or diff highlighting. |
+| FR-15 | Planned | Part built: `topo export` writes every view of a workspace in every format. No current-view state, filters or diff highlighting. Real tools have accepted 13 formats on all 21 examples (`scripts/prove-exports.mjs`, run in CI): backstage (catalog-model), bpmn (bpmn-moddle), confluence and svg (xmllint), dbml (@dbml/core), docx (mammoth), graphviz (@viz-js/viz), jsonschema (ajv), nomnoml, pdf (pdf.js), png (pngjs), vega and vegalite. The other 22 of the 35 supported formats are awaiting user feedback and are not verified. |
 | FR-16 | Planned | Part built: exports are deterministic and tested. `topo check` lists errors and warnings (including rules) and fails on an error, or a warning with `--strict`; with `--against <dir> --format …` it fails when committed diagrams are missing or differ from a fresh export. Tests cover each case. Not yet run inside a real CI service. |
 | FR-17 | Planned | Nothing built. |
 | FR-18 | Planned | Part built: Backstage catalog YAML imports into Topo. No diagram import. |

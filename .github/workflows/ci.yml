@@ -33,6 +33,25 @@ jobs:
       - name: Check that no connector runs through a box
         run: node scripts/qa-diagrams.mjs
 
+  real-tools:
+    name: Exports accepted by real tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: sudo apt-get install --yes --no-install-recommends libxml2-utils
+      # Not saved in package.json or the lock file: these tools only check the exports, so their versions are pinned here.
+      - run: npm install --no-save --ignore-scripts @backstage/catalog-model@1.10.4 @dbml/core@13.1.1 bpmn-moddle@10.4.0 vega@6.4.3 vega-lite@6.5.0 @viz-js/viz@3.32.0 nomnoml@1.7.0 pdfjs-dist@6.5.438 pngjs@7.0.0 mammoth@1.13.1 ajv@8.20.0 yaml@2.9.1
+      - run: node scripts/prove-exports.mjs
+
   browser:
     name: Browser checks (Playwright)
     runs-on: ubuntu-latest

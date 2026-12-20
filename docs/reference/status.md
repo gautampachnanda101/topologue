@@ -12,14 +12,14 @@ We would rather you know now.
 - The Topo language, with ownership, flows, schemas, deployments, decisions and rules.
 - Reading OpenAPI, AsyncAPI and JSON Schema files, read only.
 - Views: landscape, context, container, component, flow and deployment, plus API, event, data and decision views.
-- 35 export formats, with our own SVG, PNG and PDF writers.
+- 35 export formats, with our own SVG, PNG and PDF writers. 13 are verified in a real tool and 22 are awaiting user feedback (see below).
 - The browser editor for `.topo` files.
 - Backstage import, and Structurizr and LikeC4 export.
 - Several hundred AWS, Azure and Google Cloud service names, and your own icon folder.
 
 ## Not checked yet
 
-- No format is "verified" in its real tool.
+- 13 of the 35 formats are verified in a real tool (see [Formats](formats.md)). The other 22 are awaiting user feedback: they are supported, but no real tool has accepted them yet. [Tell us how one worked for you](https://github.com/gautampachnanda101/topologue/issues/new?template=format-feedback.yml).
 - The browser editor has been tested by scripts, not yet by many people.
 - Performance and size targets have not been measured.
 

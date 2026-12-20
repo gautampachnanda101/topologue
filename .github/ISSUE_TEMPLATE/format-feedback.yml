@@ -1,0 +1,34 @@
+name: Format feedback
+description: Tell us whether an export format worked in the tool that reads it.
+title: "Format feedback: "
+labels: ["format-feedback"]
+body:
+  - type: input
+    id: format
+    attributes:
+      label: Format
+      description: The name you gave to --format, for example plantuml.
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Tool and version
+      description: The program or service you opened the files in.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: What happened
+      options:
+        - It worked
+        - It opened but looked wrong
+        - The tool rejected it
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The error message, or what looked wrong. Please leave out anything private.
