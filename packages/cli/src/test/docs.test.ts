@@ -684,3 +684,12 @@ describe('the pages read the same on GitHub as on the site', () => {
     assert.deepEqual(bad, []);
   });
 });
+
+describe('the front page does not claim more than has been checked', () => {
+  it('says how many formats a real tool has accepted next to the count of formats', () => {
+    const index = read('docs/index.md');
+    const status = read('docs/reference/status.md');
+    assert.match(index, /<strong>35<\/strong><span>export formats[^<]*13 are checked in real tools/);
+    assert.match(status, /13 of the 35 formats are checked in a real tool/);
+  });
+});

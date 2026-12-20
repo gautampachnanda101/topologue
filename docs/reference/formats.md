@@ -5,7 +5,7 @@ description: Every export format, what it makes and what it is good for.
 
 # Formats
 
-Use the name in the first column after `--format`, or `all` for everything. There are 35.
+Use the name in the first column after `--format`, or `all` for everything. There are 35. Real tools have accepted 13 of them so far (see the note at the end of this page).
 
 ## For reading and sharing
 

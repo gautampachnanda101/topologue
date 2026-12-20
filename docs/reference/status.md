@@ -12,7 +12,7 @@ We would rather you know now.
 - The Topo language, with ownership, flows, schemas, deployments, decisions and rules.
 - Reading OpenAPI, AsyncAPI and JSON Schema files, read only.
 - Views: landscape, context, container, component, flow and deployment, plus API, event, data and decision views.
-- 35 export formats, with our own SVG, PNG and PDF writers.
+- 35 export formats, with our own SVG, PNG and PDF writers. Only 13 have been accepted by a real tool so far (see below).
 - The browser editor for `.topo` files.
 - Backstage import, and Structurizr and LikeC4 export.
 - Several hundred AWS, Azure and Google Cloud service names, and your own icon folder.
