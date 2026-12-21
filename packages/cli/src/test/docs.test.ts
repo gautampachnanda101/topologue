@@ -703,6 +703,13 @@ describe('the architecture pages are drawn from the workspace beside them', () =
   });
 });
 
+describe('the team topology guide says how the picture reads', () => {
+  it('names the colours and the line styles the picture uses', () => {
+    const guide = read('docs/user-guide.md');
+    for (const word of ['yellow', 'blue', 'purple', 'pink', 'heavy', 'dotted']) assert.match(guide, new RegExp(`\\b${word}\\b`), word);
+  });
+});
+
 describe('no page says a command is missing when it exists', () => {
   it('does not say that topo check is missing', () => {
     const pages = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? pages(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
@@ -716,7 +723,7 @@ describe('the front page does not claim more than has been checked', () => {
   it('says how many formats a real tool has accepted next to the count of formats', () => {
     const index = read('docs/index.md');
     const status = read('docs/reference/status.md');
-    assert.match(index, /<strong>35<\/strong><span>formats supported[^<]*13 are verified in real tools; 22 are awaiting user feedback/);
-    assert.match(status, /13 of the 35 formats are verified in a real tool/);
+    assert.match(index, /<strong>35<\/strong><span>formats supported[^<]*24 are verified in real tools; 11 are awaiting user feedback/);
+    assert.match(status, /24 of the 35 formats are verified in a real tool/);
   });
 });

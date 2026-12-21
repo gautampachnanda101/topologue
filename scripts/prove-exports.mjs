@@ -7,7 +7,7 @@
 //
 // The tools are not dependencies of Topologue: they are only installed to run this check.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,9 +29,32 @@ const need = (module, name) => { if (!module) throw Object.assign(new Error(`${n
 const [catalog, yaml, dbml, bpmn, vega, vegaLite, viz, nomnoml, pdfjs, pngjs, mammoth, ajv] = await Promise.all(
   ['@backstage/catalog-model', 'yaml', '@dbml/core', 'bpmn-moddle', 'vega', 'vega-lite', '@viz-js/viz', 'nomnoml', 'pdfjs-dist/legacy/build/pdf.mjs', 'pngjs', 'mammoth', 'ajv'].map(tool),
 );
-// A fixed path, so a program earlier on PATH is never run.
-const XMLLINT = '/usr/bin/xmllint';
 const dflt = (m) => m?.default ?? m;
+
+
+/** Where each program lives in the check image and on the CI runner. Fixed, so a program earlier on PATH is never run. */
+const PROGRAMS = {
+  java: '/usr/bin/java', pdflatex: '/usr/bin/pdflatex', 'rsvg-convert': '/usr/bin/rsvg-convert',
+  d2: '/usr/local/bin/d2', goat: '/usr/local/bin/goat', svgbob: '/usr/local/bin/svgbob', structurizr: '/opt/structurizr/structurizr.sh',
+  actdiag: '/opt/diag/bin/actdiag', seqdiag: '/opt/diag/bin/seqdiag', blockdiag: '/opt/diag/bin/blockdiag', nwdiag: '/opt/diag/bin/nwdiag',
+};
+/** Runs a program on a file. A program that is not installed counts as "tool missing", not as a pass. */
+const run = (cmd, argv, opts = {}) => {
+  const path = PROGRAMS[cmd];
+  if (!path || !existsSync(path)) throw Object.assign(new Error(`${cmd} is not installed`), { missing: true });
+  // A Java program whose jar file is not there counts as missing too.
+  const jar = argv[argv.indexOf('-jar') + 1];
+  if (argv.includes('-jar') && !existsSync(jar)) throw Object.assign(new Error(`${jar} is not installed`), { missing: true });
+  const r = spawnSync(path, argv, { encoding: 'utf8', timeout: 120000, ...opts });
+  // macOS ships a java that only says Java is not installed.
+  if (/Unable to locate a Java Runtime/.test(r.stderr ?? '')) throw Object.assign(new Error('Java is not installed'), { missing: true });
+  return r;
+};
+const cli = (name, match, cmd, argv, { stdin, bad, want } = {}) => ({ tool: name, match, check(f) {
+  const r = run(cmd, argv(f), stdin ? { input: readFileSync(f) } : {});
+  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  if (r.status !== 0 || (bad && bad.test(out)) || (want && !want.test(r.stdout ?? ''))) throw new Error(out.trim().split('\n')[0] || `exit ${r.status}`);
+} });
 
 /** For each format: the tool that reads it, and a function that throws when the tool rejects a file. */
 const CHECKS = {
@@ -49,12 +72,7 @@ const CHECKS = {
     }
     ctx.catalogs.set(ctx.example, { docs, known, cm });
   } },
-  svg: { tool: 'xmllint', match: /\.svg$/, check(f) { const r = spawnSync(XMLLINT, ['--noout', f], { encoding: 'utf8' }); if (r.error) throw Object.assign(r.error, { missing: true }); if (r.status !== 0) throw new Error(r.stderr.split('\n')[0]); } },
-  confluence: { tool: 'xmllint', match: /page\.xhtml$/, check(f) {
-    // Confluence storage format is XML with the ac: and ri: prefixes declared by Confluence, so declare them for the check.
-    const body = `<root xmlns:ac="http://atlassian.com/content" xmlns:ri="http://atlassian.com/resource">${text(f)}</root>`;
-    const r = spawnSync(XMLLINT, ['--noout', '-'], { input: body, encoding: 'utf8' }); if (r.error) throw Object.assign(r.error, { missing: true }); if (r.status !== 0) throw new Error(r.stderr.split('\n')[0]);
-  } },
+  svg: cli('rsvg-convert', /\.svg$/, 'rsvg-convert', (f) => ['-o', join(tmpdir(), 'rsvg-out.png'), f]),
   png: { tool: 'pngjs', match: /\.png$/, check(f) { const { PNG } = dflt(need(pngjs, 'pngjs')); const p = PNG.sync.read(readFileSync(f)); if (!(p.width > 0 && p.height > 0)) throw new Error('empty image'); } },
   pdf: { tool: 'pdf.js', match: /\.pdf$/, async check(f) {
     const doc = await need(pdfjs, 'pdfjs-dist').getDocument({ data: new Uint8Array(readFileSync(f)), verbosity: 0 }).promise;
@@ -72,6 +90,18 @@ const CHECKS = {
   vega: { tool: 'vega', match: /\.vg\.json$/, check(f) { dflt(need(vega, 'vega')).parse(JSON.parse(text(f))); } },
   vegalite: { tool: 'vega-lite', match: /\.vl\.json$/, check(f) { const v = need(vegaLite, 'vega-lite'); dflt(need(vega, 'vega')).parse(v.compile(JSON.parse(text(f))).spec); } },
   graphviz: { tool: '@viz-js/viz', match: /\.dot$/, async check(f) { const v = await need(viz, '@viz-js/viz').instance(); const out = v.renderString(text(f), { format: 'svg' }); if (!out.includes('<svg')) throw new Error('no drawing'); } },
+  plantuml: cli('PlantUML', /\.puml$/, 'java', () => ['-jar', '/opt/plantuml.jar', '-failfast2', '-tsvg', '-pipe'], { stdin: true, bad: /Syntax Error|ERROR/ }),
+  c4plantuml: cli('PlantUML', /\.c4\.puml$/, 'java', () => ['-jar', '/opt/plantuml.jar', '-failfast2', '-tsvg', '-pipe'], { stdin: true, bad: /Syntax Error|ERROR/ }),
+  ditaa: cli('ditaa', /\.ditaa$/, 'java', (f) => ['-jar', '/usr/share/ditaa/ditaa.jar', f, join(tmpdir(), 'ditaa-out.png')]),
+  actdiag: cli('actdiag', /\.actdiag$/, 'actdiag', (f) => ['-T', 'svg', '-o', join(tmpdir(), 'diag-out.svg'), f]),
+  seqdiag: cli('seqdiag', /\.seqdiag$/, 'seqdiag', (f) => ['-T', 'svg', '-o', join(tmpdir(), 'diag-out.svg'), f]),
+  blockdiag: cli('blockdiag', /\.blockdiag$/, 'blockdiag', (f) => ['-T', 'svg', '-o', join(tmpdir(), 'diag-out.svg'), f]),
+  nwdiag: cli('nwdiag', /\.nwdiag$/, 'nwdiag', (f) => ['-T', 'svg', '-o', join(tmpdir(), 'diag-out.svg'), f]),
+  d2: cli('d2', /\.d2$/, 'd2', (f) => [f, join(tmpdir(), 'd2-out.svg')]),
+  goat: cli('goat', /\.goat$/, 'goat', () => [], { stdin: true, want: /<svg/ }),
+  svgbob: cli('svgbob', /\.bob$/, 'svgbob', (f) => [f], { want: /<svg/ }),
+  structurizr: cli('Structurizr CLI', /workspace\.dsl$/, 'structurizr', (f) => ['validate', '-workspace', f]),
+  tikz: cli('pdflatex', /\.tex$/, 'pdflatex', (f) => ['-interaction=nonstopmode', '-halt-on-error', `-output-directory=${tmpdir()}`, f]),
   nomnoml: { tool: 'nomnoml', match: /\.nomnoml$/, check(f) { dflt(need(nomnoml, 'nomnoml')).renderSvg(text(f)); } },
   jsonschema: { tool: 'ajv', match: /schemas\.json$/, check(f) {
     const Ajv = dflt(need(ajv, 'ajv')); const a = new Ajv({ strict: false }); const all = JSON.parse(text(f));
@@ -84,10 +114,11 @@ const WITHOUT = {
   json: 'no external reader: it is Topologue\'s own model',
   html: 'no HTML5 conformance checker run yet',
   markdown: 'no Markdown renderer run yet', notion: 'no Notion import run yet',
+  confluence: 'no Confluence site to import into; our tests check that the page is well-formed XML with only elements Confluence takes',
   mermaid: 'needs mermaid-cli and a browser; not run here yet',
-  plantuml: 'needs Java and PlantUML', c4plantuml: 'needs Java and PlantUML', structurizr: 'needs Java and Structurizr',
-  d2: 'needs the d2 program', likec4: 'needs likec4', excalidraw: 'needs Excalidraw to open it',
-  umlet: 'needs UMLet (Java)', erd: 'needs the erd program', ditaa: 'needs ditaa (Java)', svgbob: 'needs svgbob', goat: 'needs goat', pikchr: 'needs pikchr', tikz: 'needs a LaTeX install',
+  plantuml: 'needs Java and PlantUML', c4plantuml: 'needs Java and PlantUML',
+  likec4: 'needs likec4', excalidraw: 'needs Excalidraw to open it',
+  umlet: 'needs UMLet (Java)', erd: 'needs the erd program', ditaa: 'needs ditaa (Java)', pikchr: 'needs pikchr', tikz: 'needs a LaTeX install',
   actdiag: 'needs the blockdiag programs', seqdiag: 'needs the blockdiag programs', blockdiag: 'needs the blockdiag programs', nwdiag: 'needs the blockdiag programs',
 };
 

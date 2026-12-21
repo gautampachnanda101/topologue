@@ -1,7 +1,9 @@
 /** The text beside each picture: what every box is, who owns it, and how the boxes connect. */
 import assert from 'node:assert/strict';
+import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { loadSources } from '@topologue/core';
+import { fileURLToPath } from 'node:url';
+import { loadSources, loadWorkspace } from '@topologue/core';
 import { exportModel } from '../index.js';
 
 const source = [
@@ -19,6 +21,8 @@ const source = [
   'shop.api -> pay "charges"',
   '',
 ].join('\n');
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const retailModel = () => loadWorkspace(join(repo, 'examples/acme-retail'));
 const model = () => loadSources({ '/w/workspace.topo': source }, '/w/workspace.topo');
 
 describe('the words beside each picture', () => {
@@ -57,5 +61,27 @@ describe('the words beside each picture', () => {
     const text = exportModel(data, 'markdown').files['architecture.md']!;
     assert.match(text, /\*\*Money\*\*/);
     assert.doesNotMatch(text, /Owner:/);
+  });
+
+  it('writes Confluence pages that are well formed XML whatever the text holds', () => {
+    const rude = 'A&B <b>x</b> \'q\' ]]> -- \u0001\u000b\u001f\ufffe\ud83d\ude00 \u00e9';
+    const text = (v: string) => `"${v}"`;
+    const source = `workspace w "W" {}\nsystem s ${text(rude)} ${text(rude)}\nperson p ${text(rude)}\np -> s ${text(rude)}\n`;
+    const page = exportModel(loadSources({ '/w/workspace.topo': source }, '/w/workspace.topo'), 'confluence').files['page.xhtml']!;
+    assert.doesNotMatch(page, /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/, 'a character XML does not allow');
+    assert.doesNotMatch(page, /&(?!(amp|lt|gt|quot|apos);)/, 'only the five XML entities');
+    assert.doesNotMatch(page, /<b>|<script/, 'text is escaped, never markup');
+    assert.match(page, /<strong>A&amp;B &lt;b&gt;x&lt;\/b&gt; 'q' \]\]&gt; -- +\u{1F600} \u00e9<\/strong> \(system\): A&amp;B &lt;b&gt;x&lt;\/b&gt; 'q' \]\]&gt; -- +\u{1F600} \u00e9\.<\/li>/u, 'each piece of text is escaped once');
+  });
+
+  it('only uses the elements Confluence storage format takes, and every picture it names is attached', () => {
+    const result = exportModel(retailModel(), 'confluence');
+    const page = result.files['page.xhtml']!;
+    const allowed = new Set(['h2', 'p', 'strong', 'ul', 'li', 'ac:image', 'ri:attachment']);
+    for (const tag of new Set([...page.matchAll(/<\/?([A-Za-z][\w:-]*)/g)].map((m) => m[1]!))) assert.ok(allowed.has(tag), `<${tag}> is not one Topologue writes for Confluence`);
+    const named = [...page.matchAll(/ri:filename="([^"]+)"/g)].map((m) => m[1]!);
+    assert.ok(named.length > 3);
+    for (const file of named) assert.ok(`attachments/${file}` in (result.binary ?? {}), `${file} is named but not attached`);
+    assert.equal(new Set(named).size, named.length, 'each picture is named once');
   });
 });

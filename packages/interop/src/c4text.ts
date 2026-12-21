@@ -70,6 +70,15 @@ export function toStructurizr(model: Model): ExportResult {
     const k = e.org && e.kind !== 'person' ? e.org : '';
     (byOrg.get(k) ?? byOrg.set(k, []).get(k)!).push(e);
   }
+  // Structurizr refuses two containers, or two components, with one name in one parent.
+  const used = new Map<string, Set<string>>();
+  const named = (x: Element): string => {
+    const set = used.get(x.parent!) ?? used.set(x.parent!, new Set()).get(x.parent!)!;
+    const base = x.title ?? x.id;
+    const name = set.has(base) ? `${base} (${x.id})` : base;
+    set.add(name);
+    return name;
+  };
   const elementLines = (e: Element, ind: string): string[] => {
     emitted.add(e.path);
     const tags = [...e.tags];
@@ -83,8 +92,8 @@ export function toStructurizr(model: Model): ExportResult {
       lines.push(`${ind}${local} = softwareSystem ${q(e.title ?? e.id)} ${q(e.description)}${tagStr} {`);
       for (const c of e.children.map((p) => els.get(p)!).filter((c) => SOFTWARE_KINDS.has(c.kind) && c.kind !== 'component')) {
         emitted.add(c.path);
-        lines.push(`${ind}  ${sid(c.id).replace(/\./g, '_')} = container ${q(c.title ?? c.id)} ${q(c.description)} ${q(c.technology)}${(() => { const t = [...c.tags]; if (c.kind === 'datastore') t.push('Database'); if (c.kind === 'queue') t.push('Queue'); if (c.icon) t.push(`icon:${c.icon}`); return t.length ? ' ' + q(t.join(',')) : ''; })()} {`);
-        for (const comp of c.children.map((p) => els.get(p)!).filter((x) => x.kind === 'component')) emitted.add(comp.path), lines.push(`${ind}    ${sid(comp.id).replace(/\./g, '_')} = component ${q(comp.title ?? comp.id)} ${q(comp.description)} ${q(comp.technology)}`);
+        lines.push(`${ind}  ${sid(c.id).replace(/\./g, '_')} = container ${q(named(c))} ${q(c.description)} ${q(c.technology)}${(() => { const t = [...c.tags]; if (c.kind === 'datastore') t.push('Database'); if (c.kind === 'queue') t.push('Queue'); if (c.icon) t.push(`icon:${c.icon}`); return t.length ? ' ' + q(t.join(',')) : ''; })()} {`);
+        for (const comp of c.children.map((p) => els.get(p)!).filter((x) => x.kind === 'component')) emitted.add(comp.path), lines.push(`${ind}    ${sid(comp.id).replace(/\./g, '_')} = component ${q(named(comp))} ${q(comp.description)} ${q(comp.technology)}`);
         for (const contract of c.children.map((p) => els.get(p)!).filter((x) => CONTRACT_KINDS.has(x.kind))) {
           notes.push({ level: 'approximated', item: contract.path, message: 'contracts have no Structurizr element; relationships to it target its container and keep the contract name in the description' });
         }
@@ -114,12 +123,27 @@ export function toStructurizr(model: Model): ExportResult {
     }
   }
   out.push('');
+  // A dynamic view for everything (`*`) takes only people and software systems. Steps between containers need the view scoped to their system.
+  const owner = (e: Element): Element => (SOFTWARE_KINDS.has(e.kind) && e.kind !== 'system' ? owner(els.get(e.parent!)!) : e);
+  const inside = (e: Element) => owner(e) !== e;
+  const plan = (v: ReturnType<typeof allViews>[number]) => {
+    const steps = v.edges.map((e) => [c4(e.source), c4(e.target), e.label] as const).filter(([s, t]) => s && t && emitted.has(s.path) && emitted.has(t.path)) as [Element, Element, string][];
+    const counts = new Map<string, number>();
+    for (const [s, t] of steps) for (const e of [s, t]) if (inside(e)) counts.set(owner(e).path, (counts.get(owner(e).path) ?? 0) + 1);
+    const home = [...counts.entries()].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))[0]?.[0];
+    // A container of any other system is shown as that system.
+    const shown = (e: Element) => (inside(e) && owner(e).path !== home ? owner(e) : e);
+    return { home, steps: steps.map(([from, to, label]) => [shown(from), shown(to), label] as const).filter(([a, b]) => a !== b) };
+  };
+  const dynamic = allViews(model).filter((v) => v.type === 'dynamic').map((v) => [v, plan(v)] as const);
   const seen = new Set<string>();
+  const pairs = new Set<string>();
   for (const r of model.relationships) {
     if (r.flow) continue;
     const s = c4(r.source);
     const t = c4(r.target);
     if (!s || !t || s === t || !emitted.has(s.path) || !emitted.has(t.path)) continue;
+    pairs.add(`${s.path}|${t.path}`);
     const key = `${s.path}|${t.path}|${r.label}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -127,6 +151,16 @@ export function toStructurizr(model: Model): ExportResult {
     const desc = r.label ?? (CONTRACT_KINDS.has(target.kind) ? `uses ${target.title ?? target.id}` : 'uses');
     const tech = (r.properties.protocol as string | undefined) ?? (CONTRACT_KINDS.has(target.kind) ? target.title ?? target.id : r.async ? 'async' : '');
     out.push(`    ${ref(s)} -> ${ref(t)} ${q(desc)}${tech ? ' ' + q(tech) : ''}`);
+  }
+  const under = (path: string, parent: string) => path === parent || path.startsWith(parent + '.');
+  // A step of a dynamic view must follow a relationship in the model, so a step the model lacks is added as one.
+  for (const [, { steps }] of dynamic) {
+    for (const [a, b, label] of steps) {
+      // Structurizr implies a relationship between the parents of two elements that have one, so it must not be added twice.
+      if ([...pairs].some((p) => { const [x, y] = p.split('|') as [string, string]; return under(x, a.path) && under(y, b.path); })) continue;
+      pairs.add(`${a.path}|${b.path}`);
+      out.push(`    ${ref(a)} -> ${ref(b)} ${q(label)}`);
+    }
   }
   // Deployment
   for (const d of [...els.values()].filter((e) => e.kind === 'deployment')) {
@@ -154,12 +188,9 @@ export function toStructurizr(model: Model): ExportResult {
     else if (v.type === 'container' && scope) out.push(`    container ${ref(scope)} ${vid} ${q(v.title)} {`, '      include *', '      autoLayout lr', '    }');
     else if (v.type === 'component' && scope) out.push(`    component ${ref(scope)} ${vid} ${q(v.title)} {`, '      include *', '      autoLayout lr', '    }');
     else if (v.type === 'dynamic') {
-      out.push(`    dynamic * ${vid} ${q(v.title)} {`);
-      for (const e of v.edges) {
-        const s = c4(e.source);
-        const t = c4(e.target);
-        if (s && t && s !== t && emitted.has(s.path) && emitted.has(t.path)) out.push(`      ${ref(s)} -> ${ref(t)} ${q(e.label)}`);
-      }
+      const { home, steps } = dynamic.find(([w]) => w.id === v.id)![1];
+      out.push(`    dynamic ${home ? ref(els.get(home)!) : '*'} ${vid} ${q(v.title)} {`);
+      for (const [a, b, label] of steps) out.push(`      ${ref(a)} -> ${ref(b)} ${q(label)}`);
       out.push('      autoLayout lr', '    }');
     } else if (v.type === 'deployment' && scope) out.push(`    deployment * ${sid(scope.id)} ${vid} ${q(v.title)} {`, '      include *', '      autoLayout lr', '    }');
   }

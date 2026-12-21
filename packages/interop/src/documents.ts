@@ -20,10 +20,10 @@ const things = (s: Scene) => s.nodes.map(({ node: n }) => ({
   owner: n.lane && n.lane.toLowerCase() !== 'unowned' ? n.lane : '',
 }));
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
-const thing = (t: ReturnType<typeof things>[number]) => ` (${md(t.what)})${t.description ? `: ${md(sentence(t.description))}` : '.'}${t.owner ? ` Owner: ${md(t.owner)}.` : ''}`;
+const thing = (t: ReturnType<typeof things>[number], escape: (s: string) => string) => ` (${escape(t.what)})${t.description ? `: ${escape(sentence(t.description))}` : '.'}${t.owner ? ` Owner: ${escape(t.owner)}.` : ''}`;
 /** The part of a view's section that says in words what the picture shows. */
 const words = (s: Scene) => [
-  '**In this view**', things(s).map((t) => `- **${md(t.name)}**${thing(t)}`).join('\n'),
+  '**In this view**', things(s).map((t) => `- **${md(t.name)}**${thing(t, md)}`).join('\n'),
   ...(s.edges.length ? ['**How they connect**', s.edges.map((e) => e.description).map(item).join('\n')] : []),
 ];
 
@@ -48,7 +48,7 @@ export function confluence(scenes: readonly Scene[]): { files: Record<string, st
     `<h2>${xml(s.title)}</h2>`,
     `<p><ac:image ac:alt="${xml(s.description)}"><ri:attachment ri:filename="${xml(s.name)}.png" /></ac:image></p>`,
     '<p><strong>In this view</strong></p>',
-    `<ul>${things(s).map((t) => `<li><strong>${xml(t.name)}</strong>${xml(thing(t).replace(/\\(.)/g, '$1'))}</li>`).join('')}</ul>`,
+    `<ul>${things(s).map((t) => `<li><strong>${xml(t.name)}</strong>${thing(t, xml)}</li>`).join('')}</ul>`,
     ...(s.edges.length ? ['<p><strong>How they connect</strong></p>', `<ul>${s.edges.map((e) => `<li>${xml(e.description)}</li>`).join('')}</ul>`] : []),
   ]).join('\n') + '\n';
   return { files: { 'page.xhtml': body }, binary: Object.fromEntries(scenes.map((s) => [`attachments/${s.name}.png`, png(s).data])) };

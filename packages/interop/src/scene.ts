@@ -32,6 +32,8 @@ export interface Scene {
     /** 1 if the arrowhead points right, -1 if left. */
     direction: 1 | -1;
     async: boolean;
+    /** Heavy for a close partnership, dotted for help; unset for a plain line. */
+    style?: 'heavy' | 'dotted';
     label: string;
     x: number;
     y: number;
@@ -205,7 +207,7 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
     }
     labelled.push({ x: spot.x, y: spot.y, half });
     return {
-      from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async,
+      from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async, ...(e.style ? { style: e.style } : {}),
       label, ...spot,
       description: `${step}${name.get(e.from)} to ${name.get(e.to)}: ${e.label}${e.async ? ' (asynchronous)' : ''}`,
     };

@@ -32,7 +32,7 @@ describe('a workspace with its own views', () => {
 
   it('still exports its flows and deployments to Structurizr', () => {
     const dsl = exportModel(model(), 'structurizr').files['workspace.dsl']!;
-    assert.match(dsl, /^ {4}dynamic \* /m);
+    assert.match(dsl, /^ {4}dynamic shop buy /m);
     assert.match(dsl, /^ {4}deployment \* /m);
   });
 });

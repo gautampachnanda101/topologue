@@ -212,7 +212,7 @@ shop.web -> infra "deploys on"
   const g = teamTopology(model)!;
 
   it('draws a box for each team, saying what kind of team it is and what it owns', () => {
-    assert.deepEqual(g.nodes.map((n) => n.label), ['Stream team', 'Platform team', 'Coaches', 'Untyped team']);
+    assert.deepEqual(g.nodes.map((n) => n.label), ['Stream team', 'Coaches', 'Platform team', 'Untyped team']);
     const by = (label: string) => g.nodes.find((n) => n.label === label)!;
     assert.equal(by('Stream team').technology, 'stream-aligned');
     assert.equal(by('Platform team').technology, 'platform');
@@ -221,6 +221,30 @@ shop.web -> infra "deploys on"
     assert.deepEqual(by('Stream team').rows, ['Owns', 'Shop']);
     assert.deepEqual(by('Platform team').rows, ['Owns', 'Infra', 'bare']);
     assert.equal(by('Coaches').rows, undefined);
+  });
+
+  it('colours each kind of team and lists stream-aligned teams first and platform teams last', () => {
+    const by = (label: string) => g.nodes.find((n) => n.label === label)!;
+    assert.deepEqual(['Stream team', 'Coaches', 'Platform team'].map((l) => by(l).tint), ['#fff1b0', '#e4d8f5', '#cfe3f7']);
+    assert.equal(by('Untyped team').tint, undefined);
+  });
+
+  it('draws collaboration heavy, facilitating dotted and x-as-a-service plain', () => {
+    assert.deepEqual(g.edges.map((e) => e.style), [undefined, 'dotted', 'heavy', undefined]);
+  });
+
+  it('shows the colours and line styles in the svg, png and pdf', () => {
+    const svg = exportModel(model, 'svg').files['team-topology.svg']!;
+    assert.match(svg, /<g class="node tinted"[^>]*><title>Stream team[^]*?<rect [^>]*style="fill:#fff1b0"/);
+    assert.match(svg, /stroke-dasharray="2 5"/);
+    assert.match(svg, /style="stroke-width:4"/);
+    assert.doesNotMatch(exportModel(load('system s { container c }'), 'svg').files['s.svg'] ?? '', /tinted/);
+    const pdf = Buffer.from(exportModel(model, 'pdf').binary!['architecture.pdf']!).toString('latin1');
+    assert.match(pdf, /1.000 0.945 0.690 rg/);
+    assert.match(pdf, /\[2 5\] 0 d/);
+    assert.match(pdf, /4 w/);
+    const png = exportModel(model, 'png').binary!['team-topology.png']!;
+    assert.ok(png.length > 100);
   });
 
   it('joins teams by how they work together, and only teams', () => {
