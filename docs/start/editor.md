@@ -58,6 +58,6 @@ Open **Edit** and use **Add a rule** to write a check your workspace must keep p
 
 > **What the editor cannot do yet**
 >
-> You cannot drag boxes, or edit OpenAPI and AsyncAPI files in it. Undo remembers your last 50 saves, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
+> You cannot drag boxes yet. The editor does not change OpenAPI or AsyncAPI files either, by design: edit them in your own tool, and the page notices the saved file, loads it again and redraws within a couple of seconds. Undo remembers your last 50 saves, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
 
 The full list of keys and gestures is in the [user guide](../user-guide.md#explore-the-interactive-page).

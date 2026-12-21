@@ -834,7 +834,7 @@ We would rather you know now.
 - **There is no `.drawio` or Visio export.**
 - **`state` and a view's `preset` are read but not used.** They do not change any picture yet.
 - **`topo check` reads your workspace, not your diagrams by eye.** It compares exported files byte for byte with a fresh export. It does not look inside OpenAPI or AsyncAPI files for mistakes beyond what loading them reports.
-- **The browser editor has limits.** You cannot drag boxes, or edit OpenAPI and AsyncAPI files in it. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
+- **The browser editor has limits.** You cannot drag boxes yet. It does not change OpenAPI or AsyncAPI files, by design: edit them in your own tool and the page reloads them when you save. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
 
 The [product specification](../SPEC.md) describes what is planned, and has a table with the status of every requirement. The [README](../README.md) is a short overview of the project.
 
