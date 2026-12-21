@@ -120,8 +120,11 @@ export function createHandler(options: { workspace: string; token: string; port:
   const hosts = new Set([`127.0.0.1:${options.port}`, `localhost:${options.port}`]);
   const token = Buffer.from(options.token);
   const load = () => loadWorkspace(root!);
-  /** What the last save wrote and what it replaced, so it can be undone. Lives only as long as the server. */
-  let last: { before: Map<string, string>; after: Map<string, string> } | undefined;
+  /** What each save wrote and what it replaced, newest last, so saves can be undone and redone. Lives only as long as the server. */
+  type Save = { before: Map<string, string>; after: Map<string, string> };
+  const HISTORY = 50;
+  let past: Save[] = [];
+  let future: Save[] = [];
 
   const option = (n: string) => `<option value="${esc(n)}"${join(base, n) === root ? ' selected' : ''} title="${esc(n)}">${esc(workspaceTitle(base, n))}</option>`;
   const selector = (names: string[]) =>
@@ -139,7 +142,8 @@ export function createHandler(options: { workspace: string; token: string; port:
     const name = choices().find((n) => n === new URLSearchParams(query).get('workspace'));
     if (isCollection && name !== undefined && join(base, name) !== root) {
       root = join(base, name);
-      last = undefined;
+      past = [];
+      future = [];
     }
     if (root === undefined) return text(200, message('Nothing to show', '<p>No workspace.topo was found in any folder here.</p>', 'none'), 'text/html; charset=utf-8');
     const model = load();
@@ -154,7 +158,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     out = insertBefore(out, '<main>', '<a class="skip" href="#inspector">Skip to the inspector</a>\n');
     if (isCollection) out = insertBefore(out, '<span class="views">', selector(choices()));
     out = insertBefore(out, '<span class="spacer"></span>', '<button id="list-toggle" aria-controls="explorer" aria-expanded="false">List</button>');
-    out = insertBefore(out, '</main>', panelHtml(model, last !== undefined, drawnPaths(doc)));
+    out = insertBefore(out, '</main>', panelHtml(model, past.length > 0, drawnPaths(doc), future.length > 0));
     out = insertBefore(out, '</body>', `<script>${JS}</script>\n`);
     return text(200, out, 'text/html; charset=utf-8');
   };
@@ -189,7 +193,8 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (!save) return json(200, report);
     if (!ok) return json(422, report);
     for (const [file, content] of changed) writeFileSync(file, content);
-    last = { before: new Map(changed.map(([file]) => [file, original.get(file)!])), after: new Map(changed) };
+    past = [...past, { before: new Map(changed.map(([file]) => [file, original.get(file)!])), after: new Map(changed) }].slice(-HISTORY);
+    future = [];
     return json(200, { ...report, version: versionOf(load()) });
   };
 
@@ -198,17 +203,17 @@ export function createHandler(options: { workspace: string; token: string; port:
     return given.length === token.length && timingSafeEqual(given, token);
   };
 
-  const undo = (req: Req): Res => {
+  /** Moves one save from one list to the other: undo writes its old files back, redo writes its new files again. */
+  const step = (req: Req, direction: 'undo' | 'redo'): Res => {
     if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
-    if (!last) return json(409, { error: 'Nothing to undo.' });
-    for (const [file, content] of last.after) {
-      if (readFileSync(file, 'utf8') !== content) {
-        const names = [...last.after].filter(([f, c]) => readFileSync(f, 'utf8') !== c).map(([f]) => relative(root!, f)).join(', ');
-        return json(409, { error: `These files changed after that save, so it is not undone: ${names}. Undo it by hand.` });
-      }
-    }
-    for (const [file, content] of last.before) writeFileSync(file, content);
-    last = undefined;
+    const undoing = direction === 'undo';
+    const save = (undoing ? past : future).at(-1);
+    if (!save) return json(409, { error: `Nothing to ${direction}.` });
+    const [expected, written] = undoing ? [save.after, save.before] : [save.before, save.after];
+    const changed = [...expected].filter(([file, content]) => readFileSync(file, 'utf8') !== content).map(([file]) => relative(root!, file));
+    if (changed.length) return json(409, { error: `These files changed after that save, so it is not ${direction === 'undo' ? 'undone' : 'redone'}: ${changed.join(', ')}. ${undoing ? 'Undo it' : 'Redo it'} by hand.` });
+    for (const [file, content] of written) writeFileSync(file, content);
+    if (undoing) { past = past.slice(0, -1); future = [...future, save]; } else { future = future.slice(0, -1); past = [...past, save]; }
     return json(200, { ok: true, version: versionOf(load()) });
   };
 
@@ -229,7 +234,8 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (root === undefined) return json(409, { error: 'Choose a workspace first.' });
     if (req.method === 'GET' && path === '/api/version') return json(200, { version: versionOf(load()) });
     if (req.method === 'GET' && path === '/api/element') return element(req.url);
-    if (req.method === 'POST' && path === '/api/undo') return undo(req);
+    if (req.method === 'POST' && path === '/api/undo') return step(req, 'undo');
+    if (req.method === 'POST' && path === '/api/redo') return step(req, 'redo');
     if (req.method === 'POST' && (path === '/api/preview' || path === '/api/save')) return edit(req, path === '/api/save');
     return text(404, 'Not found');
   };

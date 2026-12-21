@@ -315,6 +315,77 @@ describe('undoing the last save', () => {
   }));
 });
 
+describe('undoing and redoing several saves', () => {
+  const source = 'system s "One" {\n}\n';
+  const rename = (title: string) => [{ op: 'setTitle', element: 's', title }];
+  const saveTitle = (post: ReturnType<typeof server>['post'], title: string) => {
+    const ops = rename(title);
+    return post('save', { ops, version: post('preview', { ops }).body.version }).status;
+  };
+
+  it('steps back through every save, newest first', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    const file = join(dir, 'workspace.topo');
+    for (const title of ['Two', 'Three', 'Four']) assert.equal(saveTitle(post, title), 200);
+    assert.match(readFileSync(file, 'utf8'), /"Four"/);
+    for (const title of ['Three', 'Two', 'One']) {
+      assert.equal(call('POST', '/api/undo', {}).status, 200);
+      assert.match(readFileSync(file, 'utf8'), new RegExp(`"${title}"`));
+    }
+    assert.equal(call('POST', '/api/undo', {}).status, 409, 'nothing is left to undo');
+  }));
+
+  it('redoes what was undone, in order, and only until a new save', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    const file = join(dir, 'workspace.topo');
+    assert.equal(call('POST', '/api/redo', {}).status, 409, 'nothing to redo yet');
+    saveTitle(post, 'Two');
+    saveTitle(post, 'Three');
+    call('POST', '/api/undo', {});
+    call('POST', '/api/undo', {});
+    assert.equal(call('POST', '/api/redo', {}, { 'x-topologue-token': 'wrong' }).status, 403);
+    assert.equal(call('POST', '/api/redo', {}).status, 200);
+    assert.match(readFileSync(file, 'utf8'), /"Two"/);
+    assert.equal(call('POST', '/api/redo', {}).status, 200);
+    assert.match(readFileSync(file, 'utf8'), /"Three"/);
+    assert.equal(call('POST', '/api/redo', {}).status, 409);
+    call('POST', '/api/undo', {});
+    saveTitle(post, 'Other');
+    assert.equal(call('POST', '/api/redo', {}).status, 409, 'a new save ends the redo history');
+  }));
+
+  it('refuses to redo over files that were edited in the meantime', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    const file = join(dir, 'workspace.topo');
+    saveTitle(post, 'Two');
+    call('POST', '/api/undo', {});
+    const edited = readFileSync(file, 'utf8') + '// mine\n';
+    writeFileSync(file, edited);
+    const res = call('POST', '/api/redo', {});
+    assert.equal(res.status, 409);
+    assert.match(res.body, /workspace\.topo/);
+    assert.equal(readFileSync(file, 'utf8'), edited);
+  }));
+
+  it('shows Redo disabled until something has been undone', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    assert.match(call('GET', '/').body, /id="redo" disabled/);
+    saveTitle(post, 'Two');
+    assert.match(call('GET', '/').body, /id="redo" disabled/);
+    call('POST', '/api/undo', {});
+    assert.doesNotMatch(call('GET', '/').body, /id="redo" disabled/);
+    assert.match(call('GET', '/').body, /id="undo" disabled/);
+  }));
+
+  it('keeps the last fifty saves, no more', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    for (let i = 0; i < 52; i++) saveTitle(post, `T${i}`);
+    let undone = 0;
+    while (call('POST', '/api/undo', {}).status === 200) undone++;
+    assert.equal(undone, 50);
+  }));
+});
+
 describe('the real server', () => {
   const get = (url: string, headers: Record<string, string | string[]> = {}) => new Promise<{ status: number; body: string; headers: Record<string, unknown> }>((done, fail) => {
     const req = request(url, { headers }, (res) => {

@@ -33,7 +33,7 @@ For an API, the **Details** tab reads like a reference page. Click an operation 
 4. Check **Changes**. It shows exactly which lines change, in green and red, and any problem the change would cause.
 5. Press **Save to files**.
 
-Saved the wrong thing? Press **Undo last save**.
+Saved the wrong thing? Press **Undo last save**. You can press it again to go back further, up to your last 50 saves, and **Redo** brings a save back.
 
 ## Add a diagram
 
@@ -48,6 +48,6 @@ Open **Edit** and use **Add a diagram**. Pick the type, give it a name, and say 
 
 > **What the editor cannot do yet**
 >
-> You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. Undo remembers one save, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
+> You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. Undo remembers your last 50 saves, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
 
 The full list of keys and gestures is in the [user guide](../user-guide.md#explore-the-interactive-page).

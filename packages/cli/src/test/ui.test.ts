@@ -428,7 +428,7 @@ describe('the explorer and details, after the review', () => {
     assert.match(page, /id="t-edit"[^>]*tabindex="-1"/);
     assert.match(page, /id="p-edit"[^>]*tabindex="0"/);
     assert.match(page, /id="bar"[\s\S]*id="save"/);
-    assert.match(page, /Undo last save \(one level\)/);
+    assert.match(page, /Undo last save<\/button> <button id="redo" disabled>Redo/);
   });
 
   it('has colours that work in both themes and a layout for small windows', () => {

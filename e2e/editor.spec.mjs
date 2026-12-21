@@ -140,6 +140,19 @@ test.describe('adding a diagram', () => {
     await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
     expect(problems).toEqual([]);
   });
+
+  test('Undo takes the diagram away again and Redo brings it back', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(EDIT);
+    await page.getByRole('tab', { name: 'Changes' }).click();
+    await expect(page.locator('#redo')).toBeDisabled();
+    await page.getByRole('button', { name: 'Undo last save' }).click();
+    await expect(page.getByRole('tab', { name: 'Everything we run' })).toHaveCount(0, { timeout: 20_000 });
+    await page.getByRole('tab', { name: 'Changes' }).click();
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
 });
 
 test.describe('choosing something gives feedback', () => {
