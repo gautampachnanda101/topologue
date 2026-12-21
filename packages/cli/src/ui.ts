@@ -209,7 +209,7 @@ export function formsHtml(): string {
 }
 
 /** The explorer, the inspector and the undo button, filled in from the model. */
-export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<string> = new Set(model.elements.keys())): string {
+export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<string> = new Set(model.elements.keys()), redoable = false): string {
   const problems = check(model).filter((d) => d.severity !== 'info').length;
   return `<aside id="explorer" aria-label="Everything in the workspace">${explorerHtml(model, drawn)}</aside>
 <aside id="inspector" aria-label="Inspector">
@@ -227,8 +227,8 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 <div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
 <ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
 <pre id="diff" aria-label="What will change"></pre>
-<div class="row"><button id="undo"${undoable ? '' : ' disabled'}>Undo last save (one level)</button></div>
-<p class="muted">Undo only works while this server runs, and only if the files have not been edited since.</p>
+<div class="row"><button id="undo"${undoable ? '' : ' disabled'}>Undo last save</button> <button id="redo"${redoable ? '' : ' disabled'}>Redo</button></div>
+<p class="muted">Undo goes back through your last 50 saves. It only works while this server runs, and only if the files have not been edited since.</p>
 </div>
 <div role="tabpanel" id="p-problems" aria-labelledby="t-problems" tabindex="0" hidden>${problemsHtml(model)}</div>
 </aside>
@@ -335,6 +335,18 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 `;
 
 /** Runs in the browser: tabs, selection, the forms, the list of changes, and saving. Everything shown is set with textContent or comes from the server already escaped. */
+/** The New workspace form: opens and closes it, sends it to the server, and opens the workspace it made. Reads the token from the page. */
+export const NEW_WS_JS = `
+(()=>{const f=document.getElementById('newws-form');if(!f)return;
+const b=document.getElementById('newws'),e=document.getElementById('newws-error'),c=document.getElementById('newws-cancel');
+const t=document.querySelector('meta[name=topologue-token]').content;
+if(b)b.onclick=()=>{f.hidden=!f.hidden;if(!f.hidden)f.elements.namedItem('name').focus()};
+if(c)c.onclick=()=>{f.hidden=true;e.textContent=''};
+f.onsubmit=async(ev)=>{ev.preventDefault();e.textContent='';
+try{const r=await fetch('/api/workspace',{method:'POST',headers:{'content-type':'application/json','x-topologue-token':t},body:JSON.stringify({name:f.elements.namedItem('name').value.trim(),title:f.elements.namedItem('title').value.trim()||undefined})});
+const j=await r.json();if(r.ok)location.href='/?workspace='+encodeURIComponent(j.name);else e.textContent=j.error}catch{e.textContent='Could not reach the server.'}}})();
+`;
+
 export const JS = `
 (()=>{
 const $=(id)=>document.getElementById(id);
@@ -433,7 +445,8 @@ $('save').onclick=async()=>{if(!previewed)return;const n=staged.length;const r=a
   else say(r.error||'Not saved: '+[...(r.errors||[]),...(r.introduced||[])].join('; '),true)};
 $('discard').onclick=()=>{staged=[];changed()};
 async function undo(){const r=await api('/api/undo',{});if(r.ok){store.set('topologue-banner','Undone. Your files are back as they were.');reload()}else{toast(r.error);say(r.error,true)}}
-$('undo').onclick=undo;$('banner-undo').onclick=undo;$('banner-close').onclick=()=>{$('banner').hidden=true};
+async function redo(){const r=await api('/api/redo',{});if(r.ok){store.set('topologue-banner','Redone. The save is back.');reload()}else{toast(r.error);say(r.error,true)}}
+$('undo').onclick=undo;$('redo').onclick=redo;$('banner-undo').onclick=undo;$('banner-close').onclick=()=>{$('banner').hidden=true};
 window.addEventListener('beforeunload',(e)=>{if(staged.length&&!leaving){e.preventDefault();e.returnValue=''}});
 setInterval(async()=>{if(document.hidden)return;try{const r=await fetch('/api/version');if((await r.json()).version!==start&&!staged.length)reload()}catch{}},2000);
 const banner=store.get('topologue-banner');

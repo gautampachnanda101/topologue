@@ -629,7 +629,7 @@ To change something:
 4. Topologue checks your changes a moment after you add them. Press **Preview** to check again. In **Changes** you see exactly which lines change, with additions in green and removals in red, and any problem the change would cause.
 5. Press **Save to files**. Topologue writes your `.topo` files and the page reloads.
 
-Saved the wrong thing? Press **Undo last save** in **Changes**. Topologue puts the files back, as long as nobody has edited them since.
+Saved the wrong thing? Press **Undo last save** in **Changes**. Topologue puts the files back, as long as nobody has edited them since. Press it again to go back another save, up to the last 50. **Redo** brings an undone save back, until you save something new.
 
 The **Problems** tab lists every error and warning in the workspace with its file and line. The number on the tab tells you how many there are.
 
@@ -639,10 +639,25 @@ Good to know:
 
 - **Save writes real files.** To try it safely, serve a copy. `topo examples --out playground` writes a copy of the examples, and `topo serve playground` opens it.
 - **A folder of workspaces gets a selector.** If the folder you give has no `workspace.topo` but the folders inside it do, the page opens the first one. The **Workspace** menu is the first thing in the header, before the **Views** menu, because you choose what to look at first and then which picture of it. It lists each workspace by the title it gives itself (the text after its name on the `workspace` line), or by its folder name when it has none, and it switches to any of the others.
+- **You can make a new workspace from the page.** In a folder of workspaces, press **New workspace** beside the selector, give it a folder name and, if you like, a title, and press **Create**. Topologue makes the folder, writes a `workspace.topo` in it and opens it. In an empty folder the page offers the same form on its own. It never overwrites a folder that is already there. The file it writes for the name `my-shop` and the title `My shop` is:
+
+```topo
+workspace my-shop "My shop"
+
+person user "User"
+
+system app "App" {
+  container web "Web"
+}
+
+user -> app.web "uses"
+```
+
+  Open a single workspace and the button is not there, because a single workspace has no folder to make the new one in. Run `topo serve` with no workspace, or give it a folder of workspaces.
 - **Only your computer can open the page.** It listens on `127.0.0.1`, and every change needs a key that only the page knows.
 - **Topologue refuses a change that would break the workspace**, such as an owner that is not a team. It tells you why.
 - **It does not change imported workspaces.** They belong to someone else.
-- **Undo remembers one save, and only while the server runs.** If you stop it, undo with git or by hand.
+- **Undo remembers your last 50 saves, and only while the server runs.** If you stop it, undo with git or by hand.
 - **Press Ctrl+C in the terminal to stop.**
 
 ## Get help from the program

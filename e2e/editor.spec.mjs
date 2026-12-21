@@ -140,6 +140,19 @@ test.describe('adding a diagram', () => {
     await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
     expect(problems).toEqual([]);
   });
+
+  test('Undo takes the diagram away again and Redo brings it back', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(EDIT);
+    await page.getByRole('tab', { name: 'Changes' }).click();
+    await expect(page.locator('#redo')).toBeDisabled();
+    await page.getByRole('button', { name: 'Undo last save' }).click();
+    await expect(page.getByRole('tab', { name: 'Everything we run' })).toHaveCount(0, { timeout: 20_000 });
+    await page.getByRole('tab', { name: 'Changes' }).click();
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
 });
 
 test.describe('choosing something gives feedback', () => {
@@ -501,6 +514,32 @@ test.describe('choosing a workspace, then a view', () => {
     await expect(page).toHaveURL(/workspace=team-ownership/);
     await expect(tab(page, /Team topology/)).toHaveCount(1);
     expect(problems).toEqual([]);
+  });
+});
+
+test.describe('making a workspace from the page', () => {
+  test('New workspace asks for a name, makes the workspace and opens it', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(COLLECTION);
+    await expect(page.locator('#newws-form')).toBeHidden();
+    await page.locator('#newws').click();
+    await expect(page.locator('#newws-form')).toBeVisible();
+    await page.locator('#newws-form input[name=name]').fill('zz-new-shop');
+    await page.locator('#newws-form input[name=title]').fill('A brand new shop');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/workspace=zz-new-shop/);
+    await expect(page.locator('#workspace-select option:checked')).toHaveText('A brand new shop');
+    await expect(shown(page).locator('svg')).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test('says why a name is refused, and keeps the form open', async ({ page }) => {
+    await page.goto(COLLECTION);
+    await page.locator('#newws').click();
+    await page.locator('#newws-form input[name=name]').fill('zz-new-shop');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.locator('#newws-error')).toContainText('already something called zz-new-shop');
+    await expect(page.locator('#newws-form')).toBeVisible();
   });
 });
 

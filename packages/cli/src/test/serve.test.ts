@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request, type Server } from 'node:http';
 import { createServer as listen } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -7,9 +7,10 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
+import { loadWorkspace } from '@topologue/core';
 import { run } from '../index.js';
-import { JS } from '../ui.js';
-import { MAX_BODY, createHandler, insertBefore, parseOps, workspaceTitle, workspacesIn, type Req } from '../serve.js';
+import { JS, NEW_WS_JS } from '../ui.js';
+import { MAX_BODY, createHandler, insertBefore, newWorkspaceSource, parseOps, workspaceTitle, workspacesIn, type Req } from '../serve.js';
 
 // No test reads or writes the real home folder of whoever runs them.
 process.env.TOPO_HOME = '/nonexistent/topo-home';
@@ -312,6 +313,180 @@ describe('undoing the last save', () => {
     assert.match(res.body, /by hand/);
     assert.match(res.body, /workspace\.topo/, 'names the files that changed');
     assert.equal(readFileSync(file, 'utf8'), edited);
+  }));
+});
+
+describe('undoing and redoing several saves', () => {
+  const source = 'system s "One" {\n}\n';
+  const rename = (title: string) => [{ op: 'setTitle', element: 's', title }];
+  const saveTitle = (post: ReturnType<typeof server>['post'], title: string) => {
+    const ops = rename(title);
+    return post('save', { ops, version: post('preview', { ops }).body.version }).status;
+  };
+
+  it('steps back through every save, newest first', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    const file = join(dir, 'workspace.topo');
+    for (const title of ['Two', 'Three', 'Four']) assert.equal(saveTitle(post, title), 200);
+    assert.match(readFileSync(file, 'utf8'), /"Four"/);
+    for (const title of ['Three', 'Two', 'One']) {
+      assert.equal(call('POST', '/api/undo', {}).status, 200);
+      assert.match(readFileSync(file, 'utf8'), new RegExp(`"${title}"`));
+    }
+    assert.equal(call('POST', '/api/undo', {}).status, 409, 'nothing is left to undo');
+  }));
+
+  it('redoes what was undone, in order, and only until a new save', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    const file = join(dir, 'workspace.topo');
+    assert.equal(call('POST', '/api/redo', {}).status, 409, 'nothing to redo yet');
+    saveTitle(post, 'Two');
+    saveTitle(post, 'Three');
+    call('POST', '/api/undo', {});
+    call('POST', '/api/undo', {});
+    assert.equal(call('POST', '/api/redo', {}, { 'x-topologue-token': 'wrong' }).status, 403);
+    assert.equal(call('POST', '/api/redo', {}).status, 200);
+    assert.match(readFileSync(file, 'utf8'), /"Two"/);
+    assert.equal(call('POST', '/api/redo', {}).status, 200);
+    assert.match(readFileSync(file, 'utf8'), /"Three"/);
+    assert.equal(call('POST', '/api/redo', {}).status, 409);
+    call('POST', '/api/undo', {});
+    saveTitle(post, 'Other');
+    assert.equal(call('POST', '/api/redo', {}).status, 409, 'a new save ends the redo history');
+  }));
+
+  it('refuses to redo over files that were edited in the meantime', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    const file = join(dir, 'workspace.topo');
+    saveTitle(post, 'Two');
+    call('POST', '/api/undo', {});
+    const edited = readFileSync(file, 'utf8') + '// mine\n';
+    writeFileSync(file, edited);
+    const res = call('POST', '/api/redo', {});
+    assert.equal(res.status, 409);
+    assert.match(res.body, /workspace\.topo/);
+    assert.equal(readFileSync(file, 'utf8'), edited);
+  }));
+
+  it('shows Redo disabled until something has been undone', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    assert.match(call('GET', '/').body, /id="redo" disabled/);
+    saveTitle(post, 'Two');
+    assert.match(call('GET', '/').body, /id="redo" disabled/);
+    call('POST', '/api/undo', {});
+    assert.doesNotMatch(call('GET', '/').body, /id="redo" disabled/);
+    assert.match(call('GET', '/').body, /id="undo" disabled/);
+  }));
+
+  it('keeps the last fifty saves, no more', withWorkspace(source, (dir) => {
+    const { post, call } = server(dir);
+    for (let i = 0; i < 52; i++) saveTitle(post, `T${i}`);
+    let undone = 0;
+    while (call('POST', '/api/undo', {}).status === 200) undone++;
+    assert.equal(undone, 50);
+  }));
+});
+
+describe('creating a workspace from the page', () => {
+  const inFolder = (names: string[], test: (dir: string) => void | Promise<void>) => async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-new-'));
+    try {
+      for (const name of names) { mkdirSync(join(dir, name)); writeFileSync(join(dir, name, 'workspace.topo'), `person ${name}-person "Person"\n`); }
+      await test(dir);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const create = (call: ReturnType<typeof server>['call'], body: unknown, headers?: Record<string, string>) => {
+    const res = call('POST', '/api/workspace', body, headers);
+    return { status: res.status, body: JSON.parse(res.body) as Record<string, any> };
+  };
+
+  it('writes a starter workspace that loads cleanly and draws, and opens it', inFolder(['alpha'], (dir) => {
+    const { call } = server(dir);
+    const res = create(call, { name: 'my-shop', title: 'My shop' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.name, 'my-shop');
+    const file = join(dir, 'my-shop', 'workspace.topo');
+    assert.equal(readFileSync(file, 'utf8'), newWorkspaceSource('my-shop', 'My shop'));
+    assert.deepEqual(workspacesIn(dir), ['alpha', 'my-shop']);
+    const model = loadWorkspace(join(dir, 'my-shop'));
+    assert.deepEqual(model.diagnostics.filter((d) => d.severity === 'error'), []);
+    const shown = call('GET', '/?workspace=my-shop');
+    assert.equal(shown.status, 200);
+    assert.match(shown.body, /My shop/);
+    assert.match(shown.body, /<option value="my-shop" selected/);
+  }));
+
+  it('names the workspace after its folder when no title is given', inFolder(['alpha'], (dir) => {
+    const { call } = server(dir);
+    assert.equal(create(call, { name: 'order_tracking' }).status, 200);
+    assert.match(readFileSync(join(dir, 'order_tracking', 'workspace.topo'), 'utf8'), /workspace order_tracking "Order tracking"/);
+  }));
+
+  it('escapes a title, so a quote or a backslash cannot break the file', inFolder(['alpha'], (dir) => {
+    const { call } = server(dir);
+    assert.equal(create(call, { name: 'q', title: 'The "big" shop \\ co' }).status, 200);
+    const model = loadWorkspace(join(dir, 'q'));
+    assert.deepEqual(model.diagnostics.filter((d) => d.severity === 'error'), []);
+    assert.match(readFileSync(join(dir, 'q', 'workspace.topo'), 'utf8'), /"The \\"big\\" shop \\\\ co"/);
+  }));
+
+  it('refuses a name that is not one plain folder name, and a title that is not one short line', inFolder(['alpha'], (dir) => {
+    const { call } = server(dir);
+    for (const name of ['', '../x', 'a/b', '.hidden', 'a b', 'x'.repeat(65), 'ok\u0000', 7, undefined]) assert.equal(create(call, { name }).status, 400, String(name));
+    for (const title of ['two\nlines', 'x'.repeat(101), 5]) assert.equal(create(call, { name: 'fine', title }).status, 400, String(title));
+    assert.deepEqual(workspacesIn(dir), ['alpha']);
+    assert.equal(existsSync(join(dir, 'fine')), false);
+  }));
+
+  it('does not overwrite a folder that is already there', inFolder(['alpha'], (dir) => {
+    const { call } = server(dir);
+    mkdirSync(join(dir, 'taken'));
+    writeFileSync(join(dir, 'taken', 'notes.txt'), 'mine');
+    assert.equal(create(call, { name: 'alpha' }).status, 409);
+    assert.equal(create(call, { name: 'taken' }).status, 409);
+    assert.equal(readFileSync(join(dir, 'taken', 'notes.txt'), 'utf8'), 'mine');
+    assert.equal(existsSync(join(dir, 'taken', 'workspace.topo')), false);
+  }));
+
+  it('needs the token and a JSON body', inFolder(['alpha'], (dir) => {
+    const { call } = server(dir);
+    assert.equal(create(call, { name: 'x' }, { 'x-topologue-token': 'wrong' }).status, 403);
+    assert.equal(call('POST', '/api/workspace', 'name=x', { 'content-type': 'text/plain' }).status, 415);
+    assert.equal(call('POST', '/api/workspace', 'name=x', { 'content-type': undefined as unknown as string }).status, 415);
+    assert.equal(call('POST', '/api/workspace', '{not json').status, 400);
+    assert.equal(call('POST', '/api/workspace', JSON.stringify({ name: 'x', pad: 'y'.repeat(MAX_BODY + 10) })).status, 413);
+    assert.deepEqual(workspacesIn(dir), ['alpha']);
+  }));
+
+  it('is offered only when a folder of workspaces is open', withWorkspace('person p\n', (dir) => {
+    const { call } = server(dir);
+    assert.doesNotMatch(call('GET', '/').body, /id="newws"/);
+    const res = create(call, { name: 'x' });
+    assert.equal(res.status, 409);
+    assert.match(res.body.error, /folder of workspaces/);
+    assert.equal(existsSync(join(dir, 'x')), false);
+  }));
+
+  it('puts a New workspace button beside the workspace selector', inFolder(['alpha'], (dir) => {
+    const page = server(dir).call('GET', '/').body;
+    assert.match(page, /<button type="button" id="newws" aria-label="New workspace" title="New workspace">\+ New<\/button>/);
+    assert.match(page, /<form id="newws-form" hidden>/);
+    assert.match(page, /name="name"[^>]*pattern=/);
+  }));
+
+  it('has page script that parses', () => {
+    assert.doesNotThrow(() => new Script(NEW_WS_JS));
+  });
+
+  it('works from an empty folder too, which is where a new person starts', inFolder([], async (dir) => {
+    const { call } = server(dir);
+    const page = call('GET', '/');
+    assert.equal(page.status, 200);
+    assert.match(page.body, /No workspace.topo was found/);
+    assert.match(page.body, /<form id="newws-form">/);
+    assert.match(page.body, /name="topologue-token"/);
+    assert.equal(create(call, { name: 'first' }).status, 200);
+    assert.match(call('GET', '/').body, /<option value="first" selected/);
   }));
 });
 

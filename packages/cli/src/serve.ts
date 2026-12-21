@@ -6,12 +6,12 @@
  * The server listens on 127.0.0.1 only and makes no outgoing connections.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join, relative, resolve } from 'node:path';
 import { applyEdits, loadWorkspace, nodeFileSystem, type EditOp, type Model } from '@topologue/core';
 import { exportModel } from '@topologue/interop';
-import { CSS, JS, anchorOf, elementHtml, panelHtml } from './ui.js';
+import { CSS, JS, NEW_WS_JS, anchorOf, elementHtml, panelHtml } from './ui.js';
 
 /** The paths of every element that is drawn as a box in some view of the page. */
 const drawnPaths = (page: string | undefined) => new Set([...(page ?? '').matchAll(/ data-path="([^"]*)"/g)].map((m) => m[1]!));
@@ -109,6 +109,21 @@ export function workspaceTitle(dir: string, folder: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+const MAX_TITLE = 100;
+/** What a new workspace starts as: a person, a system with one container, and one line between them. It draws as soon as it is saved. */
+export function newWorkspaceSource(name: string, title: string): string {
+  const quoted = `"${title.replace(/[\\"]/g, '\\$&')}"`;
+  return `workspace ${name} ${quoted}\n\nperson user "User"\n\nsystem app "App" {\n  container web "Web"\n}\n\nuser -> app.web "uses"\n`;
+}
+
+/** The New workspace form. It starts hidden beside the selector; in an empty folder it is the whole page. */
+const newWorkspaceForm = (hidden: boolean) =>
+  `<style>#newws-form:not([hidden]){display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.5rem 0}</style><form id="newws-form"${hidden ? ' hidden' : ''}>` +
+  `<label>Folder name <input name="name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*" title="Letters, digits, - and _, starting with a letter or digit" placeholder="my-shop"></label>` +
+  `<label>Title <input name="title" maxlength="${MAX_TITLE}" placeholder="My shop"></label>` +
+  `<button type="submit">Create</button>${hidden ? '<button type="button" id="newws-cancel">Cancel</button>' : ''}<span id="newws-error" role="alert"></span></form>`;
+
 /** Handles one request. Everything the server does is decided here, so it can be tested without a network. */
 export function createHandler(options: { workspace: string; token: string; port: number }): (req: Req) => Res {
   const base = resolve(options.workspace);
@@ -120,13 +135,17 @@ export function createHandler(options: { workspace: string; token: string; port:
   const hosts = new Set([`127.0.0.1:${options.port}`, `localhost:${options.port}`]);
   const token = Buffer.from(options.token);
   const load = () => loadWorkspace(root!);
-  /** What the last save wrote and what it replaced, so it can be undone. Lives only as long as the server. */
-  let last: { before: Map<string, string>; after: Map<string, string> } | undefined;
+  /** What each save wrote and what it replaced, newest last, so saves can be undone and redone. Lives only as long as the server. */
+  type Save = { before: Map<string, string>; after: Map<string, string> };
+  const HISTORY = 50;
+  let past: Save[] = [];
+  let future: Save[] = [];
 
   const option = (n: string) => `<option value="${esc(n)}"${join(base, n) === root ? ' selected' : ''} title="${esc(n)}">${esc(workspaceTitle(base, n))}</option>`;
   const selector = (names: string[]) =>
     `<form method="get" action="/" style="display:inline-flex;align-items:center;gap:.4rem;margin-right:.75rem"><label for="workspace-select">Workspace</label>` +
-    `<select id="workspace-select" name="workspace" style="max-width:22rem" onchange="this.form.submit()">${names.map((n) => option(n)).join('')}</select><noscript><button>Open</button></noscript></form>`;
+    `<select id="workspace-select" name="workspace" style="max-width:11rem" onchange="this.form.submit()">${names.map((n) => option(n)).join('')}</select><noscript><button>Open</button></noscript></form>` +
+    `<button type="button" id="newws" aria-label="New workspace" title="New workspace">+ New</button>${newWorkspaceForm(true)}`;
 
   /** The drawn page for one version of the files. Drawing is the slow part, so a reload or a click on a box reuses it. */
   const drawn: { root?: string; version?: string; doc?: string } = {};
@@ -139,9 +158,14 @@ export function createHandler(options: { workspace: string; token: string; port:
     const name = choices().find((n) => n === new URLSearchParams(query).get('workspace'));
     if (isCollection && name !== undefined && join(base, name) !== root) {
       root = join(base, name);
-      last = undefined;
+      past = [];
+      future = [];
     }
-    if (root === undefined) return text(200, message('Nothing to show', '<p>No workspace.topo was found in any folder here.</p>', 'none'), 'text/html; charset=utf-8');
+    if (root === undefined) {
+      // Only a folder of workspaces can be without one, so this is always the place to make the first.
+      const body = `<p>No workspace.topo was found in any folder here. Make your first workspace:</p>${newWorkspaceForm(false)}<meta name="topologue-token" content="${options.token}"><script>${NEW_WS_JS}</script>`;
+      return text(200, message('Nothing to show', body, 'none'), 'text/html; charset=utf-8');
+    }
     const model = load();
     const version = versionOf(model);
     const errors = errorsOf(model);
@@ -154,8 +178,8 @@ export function createHandler(options: { workspace: string; token: string; port:
     out = insertBefore(out, '<main>', '<a class="skip" href="#inspector">Skip to the inspector</a>\n');
     if (isCollection) out = insertBefore(out, '<span class="views">', selector(choices()));
     out = insertBefore(out, '<span class="spacer"></span>', '<button id="list-toggle" aria-controls="explorer" aria-expanded="false">List</button>');
-    out = insertBefore(out, '</main>', panelHtml(model, last !== undefined, drawnPaths(doc)));
-    out = insertBefore(out, '</body>', `<script>${JS}</script>\n`);
+    out = insertBefore(out, '</main>', panelHtml(model, past.length > 0, drawnPaths(doc), future.length > 0));
+    out = insertBefore(out, '</body>', `<script>${JS}</script>\n${isCollection ? `<script>${NEW_WS_JS}</script>\n` : ''}`);
     return text(200, out, 'text/html; charset=utf-8');
   };
 
@@ -189,7 +213,8 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (!save) return json(200, report);
     if (!ok) return json(422, report);
     for (const [file, content] of changed) writeFileSync(file, content);
-    last = { before: new Map(changed.map(([file]) => [file, original.get(file)!])), after: new Map(changed) };
+    past = [...past, { before: new Map(changed.map(([file]) => [file, original.get(file)!])), after: new Map(changed) }].slice(-HISTORY);
+    future = [];
     return json(200, { ...report, version: versionOf(load()) });
   };
 
@@ -198,17 +223,17 @@ export function createHandler(options: { workspace: string; token: string; port:
     return given.length === token.length && timingSafeEqual(given, token);
   };
 
-  const undo = (req: Req): Res => {
+  /** Moves one save from one list to the other: undo writes its old files back, redo writes its new files again. */
+  const step = (req: Req, direction: 'undo' | 'redo'): Res => {
     if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
-    if (!last) return json(409, { error: 'Nothing to undo.' });
-    for (const [file, content] of last.after) {
-      if (readFileSync(file, 'utf8') !== content) {
-        const names = [...last.after].filter(([f, c]) => readFileSync(f, 'utf8') !== c).map(([f]) => relative(root!, f)).join(', ');
-        return json(409, { error: `These files changed after that save, so it is not undone: ${names}. Undo it by hand.` });
-      }
-    }
-    for (const [file, content] of last.before) writeFileSync(file, content);
-    last = undefined;
+    const undoing = direction === 'undo';
+    const save = (undoing ? past : future).at(-1);
+    if (!save) return json(409, { error: `Nothing to ${direction}.` });
+    const [expected, written] = undoing ? [save.after, save.before] : [save.before, save.after];
+    const changed = [...expected].filter(([file, content]) => readFileSync(file, 'utf8') !== content).map(([file]) => relative(root!, file));
+    if (changed.length) return json(409, { error: `These files changed after that save, so it is not ${direction === 'undo' ? 'undone' : 'redone'}: ${changed.join(', ')}. ${undoing ? 'Undo it' : 'Redo it'} by hand.` });
+    for (const [file, content] of written) writeFileSync(file, content);
+    if (undoing) { past = past.slice(0, -1); future = [...future, save]; } else { future = future.slice(0, -1); past = [...past, save]; }
     return json(200, { ok: true, version: versionOf(load()) });
   };
 
@@ -222,14 +247,40 @@ export function createHandler(options: { workspace: string; token: string; port:
     return json(200, { html, anchor: anchorOf(model, path, shown) ?? null, readOnly: e.readOnly, title: e.title ?? '', description: e.description ?? '' });
   };
 
+  /** Makes a folder with a starter workspace.topo inside the folder of workspaces, and shows it. */
+  const create = (req: Req): Res => {
+    if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
+    if (!isCollection) return json(409, { error: 'Open a folder of workspaces to make a new one here.' });
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return json(415, { error: 'Send JSON.' });
+    if (req.body.length > MAX_BODY) return json(413, { error: 'Request too large.' });
+    let input: { name?: unknown; title?: unknown };
+    try {
+      input = JSON.parse(req.body) as typeof input;
+    } catch {
+      return json(400, { error: 'Invalid JSON.' });
+    }
+    const { name, title } = input;
+    if (typeof name !== 'string' || !NAME.test(name)) return json(400, { error: 'The folder name is letters, digits, - and _, up to 64, starting with a letter or digit.' });
+    if (title !== undefined && (typeof title !== 'string' || title.length > MAX_TITLE || /[\u0000-\u001f]/.test(title))) return json(400, { error: `The title is one line of at most ${MAX_TITLE} characters.` });
+    if (existsSync(join(base, name))) return json(409, { error: `There is already something called ${name} here.` });
+    mkdirSync(join(base, name));
+    writeFileSync(join(base, name, 'workspace.topo'), newWorkspaceSource(name, title || workspaceTitle(base, name)), { flag: 'wx' });
+    root = join(base, name);
+    past = [];
+    future = [];
+    return json(200, { ok: true, name });
+  };
+
   return (req) => {
     if (!hosts.has(req.headers.host ?? '')) return text(403, 'Forbidden host');
     const path = req.url.split('?')[0];
     if (req.method === 'GET' && path === '/') return page(req.url.split('?')[1] ?? '');
+    if (req.method === 'POST' && path === '/api/workspace') return create(req);
     if (root === undefined) return json(409, { error: 'Choose a workspace first.' });
     if (req.method === 'GET' && path === '/api/version') return json(200, { version: versionOf(load()) });
     if (req.method === 'GET' && path === '/api/element') return element(req.url);
-    if (req.method === 'POST' && path === '/api/undo') return undo(req);
+    if (req.method === 'POST' && path === '/api/undo') return step(req, 'undo');
+    if (req.method === 'POST' && path === '/api/redo') return step(req, 'redo');
     if (req.method === 'POST' && (path === '/api/preview' || path === '/api/save')) return edit(req, path === '/api/save');
     return text(404, 'Not found');
   };
