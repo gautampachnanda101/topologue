@@ -144,7 +144,7 @@ export function createHandler(options: { workspace: string; token: string; port:
   const option = (n: string) => `<option value="${esc(n)}"${join(base, n) === root ? ' selected' : ''} title="${esc(n)}">${esc(workspaceTitle(base, n))}</option>`;
   const selector = (names: string[]) =>
     `<form method="get" action="/" style="display:inline-flex;align-items:center;gap:.4rem;margin-right:.75rem"><label for="workspace-select">Workspace</label>` +
-    `<select id="workspace-select" name="workspace" style="max-width:16rem" onchange="this.form.submit()">${names.map((n) => option(n)).join('')}</select><noscript><button>Open</button></noscript></form>` +
+    `<select id="workspace-select" name="workspace" style="max-width:11rem" onchange="this.form.submit()">${names.map((n) => option(n)).join('')}</select><noscript><button>Open</button></noscript></form>` +
     `<button type="button" id="newws" aria-label="New workspace" title="New workspace">+ New</button>${newWorkspaceForm(true)}`;
 
   /** The drawn page for one version of the files. Drawing is the slow part, so a reload or a click on a box reuses it. */
