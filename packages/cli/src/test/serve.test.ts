@@ -395,6 +395,20 @@ describe('what the page is told about a chosen element', () => {
   }));
 });
 
+describe('the plain message pages', () => {
+  it('allow their own styles, so the first-run form and the error pages are not left bare', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-msg-'));
+    try {
+      const empty = server(dir).call('GET', '/').body;
+      assert.match(empty, /Content-Security-Policy" content="[^"]*style-src 'unsafe-inline'/);
+      assert.match(empty, /default-src 'none'/, 'and nothing else is opened up');
+      writeFileSync(join(dir, 'workspace.topo'), 'system s { owner nobody }\n');
+      const broken = server(dir).call('GET', '/').body;
+      assert.match(broken, /Content-Security-Policy" content="[^"]*style-src 'unsafe-inline'/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
 describe('where new workspaces go, and finding them again', () => {
   const inFolder = (test: (dir: string) => void) => () => {
     const dir = mkdtempSync(join(tmpdir(), 'topo-where-'));

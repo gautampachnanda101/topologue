@@ -85,7 +85,7 @@ const versionOf = (model: Model) => {
 const errorsOf = (model: Model) => model.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code}: ${d.message}`);
 
 const message = (title: string, body: string, version: string) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'">` +
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">` +
   `<title>${esc(title)}</title><meta name="topologue-version" content="${version}"><style>body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;color:#101c24;background:#f4f1ea}li{margin:.4rem 0}</style></head><body><h1>${esc(title)}</h1>${body}<p>Waiting for file changes (checking every 2 seconds).</p>` +
   `<script>setInterval(async()=>{try{const r=await fetch('/api/version');if((await r.json()).version!==${JSON.stringify(version)})location.reload()}catch{}},2000)</script></body></html>`;
 
