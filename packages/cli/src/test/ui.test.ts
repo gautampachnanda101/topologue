@@ -297,7 +297,7 @@ describe('guidance in the Edit tab', () => {
 
   it('has a form for a rule and one for a decision, shown without choosing anything', () => {
     assert.ok(page.includes(arrangeHtml()), 'the Edit tab explains moving boxes and has the Auto-arrange button');
-    assert.match(arrangeHtml(), /drag it[\s\S]*Shift with an arrow key[\s\S]*topo\.layout\.json[\s\S]*id="tidy"[^>]*>Auto-arrange this diagram</);
+    assert.match(arrangeHtml(), /Drag a box[\s\S]*Click a line to bend it[\s\S]*Drag the text of a line[\s\S]*Shift with an arrow key[\s\S]*topo\.layout\.json[\s\S]*id="tidy-line" disabled[^>]*>Put this line back to automatic<[\s\S]*id="tidy"[^>]*>Auto-arrange this diagram</);
     assert.ok(page.indexOf('data-form="addRule"') < page.indexOf('<div id="forms" hidden>'));
     assert.ok(page.indexOf('data-form="addDecision"') < page.indexOf('<div id="forms" hidden>'));
     const rule = ruleFormHtml();
@@ -524,8 +524,8 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
     return {
       textContent: '', hidden: false, disabled: false, dataset: {}, className: '', value: '', content: 'tok', listeners, attributes, classes, open: false,
       classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), toggle: (c: string) => (classes.has(c) ? (classes.delete(c), false) : (classes.add(c), true)), contains: (c: string) => classes.has(c) },
-      setAttribute: (k: string, v: string) => { attributes[k] = v; }, getAttribute: (k: string) => attributes[k] ?? '', addEventListener: (t: string, fn: (e: any) => unknown) => listeners.set(t, fn),
-      append() {}, after(el: Fake) { (this.placed ??= []).push(el); }, replaceChildren() {}, reset() {}, focus() { this.focused = true; }, querySelectorAll: () => [], querySelector: () => null,
+      setAttribute: (k: string, v: string) => { attributes[k] = v; if (k === 'class') String(v).split(' ').forEach((c) => classes.add(c)); }, getAttribute: (k: string) => attributes[k] ?? '', addEventListener: (t: string, fn: (e: any) => unknown) => listeners.set(t, fn),
+      kids: [] as Fake[], append(...k: Fake[]) { this.kids.push(...k); }, remove() { this.gone = true; }, closest(sel: string) { const last = sel.split(' ').at(-1)!.split('.').filter(Boolean); return last.every((c) => classes.has(c)) ? this : this.near?.[sel] ?? null; }, after(el: Fake) { (this.placed ??= []).push(el); }, replaceChildren() {}, reset() {}, focus() { this.focused = true; }, querySelectorAll: () => [], querySelector: () => null,
     };
   };
   const byId = (id: string) => {
@@ -547,7 +547,7 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
   const session = new Map(Object.entries(options.session ?? {}));
   const lists = options.lists ?? {};
   const document = {
-    hidden: false, getElementById: byId, createElement: make,
+    hidden: false, getElementById: byId, createElement: make, createElementNS: (_: string, tag: string) => Object.assign(make(), { tag }),
     querySelector: (selector: string) => (selector.includes('svg[data-view]') ? options.svg ?? null : { content: 'tok' }),
     elementFromPoint: () => options.under ?? null,
     querySelectorAll: (selector: string) => (selector.includes('role=tab') ? ['details', 'edit', 'changes', 'problems'].map((n) => byId(`t-${n}`)) : lists[selector] ?? []),
@@ -595,47 +595,257 @@ const box = (path: string, svg: unknown, over: { badge?: boolean; selected?: boo
 const pointer = (target: unknown, x: number, y: number, extra: Record<string, unknown> = {}) => ({ target, clientX: x, clientY: y, button: 0, pointerType: 'mouse', pointerId: 1, stopPropagation() {}, ...extra });
 const body = (call: { init?: { body?: string } }) => JSON.parse(call.init!.body!) as Record<string, any>;
 
-/** A connector with a line and a label, as the diagram draws it. */
-const edge = (from: string, to: string) => {
-  const mk = (initial: Record<string, string>) => { const a = { ...initial }; return { a, getAttribute: (k: string) => a[k], setAttribute: (k: string, v: string | number) => { a[k] = String(v); } }; };
-  const path = mk({ d: 'M 1 1 L 2 2' }), label = mk({ x: '5', y: '5' });
-  return { dataset: { from, to }, path, label, querySelector: (sel: string) => (sel === 'path' ? path : label) };
+/** A connector as the page draws it: a line (and the wide invisible one over it), and its text. */
+const connector = (key: string, svg: any, over: { via?: number[][]; label?: number[]; d?: string } = {}) => {
+  const attr = (a: Record<string, string>) => ({ a, getAttribute: (k: string) => a[k], setAttribute: (k: string, v: string | number) => { a[k] = String(v); } });
+  const hit = attr({ d: over.d ?? 'M 0 0 L 100 0' }), line = attr({ d: over.d ?? 'M 0 0 L 100 0' }), text = attr({ x: '50', y: '-6' });
+  const classes = new Set<string>();
+  const self: any = { dataset: { key, ...(over.via ? { via: JSON.stringify(over.via) } : {}), ...(over.label ? { label: JSON.stringify(over.label) } : {}) }, ownerSVGElement: svg, classes,
+    classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), contains: (c: string) => classes.has(c) },
+    querySelector: (sel: string) => (sel === 'path' ? line : sel === '.label' ? text : sel === 'title' ? { textContent: 'Customer to Shop: uses' } : null), querySelectorAll: () => [hit, line], hit, line, text, closest: (sel: string) => (sel === '.edge' ? self : null) };
+  const pick = (target: any, extra: Record<string, unknown>) => Object.assign(target, { closest: (sel: string) => (sel === '.edge' ? self : Object.hasOwn(extra, sel) ? extra[sel] : null) });
+  pick(hit, {}); pick(line, {}); pick(text, { '.edge .label': text });
+  return self;
 };
+const world = (route: { edges?: { points: number[][]; x: number; y: number }[] } = {}) => {
+  const parts: { nodes: unknown[]; edges: any[] } = { nodes: [], edges: [] };
+  const svg: any = diagram('main', '32 80', true, parts);
+  svg.handles = null;
+  svg.append = (g: any) => { svg.handles = g; g.kids.forEach((k: any) => { k.ownerSVGElement = svg; }); };
+  svg.querySelector = (sel: string) => (sel === '.handles' ? svg.handles : null);
+  const edge = connector('p->shop', svg, { via: [[300, 250]], label: [10, 20] });
+  const plain = connector('shop->db', svg);
+  parts.edges.push(edge, plain);
+  const page = browser({ '/api/layout': { json: { ok: true } }, '/api/layout-preview': { json: { origin: { x: 32, y: 80 }, edges: route.edges ?? [{ points: [[1, 2], [3, 2], [3, 4], [5, 4]], x: 9, y: 8 }, { points: [[10, 20], [30, 40]], x: 11, y: 12 }] } } }, { lists: { '.edge': parts.edges }, svg });
+  const handle = (kind: string, k: number) => svg.handles.kids.find((h: any) => h.dataset.kind === kind && h.dataset.k === String(k));
+  return { svg, edge, plain, page, handle };
+};
+const press = (page: ReturnType<typeof browser>, target: unknown, x: number, y: number) => page.handlers.get('pointerdown')!(pointer(target, x, y));
+const slide = (page: ReturnType<typeof browser>, target: unknown, x: number, y: number) => page.handlers.get('pointermove')!(pointer(target, x, y));
+const lift = (page: ReturnType<typeof browser>, target: unknown, x: number, y: number) => page.handlers.get('pointerup')!(pointer(target, x, y));
 
-describe('lines follow a box while it is dragged', () => {
-  const setup = (a: number[], b: number[], moveTo: [number, number]) => {
-    const e = edge('a', 'b'), other = edge('b', 'c'), unrelated = edge('c', 'c');
-    const parts: { nodes: unknown[]; edges: unknown[] } = { nodes: [], edges: [e, other, unrelated] };
-    const svg = diagram('main', '32 80', true, parts);
-    const [A, B, C] = [box('a', svg, { at: a }), box('b', svg, { at: b }), box('c', svg, { at: [0, 900] })];
-    parts.nodes.push(A, B, C);
-    const page = browser({ '/api/layout': { ok: false, json: { error: 'no' } } });
-    page.handlers.get('pointerdown')!(pointer(A, 0, 0));
-    page.handlers.get('pointermove')!(pointer(A, moveTo[0], moveTo[1]));
-    return { e, other, unrelated, A, page };
-  };
-
-  it('joins the box to what it connects to, side to side, while the pointer moves', () => {
-    const { e, unrelated } = setup([0, 0], [500, 0], [40, 100]);
-    assert.equal(e.path.a.d, 'M 240 136 L 370 136 L 370 36 L 500 36', 'out of the right side of a, into the left of b, with an elbow between');
-    assert.equal(e.label.a.x, '370');
-    assert.equal(e.label.a.y, '86');
-    assert.equal(unrelated.path.a.d, 'M 1 1 L 2 2', 'a line that does not touch the box is left alone');
-  });
-
-  it('turns the line round when the box goes past what it connects to, and joins top to bottom when they are stacked', () => {
-    assert.equal(setup([700, 0], [0, 0], [10, 0]).e.path.a.d, 'M 710 36 L 455 36 L 455 36 L 200 36', 'the target is left of the source');
-    assert.equal(setup([0, 0], [20, 400], [10, 0]).e.path.a.d, 'M 110 72 L 110 236 L 120 236 L 120 400', 'the target is below');
-    assert.equal(setup([0, 500], [20, 0], [10, 0]).e.path.a.d, 'M 110 500 L 110 286 L 120 286 L 120 72', 'the target is above');
-  });
-
-  it('puts the lines back when the move is refused', async () => {
-    const { e, A, page } = setup([0, 0], [500, 0], [40, 100]);
-    page.handlers.get('pointerup')!(pointer(A, 40, 100));
+describe('lines follow while a box is dragged, and are drawn by the server the way they are saved', () => {
+  it('asks for the lines on every move and draws what comes back, so nothing jumps when the box is let go', async () => {
+    const g = box('shop', diagram('main', '32 80', true, { nodes: [], edges: [] }));
+    const { svg, edge, plain, page } = world();
+    g.ownerSVGElement = svg;
+    press(page, g, 10, 10);
+    slide(page, g, 50, 30);
     await tick();
-    assert.equal(e.path.a.d, 'M 1 1 L 2 2');
-    assert.deepEqual([e.label.a.x, e.label.a.y], ['5', '5']);
-    assert.equal(A.__d, undefined);
+    const ask = page.calls.find((c) => c.url === '/api/layout-preview')!;
+    assert.deepEqual(body(ask), { view: 'main', moves: { shop: { x: 112, y: 144 } } });
+    assert.equal(edge.line.a.d, 'M 1 2 L 3 2 L 3 4 L 5 4');
+    assert.equal(edge.hit.a.d, 'M 1 2 L 3 2 L 3 4 L 5 4', 'the wide invisible line moves with it');
+    assert.deepEqual([edge.text.a.x, edge.text.a.y], ['9', '8']);
+    assert.equal(plain.line.a.d, 'M 10 20 L 30 40');
+    lift(page, g, 50, 30);
+    await tick();
+    assert.equal(page.reloads.length, 1);
+  });
+
+  it('asks again only with the newest place when moves come faster than answers', async () => {
+    const g = box('shop', diagram());
+    const { svg, page } = world();
+    g.ownerSVGElement = svg;
+    press(page, g, 0, 0);
+    slide(page, g, 40, 0);
+    slide(page, g, 80, 0);
+    slide(page, g, 120, 0);
+    await tick();
+    await tick();
+    const asked = page.calls.filter((c) => c.url === '/api/layout-preview').map((c) => body(c).moves.shop.x);
+    assert.ok(asked.length <= 2 && asked.at(-1) === 192, `asked for ${asked}`);
+  });
+
+  it('puts the lines back where they were when the move is refused', async () => {
+    const g = box('shop', diagram());
+    const { svg, edge, page } = world();
+    g.ownerSVGElement = svg;
+    const refused = browser({ '/api/layout': { ok: false, json: { error: 'No.' } }, '/api/layout-preview': { json: { edges: [{ points: [[1, 2], [3, 4]], x: 9, y: 8 }] } } }, { lists: { '.edge': [edge] }, svg });
+    press(refused, g, 0, 0);
+    slide(refused, g, 40, 0);
+    await tick();
+    assert.equal(edge.line.a.d, 'M 1 2 L 3 4');
+    lift(refused, g, 40, 0);
+    await tick();
+    assert.equal(edge.line.a.d, 'M 0 0 L 100 0');
+    assert.deepEqual([edge.text.a.x, edge.text.a.y], ['50', '-6']);
+    assert.equal(refused.byId('toast').textContent, 'No.');
+    assert.ok(page);
+  });
+});
+
+describe('choosing a line, bending it and moving its text', () => {
+  it('chooses a line when it is clicked, and shows a dot on each bend and a faint dot between', () => {
+    const { edge, page, svg, handle } = world();
+    page.byId('tidy-line').disabled = true;
+    press(page, edge.hit, 5, 5);
+    lift(page, edge.hit, 5, 5);
+    assert.ok(edge.classes.has('selected'));
+    assert.equal(page.byId('tidy-line').disabled, false);
+    assert.match(page.byId('line-target').textContent, /^Chosen line: Customer to Shop: uses\. Drag a dot to bend it/);
+    assert.equal(svg.handles.kids.length, 3, 'two faint dots round one bend, and the bend');
+    assert.deepEqual([handle('bend', 0).attributes.cx, handle('bend', 0).attributes.cy], [332, 330], 'a bend is drawn where it was put, measured from where the diagram starts');
+    assert.match(handle('bend', 0).attributes['aria-label'], /^Bend 1\./);
+    assert.match(handle('add', 1).attributes['aria-label'], /^Add a bend here/);
+    const other = svg.querySelectorAll('.edge')[1];
+    press(page, other.hit, 5, 5);
+    lift(page, other.hit, 5, 5);
+    assert.ok(!edge.classes.has('selected'), 'only one line is chosen');
+    assert.equal(svg.handles.kids.length, 1, 'a line with no bends has one faint dot');
+  });
+
+  it('moves a bend by dragging its dot, shows the line following, and keeps it on a grid', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    const dot = handle('bend', 0);
+    press(page, dot, 332, 330);
+    slide(page, dot, 432, 382);
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout-preview')!), { view: 'main', routes: { 'p->shop': { via: [[400, 304]], label: [10, 20] } } });
+    assert.equal(dot.attributes.cx, 432, 'the dot is under the pointer');
+    lift(page, dot, 432, 382);
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'p->shop': { via: [[400, 304]], label: [10, 20] } } });
+    assert.equal(page.session.get('topologue-banner'), 'Bent the line. Undo puts it back.');
+    assert.deepEqual(JSON.parse(page.session.get('topologue-line')!), ['main', 'p->shop'], 'the line is still chosen after the page redraws');
+    assert.equal(page.reloads.length, 1);
+  });
+
+  it('adds a bend by dragging a faint dot, in the place along the line where it was', async () => {
+    const { plain, page, handle } = world();
+    press(page, plain.line, 5, 5);
+    lift(page, plain.line, 5, 5);
+    const dot = handle('add', 0);
+    press(page, dot, 50, 0);
+    slide(page, dot, 220, 140);
+    lift(page, dot, 220, 140);
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'shop->db': { via: [[192, 64]] } } });
+  });
+
+  it('does nothing when a dot is only clicked', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    press(page, handle('bend', 0), 0, 0);
+    lift(page, handle('bend', 0), 1, 1);
+    await tick();
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false);
+  });
+
+  it('takes a bend away on a double-click or Delete, and keeps the text it had', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    let prevented = 0;
+    page.handlers.get('dblclick')!({ target: handle('add', 0), preventDefault: () => prevented++ });
+    page.handlers.get('dblclick')!({ target: handle('bend', 0), preventDefault: () => prevented++ });
+    await tick();
+    assert.equal(prevented, 1, 'only a bend can be double-clicked away');
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'p->shop': { label: [10, 20] } } });
+    const keyed = world();
+    press(keyed.page, keyed.edge.line, 5, 5);
+    lift(keyed.page, keyed.edge.line, 5, 5);
+    const key = (target: unknown, k: string, extra: Record<string, unknown> = {}) => { const e = { target, key: k, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...extra }; keyed.page.handlers.get('keydown')!(e); return e; };
+    assert.equal(key(keyed.handle('add', 0), 'Delete').prevented, false, 'a faint dot has nothing to take away');
+    assert.equal(key(keyed.handle('bend', 0), 'Backspace').prevented, true);
+    await tick();
+    assert.equal(keyed.page.calls.filter((c) => c.url === '/api/layout').length, 1);
+    assert.equal(key(keyed.handle('bend', 0), 'Delete', { altKey: true }).prevented, false);
+  });
+
+  it('moves a dot from the keyboard, 16 at a time, and keeps it after a pause', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    const dot = handle('bend', 0);
+    const key = (target: unknown, k: string) => { const e = { target, key: k, shiftKey: true, altKey: false, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {} }; page.handlers.get('keydown')!(e); };
+    key(dot, 'ArrowRight');
+    key(dot, 'ArrowDown');
+    key(dot, 'x');
+    await tick();
+    assert.deepEqual(body(page.calls.filter((c) => c.url === '/api/layout-preview').at(-1)!).routes, { 'p->shop': { via: [[320, 264]], label: [10, 20] } });
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false);
+    page.nudges.at(-1)!();
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!).routes, { 'p->shop': { via: [[320, 264]], label: [10, 20] } });
+  });
+
+  it('moves the text of a line by dragging it, and keeps the bends', async () => {
+    const { edge, page } = world();
+    press(page, edge.text, 50, -6);
+    slide(page, edge.text, 90, 24);
+    assert.deepEqual([edge.text.a.x, edge.text.a.y], ['90', '24'], 'the text follows the pointer');
+    lift(page, edge.text, 90, 24);
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'p->shop': { via: [[300, 250]], label: [56, -56] } } });
+    assert.equal(page.session.get('topologue-banner'), 'Moved the text. Undo puts it back.');
+    const click = world();
+    press(click.page, click.plain.text, 50, -6);
+    lift(click.page, click.plain.text, 51, -6);
+    assert.ok(click.plain.classes.has('selected'), 'a click on the text chooses the line');
+  });
+
+  it('leaves the text where the author put it while the lines are redrawn', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.text, 50, -6);
+    slide(page, edge.text, 90, 24);
+    lift(page, edge.text, 90, 24);
+    await tick();
+    const dot = handle('bend', 0);
+    press(page, dot, 0, 0);
+    slide(page, dot, 40, 40);
+    await tick();
+    assert.deepEqual([edge.text.a.x, edge.text.a.y], ['90', '24']);
+  });
+
+  it('puts one line back to automatic, and clears the choice with Escape', async () => {
+    const { edge, page, svg } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    page.byId('tidy-line').onclick();
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'p->shop': null } });
+    assert.equal(page.session.get('topologue-banner'), 'Put the line back to automatic. Undo puts it back.');
+    const again = world();
+    again.page.byId('tidy-line').onclick();
+    assert.equal(again.page.calls.length, 0, 'with no line chosen the button does nothing');
+    press(again.page, again.edge.line, 5, 5);
+    lift(again.page, again.edge.line, 5, 5);
+    again.page.handlers.get('keydown')!({ target: again.edge.line, key: 'Escape', altKey: false, ctrlKey: false, metaKey: false });
+    assert.ok(!again.edge.classes.has('selected'));
+    assert.equal(again.svg.handles.gone, true);
+    assert.equal(again.page.byId('tidy-line').disabled, true);
+    assert.equal(again.page.byId('line-target').textContent, 'Click a line to bend it, or its text to move it.');
+    assert.ok(svg);
+  });
+
+  it('chooses a line from the keyboard with Enter or Space', () => {
+    const { edge, plain, page } = world();
+    const key = (target: unknown, k: string, extra: Record<string, unknown> = {}) => { const e = { target, key: k, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...extra }; page.handlers.get('keydown')!(e); return e; };
+    assert.equal(key(edge.line, 'Enter').prevented, true);
+    assert.ok(edge.classes.has('selected'));
+    assert.equal(key(plain.line, ' ').prevented, true);
+    assert.ok(plain.classes.has('selected') && !edge.classes.has('selected'));
+    assert.equal(key(edge.line, 'a').prevented, false);
+  });
+
+  it('chooses the same line again after the page redraws', () => {
+    const svg: any = diagram('main');
+    svg.append = (g: any) => { svg.handles = g; };
+    svg.querySelector = () => null;
+    const edge = connector('p->shop', svg);
+    const page = browser({}, { lists: { '.edge': [edge] }, session: { 'topologue-line': JSON.stringify(['main', 'p->shop']) } });
+    assert.ok(edge.classes.has('selected'));
+    assert.ok(page);
+    const other = connector('p->shop', diagram('other'));
+    browser({}, { lists: { '.edge': [other] }, session: { 'topologue-line': JSON.stringify(['main', 'p->shop']) } });
+    assert.ok(!other.classes.has('selected'), 'a line of another diagram is not chosen');
+    const wrong = connector('a->b', svg);
+    browser({}, { lists: { '.edge': [wrong] }, session: { 'topologue-line': 'nonsense{' } });
+    assert.ok(!wrong.classes.has('selected'));
   });
 });
 
@@ -683,6 +893,28 @@ describe('dropping boxes on the page', () => {
     assert.ok(page.calls.some((c) => c.url.startsWith('/api/element?path=shop')));
   });
 
+  it('still treats a press that wobbles by as much as a drag allows as a click', async () => {
+    const g = box('shop', diagram());
+    const page = browser({ '/api/element': element }, { under: g });
+    page.handlers.get('pointerdown')!(pointer(g, 10, 10));
+    page.handlers.get('pointermove')!(pointer(g, 13, 12));
+    page.handlers.get('pointerup')!(pointer(g, 13, 12));
+    await tick();
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false);
+    assert.ok(page.calls.some((c) => c.url.startsWith('/api/element?path=shop')), 'the box is chosen');
+  });
+
+  it('keeps the Edit tab open when a box is chosen while editing, and shows the forms for it', async () => {
+    const g = box('shop', diagram());
+    const page = browser({ '/api/element': element }, { under: g });
+    page.byId('t-edit').onclick();
+    page.handlers.get('pointerdown')!(pointer(g, 10, 10));
+    page.handlers.get('pointerup')!(pointer(g, 10, 10));
+    await tick();
+    assert.equal(page.byId('t-edit').attributes['aria-selected'], 'true');
+    assert.equal(page.byId('forms').hidden, false);
+  });
+
   it('puts the box back and says why when the server refuses', async () => {
     const g = box('shop', diagram());
     const page = browser({ '/api/layout': { ok: false, json: { error: 'There is no shop to move.' } } });
@@ -699,7 +931,7 @@ describe('dropping boxes on the page', () => {
     silent.handlers.get('pointermove')!(pointer(h, 40, 0));
     silent.handlers.get('pointerup')!(pointer(h, 40, 0));
     await tick();
-    assert.equal(silent.byId('toast').textContent, 'That box could not be moved.');
+    assert.equal(silent.byId('toast').textContent, 'That could not be changed.');
   });
 
   it('leaves alone what is not a box that can be dragged', () => {
@@ -750,7 +982,7 @@ describe('dropping boxes on the page', () => {
     key(g, 'ArrowRight');
     key(g, 'ArrowDown');
     assert.equal(g.attrs.transform, 'translate(32 16)');
-    assert.equal(page.calls.length, 0, 'nothing is asked until the keys stop');
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false, 'nothing is saved until the keys stop');
     page.nudges.at(-1)!();
     await tick();
     assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', moves: { shop: { x: 104, y: 136 } } });
@@ -783,7 +1015,7 @@ describe('dropping boxes on the page', () => {
     await page.byId('tidy').onclick();
     assert.deepEqual(body(page.calls[0]!), { view: 'landscape', reset: true });
     assert.equal(page.reloads.length, 1);
-    assert.equal(page.session.get('topologue-banner'), 'Arranged automatically. Undo puts the boxes back.');
+    assert.equal(page.session.get('topologue-banner'), 'Arranged automatically. Undo puts everything back.');
   });
 
   it('says so when there is nothing to arrange', async () => {

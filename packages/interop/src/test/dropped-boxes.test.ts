@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { exportModel } from '../index.js';
+import { exportModel, previewConnectors } from '../index.js';
 import { load } from './fixture.js';
 
 const source = 'person p "P"\nsystem shop "Shop"\nsystem db "Store"\np -> shop "uses"\nshop -> db "writes"\nview main "Main" {\n  type landscape\n}\n';
@@ -61,5 +61,62 @@ describe('boxes dropped where the author wants them', () => {
     const svg = exportModel(load(source, layout({ main: { shop: { x: -300, y: 900 } } })), 'svg', { view: 'main' }).files['main.svg']!;
     const size = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!;
     for (const b of boxes(svg)) assert.ok(b.x >= 0 && b.y >= 0 && b.x < Number(size[1]) && b.y < Number(size[2]), `${b.path} is on the page`);
+  });
+});
+
+describe('lines the author bent, and text the author moved', () => {
+  const route = (r: object) => layout({ main: {} }).constructor && ({ '/w/topo.layout.json': JSON.stringify({ version: 1, views: {}, routes: { main: r } }) });
+  const lines = (svg: string) => [...svg.matchAll(/<g class="edge" data-from="(\w+)" data-to="(\w+)"><title>[^<]*<\/title><path d="([^"]*)"[^>]*\/><text class="label" x="([-\d.]+)" y="([-\d.]+)">/g)].map((m) => ({ from: m[1]!, to: m[2]!, d: m[3]!, x: Number(m[4]), y: Number(m[5]) }));
+  const edgesOf = (extra: Record<string, string>) => lines(exportModel(load(source, extra), 'svg', { view: 'main' }).files['main.svg']!);
+
+  it('bends a line through the point it was given, with every run horizontal or vertical', () => {
+    const auto = edgesOf({});
+    const bent = edgesOf(route({ 'p->shop': { via: [[300, 250]] } }));
+    assert.notEqual(bent[0]!.d, auto[0]!.d);
+    assert.equal(bent[1]!.d, auto[1]!.d, 'the other line is left alone');
+    const points = [...bent[0]!.d.matchAll(/[ML] ([-\d.]+) ([-\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    assert.ok(points.some(([x, y]) => x === 332 && y === 330), 'it goes through the bend, measured from where the diagram starts');
+    assert.equal(new Set(points.map((p) => p.join())).size, points.length, 'it never doubles back over itself');
+    for (let i = 1; i < points.length; i++) assert.ok(points[i]![0] === points[i - 1]![0] || points[i]![1] === points[i - 1]![1], 'each run is straight across or straight up');
+    const last = points.at(-1)!, before = points.at(-2)!;
+    assert.equal(last[1], before[1], 'it enters a box from the side, like every other line');
+  });
+
+  it('puts the text where it was put, and leaves it there', () => {
+    const moved = edgesOf(route({ 'p->shop': { label: [200, 400] } }));
+    assert.deepEqual([moved[0]!.x, moved[0]!.y], [232, 480]);
+    assert.equal(moved[0]!.d, edgesOf({})[0]!.d, 'the line itself is not changed');
+  });
+
+  it('ignores a route for a connector that is not there, and gives the same bytes every time', () => {
+    assert.deepEqual(edgesOf(route({ 'p->db': { via: [[1, 1]] }, 'nope->shop': { label: [1, 1] } })), edgesOf({}));
+    const a = exportModel(load(source, route({ 'p->shop': { via: [[300, 250]], label: [10, 10] } })), 'svg', { view: 'main' }).files['main.svg'];
+    assert.equal(a, exportModel(load(source, route({ 'p->shop': { via: [[300, 250]], label: [10, 10] } })), 'svg', { view: 'main' }).files['main.svg']);
+  });
+
+  it('makes room when a bend or text goes above or left of the layout, and every export uses it', () => {
+    const svg = exportModel(load(source, route({ 'p->shop': { via: [[-100, -60]] } })), 'svg', { view: 'main' }).files['main.svg']!;
+    const size = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!;
+    for (const m of svg.matchAll(/[ML] ([-\d.]+) ([-\d.]+)/g)) assert.ok(Number(m[1]) >= 0 && Number(m[2]) >= 0 && Number(m[1]) <= Number(size[1]), 'every point is on the page');
+    const png = exportModel(load(source, route({ 'p->shop': { via: [[300, 250]] } })), 'png', { view: 'main' });
+    assert.ok(Object.keys(png.binary ?? {}).length > 0);
+  });
+
+  it('draws the connectors for a changed diagram without writing anything, exactly as the saved one would be drawn', () => {
+    const model = load(source);
+    const want = load(source, { '/w/topo.layout.json': JSON.stringify({ version: 1, views: { main: { shop: { x: 300, y: 200 } } }, routes: { main: { 'shop->db': { via: [[700, 500]] } } } }) });
+    const saved = edgesOf({ '/w/topo.layout.json': JSON.stringify({ version: 1, views: { main: { shop: { x: 300, y: 200 } } }, routes: { main: { 'shop->db': { via: [[700, 500]] } } } }) });
+    const shown = previewConnectors(model, 'main', { shop: { x: 300, y: 200 } }, { 'shop->db': { via: [[700, 500]] } })!;
+    const asText = (d: string) => [...d.matchAll(/[ML] ([-\d.]+) ([-\d.]+)/g)].map((m) => `${m[1]} ${m[2]}`).join(' L ');
+    assert.deepEqual(shown.edges.map((e) => e.points.map(([x, y]) => `${x} ${y}`).join(' L ')), saved.map((e) => asText(e.d)));
+    assert.equal(want.positions!.main!.shop!.x, 300);
+    assert.deepEqual(shown.origin, { x: 32, y: 80 });
+  });
+
+  it('can take a line back to automatic, and refuses a diagram it does not know', () => {
+    const model = load(source, route({ 'p->shop': { via: [[300, 250]] } }));
+    const back = previewConnectors(model, 'main', {}, { 'p->shop': null })!;
+    assert.deepEqual(back.edges.map((e) => e.points), previewConnectors(load(source), 'main', {}, {})!.edges.map((e) => e.points));
+    assert.equal(previewConnectors(model, 'nope', {}, {}), undefined);
   });
 });

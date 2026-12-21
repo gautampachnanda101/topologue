@@ -40,6 +40,10 @@ export interface Scene {
     x: number;
     y: number;
     description: string;
+    /** The two ends by path, `from->to`: how a line is named in the layout file. */
+    key: string;
+    /** What the author changed about this line, in layout units, so the editor can show and change it. */
+    tweak?: Tweak;
   }[];
 }
 
@@ -186,20 +190,62 @@ export function typeOf(shape: string | undefined, kind: string, label = ''): str
   return label.toLowerCase().includes(said) ? '' : name;
 }
 
-export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): Scene {
+/** What the author changed about one connector, in the same units as box positions. */
+export interface Tweak { via?: [number, number][]; label?: [number, number] }
+
+/** How far a connector runs straight out of a box before it may turn. */
+const STUB = 16;
+
+/**
+ * A connector the author bent: out of the side of the first box that faces the first bend, through each bend in turn, and
+ * into the side of the last box that faces the last bend. Every run is horizontal or vertical, it leaves and enters
+ * sideways (as every other connector does) after a short straight stub, and a bend that is not level with the one
+ * before gets one extra corner.
+ */
+export function bent(from: { x: number; y: number; h: number }, to: { x: number; y: number; h: number }, via: [number, number][]): [number, number][] {
+  const out = via[0]![0] >= from.x + BOX.w / 2 ? 1 : -1, into = via.at(-1)![0] <= to.x + BOX.w / 2 ? 1 : -1;
+  const start: [number, number] = [out > 0 ? from.x + BOX.w : from.x, from.y + from.h / 2];
+  const end: [number, number] = [into > 0 ? to.x : to.x + BOX.w, to.y + to.h / 2];
+  const lead: [number, number] = [start[0] + out * STUB, start[1]], trail: [number, number] = [end[0] - into * STUB, end[1]];
+  const points: [number, number][] = [start, lead];
+  const add = (p: [number, number]) => {
+    const [x, y] = points.at(-1)!;
+    if (x !== p[0] || y !== p[1]) points.push(p);
+  };
+  let a = lead;
+  [...via, trail].forEach((w, i) => {
+    if (a[0] !== w[0] && a[1] !== w[1]) add(i === 0 && (w[0] - a[0]) * out < 0 ? [a[0], w[1]] : [w[0], a[1]]);
+    add(w);
+    a = w;
+  });
+  add(end);
+  // Three in a row that carry on in the same direction are one run.
+  return points.filter((p, i) => {
+    const before = points[i - 1], after = points[i + 1];
+    if (!before || !after) return true;
+    const sameWay = (before[0] === p[0] && p[0] === after[0] && Math.sign(p[1] - before[1]) === Math.sign(after[1] - p[1])) || (before[1] === p[1] && p[1] === after[1] && Math.sign(p[0] - before[0]) === Math.sign(after[0] - p[0]));
+    return !sameWay;
+  });
+}
+
+export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tweaks: ReadonlyMap<string, Tweak> = new Map()): Scene {
   // Boundaries inside one another need room around the boxes, so the layout and the picture both leave it.
   const depth = nesting(g);
   const pos = new Map(g.nodes.map((n) => [n.id, { x: at.get(n.id)!.x + PAD + 14 * depth, y: at.get(n.id)!.y + PAD + HEAD + 20 * depth }]));
   const name = new Map(g.nodes.map((n) => [n.id, n.label]));
   const height = new Map(g.nodes.map((n) => [n.id, boxHeight(n)]));
   const routes = route(g, pos, height);
+  const paths = new Map(g.nodes.map((n) => [n.id, n.path]));
   const labelled: { x: number; y: number; half: number }[] = [];
   const edges: Scene['edges'] = g.edges.map((e, i) => {
-    const { points } = routes[i], step = e.step ? `${e.step}. ` : '';
+    const tweak = tweaks.get(`${paths.get(e.from)}->${paths.get(e.to)}`), step = e.step ? `${e.step}. ` : '';
+    const origin = { x: PAD + 14 * depth, y: PAD + HEAD + 20 * depth };
+    const points = tweak?.via?.length ? bent({ ...pos.get(e.from)!, h: height.get(e.from)! }, { ...pos.get(e.to)!, h: height.get(e.to)! }, tweak.via.map((v): [number, number] => [v[0] + origin.x, v[1] + origin.y])) : routes[i].points;
     const px = points[points.length - 2][0], qx = points.at(-1)![0];
     const label = fit(step + e.label, LABEL_MAX), half = ([...label].length * LETTER) / 2, spot = middle(points);
-    // A label never sits over a box or over another label. It moves sideways off a box, and down a line off another label.
-    for (let moved = true; moved;) {
+    // A label never sits over a box or over another label. It moves sideways off a box, and down a line off another label. One the author placed stays where it is put.
+    if (tweak?.label) Object.assign(spot, { x: tweak.label[0] + origin.x, y: tweak.label[1] + origin.y });
+    for (let moved = !tweak?.label; moved;) {
       moved = false;
       for (const [id, b] of pos) {
         const h = height.get(id)!;
@@ -210,7 +256,7 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
     labelled.push({ x: spot.x, y: spot.y, half });
     return {
       from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async, ...(e.style ? { style: e.style } : {}),
-      label, ...spot,
+      label, ...spot, key: `${paths.get(e.from)}->${paths.get(e.to)}`, ...(tweak ? { tweak } : {}),
       description: `${step}${name.get(e.from)} to ${name.get(e.to)}: ${e.label}${e.async ? ' (asynchronous)' : ''}`,
     };
   });

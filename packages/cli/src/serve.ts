@@ -9,8 +9,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, join, relative, resolve } from 'node:path';
-import { LAYOUT_FILE, applyEdits, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type Model, type Positions } from '@topologue/core';
-import { exportModel } from '@topologue/interop';
+import { LAYOUT_FILE, MAX_VIA, applyEdits, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type Model, type Positions, type Route, type Routes } from '@topologue/core';
+import { exportModel, previewConnectors } from '@topologue/interop';
 import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, panelHtml } from './ui.js';
 
 /** The paths of every element that is drawn as a box in some view of the page. */
@@ -245,43 +245,96 @@ export function createHandler(options: { workspace: string; token: string; port:
     return json(200, { ok: true, version: versionOf(load()) });
   };
 
-  /** Where a box was dropped, or putting a diagram back to automatic placement. The places live in topo.layout.json beside workspace.topo. */
-  const arrange = (req: Req): Res => {
+  /** Checks what the page sent about boxes and lines: where boxes go and how lines bend and where their text sits. */
+  const changesOf = (model: Model, input: { moves?: unknown; routes?: unknown }): { moves: Record<string, { x: number; y: number }>; routes: Record<string, Route | null> } | string => {
+    const near = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 100000;
+    const pair = (v: unknown): [number, number] | undefined => (Array.isArray(v) && v.length === 2 && near(v[0]) && near(v[1]) ? [v[0], v[1]] : undefined);
+    const moves: Record<string, { x: number; y: number }> = {}, routes: Record<string, Route | null> = {};
+    if (input.moves !== undefined) {
+      if (typeof input.moves !== 'object' || input.moves === null || Array.isArray(input.moves)) return 'moves lists the boxes to place.';
+      for (const [path, at] of Object.entries(input.moves)) {
+        const { x, y } = (at ?? {}) as { x?: unknown; y?: unknown };
+        if (!model.elements.has(path)) return `There is no ${path} to move.`;
+        if (!near(x) || !near(y)) return `Give ${path} a place as numbers x and y.`;
+        moves[path] = { x, y };
+      }
+    }
+    if (input.routes !== undefined) {
+      if (typeof input.routes !== 'object' || input.routes === null || Array.isArray(input.routes)) return 'routes lists the lines to change.';
+      for (const [key, change] of Object.entries(input.routes)) {
+        const ends = key.split('->');
+        if (ends.length !== 2 || !ends.every((e) => model.elements.has(e))) return `${key} is not a line between two things in this workspace.`;
+        if (change === null) { routes[key] = null; continue; }
+        const { via, label } = (typeof change === 'object' && !Array.isArray(change) ? change : {}) as { via?: unknown; label?: unknown };
+        const points = via === undefined ? undefined : Array.isArray(via) && via.length <= MAX_VIA ? via.map(pair) : null;
+        const spot = label === undefined ? undefined : pair(label);
+        if (points === null || (points !== undefined && points.some((p) => p === undefined)) || (label !== undefined && spot === undefined) || (via === undefined && label === undefined)) return `Give ${key} bends as a list of [x, y] (at most ${MAX_VIA}) and its text as [x, y].`;
+        routes[key] = { ...(points?.length ? { via: points as [number, number][] } : {}), ...(spot ? { label: spot } : {}) };
+      }
+    }
+    return { moves, routes };
+  };
+
+  /** What the page sends about the layout: parsed, or the reply that refuses it. */
+  const layoutRequest = (req: Req): { model: Model; view: string; input: { moves?: unknown; routes?: unknown; reset?: unknown } } | Res => {
     if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
     if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return json(415, { error: 'Send JSON.' });
     if (req.body.length > MAX_BODY) return json(413, { error: 'Request too large.' });
-    let input: { view?: unknown; moves?: unknown; reset?: unknown } | null;
+    let input: { view?: unknown; moves?: unknown; routes?: unknown; reset?: unknown } | null;
     try {
       input = JSON.parse(req.body) as typeof input;
     } catch {
       return json(400, { error: 'Invalid JSON.' });
     }
-    const { view, moves, reset } = input ?? {};
+    const { view } = input ?? {};
     if (typeof view !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(view)) return json(400, { error: 'Name the diagram to arrange.' });
+    return { model: load(), view, input: input! };
+  };
+
+  /** Where a box was dropped or a line was bent, or putting a diagram back to automatic placement. It all lives in topo.layout.json beside workspace.topo. */
+  const arrange = (req: Req): Res => {
+    const asked = layoutRequest(req);
+    if ('status' in asked) return asked;
+    const { model, view, input } = asked;
+    const { reset } = input;
     if (reset !== undefined && reset !== true) return json(400, { error: 'reset is true or left out.' });
-    if ((reset === true) === (moves !== undefined)) return json(400, { error: 'Send either moves or reset, not both and not neither.' });
-    const model = load();
-    const positions: Positions = structuredClone(model.positions ?? {});
+    if (reset === true ? input.moves !== undefined || input.routes !== undefined : input.moves === undefined && input.routes === undefined) return json(400, { error: 'Send moves or routes, or reset on its own.' });
+    const views: Positions = structuredClone(model.positions ?? {}), routes: Routes = structuredClone(model.routes ?? {});
     if (reset === true) {
-      if (!positions[view]) return json(409, { error: 'That diagram is already placed automatically.' });
-      delete positions[view];
+      if (!views[view] && !routes[view]) return json(409, { error: 'That diagram is already placed automatically.' });
+      delete views[view];
+      delete routes[view];
     } else {
-      if (typeof moves !== 'object' || moves === null || Array.isArray(moves) || !Object.keys(moves).length) return json(400, { error: 'moves lists the boxes to place.' });
-      const placed = positions[view] ?? {};
-      for (const [path, at] of Object.entries(moves)) {
-        const { x, y } = (at ?? {}) as { x?: unknown; y?: unknown };
-        if (!model.elements.has(path)) return json(400, { error: `There is no ${path} to move.` });
-        if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 100000 || Math.abs(y) > 100000) return json(400, { error: `Give ${path} a place as numbers x and y.` });
-        placed[path] = { x, y };
+      const changes = changesOf(model, input);
+      if (typeof changes === 'string') return json(400, { error: changes });
+      if (!Object.keys(changes.moves).length && !Object.keys(changes.routes).length) return json(400, { error: 'Nothing to move or change.' });
+      if (Object.keys(changes.moves).length) views[view] = { ...views[view], ...changes.moves };
+      if (Object.keys(changes.routes).length) {
+        const lines = { ...routes[view] };
+        for (const [key, route] of Object.entries(changes.routes)) if (route === null) delete lines[key]; else lines[key] = route;
+        if (Object.keys(lines).length) routes[view] = lines; else delete routes[view];
       }
-      positions[view] = placed;
     }
     const file = join(dirname(model.workspace.root), LAYOUT_FILE);
-    const content = printPositions(positions);
+    const content = printPositions({ views, routes });
     past = [...past, { before: new Map([[file, existsSync(file) ? readFileSync(file, 'utf8') : null]]), after: new Map([[file, content]]) }].slice(-HISTORY);
     future = [];
     writeFileSync(file, content);
     return json(200, { ok: true, version: versionOf(load()) });
+  };
+
+  /** The model the preview draws from. Laying out a diagram is the slow part, so the same files share one, and a drag asks again and again. */
+  let previewing: { version: string; model: Model } | undefined;
+  /** The connectors of a diagram with boxes and lines changed, without saving anything, so lines can follow a drag. */
+  const preview = (req: Req): Res => {
+    const asked = layoutRequest(req);
+    if ('status' in asked) return asked;
+    const changes = changesOf(asked.model, asked.input);
+    if (typeof changes === 'string') return json(400, { error: changes });
+    const version = versionOf(asked.model);
+    if (previewing?.version !== version) previewing = { version, model: asked.model };
+    const shown = previewConnectors(previewing.model, asked.view, changes.moves, changes.routes);
+    return shown ? json(200, shown) : json(404, { error: 'There is no such diagram.' });
   };
 
   const element = (url: string): Res => {
@@ -328,6 +381,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (req.method === 'GET' && path === '/api/version') return json(200, { version: versionOf(load()) });
     if (req.method === 'GET' && path === '/api/element') return element(req.url);
     if (req.method === 'POST' && path === '/api/layout') return arrange(req);
+    if (req.method === 'POST' && path === '/api/layout-preview') return preview(req);
     if (req.method === 'POST' && path === '/api/undo') return step(req, 'undo');
     if (req.method === 'POST' && path === '/api/redo') return step(req, 'redo');
     if (req.method === 'POST' && (path === '/api/preview' || path === '/api/save')) return edit(req, path === '/api/save');

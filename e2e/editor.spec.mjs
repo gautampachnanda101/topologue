@@ -188,6 +188,31 @@ test.describe('adding a diagram', () => {
     expect(problems).toEqual([]);
   });
 
+  test('choosing a box, even with a shaky click, opens its forms in the Edit tab, and a title change is saved onto the diagram', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(EDIT);
+    await page.getByRole('tab', { name: 'Edit' }).click(); // the person is already on the Edit tab when they choose
+    const box = page.locator('.view:not([hidden]) .node').first();
+    const at = await box.boundingBox();
+    const x = at.x + at.width / 2, y = at.y + at.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 3, y + 2); // a hand that wobbles by a few pixels is still a click
+    await page.mouse.up();
+    await expect(page.locator('#edit-target')).toContainText('Changing');
+    await expect(page.getByRole('tab', { name: 'Edit' })).toHaveAttribute('aria-selected', 'true'); // choosing does not throw them out of Edit
+    await expect(page.locator('#forms')).toBeVisible();
+    for (const id of ['setTitle', 'rename', 'addElement', 'addRelationship', 'setProperty', 'removeProperty', 'removeElement']) {
+      await expect(page.locator(`#forms form[data-form=${id}] summary`), `the ${id} form is there`).toBeVisible();
+    }
+    await page.locator('#in-title').fill('Renamed by the test');
+    await page.locator('#forms form[data-form=setTitle]').getByRole('button', { name: 'Add to changes' }).click();
+    await expect(page.locator('#staged li')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Save to files' }).click();
+    await expect(page.locator('.view:not([hidden]) svg')).toContainText('Renamed by the test', { timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+
   test('a box can be dragged, stays where it was dropped after the page redraws, and Auto-arrange puts it back', async ({ page }) => {
     const problems = watch(page);
     await page.goto(EDIT);

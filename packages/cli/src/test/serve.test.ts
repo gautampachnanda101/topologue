@@ -873,4 +873,52 @@ describe('dropping boxes where you want them', () => {
     layout(call, { view: 'main', moves: { shop: { x: -48, y: -150 } } });
     assert.deepEqual(read(dir).views.main, { shop: { x: -48, y: -150 } });
   }));
+
+  it('keeps how a line was bent and where its text was put, merges later changes, and can take one line back', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    const routes = () => JSON.parse(readFileSync(file(dir), 'utf8')).routes as Record<string, Record<string, unknown>>;
+    assert.equal(layout(call, { view: 'main', routes: { 'p->shop': { via: [[300.04, 250]], label: [10, 20] } } }).status, 200);
+    assert.deepEqual(routes(), { main: { 'p->shop': { via: [[300, 250]], label: [10, 20] } } });
+    layout(call, { view: 'main', routes: { 'shop->db': { label: [1, 2] } }, moves: { db: { x: 8, y: 8 } } });
+    assert.deepEqual(Object.keys(routes().main!), ['p->shop', 'shop->db']);
+    assert.deepEqual(read(dir).views.main, { db: { x: 8, y: 8 } });
+    layout(call, { view: 'main', routes: { 'p->shop': null } });
+    assert.deepEqual(Object.keys(routes().main!), ['shop->db']);
+    layout(call, { view: 'main', routes: { 'shop->db': null } });
+    assert.equal(JSON.parse(readFileSync(file(dir), 'utf8')).routes, undefined, 'no lines left, no routes section');
+    assert.equal(call('POST', '/api/undo', {}).status, 200);
+    assert.deepEqual(Object.keys(routes().main!), ['shop->db']);
+    layout(call, { view: 'main', reset: true });
+    assert.deepEqual(read(dir).views, {}, 'resetting a diagram puts back its lines as well as its boxes');
+    assert.equal(layout(call, { view: 'main', reset: true }).status, 409);
+  }));
+
+  it('refuses a bend or a line it does not understand', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    for (const routes of [[], 5, { 'p-shop': { label: [1, 1] } }, { 'p->nope': { label: [1, 1] } }, { 'p->shop->db': { label: [1, 1] } }, { 'p->shop': 5 }, { 'p->shop': [] }, { 'p->shop': {} },
+      { 'p->shop': { via: 'x' } }, { 'p->shop': { via: [[1]] } }, { 'p->shop': { via: [[1, 'a']] } }, { 'p->shop': { via: Array.from({ length: 13 }, () => [1, 1]) } }, { 'p->shop': { label: [1, 1e9] } }, { 'p->shop': { label: 5 } }]) {
+      assert.equal(layout(call, { view: 'main', routes }).status, 400, JSON.stringify(routes));
+    }
+    assert.equal(layout(call, { view: 'main', reset: true, routes: {} }).status, 400);
+    assert.equal(layout(call, { view: 'main', routes: {} }).status, 400);
+    assert.equal(existsSync(file(dir)), false);
+  }));
+
+  it('shows where the lines would go for a drag or a bend without saving anything, the same way they are drawn when saved', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    const ask = (body: unknown, headers?: Record<string, string>) => call('POST', '/api/layout-preview', body, headers);
+    const first = ask({ view: 'main', moves: { shop: { x: 300, y: 200 } }, routes: { 'shop->db': { via: [[700, 500]] } } });
+    assert.equal(first.status, 200);
+    const shown = JSON.parse(first.body) as { origin: { x: number; y: number }; edges: { points: [number, number][] }[] };
+    assert.deepEqual(shown.origin, { x: 32, y: 80 });
+    assert.equal(shown.edges.length, 2);
+    assert.equal(existsSync(file(dir)), false, 'nothing was written');
+    layout(call, { view: 'main', moves: { shop: { x: 300, y: 200 } }, routes: { 'shop->db': { via: [[700, 500]] } } });
+    const saved = JSON.parse(ask({ view: 'main' }).body) as typeof shown;
+    assert.deepEqual(saved.edges.map((e) => e.points), shown.edges.map((e) => e.points), 'the preview of a change is the picture after it is saved');
+    assert.equal(ask({ view: 'main', routes: { 'shop->db': null } }).status, 200);
+    assert.equal(ask({ view: 'nope' }).status, 404);
+    assert.equal(ask({ view: 'main', moves: { nope: { x: 1, y: 1 } } }).status, 400);
+    assert.equal(ask({ view: 'main' }, { 'x-topologue-token': 'wrong' }).status, 403);
+  }));
 });

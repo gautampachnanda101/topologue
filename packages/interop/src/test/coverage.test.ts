@@ -118,7 +118,7 @@ describe('drawing edge cases', () => {
     const g = graph([node('n0', 'é'), node('n1', '☃')], []);
     assert.throws(() => png(scene(g, at(10_000))), /too large for PNG \(\d+×\d+ pixels, the limit is 40,000,000\)\. Export it as SVG or PDF instead \(add --format svg\), or split it into smaller views\./);
     const s = scene(g, at(0));
-    s.edges.push({ from: 'n0', to: 'n0', points: [[5, 5], [5, 5]], direction: 1, async: false, label: '☃\u0001', x: 9, y: 9, description: '' });
+    s.edges.push({ from: 'n0', to: 'n0', points: [[5, 5], [5, 5]], direction: 1, async: false, label: '☃\u0001', x: 9, y: 9, description: '', key: 'a->a' });
     assert.ok(png(s).data.length);
     assert.match(pdf([s]).toString('latin1'), /\(\?/);
   });

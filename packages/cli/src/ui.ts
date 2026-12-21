@@ -184,7 +184,10 @@ const PROPERTIES = ['owner', 'technology', 'lifecycle', 'visibility', 'criticali
 
 /** How to move boxes, and the button that puts the diagram being looked at back to automatic placement. */
 export function arrangeHtml(): string {
-  return '<div class="arrange"><p class="hint">To move a box, drag it on the diagram (on a touch screen choose it first), or focus it and press Shift with an arrow key. Places are kept in topo.layout.json.</p><button type="button" id="tidy" title="Put every box in the diagram you are looking at back to automatic placement">Auto-arrange this diagram</button></div>';
+  return '<div class="arrange"><p class="hint">Drag a box to move it. Click a line to bend it: drag a dot to move a bend, drag a faint dot to add one, and double-click a dot to take it away. Drag the text of a line to put it where you want. From the keyboard, focus a box or a dot and press Shift with an arrow key, or focus a line and press Enter to choose it. Everything is kept in topo.layout.json.</p>' +
+    '<p id="line-target" class="hint">Click a line to bend it, or its text to move it.</p>' +
+    '<button type="button" id="tidy-line" disabled title="Take the bends and the moved text of the chosen line away">Put this line back to automatic</button> ' +
+    '<button type="button" id="tidy" title="Put every box and line in the diagram you are looking at back to automatic placement">Auto-arrange this diagram</button></div>';
 }
 
 /** The form that adds a diagram. It needs nothing to be chosen first, so it is always shown. */
@@ -374,7 +377,7 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 #inspector .problems{list-style:none;padding:0}#inspector .problems li{padding:6px 8px;margin-bottom:6px;background:var(--box)}
 .ok{color:var(--ok)}
 .add{color:var(--ok)}.del{color:var(--bad)}.hunk{color:var(--muted)}
-svg .node{cursor:grab}svg .node.dragging{opacity:.7;cursor:grabbing}svg .node.selected{touch-action:none}
+svg .handle{fill:#fff;stroke:#8a6a1f;stroke-width:2;cursor:grab}svg .handle.add{fill-opacity:.4;stroke-dasharray:2 2}svg .handle:focus{outline:2px solid #8a6a1f}svg .edge.selected path:not(.hit){stroke:#8a6a1f;stroke-width:2.5}svg .node{cursor:grab}svg .node.dragging{opacity:.7;cursor:grabbing}svg .node.selected{touch-action:none}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#101c24;color:#f4f1ea;padding:8px 16px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 #toast.on{opacity:1}
 #details{display:none;width:auto;border:0;padding:0;overflow:visible}
@@ -430,7 +433,7 @@ async function choose(path,reveal){selected=path;
   $('forms').hidden=d.readOnly;$('edit-target').textContent=d.readOnly?path+' is imported, so it is read only.':'Changing '+(d.title||path)+' ('+d.kind+', '+path+')';
   $('edit-hint').textContent=d.readOnly?'':d.hint;$('edit-hint').hidden=d.readOnly;
   $('in-title').value=d.title||'';$('in-description').value=d.description||'';
-  openTab('t-details');
+  if(tab!=='t-edit')openTab('t-details');
   if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}
 /* The picture's own panel (operations, parameters, schemas, links to the next layer) is shown just under the element's details. */
 $('p-details').after($('details'));
@@ -445,47 +448,99 @@ document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.close
 $('expand-all').onclick=()=>document.querySelectorAll('#explorer details').forEach((d)=>setOpen(d,true));
 $('collapse-all').onclick=()=>document.querySelectorAll('#explorer details').forEach((d)=>setOpen(d,false));
 $('list-toggle').onclick=()=>{const on=$('explorer').classList.toggle('open');$('list-toggle').setAttribute('aria-expanded',String(on))};
-/* Dropping boxes. A box can be dragged with a mouse or pen, or with a finger once it is selected, and moved with Shift and the arrow keys. */
-const SNAP=8,STEP=16,TRAVEL=5;
-let drag=null,nudge=null,nudgeTimer=0;
+/* Moving things on the diagram: boxes, the bends of a line, and the text of a line. While one is moved the server draws the lines exactly as they will be saved, so nothing jumps when it is let go. */
+const SNAP=8,STEP=16,TRAVEL=5,NS='http://www.w3.org/2000/svg';
+let drag=null,nudge=null,nudgeTimer=0,line=null,asking=false,waiting=null;
 const snap=(n)=>Math.round(n/SNAP)*SNAP;
-const nodeOf=(t)=>t&&t.closest?t.closest('.node'):null;
+const up=(t,sel)=>t&&t.closest?t.closest(sel):null;
 const inSvg=(svg,x,y)=>{const m=svg.getScreenCTM();if(!m)return null;const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(m.inverse())};
-const sides=(n)=>{const r=n.querySelector('rect'),d=n.__d||[0,0];return{x:+r.getAttribute('x')+d[0],y:+r.getAttribute('y')+d[1],w:+r.getAttribute('width'),h:+r.getAttribute('height')}};
-/* While a box is dragged, the lines joined to it are redrawn as plain right-angle lines. The server routes them properly when it is let go. */
-function follow(svg){const by=new Map([...svg.querySelectorAll('.node')].map((n)=>[n.dataset.id,n]));
-  svg.querySelectorAll('.edge').forEach((e)=>{const a=by.get(e.dataset.from),b=by.get(e.dataset.to);if(!a||!b||(!a.__d&&!b.__d))return;
-    const p=e.querySelector('path'),t=e.querySelector('.label');if(!e.__was)e.__was=[p.getAttribute('d'),t.getAttribute('x'),t.getAttribute('y')];
-    const A=sides(a),B=sides(b);let pts,mx,my;
-    if(B.x>=A.x+A.w||B.x+B.w<=A.x){const sx=B.x>=A.x+A.w?A.x+A.w:A.x,ex=B.x>=A.x+A.w?B.x:B.x+B.w,sy=A.y+A.h/2,ey=B.y+B.h/2;mx=(sx+ex)/2;my=(sy+ey)/2;pts=[[sx,sy],[mx,sy],[mx,ey],[ex,ey]]}
-    else{const sx=A.x+A.w/2,ex=B.x+B.w/2,down=B.y>=A.y+A.h,sy=down?A.y+A.h:A.y,ey=down?B.y:B.y+B.h;mx=(sx+ex)/2;my=(sy+ey)/2;pts=[[sx,sy],[sx,my],[ex,my],[ex,ey]]}
-    p.setAttribute('d',pts.map((q,i)=>(i?'L ':'M ')+q[0]+' '+q[1]).join(' '));t.setAttribute('x',mx);t.setAttribute('y',my)})}
-function unfollow(svg){svg.querySelectorAll('.edge').forEach((e)=>{if(!e.__was)return;const p=e.querySelector('path'),t=e.querySelector('.label');p.setAttribute('d',e.__was[0]);t.setAttribute('x',e.__was[1]);t.setAttribute('y',e.__was[2]);e.__was=null})}
-async function drop(g,dx,dy){const svg=g.ownerSVGElement,r=g.querySelector('rect'),o=svg.dataset.origin.split(' ').map(Number);
-  const res=await api('/api/layout',{view:svg.dataset.view,moves:{[g.dataset.path]:{x:snap(+r.getAttribute('x')+dx-o[0]),y:snap(+r.getAttribute('y')+dy-o[1])}}});
-  if(res.ok){store.set('topologue-banner','Moved. Undo puts it back.');reload()}else{g.removeAttribute('transform');g.__d=undefined;unfollow(svg);toast(res.error||'That box could not be moved.')}}
-function startDrag(e){const g=nodeOf(e.target);if(!g||e.button>0||e.target.closest('.badge'))return;
-  if(e.pointerType==='touch'&&!g.classList.contains('selected'))return;
-  const svg=g.ownerSVGElement;if(!svg||!svg.dataset.view)return;const p=inSvg(svg,e.clientX,e.clientY);if(!p)return;
-  drag={g,svg,p,at:[e.clientX,e.clientY],moved:false,d:[0,0]};if(g.setPointerCapture)g.setPointerCapture(e.pointerId);e.stopPropagation()}
+const originOf=(svg)=>svg.dataset.origin.split(' ').map(Number);
+const parse=(text,fallback)=>{try{return JSON.parse(text)}catch{return fallback}};
+const pointsOf=(e)=>{const n=e.querySelector('path').getAttribute('d').replace(/[A-Za-z]/g,' ').split(' ').filter(Boolean).map(Number),p=[];for(let i=0;i+1<n.length;i+=2)p.push([n[i],n[i+1]]);return p};
+const stateOf=(e)=>e.__state||(e.__state={via:parse(e.dataset.via||'[]',[]),label:parse(e.dataset.label||'null',null)});
+function applyEdges(svg,r){const es=svg.querySelectorAll('.edge');
+  r.edges.forEach((c,i)=>{const e=es[i];if(!e)return;const t=e.querySelector('.label');
+    if(!e.__was)e.__was=[e.querySelector('path').getAttribute('d'),t.getAttribute('x'),t.getAttribute('y')];
+    const d=c.points.map((q,k)=>(k?'L ':'M ')+q[0]+' '+q[1]).join(' ');e.querySelectorAll('path').forEach((p)=>p.setAttribute('d',d));
+    if(!e.__labelled){t.setAttribute('x',c.x);t.setAttribute('y',c.y)}});
+  if(line&&line.ownerSVGElement===svg)showHandles(line)}
+function restoreEdges(svg){svg.querySelectorAll('.edge').forEach((e)=>{if(!e.__was)return;const t=e.querySelector('.label');
+  e.querySelectorAll('path').forEach((p)=>p.setAttribute('d',e.__was[0]));t.setAttribute('x',e.__was[1]);t.setAttribute('y',e.__was[2]);e.__was=null;e.__labelled=false});
+  if(line&&line.ownerSVGElement===svg)showHandles(line)}
+async function ask(svg,body){waiting={svg,body};if(asking)return;asking=true;
+  try{while(waiting){const w=waiting;waiting=null;const r=await api('/api/layout-preview',{view:w.svg.dataset.view,...w.body});if(r&&r.edges&&!waiting)applyEdges(w.svg,r)}}finally{asking=false}}
+async function save(body,message,svg){const res=await api('/api/layout',body)||{};
+  if(res.ok){store.set('topologue-banner',message);if(line)store.set('topologue-line',JSON.stringify([line.ownerSVGElement.dataset.view,line.dataset.key]));reload()}
+  else{if(svg)restoreEdges(svg);toast(res.error||'That could not be changed.')}return res}
+/* Boxes */
+const placeOf=(g,dx,dy)=>{const svg=g.ownerSVGElement,r=g.querySelector('rect'),o=originOf(svg);return{x:snap(+r.getAttribute('x')+dx-o[0]),y:snap(+r.getAttribute('y')+dy-o[1])}};
+async function drop(g,dx,dy){const svg=g.ownerSVGElement,res=await save({view:svg.dataset.view,moves:{[g.dataset.path]:placeOf(g,dx,dy)}},'Moved. Undo puts it back.',svg);
+  if(!res.ok){g.removeAttribute('transform')}}
+/* Lines: the bends */
+function showHandles(e){const svg=e.ownerSVGElement;clearHandles(svg);if(!svg.append)return;const s=stateOf(e),o=originOf(svg),pts=pointsOf(e),at=[pts[0],...s.via.map((v)=>[v[0]+o[0],v[1]+o[1]]),pts[pts.length-1]];
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','handles');
+  at.slice(0,-1).forEach((a,k)=>g.append(dot((a[0]+at[k+1][0])/2,(a[1]+at[k+1][1])/2,'add',k)));
+  s.via.forEach((v,k)=>g.append(dot(v[0]+o[0],v[1]+o[1],'bend',k)));svg.append(g)}
+function clearHandles(svg){const old=svg.querySelector('.handles');if(old)old.remove()}
+function dot(x,y,kind,k){const c=document.createElementNS(NS,'circle');c.setAttribute('class','handle '+kind);c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',kind==='bend'?7:5);
+  c.setAttribute('tabindex','0');c.setAttribute('role','button');
+  c.setAttribute('aria-label',kind==='bend'?'Bend '+(k+1)+'. Drag it, or press Shift and an arrow key, to move it. Delete takes it away.':'Add a bend here. Drag it, or press Shift and an arrow key.');c.dataset.kind=kind;c.dataset.k=String(k);return c}
+function selectLine(e){if(line&&line!==e)line.classList.remove('selected');line=e;e.classList.add('selected');showHandles(e);
+  $('line-target').textContent='Chosen line: '+(e.querySelector('title').textContent||'')+'. Drag a dot to bend it, drag its text to move it.';$('tidy-line').disabled=false}
+function clearLine(){if(!line)return;line.classList.remove('selected');clearHandles(line.ownerSVGElement);line=null;store.del('topologue-line');
+  $('line-target').textContent='Click a line to bend it, or its text to move it.';$('tidy-line').disabled=true}
+const routeBody=(e,via,label)=>({view:e.ownerSVGElement.dataset.view,routes:{[e.dataset.key]:via.length||label?{...(via.length?{via}:{}),...(label?{label}:{})}:null}});
+function bendsOf(e,h,at){const s=stateOf(e),via=s.via.map((v)=>[v[0],v[1]]),k=+h.dataset.k;if(h.dataset.kind==='add')via.splice(k,0,at);else via[k]=at;return via}
+/* Pointer */
+function startDrag(e){if(e.button>0)return;
+  const h=up(e.target,'.handle'),t=up(e.target,'.edge .label'),l=up(e.target,'.edge'),g=up(e.target,'.node');
+  const hit=h||t||l||g;if(!hit||up(e.target,'.badge'))return;
+  const root=(h||l||g).ownerSVGElement;if(!root||!root.dataset.view)return;const p=inSvg(root,e.clientX,e.clientY);if(!p)return;
+  if(e.pointerType==='touch'&&!h&&!(g&&g.classList.contains('selected'))&&!(l&&l===line))return;
+  drag={kind:h?'handle':t?'label':l?'line':'box',el:h||l||g,svg:root,p,at:[e.clientX,e.clientY],moved:false,d:[0,0]};
+  if(g&&!h&&!t&&!l&&g.setPointerCapture)g.setPointerCapture(e.pointerId);e.stopPropagation()}
 function moveDrag(e){if(!drag)return;
   if(!drag.moved&&Math.abs(e.clientX-drag.at[0])+Math.abs(e.clientY-drag.at[1])<=TRAVEL)return;
-  const p=inSvg(drag.svg,e.clientX,e.clientY);if(!p)return;drag.moved=true;drag.d=[p.x-drag.p.x,p.y-drag.p.y];
-  drag.g.classList.add('dragging');drag.g.setAttribute('transform','translate('+drag.d[0]+' '+drag.d[1]+')');drag.g.__d=drag.d;follow(drag.svg)}
-function endDrag(){const d=drag;drag=null;if(!d)return;d.g.classList.remove('dragging');if(d.moved)drop(d.g,d.d[0],d.d[1])}
-function commitNudge(){const n=nudge;nudge=null;clearTimeout(nudgeTimer);if(n)drop(n.g,n.d[0],n.d[1])}
-function nudgeBox(g,e){const by={ArrowLeft:[-STEP,0],ArrowRight:[STEP,0],ArrowUp:[0,-STEP],ArrowDown:[0,STEP]}[e.key];if(!by)return false;
-  if(nudge&&nudge.g!==g)commitNudge();nudge=nudge||{g,d:[0,0]};nudge.d=[nudge.d[0]+by[0],nudge.d[1]+by[1]];
-  g.setAttribute('transform','translate('+nudge.d[0]+' '+nudge.d[1]+')');g.__d=nudge.d;follow(g.ownerSVGElement);clearTimeout(nudgeTimer);nudgeTimer=setTimeout(commitNudge,700);return true}
+  const p=inSvg(drag.svg,e.clientX,e.clientY);if(!p)return;drag.moved=true;drag.d=[p.x-drag.p.x,p.y-drag.p.y];const o=originOf(drag.svg),el=drag.el;
+  if(drag.kind==='box'){el.classList.add('dragging');el.setAttribute('transform','translate('+drag.d[0]+' '+drag.d[1]+')');ask(drag.svg,{moves:{[el.dataset.path]:placeOf(el,drag.d[0],drag.d[1])}})}
+  else if(drag.kind==='handle'){const edge=line,at=[snap(p.x-o[0]),snap(p.y-o[1])];el.setAttribute('cx',p.x);el.setAttribute('cy',p.y);drag.via=bendsOf(edge,el,at);ask(drag.svg,routeBody(edge,drag.via,stateOf(edge).label))}
+  else if(drag.kind==='label'){const t=el.querySelector('.label');if(drag.from===undefined)drag.from=[+t.getAttribute('x'),+t.getAttribute('y')];el.__labelled=true;t.setAttribute('x',drag.from[0]+drag.d[0]);t.setAttribute('y',drag.from[1]+drag.d[1])}}
+function endDrag(){const d=drag;drag=null;if(!d)return;
+  if(d.kind==='box'){d.el.classList.remove('dragging');if(d.moved)drop(d.el,d.d[0],d.d[1]);return}
+  if(d.kind==='line'||(d.kind==='label'&&!d.moved)){selectLine(d.el);return}
+  const e=d.kind==='label'?d.el:line;
+  if(!d.moved)return;
+  if(d.kind==='handle'){save(routeBody(e,d.via,stateOf(e).label),'Bent the line. Undo puts it back.',d.svg);return}
+  const t=e.querySelector('.label'),o=originOf(d.svg);selectLine(e);
+  save(routeBody(e,stateOf(e).via,[snap(+t.getAttribute('x')-o[0]),snap(+t.getAttribute('y')-o[1])]),'Moved the text. Undo puts it back.',d.svg)}
+/* Keyboard: Shift and an arrow moves what has the focus, 16 at a time; a pause keeps it. */
+function commitNudge(){const n=nudge;nudge=null;clearTimeout(nudgeTimer);if(!n)return;
+  if(n.kind==='box')drop(n.el,n.d[0],n.d[1]);
+  else{const o=originOf(n.svg),e=n.edge,h=n.el,at=[snap(+h.getAttribute('cx')+n.d[0]-o[0]),snap(+h.getAttribute('cy')+n.d[1]-o[1])];save(routeBody(e,bendsOf(e,h,at),stateOf(e).label),'Bent the line. Undo puts it back.',n.svg)}}
+function nudgeBy(kind,el,e){const by={ArrowLeft:[-STEP,0],ArrowRight:[STEP,0],ArrowUp:[0,-STEP],ArrowDown:[0,STEP]}[e.key];if(!by)return false;
+  if(nudge&&nudge.el!==el)commitNudge();const svg=el.ownerSVGElement;nudge=nudge||{kind,el,svg,edge:line,d:[0,0]};nudge.d=[nudge.d[0]+by[0],nudge.d[1]+by[1]];
+  if(kind==='box'){el.setAttribute('transform','translate('+nudge.d[0]+' '+nudge.d[1]+')');ask(svg,{moves:{[el.dataset.path]:placeOf(el,nudge.d[0],nudge.d[1])}})}
+  else{const o=originOf(svg);ask(svg,routeBody(line,bendsOf(line,el,[snap(+el.getAttribute('cx')+nudge.d[0]-o[0]),snap(+el.getAttribute('cy')+nudge.d[1]-o[1])]),stateOf(line).label))}
+  clearTimeout(nudgeTimer);nudgeTimer=setTimeout(commitNudge,700);return true}
+function removeBend(h){if(!line)return;const s=stateOf(line),via=s.via.filter((v,i)=>i!==+h.dataset.k);save(routeBody(line,via,s.label),'Took the bend away. Undo puts it back.',line.ownerSVGElement)}
 document.addEventListener('pointerdown',(e)=>{window.__down=[e.clientX,e.clientY];startDrag(e)},true);
 document.addEventListener('pointermove',moveDrag,true);
-document.addEventListener('pointerup',(e)=>{endDrag();const d=window.__down;if(!d||Math.abs(e.clientX-d[0])+Math.abs(e.clientY-d[1])>4)return;
+document.addEventListener('pointerup',(e)=>{endDrag();const d=window.__down;if(!d||Math.abs(e.clientX-d[0])+Math.abs(e.clientY-d[1])>TRAVEL)return;
   const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');if(n)choose(n.dataset.path,false)},true);
-document.addEventListener('keydown',(e)=>{const n=nodeOf(e.target);if(n&&e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&n.ownerSVGElement&&n.ownerSVGElement.dataset.view&&nudgeBox(n,e)){e.preventDefault();e.stopPropagation();return}
+document.addEventListener('dblclick',(e)=>{const h=up(e.target,'.handle.bend');if(h){e.preventDefault();removeBend(h)}},true);
+document.addEventListener('keydown',(e)=>{const plain=!e.altKey&&!e.ctrlKey&&!e.metaKey,n=up(e.target,'.node'),h=up(e.target,'.handle'),l=up(e.target,'.edge');
+  if(e.key==='Escape'&&line){clearLine();return}
+  if(h&&plain&&(e.key==='Delete'||e.key==='Backspace')&&h.dataset.kind==='bend'){e.preventDefault();e.stopPropagation();removeBend(h);return}
+  if(h&&plain&&e.shiftKey&&nudgeBy('handle',h,e)){e.preventDefault();e.stopPropagation();return}
+  if(n&&plain&&e.shiftKey&&n.ownerSVGElement&&n.ownerSVGElement.dataset.view&&nudgeBy('box',n,e)){e.preventDefault();e.stopPropagation();return}
+  if(l&&!h&&(e.key==='Enter'||e.key===' ')&&l.ownerSVGElement&&l.ownerSVGElement.dataset.view){e.preventDefault();e.stopPropagation();selectLine(l);return}
   if(n&&(e.key==='Enter'||e.key===' '))choose(n.dataset.path,false)},true);
 $('tidy').onclick=async()=>{const svg=document.querySelector('.view:not([hidden]) svg[data-view]');if(!svg){toast('There is no diagram to arrange here.');return}
   const res=await api('/api/layout',{view:svg.dataset.view,reset:true});
-  if(res.ok){store.set('topologue-banner','Arranged automatically. Undo puts the boxes back.');reload()}else toast(res.error||'Nothing to arrange.')};
+  if(res.ok){store.set('topologue-banner','Arranged automatically. Undo puts everything back.');reload()}else toast(res.error||'Nothing to arrange.')};
+$('tidy-line').onclick=()=>{if(line)save(routeBody(line,[],null),'Put the line back to automatic. Undo puts it back.',line.ownerSVGElement)};
+const wanted=parse(store.get('topologue-line')||'null',null);
+if(wanted)for(const e of document.querySelectorAll('.edge'))if(e.dataset.key===wanted[1]&&e.ownerSVGElement&&e.ownerSVGElement.dataset.view===wanted[0]){selectLine(e);break}
 function applyFilter(){const q=$('explorer-filter').value.trim().toLowerCase();const items=[...document.querySelectorAll('#explorer li')];
   if(!q){items.forEach((li)=>{li.hidden=false});document.querySelectorAll('#explorer section').forEach((s)=>{s.hidden=false});$('filter-count').textContent='';return}
   items.forEach((li)=>{li.hidden=true});let n=0;

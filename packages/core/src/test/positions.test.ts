@@ -42,7 +42,7 @@ describe('where the author put the boxes', () => {
   });
 
   it('writes the file the same way every time: sorted, rounded, one box per line', () => {
-    const text = printPositions({ b: { z: { x: 1.26, y: 2 }, a: { x: 0, y: -3 } }, a: { q: { x: 8, y: 8 } } });
+    const text = printPositions({ views: { b: { z: { x: 1.26, y: 2 }, a: { x: 0, y: -3 } }, a: { q: { x: 8, y: 8 } } } });
     assert.equal(text, '{\n  "version": 1,\n  "views": {\n    "a": {\n      "q": { "x": 8, "y": 8 }\n    },\n    "b": {\n      "a": { "x": 0, "y": -3 },\n      "z": { "x": 1.3, "y": 2 }\n    }\n  }\n}\n');
     assert.equal(printPositions({}), '{\n  "version": 1,\n  "views": {}\n}\n');
     assert.deepEqual(load(text).positions, { a: { q: { x: 8, y: 8 } }, b: { a: { x: 0, y: -3 }, z: { x: 1.3, y: 2 } } });
@@ -50,8 +50,31 @@ describe('where the author put the boxes', () => {
 
   it('sorts views and boxes whatever order they come in', () => {
     const at = { x: 1, y: 1 };
-    const text = printPositions({ m: { d: at, b: at, c: at, a: at }, c: { z: at, y: at }, a: { q: at }, b: { r: at, s: at } });
+    const text = printPositions({ views: { m: { d: at, b: at, c: at, a: at }, c: { z: at, y: at }, a: { q: at }, b: { r: at, s: at } } });
     const keys = [...text.matchAll(/^ {4,6}"(\w)"/gm)].map((m) => m[1]);
     assert.deepEqual(keys, ['a', 'q', 'b', 'r', 's', 'c', 'y', 'z', 'm', 'a', 'b', 'c', 'd']);
+  });
+
+  it('reads how the author bent connectors and where they put the text', () => {
+    const m = load('{"version":1,"views":{},"routes":{"main":{"shop->db":{"via":[[10,20],[30.55,40]],"label":[5,6]},"p->shop":{"label":[1,2]},"a->b":{"via":[[1,1]]}}}}');
+    assert.deepEqual(m.routes, { main: { 'shop->db': { via: [[10, 20], [30.55, 40]], label: [5, 6] }, 'p->shop': { label: [1, 2] }, 'a->b': { via: [[1, 1]] } } });
+    assert.deepEqual(m.diagnostics.filter((d) => d.code === 'layout-file'), []);
+    assert.deepEqual(load('{"version":1,"views":{}}').routes, {});
+  });
+
+  it('keeps the good routes and warns about each bad one', () => {
+    const many = JSON.stringify(Array.from({ length: 13 }, (_, i) => [i, i]));
+    const bad = `{"version":1,"views":{},"routes":{"v":{"a->b":{"via":[[1,"2"]]},"c->d":{},"e->f":{"label":[1]},"g->h":{"via":[[1,2,3]]},"i->j":{"via":{}},"k->l":{"via":${many}},"m->n":{"via":[],"label":[9,9]},"o->p":{"via":[]},"q->r":5,"__proto__":{"label":[1,1]},"ok->ok":{"via":[[1,1]]}},"w":5,"__proto__":{},"x":null}}`;
+    const m = load(bad);
+    assert.deepEqual(m.routes, { v: { 'm->n': { label: [9, 9] }, 'ok->ok': { via: [[1, 1]] } } });
+    assert.equal(m.diagnostics.filter((d) => d.code === 'layout-file').length, 11);
+    assert.deepEqual(load('{"version":1,"views":{},"routes":5}').routes, {});
+    assert.deepEqual(load('{"version":1,"views":{},"routes":{"v":{"a->b":{"via":[[1e9,0]]}}}}').routes, {});
+  });
+
+  it('writes routes in order, one connector a row, and they read back the same', () => {
+    const text = printPositions({ views: { m: { a: { x: 1, y: 2 } } }, routes: { z: { 'b->c': { label: [3, 4.04] } }, a: { 'x->y': { via: [[1, 2], [3.33, 4]], label: [0, 0] }, 'a->b': { via: [[9, 9]] } } } });
+    assert.equal(text, '{\n  "version": 1,\n  "views": {\n    "m": {\n      "a": { "x": 1, "y": 2 }\n    }\n  },\n  "routes": {\n    "a": {\n      "a->b": { "via": [[9, 9]] },\n      "x->y": { "via": [[1, 2], [3.3, 4]], "label": [0, 0] }\n    },\n    "z": {\n      "b->c": { "label": [3, 4] }\n    }\n  }\n}\n');
+    assert.deepEqual(load(text).routes, { a: { 'a->b': { via: [[9, 9]] }, 'x->y': { via: [[1, 2], [3.3, 4]], label: [0, 0] } }, z: { 'b->c': { label: [3, 4] } } });
   });
 });

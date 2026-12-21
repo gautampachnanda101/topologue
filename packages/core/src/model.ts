@@ -210,6 +210,8 @@ export interface Model {
   iconPack?: Record<string, string>;
   /** Where the author dropped boxes, from topo.layout.json. Absent when the file is. */
   positions?: Record<string, Record<string, { x: number; y: number }>>;
+  /** How the author bent connectors and where they put their text, from topo.layout.json. */
+  routes?: Record<string, Record<string, { via?: [number, number][]; label?: [number, number] }>>;
 }
 
 export interface LoadedFile {
