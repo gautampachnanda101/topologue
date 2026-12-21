@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { ELEMENT_KINDS, loadSources, loadWorkspace } from '@topologue/core';
-import { CSS, JS, anchorOf, datalists, decisionFormHtml, diagramFormHtml, editHint, ruleFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
+import { CSS, JS, anchorOf, arrangeHtml, datalists, decisionFormHtml, diagramFormHtml, editHint, ruleFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -296,6 +296,8 @@ describe('guidance in the Edit tab', () => {
   });
 
   it('has a form for a rule and one for a decision, shown without choosing anything', () => {
+    assert.ok(page.includes(arrangeHtml()), 'the Edit tab explains moving boxes and has the Auto-arrange button');
+    assert.match(arrangeHtml(), /drag it[\s\S]*Shift with an arrow key[\s\S]*topo\.layout\.json[\s\S]*id="tidy"[^>]*>Auto-arrange this diagram</);
     assert.ok(page.indexOf('data-form="addRule"') < page.indexOf('<div id="forms" hidden>'));
     assert.ok(page.indexOf('data-form="addDecision"') < page.indexOf('<div id="forms" hidden>'));
     const rule = ruleFormHtml();
@@ -513,7 +515,7 @@ describe('the explorer and details, after the review', () => {
 type Fake = Record<string, any>;
 
 /** A stand-in for the browser: just enough to run the page script and watch what it does. */
-function browser(responses: Record<string, unknown>, options: { session?: Record<string, string>; lists?: Record<string, Fake[]>; fail?: boolean; search?: string; views?: number } = {}) {
+function browser(responses: Record<string, unknown>, options: { session?: Record<string, string>; lists?: Record<string, Fake[]>; fail?: boolean; search?: string; views?: number; svg?: unknown; under?: unknown } = {}) {
   const elements = new Map<string, Fake>();
   const make = (): Fake => {
     const listeners = new Map<string, (e: any) => unknown>();
@@ -541,11 +543,13 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
   const reloads: number[] = [];
   const revealed: string[] = [];
   const timers: (() => unknown)[] = [];
+  const nudges: (() => unknown)[] = [];
   const session = new Map(Object.entries(options.session ?? {}));
   const lists = options.lists ?? {};
   const document = {
     hidden: false, getElementById: byId, createElement: make,
-    querySelector: () => ({ content: 'tok' }),
+    querySelector: (selector: string) => (selector.includes('svg[data-view]') ? options.svg ?? null : { content: 'tok' }),
+    elementFromPoint: () => options.under ?? null,
     querySelectorAll: (selector: string) => (selector.includes('role=tab') ? ['details', 'edit', 'changes', 'problems'].map((n) => byId(`t-${n}`)) : lists[selector] ?? []),
     addEventListener: (type: string, fn: (e: any) => unknown) => handlers.set(type, fn),
   };
@@ -555,7 +559,7 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
     window: windowObject,
     location: { reload: () => reloads.push(1), search: options.search ?? '' },
     sessionStorage: { getItem: (k: string) => session.get(k) ?? null, setItem: (k: string, v: string) => session.set(k, v), removeItem: (k: string) => session.delete(k) },
-    setTimeout: (fn: () => unknown, ms: number) => (ms === 400 ? timers.push(fn) : 0), clearTimeout: () => undefined, setInterval: (fn: () => unknown) => (intervals.push(fn), 0),
+    setTimeout: (fn: () => unknown, ms: number) => (ms === 400 ? timers.push(fn) : ms === 700 ? nudges.push(fn) : 0), clearTimeout: () => undefined, setInterval: (fn: () => unknown) => (intervals.push(fn), 0),
     FormData: class { constructor(private form: { values: Record<string, string> }) {} entries() { return Object.entries(this.form.values); } },
     fetch: async (url: string, init?: { body?: string }) => {
       calls.push({ url, init });
@@ -572,11 +576,184 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
   };
   const click = (match: Record<string, unknown>) => handlers.get('click')!({ target: { closest: (sel: string) => (Object.hasOwn(match, sel) ? match[sel] : null) }, preventDefault() {} });
   const select = (path: string) => click({ '[data-select]': { dataset: { select: path } } });
-  return { window: windowObject, byId, handlers, windowHandlers, calls, reloads, revealed, form, timers, session, intervals, click, select };
+  return { window: windowObject, byId, handlers, windowHandlers, calls, reloads, revealed, form, timers, nudges, session, intervals, click, select };
 }
 
 const tick = () => new Promise((done) => setImmediate(done));
 const element = { json: { html: '<p>Hello</p>', anchor: 'shop.web', readOnly: false, kind: 'container', hint: 'Add components inside it.', title: 'Shop', description: 'Sells' } };
+
+/** Stand-ins for a diagram and its boxes, enough for the page script to measure and move them. A box is drawn 100 across and 200 down; the diagram starts at 32 and 80. */
+const diagram = (view = 'main', origin = '32 80', usable = true) => ({ dataset: { view, origin }, getScreenCTM: () => (usable ? { inverse: () => ({}) } : null), createSVGPoint: () => ({ x: 0, y: 0, matrixTransform() { return { x: this.x, y: this.y }; } }) });
+const box = (path: string, svg: unknown, over: { badge?: boolean; selected?: boolean } = {}) => {
+  const attrs: Record<string, string> = {};
+  const classes = new Set<string>(over.selected ? ['selected'] : []);
+  const rect = { getAttribute: (k: string) => (k === 'x' ? '100' : '200') };
+  const self: any = { dataset: { path }, ownerSVGElement: svg, attrs, classes, closest: (sel: string) => (sel === '.node' ? self : sel === '.badge' && over.badge ? {} : null), querySelector: () => rect,
+    setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; }, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), contains: (c: string) => classes.has(c) } };
+  return self;
+};
+const pointer = (target: unknown, x: number, y: number, extra: Record<string, unknown> = {}) => ({ target, clientX: x, clientY: y, button: 0, pointerType: 'mouse', pointerId: 1, stopPropagation() {}, ...extra });
+const body = (call: { init?: { body?: string } }) => JSON.parse(call.init!.body!) as Record<string, any>;
+
+describe('dropping boxes on the page', () => {
+  const saved = { '/api/layout': { json: { ok: true, version: 'v2' } } };
+
+  it('drags a box, shows where it will land, and asks the server to keep it there when it is let go', async () => {
+    const g = box('shop', diagram());
+    const page = browser(saved, { under: g });
+    const stopped: number[] = [];
+    page.handlers.get('pointerdown')!(pointer(g, 10, 10, { stopPropagation: () => stopped.push(1) }));
+    assert.equal(stopped.length, 1, 'the page does not pan while a box is dragged');
+    page.handlers.get('pointermove')!(pointer(g, 12, 12));
+    assert.equal(g.attrs.transform, undefined, 'a small wobble is not a drag');
+    page.handlers.get('pointermove')!(pointer(g, 50, 30));
+    assert.equal(g.attrs.transform, 'translate(40 20)');
+    assert.ok(g.classes.has('dragging'));
+    page.handlers.get('pointerup')!(pointer(g, 50, 30));
+    await tick();
+    assert.ok(!g.classes.has('dragging'));
+    const call = page.calls.find((c) => c.url === '/api/layout')!;
+    assert.deepEqual(body(call), { view: 'main', moves: { shop: { x: 112, y: 144 } } }, 'measured from where the diagram starts, on an 8 grid');
+    assert.equal(call.init!.headers!['x-topologue-token'], 'tok');
+    assert.equal(page.reloads.length, 1);
+    assert.equal(page.session.get('topologue-banner'), 'Moved. Undo puts it back.');
+  });
+
+  it('never drops a box left of or above the page', async () => {
+    const g = box('shop', diagram());
+    const page = browser(saved);
+    page.handlers.get('pointerdown')!(pointer(g, 500, 500));
+    page.handlers.get('pointermove')!(pointer(g, 0, 0));
+    page.handlers.get('pointerup')!(pointer(g, 0, 0));
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!).moves, { shop: { x: 0, y: 0 } });
+  });
+
+  it('treats a click as a click: no move, and the box is chosen', async () => {
+    const g = box('shop', diagram());
+    const page = browser({ '/api/element': element }, { under: g });
+    page.handlers.get('pointerdown')!(pointer(g, 10, 10));
+    page.handlers.get('pointerup')!(pointer(g, 11, 10));
+    await tick();
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false);
+    assert.ok(page.calls.some((c) => c.url.startsWith('/api/element?path=shop')));
+  });
+
+  it('puts the box back and says why when the server refuses', async () => {
+    const g = box('shop', diagram());
+    const page = browser({ '/api/layout': { ok: false, json: { error: 'There is no shop to move.' } } });
+    page.handlers.get('pointerdown')!(pointer(g, 10, 10));
+    page.handlers.get('pointermove')!(pointer(g, 60, 60));
+    page.handlers.get('pointerup')!(pointer(g, 60, 60));
+    await tick();
+    assert.equal(g.attrs.transform, undefined);
+    assert.equal(page.byId('toast').textContent, 'There is no shop to move.');
+    assert.equal(page.reloads.length, 0);
+    const silent = browser({ '/api/layout': { json: {} } });
+    const h = box('shop', diagram());
+    silent.handlers.get('pointerdown')!(pointer(h, 0, 0));
+    silent.handlers.get('pointermove')!(pointer(h, 40, 0));
+    silent.handlers.get('pointerup')!(pointer(h, 40, 0));
+    await tick();
+    assert.equal(silent.byId('toast').textContent, 'That box could not be moved.');
+  });
+
+  it('leaves alone what is not a box that can be dragged', () => {
+    const page = browser(saved);
+    const seen: number[] = [];
+    const stop = { stopPropagation: () => seen.push(1) };
+    page.handlers.get('pointerdown')!(pointer({ closest: () => null }, 0, 0, stop));
+    page.handlers.get('pointerdown')!(pointer(box('a', diagram(), { badge: true }), 0, 0, stop));
+    page.handlers.get('pointerdown')!(pointer(box('a', diagram()), 0, 0, { ...stop, button: 2 }));
+    page.handlers.get('pointerdown')!(pointer(box('a', undefined), 0, 0, stop));
+    page.handlers.get('pointerdown')!(pointer(box('a', { dataset: {} }), 0, 0, stop));
+    page.handlers.get('pointerdown')!(pointer(box('a', diagram('main', '32 80', false)), 0, 0, stop));
+    page.handlers.get('pointerdown')!(pointer(box('a', diagram()), 0, 0, { ...stop, pointerType: 'touch' }));
+    assert.deepEqual(seen, [], 'every one of those still pans the page');
+    page.handlers.get('pointermove')!(pointer(box('a', diagram()), 100, 100));
+    page.handlers.get('pointerup')!(pointer(box('a', diagram()), 100, 100));
+    assert.equal(page.calls.length, 0);
+  });
+
+  it('lets a finger drag a box once it is chosen, and the pointer need not support capture', async () => {
+    const g = box('shop', diagram(), { selected: true });
+    g.setPointerCapture = (id: number) => { g.captured = id; };
+    const page = browser(saved);
+    page.handlers.get('pointerdown')!(pointer(g, 0, 0, { pointerType: 'touch' }));
+    assert.equal(g.captured, 1);
+    page.handlers.get('pointermove')!(pointer(g, 24, 0));
+    page.handlers.get('pointerup')!(pointer(g, 24, 0));
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!).moves, { shop: { x: 96, y: 120 } });
+  });
+
+  it('ignores a drag when the screen cannot say where the pointer is in the diagram', () => {
+    const svg = diagram();
+    const g = box('shop', svg);
+    const page = browser(saved);
+    page.handlers.get('pointerdown')!(pointer(g, 0, 0));
+    svg.getScreenCTM = () => null as any;
+    page.handlers.get('pointermove')!(pointer(g, 90, 90));
+    assert.equal(g.attrs.transform, undefined);
+  });
+
+  it('moves a chosen box with Shift and the arrow keys, 16 at a time, and keeps it after a pause', async () => {
+    const g = box('shop', diagram());
+    const page = browser(saved);
+    const key = (target: unknown, k: string, extra: Record<string, unknown> = {}) => { const e = { target, key: k, shiftKey: true, altKey: false, ctrlKey: false, metaKey: false, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; }, ...extra }; page.handlers.get('keydown')!(e); return e; };
+    const first = key(g, 'ArrowRight');
+    assert.ok(first.prevented && first.stopped, 'the page does not pan as well');
+    key(g, 'ArrowRight');
+    key(g, 'ArrowDown');
+    assert.equal(g.attrs.transform, 'translate(32 16)');
+    assert.equal(page.calls.length, 0, 'nothing is asked until the keys stop');
+    page.nudges.at(-1)!();
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', moves: { shop: { x: 104, y: 136 } } });
+    assert.equal(page.reloads.length, 1);
+  });
+
+  it('keeps one box where it is before it moves the next, and ignores other keys', async () => {
+    const [a, b] = [box('a', diagram()), box('b', diagram())];
+    const page = browser(saved);
+    const key = (target: unknown, k: string, extra: Record<string, unknown> = {}) => { const e = { target, key: k, shiftKey: true, altKey: false, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {}, ...extra }; page.handlers.get('keydown')!(e); };
+    key(a, 'ArrowLeft');
+    key(b, 'ArrowUp');
+    await tick();
+    assert.deepEqual(body(page.calls[0]!).moves, { a: { x: 56, y: 120 } });
+    key(a, 'a');
+    key(a, 'ArrowDown', { shiftKey: false });
+    key(a, 'ArrowDown', { altKey: true });
+    key(a, 'ArrowDown', { ctrlKey: true });
+    key(a, 'ArrowDown', { metaKey: true });
+    key({ closest: () => null }, 'ArrowDown');
+    key(box('c', undefined), 'ArrowDown');
+    key(box('c', { dataset: {} }), 'ArrowDown');
+    assert.equal(a.attrs.transform, 'translate(-16 0)', 'no other key moved anything');
+    assert.equal(page.nudges.length, 2);
+  });
+
+  it('puts the diagram back to automatic placement from the Auto-arrange button', async () => {
+    const svg = diagram('landscape');
+    const page = browser(saved, { svg });
+    await page.byId('tidy').onclick();
+    assert.deepEqual(body(page.calls[0]!), { view: 'landscape', reset: true });
+    assert.equal(page.reloads.length, 1);
+    assert.equal(page.session.get('topologue-banner'), 'Arranged automatically. Undo puts the boxes back.');
+  });
+
+  it('says so when there is nothing to arrange', async () => {
+    const none = browser(saved);
+    await none.byId('tidy').onclick();
+    assert.equal(none.byId('toast').textContent, 'There is no diagram to arrange here.');
+    const placed = browser({ '/api/layout': { ok: false, json: { error: 'That diagram is already placed automatically.' } } }, { svg: diagram() });
+    await placed.byId('tidy').onclick();
+    assert.equal(placed.byId('toast').textContent, 'That diagram is already placed automatically.');
+    const odd = browser({ '/api/layout': { json: {} } }, { svg: diagram() });
+    await odd.byId('tidy').onclick();
+    assert.equal(odd.byId('toast').textContent, 'Nothing to arrange.');
+  });
+});
 
 describe('the page script', () => {
   it('is valid and starts without touching anything it should not', () => {

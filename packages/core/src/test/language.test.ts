@@ -99,7 +99,7 @@ describe('loading a workspace', () => {
   it('reports problems with files and imports', () => {
     assert.deepEqual(loadSources({}, '/none').diagnostics.map((d) => d.code), ['workspace-not-found']);
     const unreadable: FileSystem = { isDirectory: () => false, resolve: (...p) => p.join('/'), exists: () => true, dirname: () => '/', readdir: () => [], relative: (_, to) => to, readFile: () => { throw new Error('denied'); } };
-    assert.deepEqual(loadWorkspace('/x.topo', { fs: unreadable }).diagnostics.map((d) => [d.code, d.message]), [['file-unreadable', 'denied']]);
+    assert.deepEqual(loadWorkspace('/x.topo', { fs: unreadable }).diagnostics.map((d) => [d.code, d.message]), [['file-unreadable', 'denied'], ['layout-file', 'topo.layout.json could not be read (denied), so every box is laid out automatically']]);
     assert.deepEqual(codes('import a from "https://x/y"\nimport b from "git+x"\nimport c from "../none"\nimport "none.topo"\n'), ['unsupported-import', 'unsupported-import', 'import-not-found', 'import-empty']);
     assert.deepEqual(codes('import a from "one.topo"\nimport "workspace.topo"\nimport "one.topo"\n', { '/w/one.topo': 'system o\n' }), ['import-empty']);
   });

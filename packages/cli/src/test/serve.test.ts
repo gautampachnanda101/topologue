@@ -801,3 +801,76 @@ describe('serving a folder of workspaces', () => {
     } finally { started.close(); started.closeAllConnections(); }
   }));
 });
+
+describe('dropping boxes where you want them', () => {
+  const source = 'person p "P"\nsystem shop "Shop"\nsystem db "Store"\np -> shop "uses"\nshop -> db "writes"\nview main "Main" {\n  type landscape\n}\n';
+  const file = (dir: string) => join(dir, 'topo.layout.json');
+  const read = (dir: string) => JSON.parse(readFileSync(file(dir), 'utf8')) as { views: Record<string, Record<string, { x: number; y: number }>> };
+  const layout = (call: ReturnType<typeof server>['call'], body: unknown, headers?: Record<string, string>) => call('POST', '/api/layout', body, headers);
+
+  it('writes where a box was dropped to topo.layout.json, merges later drops, and redraws', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    const before = JSON.parse(call('GET', '/api/version').body).version as string;
+    const first = layout(call, { view: 'main', moves: { shop: { x: 300.04, y: 120 } } });
+    assert.equal(first.status, 200);
+    const reply = JSON.parse(first.body) as { ok: boolean; version: string };
+    assert.equal(reply.ok, true);
+    assert.notEqual(reply.version, before, 'the page reloads on the new version');
+    assert.deepEqual(read(dir), { version: 1, views: { main: { shop: { x: 300, y: 120 } } } });
+    layout(call, { view: 'main', moves: { db: { x: 0, y: 400 }, shop: { x: 310, y: 120 } } });
+    assert.deepEqual(read(dir).views.main, { db: { x: 0, y: 400 }, shop: { x: 310, y: 120 } });
+    assert.equal(readFileSync(file(dir), 'utf8').endsWith('\n'), true);
+    const text = call('GET', '/').body;
+    assert.match(text, /data-path="db"[\s\S]*?<rect x="\d+" y="4\d\d"/, 'the page draws the box where it was dropped');
+  }));
+
+  it('can be undone and redone, including the file appearing and disappearing', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    layout(call, { view: 'main', moves: { shop: { x: 300, y: 120 } } });
+    assert.equal(existsSync(file(dir)), true);
+    assert.equal(call('POST', '/api/undo', {}).status, 200);
+    assert.equal(existsSync(file(dir)), false, 'undo takes the file away again');
+    assert.equal(call('POST', '/api/redo', {}).status, 200);
+    assert.deepEqual(read(dir).views.main, { shop: { x: 300, y: 120 } });
+    layout(call, { view: 'main', moves: { shop: { x: 5, y: 5 } } });
+    assert.equal(call('POST', '/api/undo', {}).status, 200);
+    assert.deepEqual(read(dir).views.main, { shop: { x: 300, y: 120 } });
+    writeFileSync(file(dir), '{"version":1,"views":{}}\n');
+    assert.equal(call('POST', '/api/undo', {}).status, 409, 'a file changed by hand is not overwritten');
+    rmSync(file(dir));
+    assert.equal(call('POST', '/api/undo', {}).status, 409, 'a file removed by hand is not guessed at');
+  }));
+
+  it('puts one diagram back to automatic placement', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    assert.equal(layout(call, { view: 'main', reset: true }).status, 409, 'nothing to put back yet');
+    layout(call, { view: 'main', moves: { shop: { x: 300, y: 120 } } });
+    layout(call, { view: 'other', moves: { shop: { x: 1, y: 1 } } });
+    assert.equal(layout(call, { view: 'main', reset: true }).status, 200);
+    assert.deepEqual(read(dir).views, { other: { shop: { x: 1, y: 1 } } });
+    assert.equal(call('POST', '/api/undo', {}).status, 200);
+    assert.deepEqual(read(dir).views.main, { shop: { x: 300, y: 120 } });
+  }));
+
+  it('refuses what it should', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    const ok = { view: 'main', moves: { shop: { x: 1, y: 1 } } };
+    assert.equal(layout(call, ok, { 'x-topologue-token': 'wrong' }).status, 403);
+    assert.equal(layout(call, ok, { 'content-type': 'text/plain' }).status, 415);
+    assert.equal(layout(call, ok, { 'content-type': undefined as unknown as string }).status, 415);
+    assert.equal(layout(call, 'x'.repeat(MAX_BODY + 1)).status, 413);
+    assert.equal(layout(call, '{nope').status, 400);
+    for (const bad of [null, [], { moves: {} }, { view: 5, moves: ok.moves }, { view: 'a b', moves: ok.moves }, { view: 'main' }, { view: 'main', moves: {} },
+      { view: 'main', moves: [] }, { view: 'main', moves: { nope: { x: 1, y: 1 } } }, { view: 'main', moves: { shop: { x: '1', y: 1 } } }, { view: 'main', moves: { shop: { x: 1e9, y: 1 } } },
+      { view: 'main', moves: { shop: null } }, { view: 'main', reset: true, moves: ok.moves }, { view: 'main', reset: 'yes' }]) {
+      assert.equal(layout(call, bad).status, 400, JSON.stringify(bad));
+    }
+    assert.equal(existsSync(file(dir)), false, 'a refused request writes nothing');
+  }));
+
+  it('is a drop that is clamped, not trusted, when it is off the page', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    layout(call, { view: 'main', moves: { shop: { x: -50, y: -2 } } });
+    assert.deepEqual(read(dir).views.main, { shop: { x: 0, y: 0 } });
+  }));
+});

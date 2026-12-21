@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { LAYOUT_FILE, loadSources, printPositions } from '../index.js';
+
+const load = (layout?: string) => loadSources({ '/w/workspace.topo': 'system s\n', ...(layout === undefined ? {} : { '/w/topo.layout.json': layout }) }, '/w/workspace.topo');
+const warnings = (layout: string) => load(layout).diagnostics.filter((d) => d.code === 'layout-file').map((d) => d.message);
+
+describe('where the author put the boxes', () => {
+  it('has no positions when there is no layout file', () => {
+    assert.equal(load().positions, undefined);
+    assert.equal(LAYOUT_FILE, 'topo.layout.json');
+  });
+
+  it('reads the places boxes were dropped, by diagram and box', () => {
+    const m = load('{"version":1,"views":{"overview":{"shop":{"x":40,"y":-8.5},"customer":{"x":0,"y":0}}}}');
+    assert.deepEqual(m.positions, { overview: { shop: { x: 40, y: -8.5 }, customer: { x: 0, y: 0 } } });
+    assert.deepEqual(m.diagnostics.filter((d) => d.code === 'layout-file'), []);
+  });
+
+  it('keeps what is good and warns about what is not', () => {
+    assert.match(warnings('{nope')[0]!, /not valid JSON/);
+    assert.match(warnings('null')[0]!, /should hold/);
+    assert.match(warnings('5')[0]!, /should hold/);
+    assert.equal(load('{"version":1,"views":{"v":{"a":null}}}').positions?.v, undefined);
+    assert.equal(warnings('{"version":1,"views":{"v":null,"w":[]}}').length, 2);
+    assert.match(warnings('{"version":1,"views":null}')[0]!, /should hold/);
+    assert.match(warnings('{"version":1,"views":[]}')[0]!, /should hold/);
+    assert.match(warnings('[]')[0]!, /should hold "version": 1 and "views"/);
+    assert.match(warnings('{"version":2,"views":{}}')[0]!, /should hold "version": 1 and "views"/);
+    assert.match(warnings('{"version":1,"views":{"v":5}}')[0]!, /diagram v/);
+    const mixed = load('{"version":1,"views":{"v":{"a":{"x":1,"y":2},"b":{"x":"1","y":2},"c":{"x":1e9,"y":0},"d":null,"e":{"x":1,"y":"2"},"f":{"x":1,"y":-1e9}}}}');
+    assert.deepEqual(mixed.positions, { v: { a: { x: 1, y: 2 } } });
+    assert.equal(mixed.diagnostics.filter((d) => d.code === 'layout-file').length, 5);
+  });
+
+  it('is not fooled by names that are special in objects', () => {
+    const m = load('{"version":1,"views":{"__proto__":{"a":{"x":1,"y":1}},"v":{"__proto__":{"x":3,"y":3},"constructor":{"x":2,"y":2}}}}');
+    assert.deepEqual(Object.keys(m.positions!), ['v']);
+    assert.deepEqual(Object.keys(m.positions!.v!), ['constructor']);
+    assert.equal(({} as { x?: number }).x, undefined);
+    assert.equal(m.diagnostics.filter((d) => d.code === 'layout-file').length, 2);
+  });
+
+  it('writes the file the same way every time: sorted, rounded, one box per line', () => {
+    const text = printPositions({ b: { z: { x: 1.26, y: 2 }, a: { x: 0, y: -3 } }, a: { q: { x: 8, y: 8 } } });
+    assert.equal(text, '{\n  "version": 1,\n  "views": {\n    "a": {\n      "q": { "x": 8, "y": 8 }\n    },\n    "b": {\n      "a": { "x": 0, "y": -3 },\n      "z": { "x": 1.3, "y": 2 }\n    }\n  }\n}\n');
+    assert.equal(printPositions({}), '{\n  "version": 1,\n  "views": {}\n}\n');
+    assert.deepEqual(load(text).positions, { a: { q: { x: 8, y: 8 } }, b: { a: { x: 0, y: -3 }, z: { x: 1.3, y: 2 } } });
+  });
+
+  it('sorts views and boxes whatever order they come in', () => {
+    const at = { x: 1, y: 1 };
+    const text = printPositions({ m: { d: at, b: at, c: at, a: at }, c: { z: at, y: at }, a: { q: at }, b: { r: at, s: at } });
+    const keys = [...text.matchAll(/^ {4,6}"(\w)"/gm)].map((m) => m[1]);
+    assert.deepEqual(keys, ['a', 'q', 'b', 'r', 's', 'c', 'y', 'z', 'm', 'a', 'b', 'c', 'd']);
+  });
+});

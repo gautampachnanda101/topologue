@@ -45,6 +45,10 @@ Saved the wrong thing? Press **Undo last save**. You can press it again to go ba
 
 Open **Edit** and use **Add a diagram**. Pick the type, give it a name, and say what it is about. It writes a view into your files like any other change.
 
+## Move a box
+
+Drag a box to put it where you want it. On a touch screen, tap it to choose it, then drag. From the keyboard, focus a box and press **Shift** with an arrow key. Topologue keeps the place in a file called `topo.layout.json` beside your `workspace.topo`, and every export that draws the diagram uses it. The page redraws the connectors when you let go. Press **Auto-arrange this diagram** in the **Edit** tab to put the diagram you are looking at back to automatic placement, and **Undo last save** to take a move back. The language reference describes the file.
+
 ## Add a rule or record a decision
 
 Open **Edit** and use **Add a rule** to write a check your workspace must keep passing: name it, say in a sentence what it checks, choose **deny relationship** or **require element**, write the condition (for example `target.kind == datastore`) and choose how serious a breach is. Use **Record a decision** to link a Markdown decision file to the parts of the workspace it affects. Neither needs anything to be chosen first, and both go into the list of changes like any other.
@@ -58,6 +62,6 @@ Open **Edit** and use **Add a rule** to write a check your workspace must keep p
 
 > **What the editor cannot do yet**
 >
-> You cannot drag boxes yet. The editor does not change OpenAPI or AsyncAPI files either, by design: edit them in your own tool, and the page notices the saved file, loads it again and redraws within a couple of seconds. Undo remembers your last 50 saves, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
+> The editor does not change OpenAPI or AsyncAPI files either, by design: edit them in your own tool, and the page notices the saved file, loads it again and redraws within a couple of seconds. Undo remembers your last 50 saves, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
 
 The full list of keys and gestures is in the [user guide](../user-guide.md#explore-the-interactive-page).

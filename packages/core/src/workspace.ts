@@ -8,6 +8,7 @@ import {
 } from './model.js';
 import { parse } from './parser.js';
 import { parseCondition } from './rules.js';
+import { LAYOUT_FILE, loadPositions } from './positions.js';
 import { SHAPES, SHAPE_GLYPHS, inferShape } from './icons.js';
 import { NOTATION_SHAPES } from './notation.js';
 import { loadIconPack } from './iconpack.js';
@@ -40,6 +41,8 @@ export function loadWorkspace(path: string, options: LoadOptions = {}): Model {
   loadInto(fs, rootFile, '', false, files, diagnostics, info, vocabulary, new Set());
   const model = buildModel(files, info, diagnostics, vocabulary, fs, options.readContracts ?? true);
   if (info.icons !== undefined) model.iconPack = loadIconPack(fs, info.icons, rootFile, model.diagnostics);
+  const positions = loadPositions(fs, fs.resolve(fs.dirname(rootFile), LAYOUT_FILE), model.diagnostics);
+  if (positions !== undefined) model.positions = positions;
   return model;
 }
 

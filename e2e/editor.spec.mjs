@@ -187,6 +187,27 @@ test.describe('adding a diagram', () => {
     await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
     expect(problems).toEqual([]);
   });
+
+  test('a box can be dragged, stays where it was dropped after the page redraws, and Auto-arrange puts it back', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(EDIT);
+    const box = page.locator('.view:not([hidden]) .node').first();
+    const where = async () => box.locator('rect').first().boundingBox();
+    const apart = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    const before = await where();
+    const at = await box.boundingBox();
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(at.x + at.width / 2 + 90, at.y + at.height / 2 + 70, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator('#banner-text')).toHaveText(/^Moved/, { timeout: 20_000 });
+    expect(apart(await where(), before)).toBeGreaterThan(20);
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Auto-arrange this diagram' }).click();
+    await expect(page.locator('#banner-text')).toHaveText(/^Arranged automatically/, { timeout: 20_000 });
+    expect(apart(await where(), before)).toBeLessThan(2);
+    expect(problems).toEqual([]);
+  });
 });
 
 test.describe('choosing something gives feedback', () => {

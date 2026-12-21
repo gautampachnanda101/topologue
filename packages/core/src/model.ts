@@ -208,6 +208,8 @@ export interface Model {
   diagnostics: Diagnostic[];
   /** The author's own icons, as images that can be drawn: `aws:lambda` to a data URI. Only when the workspace names an icon folder. */
   iconPack?: Record<string, string>;
+  /** Where the author dropped boxes, from topo.layout.json. Absent when the file is. */
+  positions?: Record<string, Record<string, { x: number; y: number }>>;
 }
 
 export interface LoadedFile {

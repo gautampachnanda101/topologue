@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ELEMENT_KINDS, NOTATION_SHAPES, QUIET_SHAPES, SHAPES, allViews, check, loadWorkspace, parse, type Statement } from '@topologue/core';
+import { ELEMENT_KINDS, NOTATION_SHAPES, QUIET_SHAPES, SHAPES, allViews, check, loadSources, loadWorkspace, parse, type Statement } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel } from '@topologue/interop';
 import { parse as parseYaml, parseAllDocuments } from 'yaml';
 import { run } from '../index.js';
@@ -308,6 +308,19 @@ describe('the README, the guide and the specification', () => {
 });
 
 describe('the browser editor in the guide', () => {
+  it('shows a layout file that loads without a warning, and names the button that undoes it', () => {
+    for (const doc of ['docs/user-guide.md', 'docs/dsl.md']) {
+      const files = blocks(doc, 'json').filter((b) => b.includes('"views"'));
+      assert.equal(files.length, 1, `${doc} shows one layout file`);
+      const model = loadSources({ '/w/workspace.topo': 'system shop {\n  container web\n  container api\n}\n', '/w/topo.layout.json': files[0]! }, '/w/workspace.topo');
+      assert.deepEqual(model.diagnostics.filter((d) => d.code === 'layout-file'), [], doc);
+      assert.deepEqual(Object.keys(model.positions ?? {}), ['container-view'], doc);
+    }
+    for (const doc of ['docs/user-guide.md', 'docs/start/editor.md']) assert.ok(read(doc).includes('**Auto-arrange this diagram**') && read(doc).includes('topo.layout.json'), doc);
+    assert.ok(read('docs/dsl.md').includes('`topo.layout.json`'));
+    assert.match(read('AGENTS.md'), /topo\.layout\.json/);
+  });
+
   it('says specs are edited elsewhere and reloaded, which the server does', () => {
     assert.match(read('docs/start/editor.md'), /edit them in your own tool, and the page notices the saved file/);
     assert.match(read('docs/user-guide.md'), /edit them in your own tool and the page reloads them when you save/);
