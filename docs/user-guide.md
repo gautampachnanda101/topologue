@@ -623,6 +623,22 @@ To add a diagram, open **Edit** and use **Add a diagram**. It is there even when
 
 To add a rule, open **Edit** and use **Add a rule**. Give it an identifier and a sentence saying what it checks. Choose **deny relationship** to fail when a connection matches your condition, or **require element** to fail when an element does not meet it (the optional **Only when** narrows which elements are checked). Write the condition the way the [Topo language reference](./dsl.md) describes, for example `target.kind == datastore`, and choose how serious a breach is. To link a decision record, use **Record a decision**: give the path of the Markdown file and, if you like, the names it affects, separated by commas. Both forms are there even when nothing is chosen, and both join the **Changes** list like any other change.
 
+To move a box, drag it where you want it. The box follows the pointer, and when you let go the page keeps the place and redraws the connectors. On a touch screen, tap a box to choose it first, then drag it. From the keyboard, focus a box and press **Shift** with an arrow key: each press moves it 16 units, and a short pause keeps the move. Places are kept to an 8-unit grid, never above or left of the page, and are stored in a file called `topo.layout.json` beside your `workspace.topo`. The same file is used by every export that draws the diagram, so a picture you exported looks like the page. **Auto-arrange this diagram**, at the top of the **Edit** tab, puts every box of the diagram you are looking at back to automatic placement. **Undo last save** takes a move back, like any other save. The file looks like this, and you can edit it by hand:
+
+```json
+{
+  "version": 1,
+  "views": {
+    "container-view": {
+      "shop.web": { "x": 0, "y": 0 },
+      "shop.api": { "x": 320, "y": 96 }
+    }
+  }
+}
+```
+
+The [Topo language reference](./dsl.md#35-where-boxes-sit) lists what each part means.
+
 To change something:
 
 1. Click a box or an item in the list.
@@ -834,7 +850,7 @@ We would rather you know now.
 - **There is no `.drawio` or Visio export.**
 - **`state` and a view's `preset` are read but not used.** They do not change any picture yet.
 - **`topo check` reads your workspace, not your diagrams by eye.** It compares exported files byte for byte with a fresh export. It does not look inside OpenAPI or AsyncAPI files for mistakes beyond what loading them reports.
-- **The browser editor has limits.** You cannot drag boxes yet. It does not change OpenAPI or AsyncAPI files, by design: edit them in your own tool and the page reloads them when you save. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
+- **The browser editor has limits.** It does not change OpenAPI or AsyncAPI files, by design: edit them in your own tool and the page reloads them when you save. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
 
 The [product specification](../SPEC.md) describes what is planned, and has a table with the status of every requirement. The [README](../README.md) is a short overview of the project.
 

@@ -22,6 +22,8 @@ export interface Scene {
   width: number;
   height: number;
   nodes: { node: GNode; x: number; y: number; h: number; detail: string }[];
+  /** What a box position is measured from: a box dropped at (x, y) in a layout file is drawn at (x + origin.x, y + origin.y). */
+  origin: { x: number; y: number };
   /** Boundaries such as a system or a deployment node, around their members. */
   groups: { label: string; shape?: string; icon?: string; path: string; x: number; y: number; width: number; height: number }[];
   edges: {
@@ -229,6 +231,7 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>): S
   });
   return {
     groups,
+    origin: { x: PAD + 14 * depth, y: PAD + HEAD + 20 * depth },
     name: g.name, title: g.title, ...(g.lineage ? { lineage: true } : {}),
     description: edges.length ? edges.map((e) => e.description).join('; ') : g.nodes.map((n) => n.label).join(', '),
     // A connector can run past the last box, along a lane at the side, so the picture is as wide as the widest connector and label too.

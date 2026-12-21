@@ -6,10 +6,10 @@
  * The server listens on 127.0.0.1 only and makes no outgoing connections.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { join, relative, resolve } from 'node:path';
-import { applyEdits, loadWorkspace, nodeFileSystem, type EditOp, type Model } from '@topologue/core';
+import { dirname, join, relative, resolve } from 'node:path';
+import { LAYOUT_FILE, applyEdits, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type Model, type Positions } from '@topologue/core';
 import { exportModel } from '@topologue/interop';
 import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, panelHtml } from './ui.js';
 
@@ -83,6 +83,8 @@ const versionOf = (model: Model) => {
   // Specs and decision records are drawn too, so a change to one of them is a change to the page. The paths are unique, so two never compare equal.
   const linked = [...model.elements.values()].flatMap((e) => [e.contract?.resolvedPath, e.decision?.resolvedPath]).filter((p): p is string => p !== undefined);
   for (const path of [...new Set(linked)].sort((a, b) => (a < b ? -1 : 1))) hash.update(path).update('\0').update(existsSync(path) ? readFileSync(path) : 'missing').update('\0');
+  const layout = join(dirname(model.workspace.root), LAYOUT_FILE);
+  hash.update(existsSync(layout) ? readFileSync(layout) : 'automatic').update('\0');
   return hash.digest('hex').slice(0, 16);
 };
 const errorsOf = (model: Model) => model.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code}: ${d.message}`);
@@ -142,7 +144,7 @@ export function createHandler(options: { workspace: string; token: string; port:
   const token = Buffer.from(options.token);
   const load = () => loadWorkspace(root!);
   /** What each save wrote and what it replaced, newest last, so saves can be undone and redone. Lives only as long as the server. */
-  type Save = { before: Map<string, string>; after: Map<string, string> };
+  type Save = { before: Map<string, string | null>; after: Map<string, string | null> };
   const HISTORY = 50;
   let past: Save[] = [];
   let future: Save[] = [];
@@ -236,10 +238,49 @@ export function createHandler(options: { workspace: string; token: string; port:
     const save = (undoing ? past : future).at(-1);
     if (!save) return json(409, { error: `Nothing to ${direction}.` });
     const [expected, written] = undoing ? [save.after, save.before] : [save.before, save.after];
-    const changed = [...expected].filter(([file, content]) => readFileSync(file, 'utf8') !== content).map(([file]) => relative(root!, file));
+    const changed = [...expected].filter(([file, content]) => (existsSync(file) ? readFileSync(file, 'utf8') : null) !== content).map(([file]) => relative(root!, file));
     if (changed.length) return json(409, { error: `These files changed after that save, so it is not ${direction === 'undo' ? 'undone' : 'redone'}: ${changed.join(', ')}. ${undoing ? 'Undo it' : 'Redo it'} by hand.` });
-    for (const [file, content] of written) writeFileSync(file, content);
+    for (const [file, content] of written) if (content === null) rmSync(file); else writeFileSync(file, content);
     if (undoing) { past = past.slice(0, -1); future = [...future, save]; } else { future = future.slice(0, -1); past = [...past, save]; }
+    return json(200, { ok: true, version: versionOf(load()) });
+  };
+
+  /** Where a box was dropped, or putting a diagram back to automatic placement. The places live in topo.layout.json beside workspace.topo. */
+  const arrange = (req: Req): Res => {
+    if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return json(415, { error: 'Send JSON.' });
+    if (req.body.length > MAX_BODY) return json(413, { error: 'Request too large.' });
+    let input: { view?: unknown; moves?: unknown; reset?: unknown } | null;
+    try {
+      input = JSON.parse(req.body) as typeof input;
+    } catch {
+      return json(400, { error: 'Invalid JSON.' });
+    }
+    const { view, moves, reset } = input ?? {};
+    if (typeof view !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(view)) return json(400, { error: 'Name the diagram to arrange.' });
+    if (reset !== undefined && reset !== true) return json(400, { error: 'reset is true or left out.' });
+    if ((reset === true) === (moves !== undefined)) return json(400, { error: 'Send either moves or reset, not both and not neither.' });
+    const model = load();
+    const positions: Positions = structuredClone(model.positions ?? {});
+    if (reset === true) {
+      if (!positions[view]) return json(409, { error: 'That diagram is already placed automatically.' });
+      delete positions[view];
+    } else {
+      if (typeof moves !== 'object' || moves === null || Array.isArray(moves) || !Object.keys(moves).length) return json(400, { error: 'moves lists the boxes to place.' });
+      const placed = positions[view] ?? {};
+      for (const [path, at] of Object.entries(moves)) {
+        const { x, y } = (at ?? {}) as { x?: unknown; y?: unknown };
+        if (!model.elements.has(path)) return json(400, { error: `There is no ${path} to move.` });
+        if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 100000 || Math.abs(y) > 100000) return json(400, { error: `Give ${path} a place as numbers x and y.` });
+        placed[path] = { x: Math.max(0, x), y: Math.max(0, y) };
+      }
+      positions[view] = placed;
+    }
+    const file = join(dirname(model.workspace.root), LAYOUT_FILE);
+    const content = printPositions(positions);
+    past = [...past, { before: new Map([[file, existsSync(file) ? readFileSync(file, 'utf8') : null]]), after: new Map([[file, content]]) }].slice(-HISTORY);
+    future = [];
+    writeFileSync(file, content);
     return json(200, { ok: true, version: versionOf(load()) });
   };
 
@@ -286,6 +327,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (root === undefined) return json(409, { error: 'Choose a workspace first.' });
     if (req.method === 'GET' && path === '/api/version') return json(200, { version: versionOf(load()) });
     if (req.method === 'GET' && path === '/api/element') return element(req.url);
+    if (req.method === 'POST' && path === '/api/layout') return arrange(req);
     if (req.method === 'POST' && path === '/api/undo') return step(req, 'undo');
     if (req.method === 'POST' && path === '/api/redo') return step(req, 'redo');
     if (req.method === 'POST' && (path === '/api/preview' || path === '/api/save')) return edit(req, path === '/api/save');

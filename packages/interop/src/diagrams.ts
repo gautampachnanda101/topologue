@@ -214,7 +214,13 @@ export const scenes = (model: Model, viewId: string | undefined, notes: MappingN
   const known = perModel.get(key);
   if (known) { notes.push(...known.notes); return known.drawn; }
   const mapped: MappingNote[] = [];
-  const arranged = (g: Drawable) => scene(g, layout(g, SPACING.x, SPACING.y, (at) => crossings(scene(g, at))));
+  const arranged = (g: Drawable) => {
+    const at = layout(g, SPACING.x, SPACING.y, (spots) => crossings(scene(g, spots)));
+    // A box the author dropped somewhere is drawn there (never left of or above the page); the rest keep the places the layout gave them.
+    const dropped = model.positions?.[g.name];
+    if (dropped) for (const n of g.nodes) if (Object.hasOwn(dropped, n.path)) at.set(n.id, { x: Math.max(0, dropped[n.path]!.x), y: Math.max(0, dropped[n.path]!.y) });
+    return scene(g, at);
+  };
   const drawn = graphs(model, viewId, mapped, () => true).map(arranged);
   const extra = viewId ? [] : [layerView(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), teamTopology(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
   const all = Object.freeze([...drawn, ...extra.map(arranged)]);

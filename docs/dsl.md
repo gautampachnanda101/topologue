@@ -252,6 +252,30 @@ queue order-queue "Order queue" {
 - `icon aws:name`, `icon azure:name` and `icon gcp:name` take any service of that cloud: several hundred are known by name, and the rest get a shape from the words in the name or a plain cloud.
 - `icon pack:name` stands for one of Topologue's own shapes when the name is one of the well-known ones from the `aws`, `azure`, `gcp`, `k8s` and `tech` sets (`icon aws:sqs` draws `queue`). Only the name is borrowed; the drawing is Topologue's own, not the vendor's logo. If there is no `shape`, the shape comes from the `icon`, then from words in `technology` (`Redis` draws `cache`), then from the kind. A `shape` you write always wins. The `unknown-icon` warning, custom packs, vendor logos and `topo icons add` are planned (SPEC.md §13.5) and do not exist.
 
+### 3.5 Where boxes sit
+
+Topo files say what exists, not where it is drawn: boxes are placed automatically. To keep a box where you put it, a workspace can have a file called `topo.layout.json` beside `workspace.topo`. The browser editor writes it when you drag a box; you can also write it by hand.
+
+```json
+{
+  "version": 1,
+  "views": {
+    "container-view": {
+      "shop.web": { "x": 0, "y": 0 },
+      "shop.api": { "x": 320, "y": 96 }
+    }
+  }
+}
+```
+
+- `"version"` is 1. `"views"` holds one entry for each diagram, named by the view's `id` (`container-view` above), and each entry holds the boxes you placed, named by the path of the element (`shop.web`).
+- `x` and `y` are the top left corner of the box in the diagram's own units, measured from where the diagram starts. They are numbers from 0 to 100000 (a smaller number is drawn at 0), and are kept to one decimal place.
+- A box that is not listed is placed automatically, and so is every box of a diagram that is not listed. A name that matches no diagram or no box is ignored.
+- A file or an entry that cannot be read is skipped with the warning `layout-file`, and those boxes are placed automatically.
+- Every export that draws a diagram (`svg`, `html`, `png`, `pdf`, `docx`, `markdown`, `confluence` and `notion`) uses the file, and the same files give the same bytes. `topo check --against` therefore compares exports made with your layout. Exports for other tools (Mermaid, Structurizr, PlantUML and so on) do their own layout and ignore it.
+- Only the file beside the root `workspace.topo` is read. A workspace you import keeps its own file for its own diagrams.
+- To go back to automatic placement, press **Auto-arrange this diagram** in the **Edit** tab of the editor, or delete the entry or the file.
+
 ## 4. Scoping and references
 
 - Elements create **namespaces**. `shop.orders.orders-api` is the `orders-api` contract inside `orders` inside `shop`.

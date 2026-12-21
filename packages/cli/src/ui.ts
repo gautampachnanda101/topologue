@@ -182,6 +182,11 @@ export function problemsHtml(model: Model): string {
 const KINDS = ELEMENT_KINDS.filter((k) => !['workspace', 'vocabulary', 'view', 'rule', 'decision'].includes(k));
 const PROPERTIES = ['owner', 'technology', 'lifecycle', 'visibility', 'criticality', 'tags', 'protocol', 'icon', 'shape', 'description'];
 
+/** How to move boxes, and the button that puts the diagram being looked at back to automatic placement. */
+export function arrangeHtml(): string {
+  return '<div class="arrange"><p class="hint">To move a box, drag it on the diagram (on a touch screen choose it first), or focus it and press Shift with an arrow key. Places are kept in topo.layout.json.</p><button type="button" id="tidy" title="Put every box in the diagram you are looking at back to automatic placement">Auto-arrange this diagram</button></div>';
+}
+
 /** The form that adds a diagram. It needs nothing to be chosen first, so it is always shown. */
 export function diagramFormHtml(): string {
   return form('addView', 'Add a diagram', 'Add another picture of your workspace. Choose its type, give it a short name, and say what it is about. You do not need to choose anything first.',
@@ -266,7 +271,7 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 <li>Press <strong>Add to changes</strong>. Nothing is written to your files yet, and you can add as many as you like.</li>
 <li>Open <strong>Changes</strong>, check the lines in green and red, then press <strong>Save to files</strong>. <strong>Undo last save</strong> takes it back.</li>
 </ol></details>
-<p id="edit-target" class="target">Nothing is chosen yet. Click a box on the diagram or an item in the list, and the forms for changing it appear here. You can add a diagram below without choosing anything.</p><p id="edit-hint" class="hint" hidden></p>${diagramFormHtml()}${ruleFormHtml()}${decisionFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
+<p id="edit-target" class="target">Nothing is chosen yet. Click a box on the diagram or an item in the list, and the forms for changing it appear here. You can add a diagram below without choosing anything.</p><p id="edit-hint" class="hint" hidden></p>${arrangeHtml()}${diagramFormHtml()}${ruleFormHtml()}${decisionFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
 <div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
 <ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
 <pre id="diff" aria-label="What will change"></pre>
@@ -369,6 +374,7 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 #inspector .problems{list-style:none;padding:0}#inspector .problems li{padding:6px 8px;margin-bottom:6px;background:var(--box)}
 .ok{color:var(--ok)}
 .add{color:var(--ok)}.del{color:var(--bad)}.hunk{color:var(--muted)}
+svg .node{cursor:grab}svg .node.dragging{opacity:.7;cursor:grabbing}svg .node.selected{touch-action:none}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#101c24;color:#f4f1ea;padding:8px 16px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 #toast.on{opacity:1}
 #details{display:none;width:auto;border:0;padding:0;overflow:visible}
@@ -439,10 +445,37 @@ document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.close
 $('expand-all').onclick=()=>document.querySelectorAll('#explorer details').forEach((d)=>setOpen(d,true));
 $('collapse-all').onclick=()=>document.querySelectorAll('#explorer details').forEach((d)=>setOpen(d,false));
 $('list-toggle').onclick=()=>{const on=$('explorer').classList.toggle('open');$('list-toggle').setAttribute('aria-expanded',String(on))};
-document.addEventListener('pointerdown',(e)=>{window.__down=[e.clientX,e.clientY]},true);
-document.addEventListener('pointerup',(e)=>{const d=window.__down;if(!d||Math.abs(e.clientX-d[0])+Math.abs(e.clientY-d[1])>4)return;
+/* Dropping boxes. A box can be dragged with a mouse or pen, or with a finger once it is selected, and moved with Shift and the arrow keys. */
+const SNAP=8,STEP=16,TRAVEL=5;
+let drag=null,nudge=null,nudgeTimer=0;
+const snap=(n)=>Math.max(0,Math.round(n/SNAP)*SNAP);
+const nodeOf=(t)=>t&&t.closest?t.closest('.node'):null;
+const inSvg=(svg,x,y)=>{const m=svg.getScreenCTM();if(!m)return null;const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(m.inverse())};
+async function drop(g,dx,dy){const svg=g.ownerSVGElement,r=g.querySelector('rect'),o=svg.dataset.origin.split(' ').map(Number);
+  const res=await api('/api/layout',{view:svg.dataset.view,moves:{[g.dataset.path]:{x:snap(+r.getAttribute('x')+dx-o[0]),y:snap(+r.getAttribute('y')+dy-o[1])}}});
+  if(res.ok){store.set('topologue-banner','Moved. Undo puts it back.');reload()}else{g.removeAttribute('transform');toast(res.error||'That box could not be moved.')}}
+function startDrag(e){const g=nodeOf(e.target);if(!g||e.button>0||e.target.closest('.badge'))return;
+  if(e.pointerType==='touch'&&!g.classList.contains('selected'))return;
+  const svg=g.ownerSVGElement;if(!svg||!svg.dataset.view)return;const p=inSvg(svg,e.clientX,e.clientY);if(!p)return;
+  drag={g,svg,p,at:[e.clientX,e.clientY],moved:false,d:[0,0]};if(g.setPointerCapture)g.setPointerCapture(e.pointerId);e.stopPropagation()}
+function moveDrag(e){if(!drag)return;
+  if(!drag.moved&&Math.abs(e.clientX-drag.at[0])+Math.abs(e.clientY-drag.at[1])<=TRAVEL)return;
+  const p=inSvg(drag.svg,e.clientX,e.clientY);if(!p)return;drag.moved=true;drag.d=[p.x-drag.p.x,p.y-drag.p.y];
+  drag.g.classList.add('dragging');drag.g.setAttribute('transform','translate('+drag.d[0]+' '+drag.d[1]+')')}
+function endDrag(){const d=drag;drag=null;if(!d)return;d.g.classList.remove('dragging');if(d.moved)drop(d.g,d.d[0],d.d[1])}
+function commitNudge(){const n=nudge;nudge=null;clearTimeout(nudgeTimer);if(n)drop(n.g,n.d[0],n.d[1])}
+function nudgeBox(g,e){const by={ArrowLeft:[-STEP,0],ArrowRight:[STEP,0],ArrowUp:[0,-STEP],ArrowDown:[0,STEP]}[e.key];if(!by)return false;
+  if(nudge&&nudge.g!==g)commitNudge();nudge=nudge||{g,d:[0,0]};nudge.d=[nudge.d[0]+by[0],nudge.d[1]+by[1]];
+  g.setAttribute('transform','translate('+nudge.d[0]+' '+nudge.d[1]+')');clearTimeout(nudgeTimer);nudgeTimer=setTimeout(commitNudge,700);return true}
+document.addEventListener('pointerdown',(e)=>{window.__down=[e.clientX,e.clientY];startDrag(e)},true);
+document.addEventListener('pointermove',moveDrag,true);
+document.addEventListener('pointerup',(e)=>{endDrag();const d=window.__down;if(!d||Math.abs(e.clientX-d[0])+Math.abs(e.clientY-d[1])>4)return;
   const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');if(n)choose(n.dataset.path,false)},true);
-document.addEventListener('keydown',(e)=>{const n=e.target.closest&&e.target.closest('.node');if(n&&(e.key==='Enter'||e.key===' '))choose(n.dataset.path,false)},true);
+document.addEventListener('keydown',(e)=>{const n=nodeOf(e.target);if(n&&e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&n.ownerSVGElement&&n.ownerSVGElement.dataset.view&&nudgeBox(n,e)){e.preventDefault();e.stopPropagation();return}
+  if(n&&(e.key==='Enter'||e.key===' '))choose(n.dataset.path,false)},true);
+$('tidy').onclick=async()=>{const svg=document.querySelector('.view:not([hidden]) svg[data-view]');if(!svg){toast('There is no diagram to arrange here.');return}
+  const res=await api('/api/layout',{view:svg.dataset.view,reset:true});
+  if(res.ok){store.set('topologue-banner','Arranged automatically. Undo puts the boxes back.');reload()}else toast(res.error||'Nothing to arrange.')};
 function applyFilter(){const q=$('explorer-filter').value.trim().toLowerCase();const items=[...document.querySelectorAll('#explorer li')];
   if(!q){items.forEach((li)=>{li.hidden=false});document.querySelectorAll('#explorer section').forEach((s)=>{s.hidden=false});$('filter-count').textContent='';return}
   items.forEach((li)=>{li.hidden=true});let n=0;

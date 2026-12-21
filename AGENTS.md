@@ -55,7 +55,7 @@ Coverage lists only files that a test loads, so every source file needs a test t
 ## Boundaries
 
 - Treat spec, workspace and diagram content as untrusted; escape it in every output format.
-- Exports stay deterministic: the same model gives the same bytes.
+- Exports stay deterministic: the same model gives the same bytes. The model includes `topo.layout.json` (dragged box positions, beside `workspace.topo`); it is read by core, used by every drawn export and written only by `topo serve`.
 - Do not add a runtime dependency or a network call without the user's approval.
 - Never commit secrets, tokens, credentials or personal data.
 - Commit or push only when the user asks.
