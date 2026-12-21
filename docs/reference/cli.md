@@ -115,7 +115,7 @@ Early versions are named `alpha`, `beta` or `rc`. To update, use the way you ins
 topo serve [workspace] [--port <number>]
 ```
 
-Opens the browser editor on `127.0.0.1`. Default port 4321. In the page you can look at every view, change the workspace with forms, drag boxes (kept in `topo.layout.json` beside `workspace.topo`), and press **Auto-arrange this diagram** (in the **Edit** tab) to go back to automatic placement. Saves, including moves, can be undone.
+Opens the browser editor on `127.0.0.1`. Default port 4321. In the page you can look at every view, change the workspace by editing its text (with live problems, buttons and cards that write the text for you; nothing is written until you press **Save to files**), drag boxes (kept in `topo.layout.json` beside `workspace.topo`), and press **Auto-arrange this diagram** (in the **Edit** tab) to go back to automatic placement. Saves, including moves, can be undone.
 
 ## `icons`
 
