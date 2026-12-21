@@ -262,6 +262,9 @@ describe('cards that write text', () => {
     assert.match(self.body.errors[0], /itself/);
     const again = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addRelationship', source: 'user', target: 'app', label: 'uses' }] });
     assert.match(again.body.errors[0], /already connects/);
+    const asked = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addRelationship', source: 'app', target: 'app' }], dry: true });
+    assert.equal(asked.status, 200, 'a dry run only answers, so a refusal is not a failed request');
+    assert.match(asked.body.errors[0], /itself/);
     assert.equal(s.call('POST', '/api/draft/ops', { ops: [{ op: 'nothing' }] }).status, 400);
     assert.equal(s.call('POST', '/api/draft/ops', { ops: [{ op: 'setTitle', element: 'app', title: 'App' }] }).status, 422, 'nothing changes');
   }));

@@ -448,14 +448,16 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (isRes(input)) return input;
     const asked = parseOps(input.ops);
     if (typeof asked === 'string') return json(400, { error: asked });
+    /* A dry run only asks "what would this write?"; a refusal is its answer, not a failed request, so it comes back as 200 and the page is not left with an error in its console. */
+    const refuse = (errors: string[]): Res => json(input.dry === true ? 200 : 422, { errors });
     const model = load();
-    if (errorsOf(model).length) return json(422, { errors: ['Fix the problems in the text first, then try again.'] });
+    if (errorsOf(model).length) return refuse(['Fix the problems in the text first, then try again.']);
     /* The first saved diagram replaces the automatic ones, so keep the landscape by writing it down too. */
     const first = asked.find((o) => o.op === 'addView');
     const ops: EditOp[] = first && ![...model.elements.values()].some((e) => e.kind === 'view') && first.type !== 'landscape'
       ? [{ op: 'addView', id: 'landscape', type: 'landscape', title: 'System landscape' }, ...asked] : asked;
     const refused = ops.flatMap((o) => (o.op === 'addRelationship' && o.source === o.target ? [`${o.source} cannot connect to itself.`] : o.op === 'addRelationship' && model.relationships.some((r) => r.source === o.source && r.target === o.target && (r.label ?? '') === (o.label ?? '') && r.async === Boolean(o.async)) ? [`${o.source} already connects to ${o.target} with that text.`] : []));
-    if (refused.length) return json(422, { errors: refused });
+    if (refused.length) return refuse(refused);
     /* One operation after another, each seeing what the ones before it wrote, so a connection can go to a box added in the same step. */
     const result: { files: Record<string, string>; diff: string; errors: string[] } = { files: {}, diff: '', errors: [] };
     let current = model;
@@ -471,7 +473,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     const original = new Map(model.files.map((f) => [f.file.path, f.file.text]));
     const changed = Object.entries(result.files).filter(([file, content]) => content !== original.get(file));
     if (!errors.length && !changed.length) errors.push('Nothing to change.');
-    if (errors.length) return json(422, { errors });
+    if (errors.length) return refuse(errors);
     const warnings = result.errors.filter((e) => e.startsWith('Warning: '));
     if (input.dry === true) return json(200, { ok: true, diff: result.diff, warnings });
     for (const [file, content] of changed) drafts.set(file, { text: content, base: drafts.get(file)?.base ?? readDisk(file) });

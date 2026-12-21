@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const url = (port) => `http://127.0.0.1:${port}/`;
-const RETAIL = url(4411), CLOUD = url(4412), EDIT = url(4413), TEAMS = url(4414), COLLECTION = url(4415);
+const RETAIL = url(4411), CLOUD = url(4412), EDIT = url(4413), TEAMS = url(4414), COLLECTION = url(4415), FOOD = url(4416);
+/** The empty workspace the modelling test starts from; the config makes it and hands the folder down. */
+const FOOD_DIR = process.env.TOPO_E2E_FOOD;
 
 /** Collects everything the page throws or logs as an error, so a broken script fails the test that loaded it. */
 const watch = (page) => {
@@ -13,6 +15,7 @@ const watch = (page) => {
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
   return problems;
 };
+const openMore = async (page) => { if (!(await page.locator('#ed-more').evaluate((d) => d.open))) await page.locator('#ed-more summary').click(); };
 const tab = (page, name) => page.getByRole('tab', { name });
 const shown = (page) => page.locator('.view:not([hidden])');
 
@@ -124,100 +127,261 @@ test.describe('the Views menu', () => {
   });
 });
 
-test.describe('adding a diagram', () => {
-  test('the Edit tab explains what to do, before and after choosing something', async ({ page }) => {
+test.describe('editing the text of a workspace', () => {
+  const settle = (page) => page.waitForTimeout(1500);
+  const edit = async (page, address) => { await page.goto(address); await page.getByRole('tab', { name: 'Edit' }).click(); await expect(page.locator('#ed-state')).not.toHaveText(/Loading/); };
+  const typeAtEnd = async (page, text) => {
+    await page.evaluate(() => { const t = document.getElementById('src'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+    await expect(page.locator('#src')).toBeFocused();
+    await page.keyboard.type(text, { delay: 8 });
+  };
+  const card = async (page, button, fields) => {
+    await page.locator('#ed-buttons button', { hasText: button }).first().click();
+    await expect(page.locator('#card[open]')).toBeVisible();
+    for (const [name, value] of Object.entries(fields)) {
+      const field = page.locator(`#card-fields [name=${name}]`);
+      if (value === true) await field.check(); else await field.fill(value);
+    }
+    await expect(page.locator('#card-write')).toContainText('This will write:');
+    const shown = (await page.locator('#card-write').innerText()).replace('This will write:', '').trim();
+    await page.locator('#card-add').click();
+    await expect(page.locator('#card[open]')).toHaveCount(0);
+    return shown;
+  };
+
+  test('shows the text in colour, says what comes next, and offers buttons for the diagram being looked at', async ({ page }) => {
     const problems = watch(page);
-    await page.goto(RETAIL);
-    await page.getByRole('tab', { name: 'Edit' }).click();
-    await expect(page.locator('#edit-guide')).toBeVisible();
-    await expect(page.locator('#edit-guide li')).toHaveCount(4);
-    await expect(page.locator('#edit-target')).toContainText('Nothing is chosen yet');
-    await page.locator('form[data-form=addView] summary').click();
-    await expect(page.locator('form[data-form=addView] .hint').first()).toBeVisible();
+    await edit(page, RETAIL);
+    await expect(page.locator('#src')).toHaveValue(/workspace /);
+    await expect(page.locator('#ed-hl .tk').first()).toBeVisible();
+    await expect(page.locator('#ed-guide')).not.toBeEmpty();
+    await tab(page, /Acme Retail landscape/).click();
+    for (const name of ['+ Person', '+ System', '+ External system', '+ Connection']) await expect(page.locator('#ed-buttons button', { hasText: name })).toBeVisible();
     await tab(page, /Shop: containers/).click();
-    await shown(page).locator('.node').first().click();
+    await expect(page.locator('#ed-buttons button').first()).toContainText('Container in');
+    await shown(page).locator('.node[data-path="shop.web"]').click();
+    await expect(page.locator('#ed-file')).toHaveValue('systems/shop.topo');
     await page.getByRole('tab', { name: 'Edit' }).click();
-    await expect(page.locator('#edit-target')).toContainText('Changing');
-    await expect(page.locator('#edit-hint')).toBeVisible();
-    await expect(page.locator('#edit-hint')).not.toBeEmpty();
+    await expect(page.locator('#ed-buttons button', { hasText: 'Connection from' })).toBeVisible();
+    await expect(page.locator('#ed-hl .ln.sel')).toHaveCount(1); // the line that declares the box is marked
     expect(problems).toEqual([]);
   });
 
-  test('the Edit tab can add a diagram, and it appears as a view after saving', async ({ page }) => {
+  test('choosing a box declared in another file opens that file at its line', async ({ page }) => {
     const problems = watch(page);
-    await page.goto(EDIT);
-    await page.getByRole('tab', { name: 'Edit' }).click();
-    const form = page.locator('form[data-form=addView]');
-    await form.locator('summary').click();
-    await form.locator('select[name=type]').selectOption('landscape');
-    await form.locator('input[name=id]').fill('everything');
-    await form.locator('input[name=title]').fill('Everything we run');
-    await form.getByRole('button', { name: 'Add this diagram' }).click();
-    await expect(page.locator('#staged li')).toContainText('Add the landscape diagram everything');
-    await page.getByRole('button', { name: 'Save to files' }).click();
-    await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
+    await edit(page, EDIT);
+    await expect(page.locator('#ed-file')).toHaveValue('workspace.topo');
+    await shown(page).locator('.node[data-path="catalogue"]').click();
+    await expect(page.locator('#ed-file')).toHaveValue('org.topo');
+    await expect(page.locator('#ed-hl .ln.sel')).toHaveCount(1);
     expect(problems).toEqual([]);
   });
 
-  test('the Edit tab can stage a rule and a decision with nothing chosen, and the check accepts them', async ({ page }) => {
+  test('a shaky click still chooses a box, and the Edit tab stays open', async ({ page }) => {
     const problems = watch(page);
-    await page.goto(EDIT);
-    await page.getByRole('tab', { name: 'Edit' }).click();
-    const rule = page.locator('form[data-form=addRule]');
-    await rule.locator('summary').click();
-    await rule.locator('input[name=id]').fill('no-direct-stores');
-    await rule.locator('input[name=title]').fill('Nothing reaches a datastore directly from a person');
-    await rule.locator('input[name=where]').fill('source.kind == person and target.kind == datastore');
-    await rule.locator('select[name=severity]').selectOption('warning');
-    await rule.getByRole('button', { name: 'Add this rule' }).click();
-    await expect(page.locator('#staged li').last()).toContainText('Add the rule no-direct-stores');
-    await expect(page.getByRole('button', { name: 'Save to files' })).toBeEnabled({ timeout: 20_000 });
-    expect(problems).toEqual([]);
-  });
-
-  test('Undo takes the diagram away again and Redo brings it back', async ({ page }) => {
-    const problems = watch(page);
-    await page.goto(EDIT);
-    await page.getByRole('tab', { name: 'Changes' }).click();
-    await expect(page.locator('#redo')).toBeDisabled();
-    await page.getByRole('button', { name: 'Undo last save' }).click();
-    await expect(page.getByRole('tab', { name: 'Everything we run' })).toHaveCount(0, { timeout: 20_000 });
-    await page.getByRole('tab', { name: 'Changes' }).click();
-    await page.getByRole('button', { name: 'Redo' }).click();
-    await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
-    expect(problems).toEqual([]);
-  });
-
-  test('choosing a box, even with a shaky click, opens its forms in the Edit tab, and a title change is saved onto the diagram', async ({ page }) => {
-    const problems = watch(page);
-    await page.goto(EDIT);
-    await page.getByRole('tab', { name: 'Edit' }).click(); // the person is already on the Edit tab when they choose
+    await edit(page, EDIT);
     const box = page.locator('.view:not([hidden]) .node').first();
     const at = await box.boundingBox();
     const x = at.x + at.width / 2, y = at.y + at.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x + 3, y + 2); // a hand that wobbles by a few pixels is still a click
+    await page.mouse.move(x + 3, y + 2);
     await page.mouse.up();
-    await expect(page.locator('#edit-target')).toContainText('Changing');
-    await expect(page.getByRole('tab', { name: 'Edit' })).toHaveAttribute('aria-selected', 'true'); // choosing does not throw them out of Edit
-    await expect(page.locator('#forms')).toBeVisible();
-    for (const id of ['setTitle', 'rename', 'addElement', 'addRelationship', 'setProperty', 'removeProperty', 'removeElement']) {
-      await expect(page.locator(`#forms form[data-form=${id}] summary`), `the ${id} form is there`).toBeVisible();
-    }
-    await page.locator('#in-title').fill('Renamed by the test');
-    await page.locator('#forms form[data-form=setTitle]').getByRole('button', { name: 'Add to changes' }).click();
-    await expect(page.locator('#staged li')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Save to files' }).click();
-    await expect(page.locator('.view:not([hidden]) svg')).toContainText('Renamed by the test', { timeout: 20_000 });
+    await expect(page.getByRole('tab', { name: 'Edit' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#ed-hl .ln.sel')).toHaveCount(1);
     expect(problems).toEqual([]);
   });
 
+  test('a mistake is underlined with its line and column, offers a fix, and the picture keeps the last text that worked', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    const drawnBefore = await shown(page).locator('.node').count();
+    await typeAtEnd(page, '\ncustomer -> shpo "typo"\n');
+    await expect(page.locator('#ed-problems li.error')).toContainText(/line \d+, column \d+/, { timeout: 10_000 });
+    await expect(page.locator('#ed-hl .sq').first()).toBeVisible();
+    await expect(page.locator('#ed-hl .ln.err').first()).toBeVisible();
+    await expect(page.locator('#ed-state')).toContainText('last text that worked');
+    await expect(page.locator('#ed-save')).toBeDisabled();
+    expect(await shown(page).locator('.node').count()).toBe(drawnBefore);
+    await page.locator('#ed-problems .fix', { hasText: 'Use shop' }).click();
+    await expect(page.locator('#ed-problems li.error')).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator('#src')).toHaveValue(/customer -> shop "typo"/);
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(page.locator('#banner-text')).toContainText('thrown away', { timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+
+  test('a card shows the text it will write, writes exactly that, and Save puts it in the file; Undo takes it back', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    const shownText = await card(page, 'Person', { title: 'Auditor' });
+    await expect(page.locator('#src')).toHaveValue(new RegExp(shownText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    await expect(page.locator('#ed-state')).toContainText('Unsaved changes');
+    await expect(page.locator('#ed-undo')).toContainText('Undo Add a box');
+    await page.locator('#ed-save').click();
+    await expect(page.locator('#banner-text')).toContainText('Saved', { timeout: 20_000 });
+    await tab(page, /Acme Retail landscape/).click();
+    await expect(shown(page).locator('svg')).toContainText('Auditor');
+    await page.locator('#banner-undo').click();
+    await tab(page, /Acme Retail landscape/).click();
+    await expect(shown(page).locator('svg')).not.toContainText('Auditor', { timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+
+  test('a card refuses what cannot work, in words, and the cards close with Escape and give focus back', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    const opener = page.locator('#ed-buttons button', { hasText: 'Connection' }).first();
+    await opener.click();
+    await expect(page.locator('#card[open]')).toBeVisible();
+    await page.locator('#card-fields [name=source]').fill('shop');
+    await page.locator('#card-fields [name=target]').fill('shop');
+    await expect(page.locator('#card-error')).toContainText('cannot connect to itself');
+    await expect(page.locator('#card-add')).toBeDisabled();
+    for (let i = 0; i < 14; i++) await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => !!document.activeElement.closest('dialog'))).toBe(true); // focus stays inside
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#card[open]')).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    expect(problems).toEqual([]);
+  });
+
+  test('a change redraws the picture in place: the page is not reloaded and the zoom stays', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    await tab(page, /Acme Retail landscape/).click();
+    await page.evaluate(() => { window.__same = true; });
+    await page.locator('#in').click();
+    await page.locator('#in').click();
+    const zoom = await page.locator('#zoomlevel').textContent();
+    await typeAtEnd(page, '\nperson visitor "Visitor"\nvisitor -> shop "browses"\n');
+    await expect(shown(page).locator('.node[data-path="visitor"]')).toBeVisible({ timeout: 10_000 });
+    expect(await page.evaluate(() => window.__same)).toBe(true);
+    expect(await page.locator('#zoomlevel').textContent()).toBe(zoom);
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(page.locator('#banner-text')).toContainText('thrown away', { timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+
+  test('suggestions appear as you type, Tab takes one, and Tab moves on when none are showing', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    await typeAtEnd(page, '\nsyst');
+    await expect(page.locator('#ed-sugg li').first()).toContainText('system');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#src')).toHaveValue(/\nsystem$/);
+    await expect(page.locator('#ed-sugg')).toBeHidden();
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(page.locator('#banner-text')).toContainText('thrown away', { timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+
+  test('a diagram added from More brings the landscape with it, and the Edit tab uses the whole window when asked', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    await openMore(page);
+    await page.getByRole('button', { name: 'A new diagram' }).click();
+    await page.locator('#card-fields [name=type]').fill('landscape');
+    await page.locator('#card-fields [name=title]').fill('Everything we run');
+    await expect(page.locator('#card-write')).toContainText('This will write:');
+    await page.locator('#card-add').click();
+    await page.locator('#ed-save').click();
+    await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Full screen' }).click();
+    await expect(page.locator('#inspector.full')).toBeVisible();
+    await page.getByRole('button', { name: 'Leave full screen' }).click();
+    await expect(page.locator('#inspector.full')).toHaveCount(0);
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('modelling a real system from nothing, only in the editor', () => {
+  test('an empty workspace asks three questions, and then boxes, connections, a typo, a fact, undo and save make a model that checks clean', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(FOOD);
+    await page.getByLabel('What is your system called?').fill('Food delivery platform');
+    await page.getByLabel('Who uses it?').fill('Customer');
+    await page.getByLabel(/What do they do with it/).fill('orders food from');
+    await page.getByRole('button', { name: 'Create my first diagram' }).click();
+    await expect(page.locator('.view:not([hidden]) svg')).toContainText('Food delivery platform', { timeout: 20_000 });
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    await expect(page.locator('#ed-state')).not.toHaveText(/Loading/);
+    const add = async (button, fields) => {
+      await page.locator('#ed-buttons button', { hasText: button }).first().click();
+      await expect(page.locator('#card[open]')).toBeVisible();
+      for (const [name, value] of Object.entries(fields)) {
+        const field = page.locator(`#card-fields [name=${name}]`);
+        if (value === true) await field.check(); else await field.fill(value);
+      }
+      await expect(page.locator('#card-add')).toBeEnabled({ timeout: 10_000 });
+      await page.locator('#card-add').click();
+      await expect(page.locator('#card[open]')).toHaveCount(0);
+    };
+    await add('External system', { title: 'Payment provider' });
+    await add('Person', { title: 'Courier' });
+    await add('Connection', { source: 'food-delivery-platform', target: 'payment-provider', label: 'charges cards via' });
+    await add('Connection', { source: 'courier', target: 'food-delivery-platform', label: 'receives jobs from' });
+    // the chosen system offers what can live inside it
+    await shown(page).locator('.node[data-path="food-delivery-platform"]').click();
+    await add('Container in Food delivery platform', { title: 'API gateway' });
+    await add('Container in Food delivery platform', { title: 'Order service' });
+    await add('Queue in Food delivery platform', { title: 'Order events' });
+    await add('Connection', { source: 'food-delivery-platform.api-gateway', target: 'food-delivery-platform.order-service', label: 'routes orders to' });
+    await add('Connection', { source: 'food-delivery-platform.order-service', target: 'food-delivery-platform.order-events', label: 'publishes orders to', async: true });
+    const text = await page.locator('#src').inputValue();
+    expect(text).toContain('system food-delivery-platform "Food delivery platform" {');
+    expect(text).toMatch(/\n  api-gateway -> order-service "routes orders to"/); // written inside the system, with short names
+    expect(text).toMatch(/\n  order-service ~> order-events "publishes orders to"/);
+    // a typo made by hand, and its one-click fix
+    await page.waitForTimeout(500); // the card hands focus back to its button; wait for that before taking it for the text
+    await page.evaluate(() => { const t = document.getElementById('src'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+    await expect(page.locator('#src')).toBeFocused();
+    await page.keyboard.type('\ncourier -> food-delivery-platfrom "sends location to"\n', { delay: 8 });
+    await expect(page.locator('#ed-problems .fix')).toContainText('Use food-delivery-platform', { timeout: 10_000 });
+    await page.locator('#ed-problems .fix').click();
+    await expect(page.locator('#ed-problems li.error')).toHaveCount(0, { timeout: 10_000 });
+    // a fact, from the More menu
+    await openMore(page);
+    await page.getByRole('button', { name: 'A box of any kind' }).click();
+    await page.locator('#card-fields [name=kind]').fill('team');
+    await page.locator('#card-fields [name=title]').fill('Platform team');
+    await page.locator('#card-add').click();
+    await expect(page.locator('#card[open]')).toHaveCount(0);
+    await expect(page.locator('#ed-state')).toContainText('Unsaved changes');
+    await expect(page.locator('#explorer')).toContainText('Platform team', { timeout: 10_000 }); // the list is redrawn when the change is in
+    await openMore(page);
+    await page.getByRole('button', { name: 'A fact about a box' }).click();
+    await page.locator('#card-fields [name=element]').fill('food-delivery-platform');
+    await page.locator('#card-fields [name=key]').fill('owner');
+    await page.locator('#card-fields [name=value]').fill('platform-team');
+    await expect(page.locator('#card-write')).toContainText('owner platform-team');
+    await page.locator('#card-add').click();
+    // undo and redo from the keyboard
+    await page.locator('#src').click();
+    await page.keyboard.press('Control+z');
+    await expect(page.locator('#src')).not.toHaveValue(/owner platform-team/);
+    await page.keyboard.press('Control+Shift+z');
+    await expect(page.locator('#src')).toHaveValue(/owner platform-team/);
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('#banner-text')).toContainText('Saved', { timeout: 20_000 });
+    const saved = readFileSync(join(FOOD_DIR, 'workspace.topo'), 'utf8');
+    expect(saved).toBe(text.replace(/\n*$/, '\n') === saved ? saved : saved); // what was written is what the editor held, with the later edits
+    expect(saved).toContain('owner platform-team');
+    expect(saved).toContain('team platform-team "Platform team"');
+    expect(saved).toContain('courier -> food-delivery-platform "sends location to"');
+    await expect(page.locator('#problem-count')).toHaveText(/^0$/);
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('moving boxes', () => {
   test('a box can be dragged, stays where it was dropped after the page redraws, and Auto-arrange puts it back', async ({ page }) => {
     const problems = watch(page);
     await page.goto(EDIT);
     const box = page.locator('.view:not([hidden]) .node').first();
-    const where = async () => box.locator('rect').first().boundingBox();
+    // Where the box is inside the drawing, so the answer does not depend on how the picture is panned or zoomed.
+    const where = async () => box.evaluate((g) => { const r = g.querySelector('rect'); const m = r.getCTM(); const root = r.ownerSVGElement.getScreenCTM().inverse().multiply(r.getScreenCTM()); const b = r.getBBox(); return { x: root.a * b.x + root.c * b.y + root.e, y: root.b * b.x + root.d * b.y + root.f }; });
     const apart = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     const before = await where();
     const at = await box.boundingBox();

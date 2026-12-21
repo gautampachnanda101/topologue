@@ -308,7 +308,7 @@ function more(){const box=$('ed-more-list');box.replaceChildren();
   for(const [label,key,preset] of [['A box of any kind','element',{}],['A fact about a box','property',{}],['A new diagram','view',{}],['A rule','rule',{}],['A decision','decision',{}],['Rename a box','rename',{}],['Remove a box','remove',{}]]){
     const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{$('ed-more').open=false;openCard(key,preset)};box.append(b)}}
 /* A box chosen on the diagram is shown in the text */
-function showInText(path){const l=findDeclaration(ta.value,path,DATA.kinds);E.sel=l||0;paint();if(l){ta.scrollTop=Math.max(0,(l-4)*20);hl.scrollTop=ta.scrollTop;const o=offsetOf(l,0);ta.setSelectionRange(o,o);guide()}}
+function showInText(path){let l=findDeclaration(ta.value,path,DATA.kinds);if(!l)for(const f of E.files){if(f.file===E.file)continue;const x=findDeclaration(f.text,path,DATA.kinds);if(x){selectFile(f.file);l=x;break}}E.sel=l||0;paint();if(l){ta.scrollTop=Math.max(0,(l-4)*20);hl.scrollTop=ta.scrollTop;const o=offsetOf(l,0);ta.setSelectionRange(o,o);guide()}}
 window.__showInText=showInText;window.__editing=()=>E.dirty||E.typing>0||E.sending>0||E.held;
 async function startEditor(){lists();more();emptyDiagrams();if(!await loadSource())return;
   const s=parse(store.get('topologue-ed')||'null',null);paint();problemsList();status();guide();
