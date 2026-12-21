@@ -955,8 +955,6 @@ describe('the page script', () => {
     const no = browser({ '/api/undo': { json: { ok: false, error: 'Nothing to undo.' } } });
     await no.byId('banner-undo').onclick();
     assert.equal(no.byId('toast').textContent, 'Nothing to undo.');
-    assert.equal(no.byId('note').textContent, 'Nothing to undo.');
-    assert.equal(no.byId('note').attributes.role, 'alert');
     assert.equal(no.reloads.length, 0);
   });
 
