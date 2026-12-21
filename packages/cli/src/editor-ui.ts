@@ -91,6 +91,7 @@ export const EDITOR_CSS = `
 #card .cerr{color:var(--bad);margin:4px 0;min-height:1.2em}
 @media (forced-colors:active){#ed-hl .ln.err{outline:2px solid CanvasText}#ed-hl .ln.sel{outline:1px dashed CanvasText}}
 @media (prefers-reduced-motion:no-preference){#ed-hl .ln.new{transition:background .6s}}
+header>[role=tablist].fade{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
 @media (max-width:900px){#inspector.wide{width:100%}.wrap{height:44vh}}
 `;
 
@@ -231,7 +232,7 @@ function lists(){dlist('dl-elements',names());dlist('dl-scopes',DATA.elements.fi
   dlist('dl-flows',DATA.elements.filter((e)=>e.kind==='flow').map((e)=>e.path));dlist('dl-kinds',DATA.kinds.filter((k)=>!['workspace','vocabulary','view','rule','decision'].includes(k)));dlist('dl-props',PROPS);dlist('dl-types',['landscape','context','container','component','dynamic','deployment'])}
 const SOURCES={elements:'dl-elements',scopes:'dl-scopes',flows:'dl-flows',kinds:'dl-kinds',properties:'dl-props',viewtypes:'dl-types',owners:'dl-elements'};
 let cardNow=null;
-function openCard(key,preset){const c=CARDS.find((x)=>x.key===key);if(!c)return;cardNow={c,preset:preset||{},touched:false};E.held=true;
+function openCard(key,preset){const c=CARDS.find((x)=>x.key===key);if(!c)return;cardNow={c,preset:preset||{},touched:false,opener:document.activeElement};E.held=true;
   $('card-title').textContent=c.title;$('card-intro').textContent=c.intro;$('card-add').textContent=c.button;$('card-more').hidden=false;$('card-error').textContent='';$('card-write').textContent='';
   const box=$('card-fields');box.replaceChildren();
   for(const f of c.fields){const lab=document.createElement('label');if(f.type==='check')lab.className='check';const sp=document.createElement('span');sp.textContent=f.label+(f.required?'':' (optional)').replace(' (optional)',f.required?'':'');
@@ -259,7 +260,8 @@ function checkCard(){clearTimeout(cardTimer);if(!cardNow)return;const v=cardValu
     w.append(document.createTextNode(added.join(NL)||'(a change to existing text)'));$('card-add').disabled=false;$('card-more').disabled=false},250)}
 $('card-fields').addEventListener('input',(e)=>{if(e.target.name==='id')cardNow.touched=true;checkCard()});
 $('card-cancel').onclick=()=>$('card').close();
-$('card').addEventListener('close',()=>{cardNow=null;E.held=false;if(!E.problems.some((p)=>p.severity==='error')&&E.dirty&&E.drawn!==ta.value)softReload(ta.value)});
+$('card').addEventListener('keydown',(e)=>{if(e.key==='Escape'){e.preventDefault();$('card').close()}});
+$('card').addEventListener('close',()=>{const back=cardNow&&cardNow.opener;cardNow=null;if(back&&back.isConnected&&back.focus)back.focus();E.held=false;if(!E.problems.some((p)=>p.severity==='error')&&E.dirty&&E.drawn!==ta.value)softReload(ta.value)});
 async function runCard(again){if(!cardNow)return;const c=cardNow.c,op=buildOp(c,cardValues());
   const r=await api('/api/draft/ops',{ops:[op]});
   if(r.errors||r.error){$('card-error').textContent=(r.errors||[r.error]).join(' ');return}
@@ -302,6 +304,9 @@ function editorState(){return{edits:E.edits,file:E.file,caret:[ta.selectionStart
 window.__editorState=editorState;
 $('ed-full').onclick=()=>{const on=$('inspector').classList.toggle('full');$('ed-full').setAttribute('aria-pressed',String(on));$('ed-full').textContent=on?'Leave full screen':'Full screen';if(on)ta.focus()};
 const themeBtn=$('theme');if(themeBtn){const show=()=>{const d=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);themeBtn.textContent='Theme: '+(d?'dark':'light');themeBtn.setAttribute('aria-label','Switch theme. Now '+(d?'dark':'light'))};show();themeBtn.addEventListener('click',()=>setTimeout(show,0))}
+const viewTabs=document.querySelector('header>[role=tablist]');
+if(viewTabs){const cue=()=>viewTabs.classList.toggle('fade',viewTabs.scrollWidth>viewTabs.clientWidth+viewTabs.scrollLeft+4);cue();viewTabs.addEventListener('scroll',cue);window.addEventListener('resize',cue)}
+$('t-edit').addEventListener('click',()=>{if(innerWidth<=700&&!$('inspector').classList.contains('full'))$('ed-full').click()});
 startEditor();
 `;
 
