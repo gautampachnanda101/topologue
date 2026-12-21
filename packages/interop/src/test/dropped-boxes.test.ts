@@ -47,6 +47,16 @@ describe('boxes dropped where the author wants them', () => {
     assert.doesNotMatch(exportModel(load(source), 'svg', { view: 'main' }).files['main.svg']!, /data-view|data-origin/);
   });
 
+  it('lets a box go above or left of where the layout starts, and shifts the whole picture so nothing is cut off', () => {
+    const auto = drawn({});
+    const moved = drawn(layout({ main: { shop: { x: -200, y: -100 } } }));
+    const at = (list: typeof auto, path: string) => list.find((b) => b.path === path)!;
+    assert.equal(at(moved, 'shop').x, 32, 'the box that went furthest left sits at the page edge');
+    assert.equal(at(moved, 'shop').y, 80);
+    assert.ok(at(moved, 'p').x > at(auto, 'p').x, 'the others moved right with the picture, keeping their places relative to each other');
+    assert.equal(at(moved, 'p').y - at(moved, 'shop').y, at(auto, 'p').y - 80 + 100);
+  });
+
   it('keeps every box on the page and every connector joined to its boxes', () => {
     const svg = exportModel(load(source, layout({ main: { shop: { x: -300, y: 900 } } })), 'svg', { view: 'main' }).files['main.svg']!;
     const size = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/)!;

@@ -47,7 +47,7 @@ Open **Edit** and use **Add a diagram**. Pick the type, give it a name, and say 
 
 ## Move a box
 
-Drag a box to put it where you want it. On a touch screen, tap it to choose it, then drag. From the keyboard, focus a box and press **Shift** with an arrow key. Topologue keeps the place in a file called `topo.layout.json` beside your `workspace.topo`, and every export that draws the diagram uses it. The page redraws the connectors when you let go. Press **Auto-arrange this diagram** in the **Edit** tab to put the diagram you are looking at back to automatic placement, and **Undo last save** to take a move back. The language reference describes the file.
+Drag a box to put it where you want it. On a touch screen, tap it to choose it, then drag. From the keyboard, focus a box and press **Shift** with an arrow key. Topologue keeps the place in a file called `topo.layout.json` beside your `workspace.topo`, and every export that draws the diagram uses it. The lines joined to the box follow it while you drag, and the page redraws them fully when you let go. Press **Auto-arrange this diagram** in the **Edit** tab to put the diagram you are looking at back to automatic placement, and **Undo last save** to take a move back. The language reference describes the file.
 
 ## Add a rule or record a decision
 

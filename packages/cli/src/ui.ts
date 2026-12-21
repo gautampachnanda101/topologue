@@ -448,12 +448,22 @@ $('list-toggle').onclick=()=>{const on=$('explorer').classList.toggle('open');$(
 /* Dropping boxes. A box can be dragged with a mouse or pen, or with a finger once it is selected, and moved with Shift and the arrow keys. */
 const SNAP=8,STEP=16,TRAVEL=5;
 let drag=null,nudge=null,nudgeTimer=0;
-const snap=(n)=>Math.max(0,Math.round(n/SNAP)*SNAP);
+const snap=(n)=>Math.round(n/SNAP)*SNAP;
 const nodeOf=(t)=>t&&t.closest?t.closest('.node'):null;
 const inSvg=(svg,x,y)=>{const m=svg.getScreenCTM();if(!m)return null;const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(m.inverse())};
+const sides=(n)=>{const r=n.querySelector('rect'),d=n.__d||[0,0];return{x:+r.getAttribute('x')+d[0],y:+r.getAttribute('y')+d[1],w:+r.getAttribute('width'),h:+r.getAttribute('height')}};
+/* While a box is dragged, the lines joined to it are redrawn as plain right-angle lines. The server routes them properly when it is let go. */
+function follow(svg){const by=new Map([...svg.querySelectorAll('.node')].map((n)=>[n.dataset.id,n]));
+  svg.querySelectorAll('.edge').forEach((e)=>{const a=by.get(e.dataset.from),b=by.get(e.dataset.to);if(!a||!b||(!a.__d&&!b.__d))return;
+    const p=e.querySelector('path'),t=e.querySelector('.label');if(!e.__was)e.__was=[p.getAttribute('d'),t.getAttribute('x'),t.getAttribute('y')];
+    const A=sides(a),B=sides(b);let pts,mx,my;
+    if(B.x>=A.x+A.w||B.x+B.w<=A.x){const sx=B.x>=A.x+A.w?A.x+A.w:A.x,ex=B.x>=A.x+A.w?B.x:B.x+B.w,sy=A.y+A.h/2,ey=B.y+B.h/2;mx=(sx+ex)/2;my=(sy+ey)/2;pts=[[sx,sy],[mx,sy],[mx,ey],[ex,ey]]}
+    else{const sx=A.x+A.w/2,ex=B.x+B.w/2,down=B.y>=A.y+A.h,sy=down?A.y+A.h:A.y,ey=down?B.y:B.y+B.h;mx=(sx+ex)/2;my=(sy+ey)/2;pts=[[sx,sy],[sx,my],[ex,my],[ex,ey]]}
+    p.setAttribute('d',pts.map((q,i)=>(i?'L ':'M ')+q[0]+' '+q[1]).join(' '));t.setAttribute('x',mx);t.setAttribute('y',my)})}
+function unfollow(svg){svg.querySelectorAll('.edge').forEach((e)=>{if(!e.__was)return;const p=e.querySelector('path'),t=e.querySelector('.label');p.setAttribute('d',e.__was[0]);t.setAttribute('x',e.__was[1]);t.setAttribute('y',e.__was[2]);e.__was=null})}
 async function drop(g,dx,dy){const svg=g.ownerSVGElement,r=g.querySelector('rect'),o=svg.dataset.origin.split(' ').map(Number);
   const res=await api('/api/layout',{view:svg.dataset.view,moves:{[g.dataset.path]:{x:snap(+r.getAttribute('x')+dx-o[0]),y:snap(+r.getAttribute('y')+dy-o[1])}}});
-  if(res.ok){store.set('topologue-banner','Moved. Undo puts it back.');reload()}else{g.removeAttribute('transform');toast(res.error||'That box could not be moved.')}}
+  if(res.ok){store.set('topologue-banner','Moved. Undo puts it back.');reload()}else{g.removeAttribute('transform');g.__d=undefined;unfollow(svg);toast(res.error||'That box could not be moved.')}}
 function startDrag(e){const g=nodeOf(e.target);if(!g||e.button>0||e.target.closest('.badge'))return;
   if(e.pointerType==='touch'&&!g.classList.contains('selected'))return;
   const svg=g.ownerSVGElement;if(!svg||!svg.dataset.view)return;const p=inSvg(svg,e.clientX,e.clientY);if(!p)return;
@@ -461,12 +471,12 @@ function startDrag(e){const g=nodeOf(e.target);if(!g||e.button>0||e.target.close
 function moveDrag(e){if(!drag)return;
   if(!drag.moved&&Math.abs(e.clientX-drag.at[0])+Math.abs(e.clientY-drag.at[1])<=TRAVEL)return;
   const p=inSvg(drag.svg,e.clientX,e.clientY);if(!p)return;drag.moved=true;drag.d=[p.x-drag.p.x,p.y-drag.p.y];
-  drag.g.classList.add('dragging');drag.g.setAttribute('transform','translate('+drag.d[0]+' '+drag.d[1]+')')}
+  drag.g.classList.add('dragging');drag.g.setAttribute('transform','translate('+drag.d[0]+' '+drag.d[1]+')');drag.g.__d=drag.d;follow(drag.svg)}
 function endDrag(){const d=drag;drag=null;if(!d)return;d.g.classList.remove('dragging');if(d.moved)drop(d.g,d.d[0],d.d[1])}
 function commitNudge(){const n=nudge;nudge=null;clearTimeout(nudgeTimer);if(n)drop(n.g,n.d[0],n.d[1])}
 function nudgeBox(g,e){const by={ArrowLeft:[-STEP,0],ArrowRight:[STEP,0],ArrowUp:[0,-STEP],ArrowDown:[0,STEP]}[e.key];if(!by)return false;
   if(nudge&&nudge.g!==g)commitNudge();nudge=nudge||{g,d:[0,0]};nudge.d=[nudge.d[0]+by[0],nudge.d[1]+by[1]];
-  g.setAttribute('transform','translate('+nudge.d[0]+' '+nudge.d[1]+')');clearTimeout(nudgeTimer);nudgeTimer=setTimeout(commitNudge,700);return true}
+  g.setAttribute('transform','translate('+nudge.d[0]+' '+nudge.d[1]+')');g.__d=nudge.d;follow(g.ownerSVGElement);clearTimeout(nudgeTimer);nudgeTimer=setTimeout(commitNudge,700);return true}
 document.addEventListener('pointerdown',(e)=>{window.__down=[e.clientX,e.clientY];startDrag(e)},true);
 document.addEventListener('pointermove',moveDrag,true);
 document.addEventListener('pointerup',(e)=>{endDrag();const d=window.__down;if(!d||Math.abs(e.clientX-d[0])+Math.abs(e.clientY-d[1])>4)return;

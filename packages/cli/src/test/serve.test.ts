@@ -868,9 +868,9 @@ describe('dropping boxes where you want them', () => {
     assert.equal(existsSync(file(dir)), false, 'a refused request writes nothing');
   }));
 
-  it('is a drop that is clamped, not trusted, when it is off the page', withWorkspace(source, (dir) => {
+  it('keeps a box dropped above or left of where the layout starts', withWorkspace(source, (dir) => {
     const { call } = server(dir);
-    layout(call, { view: 'main', moves: { shop: { x: -50, y: -2 } } });
-    assert.deepEqual(read(dir).views.main, { shop: { x: 0, y: 0 } });
+    layout(call, { view: 'main', moves: { shop: { x: -48, y: -150 } } });
+    assert.deepEqual(read(dir).views.main, { shop: { x: -48, y: -150 } });
   }));
 });

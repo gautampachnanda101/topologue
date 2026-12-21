@@ -583,17 +583,61 @@ const tick = () => new Promise((done) => setImmediate(done));
 const element = { json: { html: '<p>Hello</p>', anchor: 'shop.web', readOnly: false, kind: 'container', hint: 'Add components inside it.', title: 'Shop', description: 'Sells' } };
 
 /** Stand-ins for a diagram and its boxes, enough for the page script to measure and move them. A box is drawn 100 across and 200 down; the diagram starts at 32 and 80. */
-const diagram = (view = 'main', origin = '32 80', usable = true) => ({ dataset: { view, origin }, getScreenCTM: () => (usable ? { inverse: () => ({}) } : null), createSVGPoint: () => ({ x: 0, y: 0, matrixTransform() { return { x: this.x, y: this.y }; } }) });
-const box = (path: string, svg: unknown, over: { badge?: boolean; selected?: boolean } = {}) => {
+const diagram = (view = 'main', origin = '32 80', usable = true, parts: { nodes?: unknown[]; edges?: unknown[] } = {}) => ({ querySelectorAll: (sel: string) => (sel === '.node' ? parts.nodes ?? [] : sel === '.edge' ? parts.edges ?? [] : []), dataset: { view, origin }, getScreenCTM: () => (usable ? { inverse: () => ({}) } : null), createSVGPoint: () => ({ x: 0, y: 0, matrixTransform() { return { x: this.x, y: this.y }; } }) });
+const box = (path: string, svg: unknown, over: { badge?: boolean; selected?: boolean; at?: number[] } = {}) => {
   const attrs: Record<string, string> = {};
   const classes = new Set<string>(over.selected ? ['selected'] : []);
-  const rect = { getAttribute: (k: string) => (k === 'x' ? '100' : '200') };
-  const self: any = { dataset: { path }, ownerSVGElement: svg, attrs, classes, closest: (sel: string) => (sel === '.node' ? self : sel === '.badge' && over.badge ? {} : null), querySelector: () => rect,
+  const rect = { getAttribute: (k: string) => ({ x: String(over.at?.[0] ?? 100), y: String(over.at?.[1] ?? 200), width: '200', height: '72' })[k] };
+  const self: any = { dataset: { path, id: path }, ownerSVGElement: svg, attrs, classes, closest: (sel: string) => (sel === '.node' ? self : sel === '.badge' && over.badge ? {} : null), querySelector: () => rect,
     setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; }, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), contains: (c: string) => classes.has(c) } };
   return self;
 };
 const pointer = (target: unknown, x: number, y: number, extra: Record<string, unknown> = {}) => ({ target, clientX: x, clientY: y, button: 0, pointerType: 'mouse', pointerId: 1, stopPropagation() {}, ...extra });
 const body = (call: { init?: { body?: string } }) => JSON.parse(call.init!.body!) as Record<string, any>;
+
+/** A connector with a line and a label, as the diagram draws it. */
+const edge = (from: string, to: string) => {
+  const mk = (initial: Record<string, string>) => { const a = { ...initial }; return { a, getAttribute: (k: string) => a[k], setAttribute: (k: string, v: string | number) => { a[k] = String(v); } }; };
+  const path = mk({ d: 'M 1 1 L 2 2' }), label = mk({ x: '5', y: '5' });
+  return { dataset: { from, to }, path, label, querySelector: (sel: string) => (sel === 'path' ? path : label) };
+};
+
+describe('lines follow a box while it is dragged', () => {
+  const setup = (a: number[], b: number[], moveTo: [number, number]) => {
+    const e = edge('a', 'b'), other = edge('b', 'c'), unrelated = edge('c', 'c');
+    const parts: { nodes: unknown[]; edges: unknown[] } = { nodes: [], edges: [e, other, unrelated] };
+    const svg = diagram('main', '32 80', true, parts);
+    const [A, B, C] = [box('a', svg, { at: a }), box('b', svg, { at: b }), box('c', svg, { at: [0, 900] })];
+    parts.nodes.push(A, B, C);
+    const page = browser({ '/api/layout': { ok: false, json: { error: 'no' } } });
+    page.handlers.get('pointerdown')!(pointer(A, 0, 0));
+    page.handlers.get('pointermove')!(pointer(A, moveTo[0], moveTo[1]));
+    return { e, other, unrelated, A, page };
+  };
+
+  it('joins the box to what it connects to, side to side, while the pointer moves', () => {
+    const { e, unrelated } = setup([0, 0], [500, 0], [40, 100]);
+    assert.equal(e.path.a.d, 'M 240 136 L 370 136 L 370 36 L 500 36', 'out of the right side of a, into the left of b, with an elbow between');
+    assert.equal(e.label.a.x, '370');
+    assert.equal(e.label.a.y, '86');
+    assert.equal(unrelated.path.a.d, 'M 1 1 L 2 2', 'a line that does not touch the box is left alone');
+  });
+
+  it('turns the line round when the box goes past what it connects to, and joins top to bottom when they are stacked', () => {
+    assert.equal(setup([700, 0], [0, 0], [10, 0]).e.path.a.d, 'M 710 36 L 455 36 L 455 36 L 200 36', 'the target is left of the source');
+    assert.equal(setup([0, 0], [20, 400], [10, 0]).e.path.a.d, 'M 110 72 L 110 236 L 120 236 L 120 400', 'the target is below');
+    assert.equal(setup([0, 500], [20, 0], [10, 0]).e.path.a.d, 'M 110 500 L 110 286 L 120 286 L 120 72', 'the target is above');
+  });
+
+  it('puts the lines back when the move is refused', async () => {
+    const { e, A, page } = setup([0, 0], [500, 0], [40, 100]);
+    page.handlers.get('pointerup')!(pointer(A, 40, 100));
+    await tick();
+    assert.equal(e.path.a.d, 'M 1 1 L 2 2');
+    assert.deepEqual([e.label.a.x, e.label.a.y], ['5', '5']);
+    assert.equal(A.__d, undefined);
+  });
+});
 
 describe('dropping boxes on the page', () => {
   const saved = { '/api/layout': { json: { ok: true, version: 'v2' } } };
@@ -619,14 +663,14 @@ describe('dropping boxes on the page', () => {
     assert.equal(page.session.get('topologue-banner'), 'Moved. Undo puts it back.');
   });
 
-  it('never drops a box left of or above the page', async () => {
+  it('lets a box go above or left of where it started', async () => {
     const g = box('shop', diagram());
     const page = browser(saved);
     page.handlers.get('pointerdown')!(pointer(g, 500, 500));
     page.handlers.get('pointermove')!(pointer(g, 0, 0));
     page.handlers.get('pointerup')!(pointer(g, 0, 0));
     await tick();
-    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!).moves, { shop: { x: 0, y: 0 } });
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!).moves, { shop: { x: -432, y: -376 } });
   });
 
   it('treats a click as a click: no move, and the box is chosen', async () => {

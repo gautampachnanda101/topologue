@@ -216,9 +216,12 @@ export const scenes = (model: Model, viewId: string | undefined, notes: MappingN
   const mapped: MappingNote[] = [];
   const arranged = (g: Drawable) => {
     const at = layout(g, SPACING.x, SPACING.y, (spots) => crossings(scene(g, spots)));
-    // A box the author dropped somewhere is drawn there (never left of or above the page); the rest keep the places the layout gave them.
+    // A box the author dropped somewhere is drawn there; the rest keep the places the layout gave them.
     const dropped = model.positions?.[g.name];
-    if (dropped) for (const n of g.nodes) if (Object.hasOwn(dropped, n.path)) at.set(n.id, { x: Math.max(0, dropped[n.path]!.x), y: Math.max(0, dropped[n.path]!.y) });
+    if (dropped) for (const n of g.nodes) if (Object.hasOwn(dropped, n.path)) at.set(n.id, dropped[n.path]!);
+    // A box can go above or left of where the layout starts. The picture shifts so the furthest box sits at the edge.
+    const left = Math.min(0, ...[...at.values()].map((p) => p.x)), top = Math.min(0, ...[...at.values()].map((p) => p.y));
+    if (left < 0 || top < 0) for (const [id, p] of at) at.set(id, { x: p.x - left, y: p.y - top });
     return scene(g, at);
   };
   const drawn = graphs(model, viewId, mapped, () => true).map(arranged);

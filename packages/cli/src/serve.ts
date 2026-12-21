@@ -272,7 +272,7 @@ export function createHandler(options: { workspace: string; token: string; port:
         const { x, y } = (at ?? {}) as { x?: unknown; y?: unknown };
         if (!model.elements.has(path)) return json(400, { error: `There is no ${path} to move.` });
         if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 100000 || Math.abs(y) > 100000) return json(400, { error: `Give ${path} a place as numbers x and y.` });
-        placed[path] = { x: Math.max(0, x), y: Math.max(0, y) };
+        placed[path] = { x, y };
       }
       positions[view] = placed;
     }

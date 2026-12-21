@@ -269,7 +269,7 @@ Topo files say what exists, not where it is drawn: boxes are placed automaticall
 ```
 
 - `"version"` is 1. `"views"` holds one entry for each diagram, named by the view's `id` (`container-view` above), and each entry holds the boxes you placed, named by the path of the element (`shop.web`).
-- `x` and `y` are the top left corner of the box in the diagram's own units, measured from where the diagram starts. They are numbers from 0 to 100000 (a smaller number is drawn at 0), and are kept to one decimal place.
+- `x` and `y` are the top left corner of the box in the diagram's own units, measured from where the diagram starts. They are numbers from -100000 to 100000, kept to one decimal place. A box can sit above or left of where the automatic layout starts; the picture then shifts so the box furthest up and left is at the edge, and every other box keeps its place relative to it.
 - A box that is not listed is placed automatically, and so is every box of a diagram that is not listed. A name that matches no diagram or no box is ignored.
 - A file or an entry that cannot be read is skipped with the warning `layout-file`, and those boxes are placed automatically.
 - Every export that draws a diagram (`svg`, `html`, `png`, `pdf`, `docx`, `markdown`, `confluence` and `notion`) uses the file, and the same files give the same bytes. `topo check --against` therefore compares exports made with your layout. Exports for other tools (Mermaid, Structurizr, PlantUML and so on) do their own layout and ignore it.
