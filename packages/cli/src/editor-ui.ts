@@ -174,7 +174,26 @@ async function sendDraft(mine){const text=ta.value,file=E.file;E.sending++;statu
   if(!bad&&E.drawn!==text&&!E.held&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('dialog')))softReload(text);
   clearTimeout(E.autoTimer);if(!bad&&E.dirty&&$('ed-auto').checked)E.autoTimer=setTimeout(()=>saveNow(false),1500);
   else if(bad&&E.dirty&&$('ed-auto').checked)sayState('Autosave is paused until the problems are fixed.','bad')}
-function softReload(text){E.drawn=text;leaving=true;persist();location.reload()}
+function fullReload(text){E.drawn=text;leaving=true;persist();location.reload()}
+/* Redraws the pictures and the list in place, so the caret, the zoom, the chosen box and the open diagram all stay where they are. A change to which diagrams exist falls back to a full reload. */
+async function softReload(text){E.drawn=text;
+  try{const r=await fetch('/');if(!r.ok)return fullReload(text);
+    const doc=new DOMParser().parseFromString(await r.text(),'text/html');
+    const now=[...document.querySelectorAll('.view')],next=[...doc.querySelectorAll('.view')];
+    const names=(d,vs)=>vs.map((v)=>(v.querySelector('svg')&&v.querySelector('svg').dataset.view)||'').join('|')+'#'+[...d.querySelectorAll('header [role=tab]')].map((t)=>t.textContent.trim()).join('|');
+    if(!window.topologue||!next.length||names(document,now)!==names(doc,next)||!doc.querySelector('#explorer section'))return fullReload(text);
+    const data=parse((doc.getElementById('topo-data')||{}).textContent||'null',null);if(!data)return fullReload(text);
+    if(line)clearLine();
+    const boxes=window.topologue.saveBoxes(),here=window.topologue.current();
+    now.forEach((v,i)=>{v.querySelector('svg').replaceWith(document.importNode(next[i].querySelector('svg'),true))});
+    document.querySelectorAll('#explorer section').forEach((x)=>x.remove());
+    const anchor=document.querySelector('#explorer .row');
+    let at=anchor;for(const sec of doc.querySelectorAll('#explorer section')){const c=document.importNode(sec,true);at.after(c);at=c}
+    $('p-problems').innerHTML=doc.getElementById('p-problems').innerHTML;$('problem-count').textContent=doc.getElementById('problem-count').textContent;
+    DATA.views=data.views;DATA.elements=data.elements;DATA.kinds=data.kinds;lists();emptyDiagrams();lastView=-1;buttons();
+    window.topologue.restoreBoxes(boxes);window.topologue.show(here);applyFilter();
+    if(selected){document.querySelectorAll('.item').forEach((n)=>{if(n.dataset.select===selected)n.classList.add('selected')});const n=document.querySelector('.view:not([hidden]) .node[data-path="'+selected+'"]');if(n)n.classList.add('selected')}
+  }catch{fullReload(text)}}
 ta.addEventListener('input',()=>{clearTimeout(E.histTimer);E.histTimer=setTimeout(commit,700);E.sel=0;paint();changed();guide();offer(false)});
 ta.addEventListener('scroll',()=>{hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft;closeSugg()});
 ta.addEventListener('click',()=>{guide();closeSugg()});ta.addEventListener('keyup',(e)=>{if(e.key.startsWith('Arrow')||e.key==='Home'||e.key==='End')guide()});
