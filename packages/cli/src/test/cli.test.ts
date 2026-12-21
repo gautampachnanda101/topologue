@@ -416,7 +416,14 @@ describe('topo home', () => {
     const empty = join(home, '..', 'empty');
     mkdirSync(empty, { recursive: true });
     process.chdir(empty);
-    assert.match(started('serve', '--port', '4390').err, /no workspace\.topo found/);
+    assert.equal(existsSync(home), false, 'nothing exists yet');
+    const first = started('serve', '--port', '4390');
+    assert.equal(first.code, 0, first.err);
+    assert.ok(first.out.startsWith(`Serving ${join(home, 'workspaces')}\n`), 'a first run opens a new workspaces folder, so there is a page to make a workspace on');
+    assert.match(first.out, new RegExp(`Made ${join(home, 'workspaces').replace(/[/\\]/g, '.')} for your workspaces`));
+    assert.ok(existsSync(join(home, 'workspaces')));
+    assert.deepEqual(readdirSync(home), ['workspaces'], 'nothing else is made in the home folder');
+    rmSync(home, { recursive: true });
     mkdirSync(join(home, 'examples/one'), { recursive: true });
     writeFileSync(join(home, 'examples/one/workspace.topo'), 'workspace one "One"\n');
     const examples = started('serve', '--port', '4390').out;
@@ -437,6 +444,17 @@ describe('topo home', () => {
     process.chdir(join(home, 'workspaces'));
     assert.match(started('serve', '--port', '4390').out, /Serving .*workspaces\n/);
     assert.match(started('serve', '.', '--port', '4390').out, /Serving /);
+  }));
+
+  it('says what to do when the home folder cannot be made', () => withHome((home) => {
+    writeFileSync(home, 'a file where the folder should be');
+    const empty = join(home, '..', 'empty');
+    mkdirSync(empty, { recursive: true });
+    process.chdir(empty);
+    const result = started('serve', '--port', '4390');
+    assert.equal(result.code, 1);
+    assert.match(result.err, /could not make .*workspaces/);
+    assert.match(result.err, /topo home --init|name a folder/);
   }));
 
   it('is in the help', () => {

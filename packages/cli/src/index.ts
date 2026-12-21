@@ -104,7 +104,10 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   if (command === 'check') return checkWorkspace(resolve(workspace), values, io, fail);
   let config;
   try { config = readConfig(topoHome()); } catch (error) { return fail((error as Error).message); }
-  if (command === 'serve') return serve(positionals[1] === undefined ? fromHome(resolve(workspace)) : resolve(workspace), values.port ?? config.port ?? '4321', io, fail);
+  if (command === 'serve') {
+    const target = positionals[1] === undefined ? fromHome(resolve(workspace)) : { path: resolve(workspace), made: false };
+    return typeof target === 'string' ? fail(target) : serve(target.path, values.port ?? config.port ?? '4321', io, fail, target.made);
+  }
   values.format ??= config.format;
   if (!values.format) return fail('export needs --format; see topo --help');
 
@@ -183,7 +186,7 @@ function icons(out: string | undefined, stray: string | undefined, io: Io, fail:
 }
 
 /** `topo serve`: starts the local page and returns at once. The server keeps the process alive. */
-function serve(workspace: string, portText: string, io: Io, fail: (message: string) => number): number {
+function serve(workspace: string, portText: string, io: Io, fail: (message: string) => number, made = false): number {
   const home = topoHome();
   const isExamples = workspace === join(home, 'examples');
   const isMine = workspace === join(home, 'workspaces') && existsSync(workspace);
@@ -198,7 +201,7 @@ function serve(workspace: string, portText: string, io: Io, fail: (message: stri
     (io.exit ?? ((code) => { process.exitCode = code; }))(1);
   });
   io.started?.(server);
-  const where = found ? '' : isExamples ? 'These examples are a copy to look at. To make your own, run topo home --init and put them in the workspaces folder it makes.\n' : `New workspaces are saved in ${workspace}\n`;
+  const where = found ? '' : made ? `Made ${workspace} for your workspaces.\nNew workspaces are saved in ${workspace}\n` : isExamples ? 'These examples are a copy to look at. To make your own, run topo home --init and put them in the workspaces folder it makes.\n' : `New workspaces are saved in ${workspace}\n`;
   io.out(`Serving ${workspace}\nOpen ${url} in your browser. Changes you save are written to the .topo files there.\n${where}Press Ctrl+C to stop.\n`);
   return 0;
 }
@@ -322,13 +325,20 @@ function home(stray: string | undefined, init: boolean, io: Io, fail: (message: 
   return 0;
 }
 
-/** With no workspace named: this folder if it holds one, otherwise your workspaces, then the examples, in the home folder. */
-function fromHome(here: string): string {
-  if (!loadWorkspace(here).diagnostics.some((d) => d.code === 'workspace-not-found') || workspacesIn(here).length) return here;
+/** With no workspace named: this folder if it holds one, otherwise your workspaces, then the examples, in the home folder. A first run makes the workspaces folder. An error comes back as text. */
+function fromHome(here: string): { path: string; made: boolean } | string {
+  if (!loadWorkspace(here).diagnostics.some((d) => d.code === 'workspace-not-found') || workspacesIn(here).length) return { path: here, made: false };
   const dir = topoHome();
   // Your own workspaces folder wins as soon as it exists, even when it is empty, so what you make there is always found again.
-  if (existsSync(join(dir, 'workspaces'))) return join(dir, 'workspaces');
-  return workspacesIn(join(dir, 'examples')).length ? join(dir, 'examples') : here;
+  if (existsSync(join(dir, 'workspaces'))) return { path: join(dir, 'workspaces'), made: false };
+  if (workspacesIn(join(dir, 'examples')).length) return { path: join(dir, 'examples'), made: false };
+  // Nothing to show yet: make the place your workspaces will live, so the page can offer to make the first one.
+  try {
+    mkdirSync(join(dir, 'workspaces'), { recursive: true });
+  } catch (error) {
+    return `could not make ${join(dir, 'workspaces')}: ${(error as Error).message}. Run topo home --init, or name a folder: topo serve <folder>.`;
+  }
+  return { path: join(dir, 'workspaces'), made: true };
 }
 
 /** Colours the parts of the output that carry meaning, when the stream shows colour. */

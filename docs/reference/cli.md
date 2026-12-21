@@ -80,7 +80,7 @@ Prints where `topo` keeps its own files: `~/.topo`, or the folder named in the `
 
 Any other setting is an error, so a typo does not go unnoticed. A flag on the command line always beats the file.
 
-With no workspace named, `topo serve` opens the current folder if it holds a workspace. If it does not, it opens the `workspaces` folder in your home folder, as soon as that folder exists, even when it is empty. Only if there is no such folder does it open the examples there, and the examples are a copy to look at: the page does not offer to make new workspaces in them. So after `topo home --init`, `topo serve` opens the same folder from anywhere, and what you make there is found again next time. The page, and the message `topo serve` prints, say which folder new workspaces are saved in.
+With no workspace named, `topo serve` opens the current folder if it holds a workspace. If it does not, it opens the `workspaces` folder in your home folder, as soon as that folder exists, even when it is empty. Only if there is no such folder does it open the examples there, and the examples are a copy to look at: the page does not offer to make new workspaces in them. If there is nothing at all yet, a first run makes `~/.topo/workspaces` for you (and nothing else), says so, and opens the page where you can make your first workspace. If it cannot make the folder, it says why and what to do instead. So after `topo home --init`, or after that first run, `topo serve` opens the same folder from anywhere, and what you make there is found again next time. The page, and the message `topo serve` prints, say which folder new workspaces are saved in.
 
 ## `language`
 
