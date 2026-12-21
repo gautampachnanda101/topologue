@@ -703,6 +703,13 @@ describe('the architecture pages are drawn from the workspace beside them', () =
   });
 });
 
+describe('the first run is explained', () => {
+  it('says that topo serve makes the workspaces folder when there is nothing yet', () => {
+    assert.match(read('docs/reference/cli.md'), /first run makes `~\/\.topo\/workspaces`/);
+    assert.match(read('docs/user-guide.md'), /first `topo serve` makes that folder/);
+  });
+});
+
 describe('the guide shows what a new workspace starts as', () => {
   it('prints the file the New workspace form writes, and that file loads without errors', async () => {
     const { newWorkspaceSource } = await import('../serve.js');
