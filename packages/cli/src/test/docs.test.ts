@@ -308,6 +308,11 @@ describe('the README, the guide and the specification', () => {
 });
 
 describe('the browser editor in the guide', () => {
+  it('says specs are edited elsewhere and reloaded, which the server does', () => {
+    assert.match(read('docs/start/editor.md'), /edit them in your own tool, and the page notices the saved file/);
+    assert.match(read('docs/user-guide.md'), /edit them in your own tool and the page reloads them when you save/);
+  });
+
   it('names every tab, button and form of the page', async () => {
     const { decisionFormHtml, diagramFormHtml, formsHtml, panelHtml, ruleFormHtml } = await import('../ui.js');
     const guide = read('docs/user-guide.md');
