@@ -42,6 +42,79 @@ describe('adding a diagram', () => {
   });
 });
 
+describe('adding a rule', () => {
+  const base = 'system s { container a }\n';
+  const rule = (extra: Partial<Extract<EditOp, { op: 'addRule' }>> = {}): EditOp => ({ op: 'addRule', id: 'no-direct', title: 'Nothing calls a datastore directly', check: 'deny relationship', where: 'target.kind == datastore', severity: 'error', ...extra });
+
+  it('writes a deny rule with its condition and severity, and the workspace still loads', () => {
+    const { text, model } = edit(base, [rule()]);
+    assert.match(text, /rule no-direct "Nothing calls a datastore directly" \{\n  deny relationship where target\.kind == datastore\n  severity error\n\}/);
+    has(model, 'no-direct');
+    assert.equal(model.elements.get('no-direct')!.kind, 'rule');
+  });
+
+  it('writes a require rule with a when condition', () => {
+    const { text, model } = edit(base, [rule({ id: 'owned', title: 'Production has an owner', check: 'require element', when: 'lifecycle == production', where: 'owner exists', severity: 'warning' })]);
+    assert.match(text, /rule owned "Production has an owner" \{\n  require element when lifecycle == production where owner exists\n  severity warning\n\}/);
+    has(model, 'owned');
+  });
+
+  it('refuses what is not one plain rule', () => {
+    const m = load(base);
+    const errors = (op: EditOp) => applyEdits(m, [op]).errors;
+    assert.equal(errors(rule({ id: 'a b' })).length, 1);
+    assert.match(errors(rule({ check: 'allow anything' as never }))[0]!, /deny relationship or require element/);
+    assert.match(errors(rule({ severity: 'fatal' as never }))[0]!, /severity/);
+    assert.match(errors(rule({ where: 'target.kind ==' }))[0]!, /condition/i);
+    assert.match(errors(rule({ where: 'x } system evil {' }))[0]!, /condition/i);
+    assert.match(errors(rule({ where: 'owner exists\nsystem evil' }))[0]!, /one line/);
+    assert.match(errors(rule({ check: 'require element', when: 'lifecycle ==' }))[0]!, /condition/i);
+    assert.match(errors(rule({ when: 'a\r\nb' }))[0]!, /one line/);
+    assert.match(errors(rule({ id: 's' }))[0]!, /already exists/);
+    assert.match(errors(rule({ title: 'two\nlines' }))[0]!, /one line/);
+    assert.equal(errors(rule({ file: '/nowhere.topo' })).length, 1);
+    assert.match(applyEdits(m, [rule(), rule()]).errors[0]!, /already exists/);
+  });
+
+  it('puts a when only on a require rule', () => {
+    assert.match(applyEdits(load(base), [rule({ when: 'lifecycle == production' })]).errors[0]!, /only for a require rule/);
+  });
+});
+
+describe('adding a decision', () => {
+  const base = 'system s { container a }\n';
+  const record = (path = './adr/0001.md', affects?: string[]): EditOp => ({ op: 'addDecision', path, ...(affects ? { affects } : {}) });
+
+  it('links a decision record to what it affects', () => {
+    const { text, model } = edit(base, [record('./adr/0001-use-queues.md', ['s', 's.a'])]);
+    assert.match(text, /decision "\.\/adr\/0001-use-queues\.md" \{\n  affects \[s, s\.a\]\n\}/);
+    assert.deepEqual(model.elements.get('adr-0001-use-queues')!.decision!.affects, ['s', 's.a']);
+  });
+
+  it('can name a record that affects nothing yet', () => {
+    const { text, model } = edit(base, [record()]);
+    assert.match(text, /decision "\.\/adr\/0001\.md"\n/);
+    assert.equal([...model.elements.values()].filter((e) => e.kind === 'decision').length, 1);
+  });
+
+  it('writes the new name of something renamed in the same batch', () => {
+    const { text } = edit(base, [{ op: 'rename', element: 's', newId: 't' }, record('./d.md', ['s'])]);
+    assert.match(text, /affects \[t\]/);
+  });
+
+  it('refuses a path that is not one plain file name, something unknown, and a record already there', () => {
+    const m = load(base + 'decision "./d.md"\n');
+    const errors = (op: EditOp) => applyEdits(m, [op]).errors;
+    assert.match(errors(record(''))[0]!, /path/);
+    assert.match(errors(record('a"b.md'))[0]!, /path/);
+    assert.match(errors(record('a\nb.md'))[0]!, /path/);
+    assert.match(errors(record('./e.md', ['nowhere']))[0]!, /Unknown element 'nowhere'/);
+    assert.match(errors(record('./d.md'))[0]!, /already/);
+    assert.match(applyEdits(load(base), [record(), record()]).errors[0]!, /already/);
+    assert.equal(errors({ op: 'addDecision', path: './f.md', file: '/nowhere.topo' }).length, 1);
+  });
+});
+
 describe('edits to one-line bodies', () => {
   it('keeps the existing statements when adding to them', () => {
     const { model } = edit('system s { container a }\n', [{ op: 'addElement', parent: 's', kind: 'container', id: 'b' }]);

@@ -309,13 +309,19 @@ describe('the README, the guide and the specification', () => {
 
 describe('the browser editor in the guide', () => {
   it('names every tab, button and form of the page', async () => {
-    const { formsHtml, panelHtml } = await import('../ui.js');
+    const { decisionFormHtml, diagramFormHtml, formsHtml, panelHtml, ruleFormHtml } = await import('../ui.js');
     const guide = read('docs/user-guide.md');
     for (const word of ['Details', 'Edit', 'Changes', 'Problems', 'Preview', 'Save to files', 'Undo last save']) assert.ok(guide.includes(`**${word}**`), `the guide does not name **${word}**`);
     const page = panelHtml(loadWorkspace(join(repo, 'examples/starter')), false);
     for (const word of ['Details', 'Edit', 'Changes', 'Problems', 'Preview', 'Save to files', 'Undo last save']) assert.ok(page.includes(word), `the page has no ${word}`);
     const forms = formsHtml();
     for (const title of ['Change the title or description', 'Rename', 'Add something inside it', 'Add a connection', 'Set a property', 'Remove a property', 'Delete this element']) assert.ok(forms.includes(title), title);
+    for (const [title, button] of [['Add a diagram', 'Add this diagram'], ['Add a rule', 'Add this rule'], ['Record a decision', 'Record this decision']]) {
+      const html = [diagramFormHtml(), ruleFormHtml(), decisionFormHtml()].join('');
+      assert.ok(html.includes(title) && html.includes(button), title);
+      assert.ok(guide.includes(`**${title}**`), `the guide does not name **${title}**`);
+      assert.ok(read('docs/start/editor.md').includes(`**${title}**`), `the editor page does not name **${title}**`);
+    }
     for (const phrase of ['change the title or description', 'rename it', 'add something inside it', 'connect it to something else', 'set or remove a property', 'remove it']) assert.ok(guide.includes(phrase), phrase);
   });
 });

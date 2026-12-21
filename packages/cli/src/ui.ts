@@ -189,6 +189,25 @@ export function diagramFormHtml(): string {
       field('scope', 'What it is about (leave empty for everything)', 'list="all-paths" id="in-scope"') + '<p class="muted">Container and component diagrams are about a system or container; dynamic ones about a flow; deployment ones about a deployment.</p>', 'Add this diagram');
 }
 
+/** The form that adds a rule. Always shown, because a rule is about the whole workspace. */
+export function ruleFormHtml(): string {
+  return form('addRule', 'Add a rule', 'A rule is a check your workspace must keep passing. Give it a name, say what it forbids or requires, and how serious a breach is. You do not need to choose anything first.',
+      IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="no-direct-db" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'What the rule says, in a sentence', 'required placeholder="Only the order service reads the orders database"') +
+      `<label>Kind of check<select name="check">${opt(['deny relationship', 'require element'], 'deny relationship')}</select></label>` +
+      '<p class="hint">Deny relationship fails when a connection matches the condition. Require element fails when an element that matches “only when” does not meet the condition.</p>' +
+      field('when', 'Only when (require element only, optional)', 'placeholder="lifecycle == production"') +
+      field('where', 'Condition', 'required placeholder="target.kind == datastore"') +
+      '<p class="hint">Conditions compare things with ==, !=, and use exists, and, or, not, in. For example owner exists, or source.kind == person and target.kind == datastore.</p>' +
+      `<label>How serious<select name="severity">${opt(['error', 'warning', 'info'], 'error')}</select></label>`, 'Add this rule');
+}
+
+/** The form that records a decision. Always shown. */
+export function decisionFormHtml(): string {
+  return form('addDecision', 'Record a decision', 'Link a decision record (such as an ADR written in Markdown) to the parts of the workspace it affects. Create the file first; the check warns if it is missing. You do not need to choose anything first.',
+      field('path', 'Path to the decision file', 'required placeholder="./docs/adr/0001-use-queues.md"') +
+      field('affects', 'What it affects (names separated by commas, optional)', 'list="all-paths" placeholder="shop.web, shop.api"'), 'Record this decision');
+}
+
 /** The edit forms. Each one is a fold-out card that builds a single change and adds it to the list of changes. */
 const form = (id: string, title: string, help: string, body: string, button = 'Add to changes', open = false) =>
     `<form data-form="${id}"><details class="card"${open ? ' open' : ''}><summary>${esc(title)}</summary><p class="hint">${esc(help)}</p>${body}<button type="submit">${esc(button)}</button></details></form>`;
@@ -247,7 +266,7 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 <li>Press <strong>Add to changes</strong>. Nothing is written to your files yet, and you can add as many as you like.</li>
 <li>Open <strong>Changes</strong>, check the lines in green and red, then press <strong>Save to files</strong>. <strong>Undo last save</strong> takes it back.</li>
 </ol></details>
-<p id="edit-target" class="target">Nothing is chosen yet. Click a box on the diagram or an item in the list, and the forms for changing it appear here. You can add a diagram below without choosing anything.</p><p id="edit-hint" class="hint" hidden></p>${diagramFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
+<p id="edit-target" class="target">Nothing is chosen yet. Click a box on the diagram or an item in the list, and the forms for changing it appear here. You can add a diagram below without choosing anything.</p><p id="edit-hint" class="hint" hidden></p>${diagramFormHtml()}${ruleFormHtml()}${decisionFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
 <div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
 <ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
 <pre id="diff" aria-label="What will change"></pre>
@@ -380,7 +399,7 @@ const token=meta('topologue-token'),start=meta('topologue-version');
 const tabs=[...document.querySelectorAll('#inspector [role=tab]')];
 const store={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}},del(k){try{sessionStorage.removeItem(k)}catch{}}};
 const DESCRIBE={setTitle:(o)=>'Set title of '+o.element+(o.title?' to “'+o.title+'”':'')+(o.description?' and its description':''),rename:(o)=>'Rename '+o.element+' to '+o.newId,
-  addElement:(o)=>'Add '+o.kind+' '+o.id+(o.parent?' inside '+o.parent:''),addView:(o)=>'Add the '+o.type+' diagram '+o.id+(o.scope?' about '+o.scope:''),addRelationship:(o)=>'Connect '+o.source+' '+(o.async?'~>':'->')+' '+o.target,
+  addElement:(o)=>'Add '+o.kind+' '+o.id+(o.parent?' inside '+o.parent:''),addView:(o)=>'Add the '+o.type+' diagram '+o.id+(o.scope?' about '+o.scope:''),addRule:(o)=>'Add the rule '+o.id+' (“'+o.title+'”)',addDecision:(o)=>'Record the decision '+o.path+(o.affects?' affecting '+o.affects.join(', '):''),addRelationship:(o)=>'Connect '+o.source+' '+(o.async?'~>':'->')+' '+o.target,
   setProperty:(o)=>'Set '+o.key+' of '+o.element+' to '+o.value,removeProperty:(o)=>'Remove '+o.key+' from '+o.element,removeElement:(o)=>'Remove '+o.element};
 const HINTS={lifecycle:'hints-lifecycle',visibility:'hints-visibility',owner:'owners'};
 let selected=null,staged=[],previewed=false,version=null,timer=0,tab='t-details',leaving=false;
@@ -443,18 +462,21 @@ function renderStaged(){const ol=$('staged');ol.replaceChildren();
   $('preview').disabled=!n;$('discard').disabled=!n;$('save').disabled=true;
   $('bar-hint').textContent=n?'Checking your changes. Save turns on when the check passes.':'Nothing to save yet. Choose something, open the Edit tab and make a change.'}
 function changed(){previewed=false;$('diff').replaceChildren();say('');renderStaged();persist();clearTimeout(timer);if(staged.length)timer=setTimeout(runPreview,400)}
+const NO_SELECTION=['addElement','addView','addRule','addDecision'];
 function build(form){const f=Object.fromEntries(new FormData(form).entries());const g=(k)=>(f[k]||'').trim()||undefined;const el=selected||undefined;
   switch(form.dataset.form){
     case 'setTitle':return{op:'setTitle',element:el,title:g('title'),description:g('description')};
     case 'rename':return{op:'rename',element:el,newId:g('newId')};
     case 'addElement':return{op:'addElement',parent:el,kind:g('kind'),id:g('id'),title:g('title')};
     case 'addView':return{op:'addView',id:g('id'),type:g('type'),scope:g('scope'),title:g('title')};
+    case 'addRule':return{op:'addRule',id:g('id'),title:g('title'),check:g('check'),when:g('when'),where:g('where'),severity:g('severity')};
+    case 'addDecision':return{op:'addDecision',path:g('path'),affects:g('affects')?g('affects').split(',').map((a)=>a.trim()).filter(Boolean):undefined};
     case 'addRelationship':return{op:'addRelationship',source:el,target:g('target'),label:g('label'),async:form.elements.async.checked||undefined};
     case 'setProperty':return{op:'setProperty',element:el,key:g('key'),value:g('value')};
     case 'removeProperty':return{op:'removeProperty',element:el,key:g('key')};
     default:return{op:'removeElement',element:el}}}
 document.addEventListener('submit',(e)=>{const form=e.target.closest&&e.target.closest('[data-form]');if(!form)return;e.preventDefault();
-  if(!selected&&form.dataset.form!=='addElement'&&form.dataset.form!=='addView'){toast('Click a box or a list item first.');return}
+  if(!selected&&!NO_SELECTION.includes(form.dataset.form)){toast('Click a box or a list item first.');return}
   staged.push(build(form));if(form.dataset.form!=='setTitle')form.reset();changed();toast('Added. '+staged.length+' waiting to be saved.')});
 function showDiff(text){const pre=$('diff');pre.replaceChildren();
   for(const line of text.split('\\n')){const s=document.createElement('span');s.textContent=line+'\\n';

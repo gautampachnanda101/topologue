@@ -621,6 +621,8 @@ To look at something, click a box or an item in the list. A bar at the top of th
 
 To add a diagram, open **Edit** and use **Add a diagram**. It is there even when nothing is chosen. Pick a type, give it an identifier and a title, and say what it is about (for a container view, the system; for a flow, the flow). It joins the **Changes** list like any other change, and writes a `view` to your files when you save.
 
+To add a rule, open **Edit** and use **Add a rule**. Give it an identifier and a sentence saying what it checks. Choose **deny relationship** to fail when a connection matches your condition, or **require element** to fail when an element does not meet it (the optional **Only when** narrows which elements are checked). Write the condition the way the [Topo language reference](./dsl.md) describes, for example `target.kind == datastore`, and choose how serious a breach is. To link a decision record, use **Record a decision**: give the path of the Markdown file and, if you like, the names it affects, separated by commas. Both forms are there even when nothing is chosen, and both join the **Changes** list like any other change.
+
 To change something:
 
 1. Click a box or an item in the list.
@@ -832,7 +834,7 @@ We would rather you know now.
 - **There is no `.drawio` or Visio export.**
 - **`state` and a view's `preset` are read but not used.** They do not change any picture yet.
 - **`topo check` reads your workspace, not your diagrams by eye.** It compares exported files byte for byte with a fresh export. It does not look inside OpenAPI or AsyncAPI files for mistakes beyond what loading them reports.
-- **The browser editor has limits.** You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
+- **The browser editor has limits.** You cannot drag boxes, or edit OpenAPI and AsyncAPI files in it. It has been tested with scripted checks but has not yet been tried by hand in a browser, so please tell us what breaks.
 
 The [product specification](../SPEC.md) describes what is planned, and has a table with the status of every requirement. The [README](../README.md) is a short overview of the project.
 
