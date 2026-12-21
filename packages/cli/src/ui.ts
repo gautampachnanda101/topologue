@@ -335,6 +335,18 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 `;
 
 /** Runs in the browser: tabs, selection, the forms, the list of changes, and saving. Everything shown is set with textContent or comes from the server already escaped. */
+/** The New workspace form: opens and closes it, sends it to the server, and opens the workspace it made. Reads the token from the page. */
+export const NEW_WS_JS = `
+(()=>{const f=document.getElementById('newws-form');if(!f)return;
+const b=document.getElementById('newws'),e=document.getElementById('newws-error'),c=document.getElementById('newws-cancel');
+const t=document.querySelector('meta[name=topologue-token]').content;
+if(b)b.onclick=()=>{f.hidden=!f.hidden;if(!f.hidden)f.elements.namedItem('name').focus()};
+if(c)c.onclick=()=>{f.hidden=true;e.textContent=''};
+f.onsubmit=async(ev)=>{ev.preventDefault();e.textContent='';
+try{const r=await fetch('/api/workspace',{method:'POST',headers:{'content-type':'application/json','x-topologue-token':t},body:JSON.stringify({name:f.elements.namedItem('name').value.trim(),title:f.elements.namedItem('title').value.trim()||undefined})});
+const j=await r.json();if(r.ok)location.href='/?workspace='+encodeURIComponent(j.name);else e.textContent=j.error}catch{e.textContent='Could not reach the server.'}}})();
+`;
+
 export const JS = `
 (()=>{
 const $=(id)=>document.getElementById(id);

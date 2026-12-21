@@ -25,6 +25,10 @@ Click a box. The inspector shows what it is, who owns it, what it connects to, w
 
 For an API, the **Details** tab reads like a reference page. Click an operation to see its parameters, request and responses.
 
+## Make a new workspace
+
+Open a folder of workspaces (run `topo serve` with no workspace, or give it a folder). Press **New workspace** beside the **Workspace** menu, give it a folder name and a title, and press **Create**. Topologue writes a small starter workspace and opens it, and you can change it from there. In an empty folder the page shows the same form on its own.
+
 ## Change something
 
 1. Click a box or an item in the list.

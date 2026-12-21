@@ -703,6 +703,19 @@ describe('the architecture pages are drawn from the workspace beside them', () =
   });
 });
 
+describe('the guide shows what a new workspace starts as', () => {
+  it('prints the file the New workspace form writes, and that file loads without errors', async () => {
+    const { newWorkspaceSource } = await import('../serve.js');
+    const text = newWorkspaceSource('my-shop', 'My shop');
+    assert.ok(read('docs/user-guide.md').includes(text.trimEnd()), 'the guide shows the starter');
+    const dir = mkdtempSync(join(tmpdir(), 'topo-starter-'));
+    try {
+      writeFileSync(join(dir, 'workspace.topo'), text);
+      assert.deepEqual(loadWorkspace(dir).diagnostics.filter((d) => d.severity === 'error'), []);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
 describe('the team topology guide says how the picture reads', () => {
   it('names the colours and the line styles the picture uses', () => {
     const guide = read('docs/user-guide.md');

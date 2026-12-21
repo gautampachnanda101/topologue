@@ -639,6 +639,21 @@ Good to know:
 
 - **Save writes real files.** To try it safely, serve a copy. `topo examples --out playground` writes a copy of the examples, and `topo serve playground` opens it.
 - **A folder of workspaces gets a selector.** If the folder you give has no `workspace.topo` but the folders inside it do, the page opens the first one. The **Workspace** menu is the first thing in the header, before the **Views** menu, because you choose what to look at first and then which picture of it. It lists each workspace by the title it gives itself (the text after its name on the `workspace` line), or by its folder name when it has none, and it switches to any of the others.
+- **You can make a new workspace from the page.** In a folder of workspaces, press **New workspace** beside the selector, give it a folder name and, if you like, a title, and press **Create**. Topologue makes the folder, writes a `workspace.topo` in it and opens it. In an empty folder the page offers the same form on its own. It never overwrites a folder that is already there. The file it writes for the name `my-shop` and the title `My shop` is:
+
+```topo
+workspace my-shop "My shop"
+
+person user "User"
+
+system app "App" {
+  container web "Web"
+}
+
+user -> app.web "uses"
+```
+
+  Open a single workspace and the button is not there, because a single workspace has no folder to make the new one in. Run `topo serve` with no workspace, or give it a folder of workspaces.
 - **Only your computer can open the page.** It listens on `127.0.0.1`, and every change needs a key that only the page knows.
 - **Topologue refuses a change that would break the workspace**, such as an owner that is not a team. It tells you why.
 - **It does not change imported workspaces.** They belong to someone else.

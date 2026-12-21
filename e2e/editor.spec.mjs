@@ -517,6 +517,32 @@ test.describe('choosing a workspace, then a view', () => {
   });
 });
 
+test.describe('making a workspace from the page', () => {
+  test('New workspace asks for a name, makes the workspace and opens it', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(COLLECTION);
+    await expect(page.locator('#newws-form')).toBeHidden();
+    await page.locator('#newws').click();
+    await expect(page.locator('#newws-form')).toBeVisible();
+    await page.locator('#newws-form input[name=name]').fill('zz-new-shop');
+    await page.locator('#newws-form input[name=title]').fill('A brand new shop');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page).toHaveURL(/workspace=zz-new-shop/);
+    await expect(page.locator('#workspace-select option:checked')).toHaveText('A brand new shop');
+    await expect(shown(page).locator('svg')).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test('says why a name is refused, and keeps the form open', async ({ page }) => {
+    await page.goto(COLLECTION);
+    await page.locator('#newws').click();
+    await page.locator('#newws-form input[name=name]').fill('zz-new-shop');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.locator('#newws-error')).toContainText('already something called zz-new-shop');
+    await expect(page.locator('#newws-form')).toBeVisible();
+  });
+});
+
 test.describe('the first workspace of a collection looks right on a laptop screen', () => {
   test.use({ viewport: { width: 1288, height: 760 } });
 
