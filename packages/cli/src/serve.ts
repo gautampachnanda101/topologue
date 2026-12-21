@@ -91,7 +91,7 @@ const versionOf = (model: Model, extra = '') => {
 /** What the editor in the page needs to offer the right buttons: the diagrams with their types, the things in them, and the words of the language. */
 export const editorData = (model: Model, drafts: string[], kept = false) => ({
   kept,
-  views: allViews(model).map((v) => ({ id: v.id, title: v.title, type: v.type, scope: v.scope ?? null })),
+  views: allViews(model).map((v) => ({ id: v.id, title: v.title, type: v.type, scope: v.scope ?? null, empty: v.elements.length === 0 })),
   elements: [...model.elements.values()].map((e) => ({ path: e.path, kind: e.kind, title: e.title ?? e.id, parent: e.parent ?? null })),
   kinds: ELEMENT_KINDS,
   drafts,

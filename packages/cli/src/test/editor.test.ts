@@ -16,6 +16,8 @@ describe('the buttons for each kind of diagram', () => {
   });
   it('offers what lives inside the system a container diagram is about', () => {
     assert.deepEqual(labels('container', 'shop'), ['Container in shop', 'Datastore', 'Queue', 'Person', 'Connection']);
+    assert.deepEqual(offersFor({ id: 'v', title: 'V', type: 'container', scope: 'shop' }, undefined, { shop: 'Online shop' }).map((o) => o.label)[0], 'Container in Online shop');
+    assert.equal(offersFor({ id: 'v', title: 'V', type: 'container', scope: 'shop' })[0]!.hint, 'shop');
     assert.deepEqual(offersFor({ id: 'v', title: 'V', type: 'container', scope: 'shop' })[0]!.preset, { kind: 'container', parent: 'shop' });
     assert.deepEqual(labels('container'), ['Container', 'Connection']);
   });
@@ -29,11 +31,14 @@ describe('the buttons for each kind of diagram', () => {
   });
   it('adds what can live inside the chosen box', () => {
     const v = { id: 'v', title: 'V', type: 'landscape', scope: null };
-    assert.deepEqual(offersFor(v, { path: 'shop', kind: 'system' }).map((o) => o.label).slice(-3), ['Container in shop', 'Datastore in shop', 'Queue in shop']);
-    assert.deepEqual(offersFor(v, { path: 'shop.api', kind: 'container' }).map((o) => o.label).slice(-1), ['Component in shop.api']);
-    assert.deepEqual(offersFor(v, { path: 'u', kind: 'person' }), offersFor(v));
+    const titled = { shop: 'Online shop' };
+    assert.deepEqual(offersFor(v, { path: 'shop', kind: 'system' }, titled).map((o) => o.label).slice(-4), ['Container in Online shop', 'Datastore in Online shop', 'Queue in Online shop', 'Connection from Online shop']);
+    assert.deepEqual(offersFor(v, { path: 'shop.api', kind: 'container' }).map((o) => o.label).slice(-2), ['Component in shop.api', 'Connection from shop.api']);
+    assert.deepEqual(offersFor(v, { path: 'u', kind: 'person' }).map((o) => o.label), ['Person', 'System', 'External system', 'Connection from u']);
+    assert.deepEqual(offersFor(v, { path: 'u', kind: 'person' }).at(-1)!.preset, { source: 'u' });
     const c = { id: 'v', title: 'V', type: 'container', scope: 'shop' };
     assert.equal(offersFor(c, { path: 'shop', kind: 'system' }).filter((o) => o.label === 'Container in shop').length, 1);
+    assert.equal(offersFor(c, { path: 'shop', kind: 'system' }).filter((o) => o.card === 'connection').length, 1);
   });
   it('only offers cards that exist', () => {
     for (const t of ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment']) for (const o of offersFor({ id: 'v', title: 'V', type: t, scope: 's' })) assert.ok(CARDS.some((c) => c.key === o.card), o.card);
@@ -139,6 +144,14 @@ describe('colouring the text', () => {
     assert.match(h, /<span class="ts">&#34;open<\/span>/);
     assert.match(html('/* a */ b'), /<span class="tc">\/\* a \*\/<\/span> <span class="ti">b<\/span>/);
   });
+  it('underlines exactly the characters a problem points at, cutting tokens where it starts and stops', () => {
+    const h = highlightHtml('a -> bcd "x"', KINDS, {}, { 1: [[5, 7]] });
+    assert.match(h, /<span class="ti">b<\/span>|<span class="ti sq">bc<\/span>/);
+    assert.match(h, /<span class="ti sq">bc<\/span><span class="ti">d<\/span>/);
+    assert.doesNotMatch(highlightHtml('a', KINDS, {}, { 2: [[0, 1]] }), /sq/);
+    assert.match(highlightHtml('  q', KINDS, {}, { 1: [[0, 3]] }), /<span class="sq">  <\/span><span class="ti sq">q<\/span>/);
+  });
+
   it('marks lines, keeps empty ones, and escapes everything', () => {
     const h = html('<b>"\n\nx', { 1: 'err', 3: 'sel' });
     assert.match(h, /^<span class="ln err">/);
@@ -154,7 +167,7 @@ describe('the functions the page receives by text', () => {
     const view = { id: 'v', title: 'V', type: 'container', scope: 'shop' };
     const cases: [string, (...a: never[]) => unknown, unknown[]][] = [
       ['offersFor', offersFor as never, [view, { path: 'shop', kind: 'system' }]],
-      ['highlightHtml', highlightHtml as never, ['system a "A" -> b', KINDS, { 1: 'err' }]],
+      ['highlightHtml', highlightHtml as never, ['system a "A" -> b', KINDS, { 1: 'err' }, { 1: [[2, 4]] }]],
       ['buildOp', buildOp as never, [CARDS[1], { source: 'a', target: 'b', async: true }]],
       ['missingFrom', missingFrom as never, [CARDS[1], {}]],
       ['slugify', slugify as never, ['Web app', ['web-app']]],

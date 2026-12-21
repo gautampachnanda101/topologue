@@ -267,6 +267,13 @@ describe('every operation', () => {
     const withT = load('import "a.topo"\ns -> t\nsystem t\n', { '/w/a.topo': 'system s' });
     assert.match(applyEdits(withT, [{ op: 'removeElement', element: 's' }]).errors[0]!, /1 reference\(s\) to 's' remain/);
     assert.equal(applyEdits(model, [{ op: 'addElement', kind: 'system', id: 'z' }]).files['/w/a.topo'], 'system s\n\nsystem z\n');
+    const packed = load('person a\nperson b\n\nsystem s\ns -> b\n');
+    assert.equal(applyEdits(packed, [{ op: 'addElement', kind: 'person', id: 'c' }]).files[ROOT], 'person a\nperson b\nperson c\n\nsystem s\ns -> b\n', 'people stay together, packed like the others');
+    assert.equal(applyEdits(packed, [{ op: 'addRelationship', source: 's', target: 'b', label: 'x' }]).files[ROOT], 'person a\nperson b\n\nsystem s\ns -> b\ns -> b "x"\n', 'a connection goes after the other connections');
+    const spaced = load('person a\n\nperson b\n\nsystem s\n');
+    assert.equal(applyEdits(spaced, [{ op: 'addElement', kind: 'person', id: 'c' }]).files[ROOT], 'person a\n\nperson b\n\nperson c\n\nsystem s\n');
+    const lone = load('person a\n');
+    assert.equal(applyEdits(lone, [{ op: 'addElement', kind: 'person', id: 'b' }]).files[ROOT], 'person a\n\nperson b\n', 'a first neighbour is set apart');
     const only = load('workspace w\n');
     assert.equal(applyEdits(only, [{ op: 'addElement', kind: 'system', id: 'z' }]).files[ROOT], 'workspace w\n\nsystem z\n');
   });

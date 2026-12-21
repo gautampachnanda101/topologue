@@ -293,6 +293,7 @@ describe('the page while the text has a mistake', () => {
     assert.deepEqual(data.views.map((v: { id: string; type: string }) => [v.id, v.type]), [['landscape', 'landscape'], ['context-app', 'context'], ['container-app', 'container']]);
     assert.ok(data.elements.some((e: { path: string; kind: string }) => e.path === 'app' && e.kind === 'system'));
     assert.deepEqual(data.drafts, ['workspace.topo']);
+    assert.ok(data.views.every((v: { empty: boolean }) => typeof v.empty === 'boolean'));
     assert.ok(Array.isArray(data.kinds) && data.kinds.includes('system'));
   }));
 

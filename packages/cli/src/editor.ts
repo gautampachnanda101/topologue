@@ -10,6 +10,8 @@ export interface Offer {
   card: string;
   label: string;
   preset?: Record<string, string>;
+  /** The full path, for a tooltip, when the label uses a title. */
+  hint?: string;
 }
 
 export interface ViewInfo {
@@ -20,31 +22,39 @@ export interface ViewInfo {
 }
 
 /** The buttons for the diagram being looked at. Each diagram type asks for the things that belong in it. */
-export function offersFor(view: ViewInfo | undefined, chosen?: { path: string; kind: string }): Offer[] {
-  const inside: Offer[] = !chosen ? [] : chosen.kind === 'system'
-    ? [{ card: 'element', label: 'Container in ' + chosen.path, preset: { kind: 'container', parent: chosen.path } }, { card: 'element', label: 'Datastore in ' + chosen.path, preset: { kind: 'datastore', parent: chosen.path } }, { card: 'element', label: 'Queue in ' + chosen.path, preset: { kind: 'queue', parent: chosen.path } }]
-    : chosen.kind === 'container' ? [{ card: 'element', label: 'Component in ' + chosen.path, preset: { kind: 'component', parent: chosen.path } }] : [];
-  const base = ((): Offer[] => {
-  const connect: Offer = { card: 'connection', label: 'Connection' };
+export function offersFor(view: ViewInfo | undefined, chosen?: { path: string; kind: string }, titles: Record<string, string> = {}): Offer[] {
+  const name = (p: string) => titles[p] ?? p;
+  const add = (kind: string, label: string, parent?: string): Offer => ({ card: 'element', label, preset: parent ? { kind, parent } : { kind }, ...(parent ? { hint: parent } : {}) });
   const scope = view?.scope ?? undefined;
+  const connect: Offer = { card: 'connection', label: 'Connection' };
+  let base: Offer[];
   switch (view?.type) {
     case 'container':
-      return scope
-        ? [{ card: 'element', label: 'Container in ' + scope, preset: { kind: 'container', parent: scope } }, { card: 'element', label: 'Datastore', preset: { kind: 'datastore', parent: scope } }, { card: 'element', label: 'Queue', preset: { kind: 'queue', parent: scope } }, { card: 'element', label: 'Person', preset: { kind: 'person' } }, connect]
-        : [{ card: 'element', label: 'Container', preset: { kind: 'container' } }, connect];
+      base = scope
+        ? [add('container', 'Container in ' + name(scope), scope), add('datastore', 'Datastore', scope), add('queue', 'Queue', scope), add('person', 'Person'), connect]
+        : [add('container', 'Container'), connect];
+      break;
     case 'component':
-      return [{ card: 'element', label: scope ? 'Component in ' + scope : 'Component', preset: scope ? { kind: 'component', parent: scope } : { kind: 'component' } }, connect];
+      base = [scope ? add('component', 'Component in ' + name(scope), scope) : add('component', 'Component'), connect];
+      break;
     case 'context':
-      return [{ card: 'element', label: 'Person', preset: { kind: 'person' } }, { card: 'element', label: 'External system', preset: { kind: 'external' } }, connect];
+      base = [add('person', 'Person'), add('external', 'External system'), connect];
+      break;
     case 'dynamic':
-      return [{ card: 'step', label: 'Add a step', preset: scope ? { flow: scope } : {} }];
+      base = [{ card: 'step', label: 'Add a step', preset: scope ? { flow: scope } : {} }];
+      break;
     case 'deployment':
-      return [{ card: 'element', label: 'Something deployed', preset: {} }, connect];
+      base = [{ card: 'element', label: 'Something deployed', preset: {} }, connect];
+      break;
     default:
-      return [{ card: 'element', label: 'Person', preset: { kind: 'person' } }, { card: 'element', label: 'System', preset: { kind: 'system' } }, { card: 'element', label: 'External system', preset: { kind: 'external' } }, connect];
+      base = [add('person', 'Person'), add('system', 'System'), add('external', 'External system'), connect];
   }
-  })();
-  return [...base.filter((o) => !inside.some((i) => i.label === o.label)), ...inside];
+  const inside: Offer[] = !chosen ? [] : chosen.kind === 'system'
+    ? [add('container', 'Container in ' + name(chosen.path), chosen.path), add('datastore', 'Datastore in ' + name(chosen.path), chosen.path), add('queue', 'Queue in ' + name(chosen.path), chosen.path)]
+    : chosen.kind === 'container' ? [add('component', 'Component in ' + name(chosen.path), chosen.path)] : [];
+  const from: Offer[] = chosen ? [{ card: 'connection', label: 'Connection from ' + name(chosen.path), preset: { source: chosen.path }, hint: chosen.path }] : [];
+  const same = (a: Offer, b: Offer) => a.card === b.card && a.preset?.kind === b.preset?.kind && a.preset?.parent === b.preset?.parent;
+  return [...base.filter((o) => !inside.some((i) => same(i, o)) && !(from.length && o.card === 'connection')), ...inside, ...from];
 }
 
 export interface Field {
@@ -292,13 +302,24 @@ export function findDeclaration(text: string, path: string, kinds: string[]): nu
  * The text as coloured HTML, one block per line, so the page can lay it under the text box.
  * `marks` gives a class to a line (err, warn, sel, new). Nothing from the text is ever left unescaped.
  */
-export function highlightHtml(text: string, kinds: string[], marks: Record<number, string>): string {
+export function highlightHtml(text: string, kinds: string[], marks: Record<number, string>, squiggles: Record<number, number[][]> = {}): string {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const facts = ['owner', 'technology', 'lifecycle', 'visibility', 'criticality', 'tags', 'protocol', 'icon', 'shape', 'description', 'url', 'type', 'scope', 'severity', 'where', 'when', 'check', 'affects', 'include', 'exclude', 'import', 'async'];
   let inBlock = false;
   return text.split('\n').map((line, i) => {
     let out = '', p = 0;
-    const put = (cls: string, s: string) => { out += cls ? '<span class="' + cls + '">' + esc(s) + '</span>' : esc(s); };
+    const under = squiggles[i + 1] ?? [];
+    const put = (cls: string, s: string) => {
+      /* A problem underlines exactly the characters it points at, so a token is cut where the underline starts or stops. */
+      const cuts = [0, s.length, ...under.flatMap((r) => [r[0]! - p, r[1]! - p])].filter((c) => c >= 0 && c <= s.length).sort((x, y) => x - y);
+      for (let k = 0; k + 1 < cuts.length; k++) {
+        const a = cuts[k]!, b = cuts[k + 1]!;
+        if (a === b) continue;
+        const bad = under.some((r) => p + a >= r[0]! && p + a < r[1]!);
+        const c = (cls + (bad ? ' sq' : '')).trim();
+        out += c ? '<span class="' + c + '">' + esc(s.slice(a, b)) + '</span>' : esc(s.slice(a, b));
+      }
+    };
     while (p < line.length) {
       const rest = line.slice(p);
       let m: RegExpExecArray | null;

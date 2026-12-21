@@ -155,6 +155,18 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
     const sep = t.endsWith('\n\n') || t.length === 0 ? '' : t.endsWith('\n') ? '\n' : '\n\n';
     patches.push({ file, start: t.length, end: t.length, text: sep + lines.join('\n') + '\n' });
   };
+  /** Puts new text after the last top-level statement of the same sort (people with people, connections with connections), or at the end when there is none. */
+  const appendAfterLast = (file: string, lines: string[], same: (st: Statement) => boolean) => {
+    const peers = files.get(file)!.statements.filter(same);
+    const last = peers.at(-1);
+    if (!last) return appendToFile(file, lines);
+    const t = textOf(file);
+    /* Keep the author's spacing: a blank line between blocks, or between the last two of this sort, or none when they are packed together. */
+    const all = files.get(file)!.statements;
+    const before = peers.at(-2) ?? all[all.indexOf(last) - 1];
+    const spaced = t.slice(last.span.start, last.span.end).includes('\n') || !before || /\n[ \t]*\n/.test(t.slice(before.span.end, last.span.start));
+    patches.push({ file, start: last.span.end, end: last.span.end, text: (spaced ? '\n\n' : '\n') + lines.join('\n') });
+  };
   /** Removes a statement: whole lines when it has them to itself, otherwise only its own text. */
   const cut = (file: string, start: number, end: number) => {
     const t = textOf(file);
@@ -187,7 +199,7 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
         else {
           const file = op.file ?? defaultFile();
           if (!writableFile(file)) break;
-          appendToFile(file, lines);
+          appendAfterLast(file, lines, (st) => st.type === 'element' && st.kind === op.kind);
         }
         added.add(path);
         break;
@@ -255,7 +267,7 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
           if (!writable(s)) break;
           const file = op.file ?? s.location.file;
           if (!writableFile(file)) break;
-          appendToFile(file, lines);
+          appendAfterLast(file, lines, (st) => st.type === 'relationship');
         }
         break;
       }
