@@ -11,7 +11,7 @@ import { createServer, type Server } from 'node:http';
 import { join, relative, resolve } from 'node:path';
 import { applyEdits, loadWorkspace, nodeFileSystem, type EditOp, type Model } from '@topologue/core';
 import { exportModel } from '@topologue/interop';
-import { CSS, JS, NEW_WS_JS, anchorOf, elementHtml, panelHtml } from './ui.js';
+import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, panelHtml } from './ui.js';
 
 /** The paths of every element that is drawn as a box in some view of the page. */
 const drawnPaths = (page: string | undefined) => new Set([...(page ?? '').matchAll(/ data-path="([^"]*)"/g)].map((m) => m[1]!));
@@ -118,18 +118,21 @@ export function newWorkspaceSource(name: string, title: string): string {
 }
 
 /** The New workspace form. It starts hidden beside the selector; in an empty folder it is the whole page. */
-const newWorkspaceForm = (hidden: boolean) =>
+const newWorkspaceForm = (hidden: boolean, where: string) =>
   `<style>#newws-form:not([hidden]){display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.5rem 0}</style><form id="newws-form"${hidden ? ' hidden' : ''}>` +
   `<label>Folder name <input name="name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*" title="Letters, digits, - and _, starting with a letter or digit" placeholder="my-shop"></label>` +
   `<label>Title <input name="title" maxlength="${MAX_TITLE}" placeholder="My shop"></label>` +
-  `<button type="submit">Create</button>${hidden ? '<button type="button" id="newws-cancel">Cancel</button>' : ''}<span id="newws-error" role="alert"></span></form>`;
+  `<button type="submit">Create</button>${hidden ? '<button type="button" id="newws-cancel">Cancel</button>' : ''}<span id="newws-error" role="alert"></span>` +
+  `<p class="hint" style="flex:1 0 100%;margin:0">It is saved as a folder in <code>${esc(where)}</code>, and is there the next time you start topo serve on that folder.</p></form>`;
 
 /** Handles one request. Everything the server does is decided here, so it can be tested without a network. */
-export function createHandler(options: { workspace: string; token: string; port: number }): (req: Req) => Res {
+export function createHandler(options: { workspace: string; token: string; port: number; canCreate?: boolean }): (req: Req) => Res {
   const base = resolve(options.workspace);
   /** A folder with no workspace.topo of its own but with workspaces inside it is a collection: the page has a selector to switch between them. */
   const isCollection = !existsSync(join(base, 'workspace.topo')) && !base.endsWith('.topo');
   const choices = () => workspacesIn(base);
+  /** Whether this folder is a place to make new workspaces. A folder of examples is only for looking at. */
+  const canCreate = isCollection && options.canCreate !== false;
   /** The workspace being shown. In a collection it starts as the first one by name. */
   let root: string | undefined = isCollection ? (choices()[0] === undefined ? undefined : join(base, choices()[0]!)) : base;
   const hosts = new Set([`127.0.0.1:${options.port}`, `localhost:${options.port}`]);
@@ -142,10 +145,10 @@ export function createHandler(options: { workspace: string; token: string; port:
   let future: Save[] = [];
 
   const option = (n: string) => `<option value="${esc(n)}"${join(base, n) === root ? ' selected' : ''} title="${esc(n)}">${esc(workspaceTitle(base, n))}</option>`;
-  const selector = (names: string[]) =>
+  const selector = (names: string[], withNew: boolean) =>
     `<form method="get" action="/" style="display:inline-flex;align-items:center;gap:.4rem;margin-right:.75rem"><label for="workspace-select">Workspace</label>` +
     `<select id="workspace-select" name="workspace" style="max-width:11rem" onchange="this.form.submit()">${names.map((n) => option(n)).join('')}</select><noscript><button>Open</button></noscript></form>` +
-    `<button type="button" id="newws" aria-label="New workspace" title="New workspace">+ New</button>${newWorkspaceForm(true)}`;
+    (withNew ? `<button type="button" id="newws" aria-label="New workspace" title="New workspace">+ New</button>${newWorkspaceForm(true, base)}` : '');
 
   /** The drawn page for one version of the files. Drawing is the slow part, so a reload or a click on a box reuses it. */
   const drawn: { root?: string; version?: string; doc?: string } = {};
@@ -163,7 +166,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     }
     if (root === undefined) {
       // Only a folder of workspaces can be without one, so this is always the place to make the first.
-      const body = `<p>No workspace.topo was found in any folder here. Make your first workspace:</p>${newWorkspaceForm(false)}<meta name="topologue-token" content="${options.token}"><script>${NEW_WS_JS}</script>`;
+      const body = `<p>No workspace.topo was found in any folder here. Make your first workspace:</p>${newWorkspaceForm(false, base)}<meta name="topologue-token" content="${options.token}"><script>${NEW_WS_JS}</script>`;
       return text(200, message('Nothing to show', body, 'none'), 'text/html; charset=utf-8');
     }
     const model = load();
@@ -176,10 +179,10 @@ export function createHandler(options: { workspace: string; token: string; port:
     out = insertBefore(out, '</head>', `<meta name="topologue-token" content="${options.token}"><meta name="topologue-version" content="${version}">`);
     out = insertBefore(out, '</head>', `<style>${CSS}</style>`);
     out = insertBefore(out, '<main>', '<a class="skip" href="#inspector">Skip to the inspector</a>\n');
-    if (isCollection) out = insertBefore(out, '<span class="views">', selector(choices()));
+    if (isCollection) out = insertBefore(out, '<span class="views">', selector(choices(), canCreate));
     out = insertBefore(out, '<span class="spacer"></span>', '<button id="list-toggle" aria-controls="explorer" aria-expanded="false">List</button>');
     out = insertBefore(out, '</main>', panelHtml(model, past.length > 0, drawnPaths(doc), future.length > 0));
-    out = insertBefore(out, '</body>', `<script>${JS}</script>\n${isCollection ? `<script>${NEW_WS_JS}</script>\n` : ''}`);
+    out = insertBefore(out, '</body>', `<script>${JS}</script>\n${canCreate ? `<script>${NEW_WS_JS}</script>\n` : ''}`);
     return text(200, out, 'text/html; charset=utf-8');
   };
 
@@ -244,13 +247,14 @@ export function createHandler(options: { workspace: string; token: string; port:
     const html = elementHtml(model, path, shown);
     if (html === undefined) return json(404, { error: 'No such element.' });
     const e = model.elements.get(path)!;
-    return json(200, { html, anchor: anchorOf(model, path, shown) ?? null, readOnly: e.readOnly, title: e.title ?? '', description: e.description ?? '' });
+    return json(200, { html, anchor: anchorOf(model, path, shown) ?? null, readOnly: e.readOnly, kind: e.kind, hint: editHint(e.kind), title: e.title ?? '', description: e.description ?? '' });
   };
 
   /** Makes a folder with a starter workspace.topo inside the folder of workspaces, and shows it. */
   const create = (req: Req): Res => {
     if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
     if (!isCollection) return json(409, { error: 'Open a folder of workspaces to make a new one here.' });
+    if (!canCreate) return json(409, { error: 'New workspaces are not made here. Run topo home --init and use the workspaces folder it makes.' });
     if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return json(415, { error: 'Send JSON.' });
     if (req.body.length > MAX_BODY) return json(413, { error: 'Request too large.' });
     let input: { name?: unknown; title?: unknown };
@@ -287,7 +291,7 @@ export function createHandler(options: { workspace: string; token: string; port:
 }
 
 /** Starts listening on 127.0.0.1. The address is `http://127.0.0.1:<port>/`. */
-export function startServer(options: { workspace: string; port: number }): { server: Server; url: string } {
+export function startServer(options: { workspace: string; port: number; canCreate?: boolean }): { server: Server; url: string } {
   const handler = createHandler({ ...options, token: randomBytes(16).toString('hex') });
   const server = createServer((request, response) => {
     let body = '';

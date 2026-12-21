@@ -31,6 +31,8 @@ Open a folder of workspaces (run `topo serve` with no workspace, or give it a fo
 
 ## Change something
 
+The **Edit** tab explains itself. It opens with a short guide to the four steps below, each form has a sentence saying what it does, and once you choose something it suggests what you could do with that kind of thing. Fields show an example, such as `checkout` for an identifier.
+
 1. Click a box or an item in the list.
 2. Open **Edit** and choose a form: rename it, change its description, add something inside it, connect it, set a property, or remove it.
 3. Press the form's button. The change joins the **Changes** list. Make as many as you like.

@@ -184,18 +184,22 @@ function icons(out: string | undefined, stray: string | undefined, io: Io, fail:
 
 /** `topo serve`: starts the local page and returns at once. The server keeps the process alive. */
 function serve(workspace: string, portText: string, io: Io, fail: (message: string) => number): number {
+  const home = topoHome();
+  const isExamples = workspace === join(home, 'examples');
+  const isMine = workspace === join(home, 'workspaces') && existsSync(workspace);
   const port = Number(portText);
   if (!/^\d+$/.test(portText) || port < 1 || port > 65535) return fail(`'${portText}' is not a port number between 1 and 65535`);
   const found = !loadWorkspace(workspace).diagnostics.some((d) => d.code === 'workspace-not-found');
   const holdsWorkspaces = !found && workspacesIn(workspace).length > 0;
-  if (!found && !holdsWorkspaces) return fail(`no workspace.topo found at ${workspace}`);
-  const { server, url } = startServer({ workspace, port });
+  if (!found && !holdsWorkspaces && !isMine) return fail(`no workspace.topo found at ${workspace}`);
+  const { server, url } = startServer({ workspace, port, canCreate: !isExamples });
   server.on('error', (error) => {
     io.err(`topo: ${error.message}\n`);
     (io.exit ?? ((code) => { process.exitCode = code; }))(1);
   });
   io.started?.(server);
-  io.out(`Serving ${workspace}\nOpen ${url} in your browser. Changes you save are written to the .topo files there.\nPress Ctrl+C to stop.\n`);
+  const where = found ? '' : isExamples ? 'These examples are a copy to look at. To make your own, run topo home --init and put them in the workspaces folder it makes.\n' : `New workspaces are saved in ${workspace}\n`;
+  io.out(`Serving ${workspace}\nOpen ${url} in your browser. Changes you save are written to the .topo files there.\n${where}Press Ctrl+C to stop.\n`);
   return 0;
 }
 
@@ -322,7 +326,9 @@ function home(stray: string | undefined, init: boolean, io: Io, fail: (message: 
 function fromHome(here: string): string {
   if (!loadWorkspace(here).diagnostics.some((d) => d.code === 'workspace-not-found') || workspacesIn(here).length) return here;
   const dir = topoHome();
-  return [join(dir, 'workspaces'), join(dir, 'examples')].find((d) => workspacesIn(d).length) ?? here;
+  // Your own workspaces folder wins as soon as it exists, even when it is empty, so what you make there is always found again.
+  if (existsSync(join(dir, 'workspaces'))) return join(dir, 'workspaces');
+  return workspacesIn(join(dir, 'examples')).length ? join(dir, 'examples') : here;
 }
 
 /** Colours the parts of the output that carry meaning, when the stream shows colour. */

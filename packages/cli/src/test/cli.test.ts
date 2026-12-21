@@ -419,7 +419,16 @@ describe('topo home', () => {
     assert.match(started('serve', '--port', '4390').err, /no workspace\.topo found/);
     mkdirSync(join(home, 'examples/one'), { recursive: true });
     writeFileSync(join(home, 'examples/one/workspace.topo'), 'workspace one "One"\n');
-    assert.ok(started('serve', '--port', '4390').out.startsWith(`Serving ${join(home, 'examples')}\n`));
+    const examples = started('serve', '--port', '4390').out;
+    assert.ok(examples.startsWith(`Serving ${join(home, 'examples')}\n`));
+    assert.doesNotMatch(examples, /New workspaces are saved in/, 'nothing new is made in the examples copy');
+    assert.match(examples, /examples are a copy to look at/);
+    mkdirSync(join(home, 'workspaces'), { recursive: true });
+    const mine = started('serve', '--port', '4390').out;
+    assert.ok(mine.startsWith(`Serving ${join(home, 'workspaces')}\n`), 'your own workspaces folder wins even when it is empty, so what you make is always found again');
+    assert.match(mine, new RegExp(`New workspaces are saved in ${join(home, 'workspaces').replace(/[/\\]/g, '.')}`));
+    assert.match(started('serve', join(home, 'workspaces'), '--port', '4390').out, /Serving /, 'an empty workspaces folder can be named');
+    assert.match(started('serve', empty, '--port', '4390').err, /no workspace\.topo found/, 'any other empty folder is still an error');
     mkdirSync(join(home, 'workspaces/mine'), { recursive: true });
     writeFileSync(join(home, 'workspaces/mine/workspace.topo'), 'workspace mine "Mine"\n');
     assert.match(started('serve', '--port', '4390').out, /workspaces\n/);

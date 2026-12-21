@@ -5,8 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { loadSources, loadWorkspace } from '@topologue/core';
-import { CSS, JS, anchorOf, datalists, diagramFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
+import { ELEMENT_KINDS, loadSources, loadWorkspace } from '@topologue/core';
+import { CSS, JS, anchorOf, datalists, diagramFormHtml, editHint, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -268,6 +268,60 @@ describe('the overview and the problems', () => {
   });
 });
 
+describe('guidance in the Edit tab', () => {
+  const page = panelHtml(load(CLEAN), false);
+  const forms = formsHtml() + diagramFormHtml();
+
+  it('opens with the steps of editing, in order, before any form', () => {
+    const guide = /<details id="edit-guide" open>[\s\S]*?<\/details>/.exec(page)?.[0] ?? '';
+    assert.ok(guide, 'there is a guide');
+    const steps = [...guide.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]!);
+    assert.equal(steps.length, 4);
+    assert.match(steps[0]!, /Choose/);
+    assert.match(steps[1]!, /form/);
+    assert.match(steps[2]!, /Add to changes/);
+    assert.match(steps[3]!, /Changes[\s\S]*Save to files/);
+    assert.ok(page.indexOf('id="edit-guide"') < page.indexOf('data-form="addView"'), 'before the forms');
+  });
+
+  it('says what to do before anything is chosen, and that a diagram needs no choice', () => {
+    assert.match(page, /id="edit-target"[^>]*>Nothing is chosen yet\./);
+    assert.match(page, /You can add a diagram below without choosing anything/);
+  });
+
+  it('introduces every form in a sentence, so nobody has to guess what it does', () => {
+    const cards = [...forms.matchAll(/<form data-form="(\w+)">([\s\S]*?)<\/form>/g)];
+    assert.equal(cards.length, 8);
+    for (const [, name, body] of cards) assert.match(body!, /<\/summary><p class="hint">[^<]{30,}<\/p>/, `${name} has no introduction`);
+  });
+
+  it('explains the identifier fields and gives each an example to follow', () => {
+    for (const name of ['rename', 'addElement', 'addView']) {
+      const body = new RegExp(`<form data-form="${name}">[\\s\\S]*?</form>`).exec(forms)![0];
+      assert.match(body, /Letters, digits, - and _/, `${name} explains identifiers`);
+      assert.match(body, /<input name="(id|newId)"[^>]*placeholder="[a-z][a-z0-9-]*"/, `${name} has an example`);
+    }
+    assert.match(forms, /name="target"[^>]*placeholder="[^"]+"/);
+    assert.match(forms, /name="label"[^>]*placeholder="[^"]+"/);
+  });
+
+  it('suggests what to do with each kind of thing, and has an answer for a kind it does not know', () => {
+    assert.match(editHint('system'), /container/);
+    assert.match(editHint('person'), /connect/i);
+    assert.match(editHint('container'), /component/);
+    assert.match(editHint('team'), /owns|owner/i);
+    for (const kind of ELEMENT_KINDS) assert.ok(editHint(kind).length > 20, kind);
+    assert.match(editHint('made-up-kind'), /Pick a form below/);
+  });
+
+  it('tells the page which kind was chosen and what to do with it', () => {
+    assert.match(JS, /d\.hint/);
+    assert.match(JS, /d\.kind/);
+    assert.match(JS, /id="edit-hint"|edit-hint/);
+    assert.match(page, /id="edit-hint"/);
+  });
+});
+
 describe('the edit forms', () => {
   const html = formsHtml();
 
@@ -382,7 +436,7 @@ describe('the explorer and details, after the review', () => {
     const page = panelHtml(model, false);
     assert.match(page, /id="bar-hint"[^>]*>Nothing to save yet/);
     assert.match(page, /id="forms" hidden/);
-    assert.match(page, /Choose something first/);
+    assert.match(page, /Nothing is chosen yet/);
     assert.match(CSS, /\[hidden\]\{display:none!important\}/);
     assert.match(CSS, /#explorer\{order:-1;flex:none/);
   });
@@ -418,7 +472,7 @@ describe('the explorer and details, after the review', () => {
     assert.equal(forms.match(/<details class="card" open>/g)!.length, 1);
     assert.match(forms, /Add a connection/);
     assert.match(forms, /Delete this element/);
-    assert.match(forms, /New identifier \(used in paths\)/);
+    assert.match(forms, /New identifier/);
   });
 
   it('has a banner, a tab list that can be driven by keys, and a bar that stays visible', () => {
@@ -506,7 +560,7 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
 }
 
 const tick = () => new Promise((done) => setImmediate(done));
-const element = { json: { html: '<p>Hello</p>', anchor: 'shop.web', readOnly: false, title: 'Shop', description: 'Sells' } };
+const element = { json: { html: '<p>Hello</p>', anchor: 'shop.web', readOnly: false, kind: 'container', hint: 'Add components inside it.', title: 'Shop', description: 'Sells' } };
 
 describe('the page script', () => {
   it('is valid and starts without touching anything it should not', () => {
@@ -523,7 +577,9 @@ describe('the page script', () => {
     await page.select('shop.web');
     await tick();
     assert.equal(page.byId('p-details').innerHTML, '<p>Hello</p>');
-    assert.equal(page.byId('edit-target').textContent, 'Changing: shop.web');
+    assert.equal(page.byId('edit-target').textContent, 'Changing Shop (container, shop.web)');
+    assert.equal(page.byId('edit-hint').textContent, 'Add components inside it.');
+    assert.equal(page.byId('edit-hint').hidden, false);
     assert.equal(page.byId('in-title').value, 'Shop');
     assert.equal(page.byId('in-description').value, 'Sells');
     assert.equal(page.byId('forms').hidden, false);
@@ -544,6 +600,7 @@ describe('the page script', () => {
     await page.select('lib.x');
     assert.equal(page.byId('forms').hidden, true);
     assert.equal(page.byId('edit-target').textContent, 'lib.x is imported, so it is read only.');
+    assert.equal(page.byId('edit-hint').hidden, true, 'no suggestion for something you cannot change');
     assert.equal(page.byId('in-title').value, '');
   });
 
@@ -820,7 +877,7 @@ describe('the page script', () => {
     await tick();
     assert.equal(again.byId('staged-count').textContent, '1');
     assert.equal(again.byId('explorer-filter').value, 'shop');
-    assert.equal(again.byId('edit-target').textContent, 'Changing: a');
+    assert.equal(again.byId('edit-target').textContent, 'Changing Shop (container, a)');
     assert.equal(again.byId('p-changes').hidden, false);
     assert.ok(again.revealed.includes('view 2'));
     assert.ok(again.revealed.includes('boxes {"2":[10,20,300,200]}'), 'pan and zoom come back');

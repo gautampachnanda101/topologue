@@ -125,6 +125,24 @@ test.describe('the Views menu', () => {
 });
 
 test.describe('adding a diagram', () => {
+  test('the Edit tab explains what to do, before and after choosing something', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    await expect(page.locator('#edit-guide')).toBeVisible();
+    await expect(page.locator('#edit-guide li')).toHaveCount(4);
+    await expect(page.locator('#edit-target')).toContainText('Nothing is chosen yet');
+    await page.locator('form[data-form=addView] summary').click();
+    await expect(page.locator('form[data-form=addView] .hint').first()).toBeVisible();
+    await tab(page, /Shop: containers/).click();
+    await shown(page).locator('.node').first().click();
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    await expect(page.locator('#edit-target')).toContainText('Changing');
+    await expect(page.locator('#edit-hint')).toBeVisible();
+    await expect(page.locator('#edit-hint')).not.toBeEmpty();
+    expect(problems).toEqual([]);
+  });
+
   test('the Edit tab can add a diagram, and it appears as a view after saving', async ({ page }) => {
     const problems = watch(page);
     await page.goto(EDIT);
