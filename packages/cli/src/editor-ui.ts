@@ -43,13 +43,14 @@ export const EDITOR_CSS = `
 .more{position:relative}
 .primary{background:var(--accent);color:var(--paper);border:1px solid var(--accent);border-radius:6px;padding:5px 11px;cursor:pointer}
 .primary:disabled,.ed button:disabled{opacity:.45;cursor:default}
-.ed .inline{display:inline-flex;gap:4px;align-items:center}
+#inspector .ed label.inline{display:inline-flex;flex-direction:row;gap:5px;align-items:center;margin:0;width:auto}
+#inspector .ed select{max-width:220px}
 .state{margin:0;font-weight:700}.state.dirty{color:var(--warn)}.state.bad{color:var(--bad)}
 .note2{padding:8px 10px;border:1px solid var(--warn);background:var(--box);border-radius:6px}
 .guide{margin:0;color:var(--muted);min-height:1.4em}
 .wrap{position:relative;border:1px solid var(--muted);border-radius:6px;background:var(--box);height:min(52vh,520px);min-height:220px;overflow:hidden}
 #ed-hl,#src{position:absolute;inset:0;margin:0;padding:8px 10px;font:13px/20px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;overflow:auto;border:0;tab-size:2;letter-spacing:0;box-sizing:border-box}
-#ed-hl{pointer-events:none;overflow:hidden;color:var(--ink)}
+#inspector #ed-hl{white-space:pre;word-break:normal;font:13px/20px ui-monospace,SFMono-Regular,Menlo,monospace;padding:8px 10px;max-height:none;pointer-events:none;overflow:hidden;color:var(--ink);width:100%;height:100%;max-height:none;background:transparent;border:0;border-radius:0}
 #src{background:transparent;color:transparent;caret-color:var(--ink);resize:none;outline:none}
 #src::selection{background:rgba(120,160,255,.35);color:transparent}
 .wrap:focus-within{outline:2px solid var(--accent)}
