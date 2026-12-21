@@ -4,6 +4,7 @@ import { unifiedDiff } from './diff.js';
 import { ORG_KINDS, joinPath, type Element, type Model } from './model.js';
 import { parse } from './parser.js';
 import { quote } from './printer.js';
+import { parseCondition } from './rules.js';
 
 /**
  * Typed edit operations: the single way the visual editor, diagram import, the CLI and
@@ -13,6 +14,8 @@ import { quote } from './printer.js';
 export type EditOp =
   | { op: 'addElement'; parent?: string; file?: string; kind: string; id: string; title?: string; description?: string; properties?: Record<string, string> }
   | { op: 'addView'; id: string; type: string; scope?: string; title?: string; file?: string }
+  | { op: 'addRule'; id: string; title: string; check: 'deny relationship' | 'require element'; when?: string; where: string; severity: 'error' | 'warning' | 'info'; file?: string }
+  | { op: 'addDecision'; path: string; affects?: string[]; file?: string }
   | { op: 'addRelationship'; source: string; target: string; label?: string; async?: boolean; properties?: Record<string, string>; file?: string; flow?: string }
   | { op: 'setProperty'; element: string; key: string; value: string }
   | { op: 'removeProperty'; element: string; key: string }
@@ -64,6 +67,8 @@ const REFERENCE_KEYS = new Set(['owner', 'scope', 'run']);
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 /** The kinds of diagram a `view` can be. */
 const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment'];
+const RULE_CHECKS = ['deny relationship', 'require element'];
+const SEVERITIES = ['error', 'warning', 'info'];
 const PROPERTY_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
 
 /** The element statement at `span`, which the model recorded from these same statements. */
@@ -187,6 +192,34 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
         if (!writableFile(file)) break;
         appendToFile(file, [header('view', op.id, op.title), '  type ' + op.type, ...(op.scope ? ['  scope ' + written(op.scope)] : [])].map((l, i) => (i === 0 ? l + ' {' : l)).concat('}'));
         added.add(op.id);
+        break;
+      }
+      case 'addRule': {
+        if (!valid(IDENTIFIER, op.id, 'identifier')) break;
+        if (!RULE_CHECKS.includes(op.check)) { errors.push(`A rule checks one thing: ${RULE_CHECKS.join(' or ')}`); break; }
+        if (!SEVERITIES.includes(op.severity)) { errors.push(`The severity is ${SEVERITIES.join(', ')} or nothing else`); break; }
+        if (/[\r\n]/.test(op.title) || /[\r\n]/.test(op.where) || /[\r\n]/.test(op.when ?? '')) { errors.push('A rule is one line for each part: the description, the condition and the when'); break; }
+        if (op.when !== undefined && op.check !== 'require element') { errors.push('A when is only for a require rule'); break; }
+        const bad = [op.where, ...(op.when === undefined ? [] : [op.when])].find((c) => { try { parseCondition(c); return false; } catch { return true; } });
+        if (bad !== undefined) { errors.push(`'${bad}' is not a condition the rules understand`); break; }
+        if (model.elements.has(op.id) || added.has(op.id)) { errors.push(`'${op.id}' already exists`); break; }
+        const file = op.file ?? defaultFile();
+        if (!writableFile(file)) break;
+        appendToFile(file, [`rule ${op.id} ${quote(op.title)} {`, `  ${op.check}${op.when === undefined ? '' : ` when ${op.when}`} where ${op.where}`, `  severity ${op.severity}`, '}']);
+        added.add(op.id);
+        break;
+      }
+      case 'addDecision': {
+        if (!op.path || /[\r\n"\\]/.test(op.path)) { errors.push('The path of a decision record is one line, with no quote marks'); break; }
+        const unknown = (op.affects ?? []).find((a) => !el(a));
+        if (unknown !== undefined) { errors.push(`Unknown element '${unknown}'`); break; }
+        const recorded = [...model.elements.values()].some((e) => e.decision?.path === op.path) || added.has(`decision:${op.path}`);
+        if (recorded) { errors.push(`'${op.path}' is already a decision record here`); break; }
+        const file = op.file ?? defaultFile();
+        if (!writableFile(file)) break;
+        const affects = (op.affects ?? []).map(written);
+        appendToFile(file, affects.length ? [`decision ${quote(op.path)} {`, `  affects [${affects.join(', ')}]`, '}'] : [`decision ${quote(op.path)}`]);
+        added.add(`decision:${op.path}`);
         break;
       }
       case 'addRelationship': {

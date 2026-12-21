@@ -46,6 +46,8 @@ export function insertBefore(doc: string, marker: string, insertion: string): st
 
 /** What each kind of edit may contain. Anything else in a request is refused. */
 const SHAPES: Record<string, { fields: string[]; required: number }> = {
+  addRule: { fields: ['id', 'title', 'check', 'where', 'severity', 'when'], required: 5 },
+  addDecision: { fields: ['path', 'affects'], required: 1 },
   addElement: { fields: ['kind', 'id', 'parent', 'title', 'description'], required: 2 },
   addView: { fields: ['id', 'type', 'scope', 'title'], required: 2 },
   addRelationship: { fields: ['source', 'target', 'label', 'flow', 'async'], required: 2 },
@@ -67,7 +69,8 @@ export function parseOps(input: unknown): EditOp[] | string {
     if (!name) return 'unknown edit';
     const { fields, required } = SHAPES[name]!;
     const given = Object.keys(op).filter((k) => k !== 'op');
-    if (given.some((k) => !fields.includes(k) || typeof op[k] !== (k === 'async' ? 'boolean' : 'string'))) return `${name}: only ${fields.join(', ')} are allowed, as text (async is true or false)`;
+    const listed = (k: string) => Array.isArray(op[k]) && (op[k] as unknown[]).every((v) => typeof v === 'string');
+    if (given.some((k) => !fields.includes(k) || (k === 'affects' ? !listed(k) : typeof op[k] !== (k === 'async' ? 'boolean' : 'string')))) return `${name}: only ${fields.join(', ')} are allowed, as text (async is true or false, affects is a list of names)`;
     if (fields.slice(0, required).some((k) => !op[k])) return `${name} needs ${fields.slice(0, required).join(' and ')}`;
     ops.push(op as unknown as EditOp);
   }

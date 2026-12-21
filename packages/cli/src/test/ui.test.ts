@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { ELEMENT_KINDS, loadSources, loadWorkspace } from '@topologue/core';
-import { CSS, JS, anchorOf, datalists, diagramFormHtml, editHint, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
+import { CSS, JS, anchorOf, datalists, decisionFormHtml, diagramFormHtml, editHint, ruleFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -270,7 +270,7 @@ describe('the overview and the problems', () => {
 
 describe('guidance in the Edit tab', () => {
   const page = panelHtml(load(CLEAN), false);
-  const forms = formsHtml() + diagramFormHtml();
+  const forms = formsHtml() + diagramFormHtml() + ruleFormHtml() + decisionFormHtml();
 
   it('opens with the steps of editing, in order, before any form', () => {
     const guide = /<details id="edit-guide" open>[\s\S]*?<\/details>/.exec(page)?.[0] ?? '';
@@ -291,8 +291,24 @@ describe('guidance in the Edit tab', () => {
 
   it('introduces every form in a sentence, so nobody has to guess what it does', () => {
     const cards = [...forms.matchAll(/<form data-form="(\w+)">([\s\S]*?)<\/form>/g)];
-    assert.equal(cards.length, 8);
+    assert.equal(cards.length, 10);
     for (const [, name, body] of cards) assert.match(body!, /<\/summary><p class="hint">[^<]{30,}<\/p>/, `${name} has no introduction`);
+  });
+
+  it('has a form for a rule and one for a decision, shown without choosing anything', () => {
+    assert.ok(page.indexOf('data-form="addRule"') < page.indexOf('<div id="forms" hidden>'));
+    assert.ok(page.indexOf('data-form="addDecision"') < page.indexOf('<div id="forms" hidden>'));
+    const rule = ruleFormHtml();
+    assert.match(rule, /<option selected>deny relationship<\/option><option>require element<\/option>/);
+    assert.match(rule, /name="where"[^>]*required[^>]*placeholder="target\.kind == datastore"/);
+    assert.match(rule, /name="when"[^>]*placeholder="lifecycle == production"/);
+    assert.match(rule, /<option selected>error<\/option><option>warning<\/option><option>info<\/option>/);
+    assert.match(rule, /Letters, digits, - and _/);
+    assert.match(rule, /exists, and, or, not, in/);
+    const decision = decisionFormHtml();
+    assert.match(decision, /name="path"[^>]*required[^>]*placeholder="\.\/docs\/adr\/0001-use-queues\.md"/);
+    assert.match(decision, /name="affects"[^>]*list="all-paths"/);
+    assert.match(decision, /create the file first|Create the file/i);
   });
 
   it('explains the identifier fields and gives each an example to follow', () => {
@@ -632,6 +648,29 @@ describe('the page script', () => {
     page.handlers.get('submit')!(page.form('rename', { newId: 'x' }));
     assert.equal(page.byId('toast').textContent, 'Click a box or a list item first.');
     assert.equal(page.byId('staged-count').textContent, '0');
+  });
+
+  it('adds a rule and a decision without anything being chosen first', async () => {
+    const items: Fake[] = [];
+    const page = browser({});
+    page.byId('staged').append = (li: Fake) => items.push(li);
+    page.handlers.get('submit')!(page.form('addRule', { id: 'owned', title: 'Has an owner', check: 'require element', when: 'lifecycle == production', where: 'owner exists', severity: 'error' }));
+    page.handlers.get('submit')!(page.form('addRule', { id: 'plain', title: 'No datastores', check: 'deny relationship', when: '', where: 'target.kind == datastore', severity: 'warning' }));
+    page.handlers.get('submit')!(page.form('addDecision', { path: './adr/0001.md', affects: 'shop, shop.web ,' }));
+    page.handlers.get('submit')!(page.form('addDecision', { path: './adr/0002.md', affects: '' }));
+    assert.equal(page.byId('staged-count').textContent, '4');
+    page.byId('t-changes').onclick();
+    const saved = JSON.parse(page.session.get('topologue-ui')!) as { staged: unknown[] };
+    assert.deepEqual(saved.staged, [
+      { op: 'addRule', id: 'owned', title: 'Has an owner', check: 'require element', when: 'lifecycle == production', where: 'owner exists', severity: 'error' },
+      { op: 'addRule', id: 'plain', title: 'No datastores', check: 'deny relationship', where: 'target.kind == datastore', severity: 'warning' },
+      { op: 'addDecision', path: './adr/0001.md', affects: ['shop', 'shop.web'] },
+      { op: 'addDecision', path: './adr/0002.md' },
+    ]);
+    const words = items.slice(-4).map((li) => li.textContent as string);
+    assert.match(words[0]!, /^Add the rule owned \(“Has an owner”\)/);
+    assert.match(words[2]!, /^Record the decision \.\/adr\/0001\.md affecting shop, shop\.web/);
+    assert.match(words[3]!, /^Record the decision \.\/adr\/0002\.md /);
   });
 
   it('adds a diagram without anything being chosen first', async () => {

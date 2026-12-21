@@ -45,6 +45,10 @@ Saved the wrong thing? Press **Undo last save**. You can press it again to go ba
 
 Open **Edit** and use **Add a diagram**. Pick the type, give it a name, and say what it is about. It writes a view into your files like any other change.
 
+## Add a rule or record a decision
+
+Open **Edit** and use **Add a rule** to write a check your workspace must keep passing: name it, say in a sentence what it checks, choose **deny relationship** or **require element**, write the condition (for example `target.kind == datastore`) and choose how serious a breach is. Use **Record a decision** to link a Markdown decision file to the parts of the workspace it affects. Neither needs anything to be chosen first, and both go into the list of changes like any other.
+
 ## Safe by design
 
 - The page is only reachable from your own computer.
@@ -54,6 +58,6 @@ Open **Edit** and use **Add a diagram**. Pick the type, give it a name, and say 
 
 > **What the editor cannot do yet**
 >
-> You cannot drag boxes, edit views, rules or decisions, or edit OpenAPI and AsyncAPI files in it. Undo remembers your last 50 saves, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
+> You cannot drag boxes, or edit OpenAPI and AsyncAPI files in it. Undo remembers your last 50 saves, and only while the server runs. The editor has been tested with scripted browser checks, and we want to hear what breaks when a person uses it.
 
 The full list of keys and gestures is in the [user guide](../user-guide.md#explore-the-interactive-page).

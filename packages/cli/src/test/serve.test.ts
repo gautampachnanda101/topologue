@@ -395,6 +395,45 @@ describe('what the page is told about a chosen element', () => {
   }));
 });
 
+describe('adding a rule and a decision through the server', () => {
+  const source = 'system s "Shop" {\n  container web "Web"\n}\n';
+
+  it('accepts the shapes of both, and only lists where a list belongs', () => {
+    assert.deepEqual(parseOps([{ op: 'addRule', id: 'r', title: 'T', check: 'deny relationship', where: 'owner exists', severity: 'error' }]), [{ op: 'addRule', id: 'r', title: 'T', check: 'deny relationship', where: 'owner exists', severity: 'error' }]);
+    assert.deepEqual(parseOps([{ op: 'addDecision', path: './d.md', affects: ['s', 's.web'] }]), [{ op: 'addDecision', path: './d.md', affects: ['s', 's.web'] }]);
+    assert.match(String(parseOps([{ op: 'addDecision', path: './d.md', affects: 's' }])), /addDecision: only/);
+    assert.match(String(parseOps([{ op: 'addDecision', path: './d.md', affects: [1] }])), /addDecision: only/);
+    assert.match(String(parseOps([{ op: 'addRule', id: 'r', title: ['x'], check: 'deny relationship', where: 'x', severity: 'error' }])), /addRule: only/);
+    assert.match(String(parseOps([{ op: 'addRule', id: 'r' }])), /addRule needs/);
+    assert.match(String(parseOps([{ op: 'addDecision' }])), /addDecision needs path/);
+  });
+
+  it('previews and saves a rule, which then appears in the files and in the problems', withWorkspace(source, (dir) => {
+    const { post } = server(dir);
+    const ops = [{ op: 'addRule', id: 'owned', title: 'Software has an owner', check: 'require element', where: 'owner exists', severity: 'warning' }];
+    const preview = post('preview', { ops });
+    assert.equal(preview.status, 200);
+    assert.match(preview.body.diff, /\+rule owned "Software has an owner"/);
+    assert.equal(post('save', { ops, version: preview.body.version }).status, 200);
+    assert.match(readFileSync(join(dir, 'workspace.topo'), 'utf8'), /require element where owner exists/);
+  }));
+
+  it('refuses a rule whose condition makes no sense, and says why', withWorkspace(source, (dir) => {
+    const res = server(dir).post('preview', { ops: [{ op: 'addRule', id: 'bad', title: 'T', check: 'deny relationship', where: 'target.kind ==', severity: 'error' }] });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ok, false);
+    assert.match(JSON.stringify(res.body.errors), /not a condition the rules understand/);
+  }));
+
+  it('saves a decision that affects something', withWorkspace(source, (dir) => {
+    const { post } = server(dir);
+    const ops = [{ op: 'addDecision', path: './adr/0001-queues.md', affects: ['s.web'] }];
+    const version = post('preview', { ops }).body.version;
+    assert.equal(post('save', { ops, version }).status, 200);
+    assert.match(readFileSync(join(dir, 'workspace.topo'), 'utf8'), /decision "\.\/adr\/0001-queues\.md" \{\n  affects \[s\.web\]/);
+  }));
+});
+
 describe('the plain message pages', () => {
   it('allow their own styles, so the first-run form and the error pages are not left bare', () => {
     const dir = mkdtempSync(join(tmpdir(), 'topo-msg-'));

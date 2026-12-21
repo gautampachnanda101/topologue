@@ -159,6 +159,22 @@ test.describe('adding a diagram', () => {
     expect(problems).toEqual([]);
   });
 
+  test('the Edit tab can stage a rule and a decision with nothing chosen, and the check accepts them', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(EDIT);
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    const rule = page.locator('form[data-form=addRule]');
+    await rule.locator('summary').click();
+    await rule.locator('input[name=id]').fill('no-direct-stores');
+    await rule.locator('input[name=title]').fill('Nothing reaches a datastore directly from a person');
+    await rule.locator('input[name=where]').fill('source.kind == person and target.kind == datastore');
+    await rule.locator('select[name=severity]').selectOption('warning');
+    await rule.getByRole('button', { name: 'Add this rule' }).click();
+    await expect(page.locator('#staged li').last()).toContainText('Add the rule no-direct-stores');
+    await expect(page.getByRole('button', { name: 'Save to files' })).toBeEnabled({ timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+
   test('Undo takes the diagram away again and Redo brings it back', async ({ page }) => {
     const problems = watch(page);
     await page.goto(EDIT);
