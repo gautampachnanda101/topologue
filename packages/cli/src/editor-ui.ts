@@ -255,10 +255,10 @@ function openCardAgain(key,preset){$('card').close();E.held=true;openCard(key,pr
 $('card-form').addEventListener('submit',(e)=>{e.preventDefault();runCard(false)});
 $('card-more').onclick=()=>runCard(true);
 /* The buttons for the diagram being looked at */
-let lastView=-1;
-function buttons(){const i=window.topologue?window.topologue.current():0;if(i===lastView)return;lastView=i;
+let lastView=-1,lastSel=null;
+function buttons(){const i=window.topologue?window.topologue.current():0;if(i===lastView&&lastSel===selected)return;lastView=i;lastSel=selected;
   const box=$('ed-buttons');box.replaceChildren();const v=DATA.views[i];
-  for(const o of offersFor(v)){const b=document.createElement('button');b.type='button';b.textContent='+ '+o.label;b.onclick=()=>openCard(o.card,o.preset);box.append(b)}}
+  const ch=selected?DATA.elements.find((e)=>e.path===selected):null;for(const o of offersFor(v,ch?{path:ch.path,kind:ch.kind}:undefined)){const b=document.createElement('button');b.type='button';b.textContent='+ '+o.label;b.onclick=()=>openCard(o.card,o.preset);box.append(b)}}
 function more(){const box=$('ed-more-list');box.replaceChildren();
   for(const [label,key,preset] of [['A box of any kind','element',{}],['A fact about a box','property',{}],['A new diagram','view',{}],['A rule','rule',{}],['A decision','decision',{}],['Rename a box','rename',{}],['Remove a box','remove',{}]]){
     const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{$('ed-more').open=false;openCard(key,preset)};box.append(b)}}
@@ -268,7 +268,7 @@ window.__showInText=showInText;window.__editing=()=>E.dirty||E.typing>0||E.sendi
 async function startEditor(){lists();more();if(!await loadSource())return;
   const s=parse(store.get('topologue-ed')||'null',null);paint();problemsList();status();guide();
   E.hist=[{file:E.file,text:ta.value,caret:0}];E.at=0;
-  if(s&&s.hist&&s.hist.length&&s.hist.at(-1).text===ta.value){E.hist=s.hist;E.at=s.hist.length-1}
+  if(s&&s.hist&&s.hist.length){const i=s.hist.map((h)=>h.text).lastIndexOf(ta.value);if(i>=0){E.hist=s.hist;E.at=i}}
   if(s&&s.caret){ta.setSelectionRange(s.caret[0],s.caret[1]);ta.scrollTop=s.scroll||0;hl.scrollTop=ta.scrollTop;if(s.focus)ta.focus()}
   buttons();setInterval(buttons,400);
   if(E.dirty||(E.files.length&&ta.value)){const r=await api('/api/draft',{file:E.file,text:ta.value});if(!r.error){E.problems=r.problems||[];E.dirty=r.dirty;problemsList();paint();status()}}
@@ -277,3 +277,20 @@ function editorState(){return{file:E.file,caret:[ta.selectionStart,ta.selectionE
 window.__editorState=editorState;
 startEditor();
 `;
+
+/** The first thing a person sees in a workspace with nothing drawn: three questions that make the first diagram. */
+export function firstRunHtml(token: string): string {
+  return `<meta name="topologue-token" content="${token}"><form id="first"><p>Answer these and Topologue writes the first diagram for you. You can change everything afterwards.</p>
+<label>What is your system called? <input name="system" required placeholder="Online shop" autocomplete="off"></label>
+<label>Who uses it? <input name="person" required placeholder="Customer" autocomplete="off"></label>
+<label>What do they do with it, in words? <input name="label" placeholder="buys things from" autocomplete="off"></label>
+<p><button type="submit">Create my first diagram</button> <span id="first-error" role="alert"></span></p></form>
+<style>#first label{display:block;margin:.6rem 0}#first input{display:block;width:100%;padding:.4rem;font:inherit;box-sizing:border-box}#first-error{color:#b3261e}</style>
+<script>(()=>{const slugify=${slugify.toString()};const token=document.querySelector('meta[name="topologue-token"]').content;
+const post=async(path,body)=>{try{const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json','x-topologue-token':token},body:JSON.stringify(body)});return await r.json()}catch{return{error:'The server did not answer. Try again.'}}};
+document.getElementById('first').addEventListener('submit',async(e)=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target).entries());const err=document.getElementById('first-error');err.textContent='';
+const sys=slugify(f.system,[]),per=slugify(f.person,[sys]);
+const ops=[{op:'addElement',kind:'person',id:per,title:f.person.trim()},{op:'addElement',kind:'system',id:sys,title:f.system.trim()},{op:'addRelationship',source:per,target:sys,label:(f.label||'uses').trim()}];
+let r=await post('/api/draft/ops',{ops});if(r.errors||r.error){err.textContent=(r.errors||[r.error]).join(' ');return}
+r=await post('/api/draft/save',{});if(r.ok)location.reload();else err.textContent=r.error||'Could not save.'})})()</script>`;
+}

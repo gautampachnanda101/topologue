@@ -20,7 +20,11 @@ export interface ViewInfo {
 }
 
 /** The buttons for the diagram being looked at. Each diagram type asks for the things that belong in it. */
-export function offersFor(view: ViewInfo | undefined): Offer[] {
+export function offersFor(view: ViewInfo | undefined, chosen?: { path: string; kind: string }): Offer[] {
+  const inside: Offer[] = !chosen ? [] : chosen.kind === 'system'
+    ? [{ card: 'element', label: 'Container in ' + chosen.path, preset: { kind: 'container', parent: chosen.path } }, { card: 'element', label: 'Datastore in ' + chosen.path, preset: { kind: 'datastore', parent: chosen.path } }, { card: 'element', label: 'Queue in ' + chosen.path, preset: { kind: 'queue', parent: chosen.path } }]
+    : chosen.kind === 'container' ? [{ card: 'element', label: 'Component in ' + chosen.path, preset: { kind: 'component', parent: chosen.path } }] : [];
+  const base = ((): Offer[] => {
   const connect: Offer = { card: 'connection', label: 'Connection' };
   const scope = view?.scope ?? undefined;
   switch (view?.type) {
@@ -39,6 +43,8 @@ export function offersFor(view: ViewInfo | undefined): Offer[] {
     default:
       return [{ card: 'element', label: 'Person', preset: { kind: 'person' } }, { card: 'element', label: 'System', preset: { kind: 'system' } }, { card: 'element', label: 'External system', preset: { kind: 'external' } }, connect];
   }
+  })();
+  return [...base.filter((o) => !inside.some((i) => i.label === o.label)), ...inside];
 }
 
 export interface Field {
@@ -109,7 +115,7 @@ export const CARDS: Card[] = [
   },
   {
     key: 'view', title: 'Add a diagram', op: 'addView', button: 'Add this diagram',
-    intro: 'Another picture of your workspace. Pick its type and the thing it is about.',
+    intro: 'Another picture of your workspace. Pick its type and the thing it is about. A diagram shows up once there is something in it to draw.',
     fields: [
       { name: 'type', label: 'Type of diagram', type: 'pick', from: 'viewtypes', required: true },
       { name: 'scope', label: 'What it is about', type: 'pick', from: 'scopes' },

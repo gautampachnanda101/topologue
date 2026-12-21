@@ -223,6 +223,28 @@ describe('cards that write text', () => {
     assert.equal(readFileSync(join(dir, 'workspace.topo'), 'utf8'), GOOD);
   }));
 
+  it('lets a connection go to a box added in the same step', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    const ops = [{ op: 'addElement', kind: 'person', id: 'admin', title: 'Admin' }, { op: 'addRelationship', source: 'admin', target: 'app', label: 'runs' }];
+    const res = s.call('POST', '/api/draft/ops', { ops });
+    assert.equal(res.status, 200);
+    assert.match(res.body.files[0].text, /person admin "Admin"/);
+    assert.match(res.body.files[0].text, /admin -> app "runs"/);
+    const bad = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addRelationship', source: 'ghost', target: 'app' }, { op: 'addElement', kind: 'person', id: 'late', title: 'Late' }] });
+    assert.equal(bad.status, 422);
+    assert.match(bad.body.errors[0], /ghost/);
+  }));
+
+  it('keeps the landscape when the first diagram is added, by writing it down as well', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    const res = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addView', id: 'inner', type: 'container', scope: 'app', title: 'Inside' }] });
+    assert.equal(res.status, 200);
+    assert.match(res.body.files[0].text, /view landscape "System landscape" \{\n  type landscape/);
+    assert.match(res.body.files[0].text, /view inner "Inside"/);
+    const again = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addView', id: 'more', type: 'context', scope: 'app' }] });
+    assert.doesNotMatch(again.body.files[0].text.replace(/view landscape[^}]*\}/, ''), /view landscape/);
+  }));
+
   it('builds on the text already typed, not on the saved file', withWorkspace(GOOD, (dir) => {
     const s = api(dir);
     s.draft('workspace.topo', GOOD + 'person boss "Boss"\n');

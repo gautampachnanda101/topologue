@@ -349,7 +349,7 @@ const tabs=[...document.querySelectorAll('#inspector [role=tab]')];
 const store={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}},del(k){try{sessionStorage.removeItem(k)}catch{}}};
 let selected=null,tab='t-details',leaving=false,start=meta('topologue-version');
 const toast=(t)=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)};
-const say=(t,bad)=>{const n=$('note');n.textContent=t;n.className=bad?'note bad':'note';n.setAttribute('role',bad?'alert':'status')};
+const say=(t)=>{if(t)toast(t)};
 function persist(){if(window.__editorState)store.set('topologue-ed',JSON.stringify(window.__editorState()));store.set('topologue-ui',JSON.stringify({at:location.search,selected,tab,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0,boxes:window.topologue?window.topologue.saveBoxes():{}}))}
 function openTab(id){tab=id;$('inspector').classList.toggle('wide',id==='t-edit');for(const t of tabs){const on=t.id===id;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}persist()}
 tabs.forEach((t)=>{t.onclick=()=>openTab(t.id)});

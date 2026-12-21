@@ -1,6 +1,7 @@
 /** The pure parts of the page editor: what to offer, what a card writes, how to repair, how text is coloured. */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { CARDS, buildOp, findDeclaration, fixesFor, guideFor, highlightHtml, missingFrom, offersFor, slugify, suggest, type Card } from '../editor.js';
 
 const card = (key: string): Card => CARDS.find((c) => c.key === key)!;
@@ -25,6 +26,14 @@ describe('the buttons for each kind of diagram', () => {
     assert.deepEqual(labels('deployment'), ['Something deployed', 'Connection']);
     assert.deepEqual(offersFor({ id: 'v', title: 'V', type: 'dynamic', scope: 'checkout' }), [{ card: 'step', label: 'Add a step', preset: { flow: 'checkout' } }]);
     assert.deepEqual(offersFor({ id: 'v', title: 'V', type: 'dynamic', scope: null })[0]!.preset, {});
+  });
+  it('adds what can live inside the chosen box', () => {
+    const v = { id: 'v', title: 'V', type: 'landscape', scope: null };
+    assert.deepEqual(offersFor(v, { path: 'shop', kind: 'system' }).map((o) => o.label).slice(-3), ['Container in shop', 'Datastore in shop', 'Queue in shop']);
+    assert.deepEqual(offersFor(v, { path: 'shop.api', kind: 'container' }).map((o) => o.label).slice(-1), ['Component in shop.api']);
+    assert.deepEqual(offersFor(v, { path: 'u', kind: 'person' }), offersFor(v));
+    const c = { id: 'v', title: 'V', type: 'container', scope: 'shop' };
+    assert.equal(offersFor(c, { path: 'shop', kind: 'system' }).filter((o) => o.label === 'Container in shop').length, 1);
   });
   it('only offers cards that exist', () => {
     for (const t of ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment']) for (const o of offersFor({ id: 'v', title: 'V', type: t, scope: 's' })) assert.ok(CARDS.some((c) => c.key === o.card), o.card);
@@ -137,5 +146,26 @@ describe('colouring the text', () => {
     assert.match(h, /<span class="ln sel">/);
     assert.doesNotMatch(h, /<b>/);
     assert.match(h, /&#60;/);
+  });
+});
+
+describe('the functions the page receives by text', () => {
+  it('each work with only the other functions of the page around them, and give the same answers', () => {
+    const view = { id: 'v', title: 'V', type: 'container', scope: 'shop' };
+    const cases: [string, (...a: never[]) => unknown, unknown[]][] = [
+      ['offersFor', offersFor as never, [view, { path: 'shop', kind: 'system' }]],
+      ['highlightHtml', highlightHtml as never, ['system a "A" -> b', KINDS, { 1: 'err' }]],
+      ['buildOp', buildOp as never, [CARDS[1], { source: 'a', target: 'b', async: true }]],
+      ['missingFrom', missingFrom as never, [CARDS[1], {}]],
+      ['slugify', slugify as never, ['Web app', ['web-app']]],
+      ['fixesFor', fixesFor as never, [{ severity: 'error', code: 'duplicate-id', message: 'x', line: 1, column: 1, endColumn: 5 }, 'person user "A"', ['user']]],
+      ['guideFor', guideFor as never, ['system', KINDS]],
+      ['suggest', suggest as never, ['sh', { kinds: KINDS, paths: ['shop'], owners: [] }]],
+      ['findDeclaration', findDeclaration as never, ['system shop "S"', 'shop', KINDS]],
+    ];
+    for (const [name, fn, args] of cases) {
+      const alone = runInNewContext(`(${fn.toString()})`, { slugify: runInNewContext(`(${slugify.toString()})`, {}) }) as (...a: unknown[]) => unknown;
+      assert.equal(JSON.stringify(alone(...args)), JSON.stringify((fn as (...a: unknown[]) => unknown)(...args)), name);
+    }
   });
 });

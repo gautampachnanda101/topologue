@@ -11,6 +11,7 @@ import { createServer, type Server } from 'node:http';
 import { dirname, join, relative, resolve } from 'node:path';
 import { ELEMENT_KINDS, LAYOUT_FILE, LineIndex, MAX_VIA, allViews, applyEdits, check, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type FileSystem, type Model, type Positions, type Route, type Routes } from '@topologue/core';
 import { exportModel, previewConnectors } from '@topologue/interop';
+import { firstRunHtml } from './editor-ui.js';
 import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, panelHtml } from './ui.js';
 
 /** The paths of every element that is drawn as a box in some view of the page. */
@@ -200,7 +201,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     const model = keep ? loadWorkspace(root!, { fs: { ...nodeFileSystem, readFile: (p) => good.get(p) ?? nodeFileSystem.readFile(p) } }) : live;
     if (errors.length && !keep) return text(200, message('This workspace has errors', `<p>Fix them in your files. This page reloads when you save.</p><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`, version), 'text/html; charset=utf-8');
     const doc = drawing(model, keep ? `${version}:kept` : version);
-    if (doc === undefined) return text(200, message('Nothing to draw yet', '<p>Add a system, a person or a flow to your workspace. This page reloads when you save.</p>', version), 'text/html; charset=utf-8');
+    if (doc === undefined) return text(200, message('Nothing to draw yet', `<p>This workspace has nothing to draw yet.</p>${firstRunHtml(options.token)}`, version), 'text/html; charset=utf-8');
     let out = doc.replace("default-src 'none';", "default-src 'none'; connect-src 'self';");
     out = insertBefore(out, '</head>', `<meta name="topologue-token" content="${options.token}"><meta name="topologue-version" content="${version}">`);
     out = insertBefore(out, '</head>', `<style>${CSS}</style>`);
@@ -445,13 +446,27 @@ export function createHandler(options: { workspace: string; token: string; port:
   const cards = (req: Req): Res => {
     const input = jsonBody(req);
     if (isRes(input)) return input;
-    const ops = parseOps(input.ops);
-    if (typeof ops === 'string') return json(400, { error: ops });
+    const asked = parseOps(input.ops);
+    if (typeof asked === 'string') return json(400, { error: asked });
     const model = load();
     if (errorsOf(model).length) return json(422, { errors: ['Fix the problems in the text first, then try again.'] });
+    /* The first saved diagram replaces the automatic ones, so keep the landscape by writing it down too. */
+    const first = asked.find((o) => o.op === 'addView');
+    const ops: EditOp[] = first && ![...model.elements.values()].some((e) => e.kind === 'view') && first.type !== 'landscape'
+      ? [{ op: 'addView', id: 'landscape', type: 'landscape', title: 'System landscape' }, ...asked] : asked;
     const refused = ops.flatMap((o) => (o.op === 'addRelationship' && o.source === o.target ? [`${o.source} cannot connect to itself.`] : o.op === 'addRelationship' && model.relationships.some((r) => r.source === o.source && r.target === o.target && (r.label ?? '') === (o.label ?? '') && r.async === Boolean(o.async)) ? [`${o.source} already connects to ${o.target} with that text.`] : []));
     if (refused.length) return json(422, { errors: refused });
-    const result = applyEdits(model, ops);
+    /* One operation after another, each seeing what the ones before it wrote, so a connection can go to a box added in the same step. */
+    const result: { files: Record<string, string>; diff: string; errors: string[] } = { files: {}, diff: '', errors: [] };
+    let current = model;
+    for (const op of ops) {
+      const step = applyEdits(current, [op]);
+      result.errors.push(...step.errors);
+      result.diff += step.diff;
+      Object.assign(result.files, step.files);
+      if (step.errors.some((e) => !e.startsWith('Warning: '))) break;
+      current = loadWorkspace(root!, { fs: { ...nodeFileSystem, readFile: (p) => result.files[p] ?? drafts.get(p)?.text ?? nodeFileSystem.readFile(p) } });
+    }
     const errors = result.errors.filter((e) => !e.startsWith('Warning: '));
     const original = new Map(model.files.map((f) => [f.file.path, f.file.text]));
     const changed = Object.entries(result.files).filter(([file, content]) => content !== original.get(file));
