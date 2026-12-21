@@ -9,7 +9,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, join, relative, resolve } from 'node:path';
-import { LAYOUT_FILE, MAX_VIA, applyEdits, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type Model, type Positions, type Route, type Routes } from '@topologue/core';
+import { LAYOUT_FILE, LineIndex, MAX_VIA, applyEdits, check, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type FileSystem, type Model, type Positions, type Route, type Routes } from '@topologue/core';
 import { exportModel, previewConnectors } from '@topologue/interop';
 import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, panelHtml } from './ui.js';
 
@@ -77,8 +77,8 @@ export function parseOps(input: unknown): EditOp[] | string {
   return ops;
 }
 
-const versionOf = (model: Model) => {
-  const hash = createHash('sha256');
+const versionOf = (model: Model, extra = '') => {
+  const hash = createHash('sha256').update(extra).update('\0');
   for (const { file } of model.files) hash.update(file.path).update('\0').update(file.text).update('\0');
   // Specs and decision records are drawn too, so a change to one of them is a change to the page. The paths are unique, so two never compare equal.
   const linked = [...model.elements.values()].flatMap((e) => [e.contract?.resolvedPath, e.decision?.resolvedPath]).filter((p): p is string => p !== undefined);
@@ -142,7 +142,13 @@ export function createHandler(options: { workspace: string; token: string; port:
   let root: string | undefined = isCollection ? (choices()[0] === undefined ? undefined : join(base, choices()[0]!)) : base;
   const hosts = new Set([`127.0.0.1:${options.port}`, `localhost:${options.port}`]);
   const token = Buffer.from(options.token);
-  const load = () => loadWorkspace(root!);
+  /** Text that is being typed in the page and is not saved yet, by file. `base` is what the file said when the draft began, to notice someone else changing it. */
+  const drafts = new Map<string, { text: string; base: string }>();
+  const readDisk = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
+  const withDrafts: FileSystem = { ...nodeFileSystem, readFile: (p) => drafts.get(p)?.text ?? nodeFileSystem.readFile(p) };
+  const load = () => loadWorkspace(root!, drafts.size ? { fs: withDrafts } : {});
+  /** The page follows its files, and a draft's file too: if someone else changes it, the page learns of it. */
+  const ver = (model: Model) => versionOf(model, [...drafts.keys()].map((f) => readDisk(f)).join('\0'));
   /** What each save wrote and what it replaced, newest last, so saves can be undone and redone. Lives only as long as the server. */
   type Save = { before: Map<string, string | null>; after: Map<string, string | null> };
   const HISTORY = 50;
@@ -168,6 +174,7 @@ export function createHandler(options: { workspace: string; token: string; port:
       root = join(base, name);
       past = [];
       future = [];
+      drafts.clear();
     }
     if (root === undefined) {
       // Only a folder of workspaces can be without one, so this is always the place to make the first.
@@ -175,7 +182,7 @@ export function createHandler(options: { workspace: string; token: string; port:
       return text(200, message('Nothing to show', body, 'none'), 'text/html; charset=utf-8');
     }
     const model = load();
-    const version = versionOf(model);
+    const version = ver(model);
     const errors = errorsOf(model);
     if (errors.length) return text(200, message('This workspace has errors', `<p>Fix them in your files. This page reloads when you save.</p><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`, version), 'text/html; charset=utf-8');
     const doc = drawing(model, version);
@@ -193,6 +200,7 @@ export function createHandler(options: { workspace: string; token: string; port:
 
   const edit = (req: Req, save: boolean): Res => {
     if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
+    if (drafts.size) return json(409, { error: 'Save or discard the text you are editing first.' });
     if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return json(415, { error: 'Send JSON.' });
     if (req.body.length > MAX_BODY) return json(413, { error: 'Request too large.' });
     let input: { ops?: unknown; version?: unknown };
@@ -205,7 +213,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (typeof ops === 'string') return json(400, { error: ops });
 
     const model = load();
-    const version = versionOf(model);
+    const version = ver(model);
     if (save && input.version !== version) return json(409, { error: 'The files changed since the preview. Preview again.' });
     const result = applyEdits(model, ops);
     const original = new Map(model.files.map((f) => [f.file.path, f.file.text]));
@@ -223,7 +231,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     for (const [file, content] of changed) writeFileSync(file, content);
     past = [...past, { before: new Map(changed.map(([file]) => [file, original.get(file)!])), after: new Map(changed) }].slice(-HISTORY);
     future = [];
-    return json(200, { ...report, version: versionOf(load()) });
+    return json(200, { ...report, version: ver(load()) });
   };
 
   const authorised = (req: Req) => {
@@ -242,7 +250,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (changed.length) return json(409, { error: `These files changed after that save, so it is not ${direction === 'undo' ? 'undone' : 'redone'}: ${changed.join(', ')}. ${undoing ? 'Undo it' : 'Redo it'} by hand.` });
     for (const [file, content] of written) if (content === null) rmSync(file); else writeFileSync(file, content);
     if (undoing) { past = past.slice(0, -1); future = [...future, save]; } else { future = future.slice(0, -1); past = [...past, save]; }
-    return json(200, { ok: true, version: versionOf(load()) });
+    return json(200, { ok: true, version: ver(load()) });
   };
 
   /** Checks what the page sent about boxes and lines: where boxes go and how lines bend and where their text sits. */
@@ -320,7 +328,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     past = [...past, { before: new Map([[file, existsSync(file) ? readFileSync(file, 'utf8') : null]]), after: new Map([[file, content]]) }].slice(-HISTORY);
     future = [];
     writeFileSync(file, content);
-    return json(200, { ok: true, version: versionOf(load()) });
+    return json(200, { ok: true, version: ver(load()) });
   };
 
   /** The model the preview draws from. Laying out a diagram is the slow part, so the same files share one, and a drag asks again and again. */
@@ -331,16 +339,96 @@ export function createHandler(options: { workspace: string; token: string; port:
     if ('status' in asked) return asked;
     const changes = changesOf(asked.model, asked.input);
     if (typeof changes === 'string') return json(400, { error: changes });
-    const version = versionOf(asked.model);
+    const version = ver(asked.model);
     if (previewing?.version !== version) previewing = { version, model: asked.model };
     const shown = previewConnectors(previewing.model, asked.view, changes.moves, changes.routes);
     return shown ? json(200, shown) : json(404, { error: 'There is no such diagram.' });
   };
 
+  /** What the page sent as JSON, or the reply that refuses it. */
+  const isRes = (x: Record<string, unknown> | Res): x is Res => typeof x.status === 'number' && typeof x.body === 'string';
+  const jsonBody = (req: Req): Record<string, unknown> | Res => {
+    if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return json(415, { error: 'Send JSON.' });
+    if (req.body.length > MAX_BODY) return json(413, { error: 'That is too much text to edit here. Use your own editor for this file.' });
+    try {
+      const input = JSON.parse(req.body) as unknown;
+      return typeof input === 'object' && input !== null && !Array.isArray(input) ? (input as Record<string, unknown>) : json(400, { error: 'Send a JSON object.' });
+    } catch {
+      return json(400, { error: 'Invalid JSON.' });
+    }
+  };
+  const rootDir = () => (root!.endsWith('.topo') ? dirname(root!) : root!);
+  /** The files of this workspace that can be edited here, with where each is on disk. Imported workspaces belong to someone else. */
+  const editable = (model: Model) => model.files.filter((f) => !f.readOnly).map((f) => ({ name: relative(rootDir(), f.file.path), path: f.file.path }));
+  /** Everything wrong or worth a note in the text as it is now, with where each thing is. */
+  const problemsOf = (model: Model) => {
+    const texts = new Map(model.files.map((f) => [f.file.path, new LineIndex(f.file.text)]));
+    const where = (file: string, offset: number) => texts.get(file)?.position(offset) ?? { line: 1, column: 1 };
+    return check(model).map((d) => {
+      const from = where(d.file, d.span.start), to = where(d.file, d.span.end);
+      return {
+        severity: d.severity, code: d.code, message: d.message, file: relative(rootDir(), d.file), line: from.line, column: from.column,
+        endLine: to.line, endColumn: to.column,
+        ...(d.related ? { related: d.related.map((r) => ({ file: relative(rootDir(), r.file), line: where(r.file, r.span.start).line, message: r.message })) } : {}),
+      };
+    });
+  };
+  const changedOnDisk = (file: string) => drafts.has(file) && readDisk(file) !== drafts.get(file)!.base;
+
+  const source = (): Res => {
+    const model = load();
+    const files = editable(model).map(({ name, path }) => {
+      const text = drafts.get(path)?.text ?? readDisk(path);
+      return { file: name, text, saved: drafts.has(path) ? readDisk(path) : text, dirty: drafts.has(path), changedOnDisk: changedOnDisk(path) };
+    });
+    return json(200, { files, version: ver(model) });
+  };
+
+  /** Keeps the text being typed, writes nothing, and says what is wrong with it. */
+  const draft = (req: Req): Res => {
+    const input = jsonBody(req);
+    if (isRes(input)) return input;
+    const { file, text } = input;
+    if (typeof file !== 'string' || typeof text !== 'string') return json(400, { error: 'Send the file and its text.' });
+    const target = editable(load()).find((f) => f.name === file);
+    if (!target) return json(400, { error: `${file} is not a file of this workspace that can be edited.` });
+    if (text === readDisk(target.path)) drafts.delete(target.path);
+    else drafts.set(target.path, { text, base: drafts.get(target.path)?.base ?? readDisk(target.path) });
+    const model = load();
+    const problems = problemsOf(model);
+    return json(200, { ok: !problems.some((p) => p.severity === 'error'), dirty: drafts.has(target.path), problems, version: ver(model) });
+  };
+
+  /** Writes the drafts to their files, as one save that can be undone. */
+  const saveDraft = (req: Req): Res => {
+    const input = jsonBody(req);
+    if (isRes(input)) return input;
+    if (input.force !== undefined && typeof input.force !== 'boolean') return json(400, { error: 'force is true or left out.' });
+    if (!drafts.size) return json(409, { error: 'Nothing to save.' });
+    const mistakes = problemsOf(load()).filter((p) => p.severity === 'error');
+    if (mistakes.length) return json(422, { error: `Fix ${mistakes.length} problem${mistakes.length === 1 ? '' : 's'} first. Nothing was saved.`, problems: mistakes });
+    const stale = [...drafts.keys()].filter(changedOnDisk).map((f) => relative(rootDir(), f));
+    if (stale.length && input.force !== true) return json(409, { error: `${stale.join(', ')} changed on disk since you began. Reload to see it, or save anyway to replace it.` });
+    const files = [...drafts].map(([file, d]) => ({ file, text: d.text, before: readDisk(file) }));
+    for (const f of files) writeFileSync(f.file, f.text);
+    past = [...past, { before: new Map(files.map((f) => [f.file, f.before])), after: new Map(files.map((f) => [f.file, f.text])) }].slice(-HISTORY);
+    future = [];
+    drafts.clear();
+    return json(200, { ok: true, saved: files.map((f) => relative(rootDir(), f.file)), version: ver(load()) });
+  };
+
+  const discardDraft = (req: Req): Res => {
+    const input = jsonBody(req);
+    if (isRes(input)) return input;
+    drafts.clear();
+    return json(200, { ok: true, version: ver(load()) });
+  };
+
   const element = (url: string): Res => {
     const path = new URLSearchParams(url.split('?')[1] ?? '').get('path') ?? '';
     const model = load();
-    const shown = drawnPaths(drawing(model, versionOf(model)));
+    const shown = drawnPaths(drawing(model, ver(model)));
     const html = elementHtml(model, path, shown);
     if (html === undefined) return json(404, { error: 'No such element.' });
     const e = model.elements.get(path)!;
@@ -369,6 +457,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     root = join(base, name);
     past = [];
     future = [];
+    drafts.clear();
     return json(200, { ok: true, name });
   };
 
@@ -378,8 +467,12 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (req.method === 'GET' && path === '/') return page(req.url.split('?')[1] ?? '');
     if (req.method === 'POST' && path === '/api/workspace') return create(req);
     if (root === undefined) return json(409, { error: 'Choose a workspace first.' });
-    if (req.method === 'GET' && path === '/api/version') return json(200, { version: versionOf(load()) });
+    if (req.method === 'GET' && path === '/api/version') return json(200, { version: ver(load()) });
     if (req.method === 'GET' && path === '/api/element') return element(req.url);
+    if (req.method === 'GET' && path === '/api/source') return source();
+    if (req.method === 'POST' && path === '/api/draft') return draft(req);
+    if (req.method === 'POST' && path === '/api/draft/save') return saveDraft(req);
+    if (req.method === 'POST' && path === '/api/draft/discard') return discardDraft(req);
     if (req.method === 'POST' && path === '/api/layout') return arrange(req);
     if (req.method === 'POST' && path === '/api/layout-preview') return preview(req);
     if (req.method === 'POST' && path === '/api/undo') return step(req, 'undo');
