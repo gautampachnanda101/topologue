@@ -130,6 +130,15 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
     for (const [path, file] of files) visit(path, file.statements, '');
     return found;
   };
+  /** The innermost box that holds both ends of a connection, when it is a box written in a file here that can be changed. */
+  const sharedParent = (source: Element, from: string, to: string) => {
+    const a = from.split('.'), b = to.split('.');
+    let n = 0;
+    while (n < a.length - 1 && n < b.length - 1 && a[n] === b[n]) n++;
+    const prefix = a.slice(0, n).join('.');
+    const parent = n ? model.elements.get(source.path.split('.').slice(0, n).join('.')) : undefined;
+    return parent && !ORG_KINDS.has(parent.kind) && !readOnly.has(parent.location.file) ? { parent, prefix } : undefined;
+  };
   const appendToBody = (element: Element, lines: string[], key = `#${additions.get(element.path)?.lines.size ?? 0}`) => {
     const entry = additions.get(element.path) ?? { element, lines: new Map<string, string[]>() };
     additions.set(element.path, entry);
@@ -230,7 +239,10 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
         const props = Object.entries(op.properties ?? {});
         if (!props.every(([k]) => valid(PROPERTY_KEY, k, 'property name'))) break;
         const element = op.target.replace(/\."[^"\r\n]*"$/, '');
-        let line = `${written(op.source)} ${op.async ? '~>' : '->'} ${written(element)}${op.target.slice(element.length)}`;
+        /* Two things inside the same box are connected inside that box, with short names, the way people write them. */
+        const shared = op.flow || op.file ? undefined : sharedParent(s, written(op.source), written(element));
+        const near = (path: string) => (shared ? path.slice(shared.prefix.length + 1) : path);
+        let line = `${near(written(op.source))} ${op.async ? '~>' : '->'} ${near(written(element))}${op.target.slice(element.length)}`;
         if (op.label) line += ' ' + quote(op.label);
         const lines = props.length ? [line + ' {', ...props.map(([k, v]) => `  ${k} ${valueFor(k, v)}`), '}'] : [line];
         if (op.flow) {
@@ -239,6 +251,7 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
           if (!writable(f)) break;
           appendToBody(f, lines);
         } else {
+          if (shared && writable(shared.parent)) { appendToBody(shared.parent, lines); break; }
           if (!writable(s)) break;
           const file = op.file ?? s.location.file;
           if (!writableFile(file)) break;
