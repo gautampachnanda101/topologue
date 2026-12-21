@@ -9,7 +9,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, join, relative, resolve } from 'node:path';
-import { LAYOUT_FILE, LineIndex, MAX_VIA, applyEdits, check, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type FileSystem, type Model, type Positions, type Route, type Routes } from '@topologue/core';
+import { ELEMENT_KINDS, LAYOUT_FILE, LineIndex, MAX_VIA, allViews, applyEdits, check, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type FileSystem, type Model, type Positions, type Route, type Routes } from '@topologue/core';
 import { exportModel, previewConnectors } from '@topologue/interop';
 import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, panelHtml } from './ui.js';
 
@@ -87,6 +87,14 @@ const versionOf = (model: Model, extra = '') => {
   hash.update(existsSync(layout) ? readFileSync(layout) : 'automatic').update('\0');
   return hash.digest('hex').slice(0, 16);
 };
+/** What the editor in the page needs to offer the right buttons: the diagrams with their types, the things in them, and the words of the language. */
+export const editorData = (model: Model, drafts: string[], kept = false) => ({
+  kept,
+  views: allViews(model).map((v) => ({ id: v.id, title: v.title, type: v.type, scope: v.scope ?? null })),
+  elements: [...model.elements.values()].map((e) => ({ path: e.path, kind: e.kind, title: e.title ?? e.id, parent: e.parent ?? null })),
+  kinds: ELEMENT_KINDS,
+  drafts,
+});
 const errorsOf = (model: Model) => model.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.code}: ${d.message}`);
 
 const message = (title: string, body: string, version: string) =>
@@ -124,7 +132,7 @@ export function newWorkspaceSource(name: string, title: string): string {
 
 /** The New workspace form. It starts hidden beside the selector; in an empty folder it is the whole page. */
 const newWorkspaceForm = (hidden: boolean, where: string) =>
-  `<style>#newws-form:not([hidden]){display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.5rem 0}</style><form id="newws-form"${hidden ? ' hidden' : ''}>` +
+  `<style>#newws-form:not([hidden]){display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.5rem 0}#newws-form.pop:not([hidden]){position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:60;width:min(560px,92vw);margin:0;padding:14px;background:var(--box,#fff);color:var(--ink,#000);border:1px solid var(--muted,#888);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:14px}</style><form id="newws-form"${hidden ? ' class="pop" hidden' : ''}>` +
   `<label>Folder name <input name="name" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]*" title="Letters, digits, - and _, starting with a letter or digit" placeholder="my-shop"></label>` +
   `<label>Title <input name="title" maxlength="${MAX_TITLE}" placeholder="My shop"></label>` +
   `<button type="submit">Create</button>${hidden ? '<button type="button" id="newws-cancel">Cancel</button>' : ''}<span id="newws-error" role="alert"></span>` +
@@ -144,6 +152,10 @@ export function createHandler(options: { workspace: string; token: string; port:
   const token = Buffer.from(options.token);
   /** Text that is being typed in the page and is not saved yet, by file. `base` is what the file said when the draft began, to notice someone else changing it. */
   const drafts = new Map<string, { text: string; base: string }>();
+  /** The last text that checked out, so the page keeps its drawing while a mistake is being fixed. */
+  let good = new Map<string, string>();
+  const clearDrafts = () => { drafts.clear(); good = new Map(); };
+  const remember = (model: Model) => { if (!errorsOf(model).length) good = new Map([...drafts].map(([f, d]) => [f, d.text])); };
   const readDisk = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
   const withDrafts: FileSystem = { ...nodeFileSystem, readFile: (p) => drafts.get(p)?.text ?? nodeFileSystem.readFile(p) };
   const load = () => loadWorkspace(root!, drafts.size ? { fs: withDrafts } : {});
@@ -174,18 +186,20 @@ export function createHandler(options: { workspace: string; token: string; port:
       root = join(base, name);
       past = [];
       future = [];
-      drafts.clear();
+      clearDrafts();
     }
     if (root === undefined) {
       // Only a folder of workspaces can be without one, so this is always the place to make the first.
       const body = `<p>No workspace.topo was found in any folder here. Make your first workspace:</p>${newWorkspaceForm(false, base)}<meta name="topologue-token" content="${options.token}"><script>${NEW_WS_JS}</script>`;
       return text(200, message('Nothing to show', body, 'none'), 'text/html; charset=utf-8');
     }
-    const model = load();
-    const version = ver(model);
-    const errors = errorsOf(model);
-    if (errors.length) return text(200, message('This workspace has errors', `<p>Fix them in your files. This page reloads when you save.</p><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`, version), 'text/html; charset=utf-8');
-    const doc = drawing(model, version);
+    const live = load();
+    const version = ver(live);
+    const errors = errorsOf(live);
+    const keep = errors.length > 0 && drafts.size > 0;
+    const model = keep ? loadWorkspace(root!, { fs: { ...nodeFileSystem, readFile: (p) => good.get(p) ?? nodeFileSystem.readFile(p) } }) : live;
+    if (errors.length && !keep) return text(200, message('This workspace has errors', `<p>Fix them in your files. This page reloads when you save.</p><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`, version), 'text/html; charset=utf-8');
+    const doc = drawing(model, keep ? `${version}:kept` : version);
     if (doc === undefined) return text(200, message('Nothing to draw yet', '<p>Add a system, a person or a flow to your workspace. This page reloads when you save.</p>', version), 'text/html; charset=utf-8');
     let out = doc.replace("default-src 'none';", "default-src 'none'; connect-src 'self';");
     out = insertBefore(out, '</head>', `<meta name="topologue-token" content="${options.token}"><meta name="topologue-version" content="${version}">`);
@@ -193,6 +207,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     out = insertBefore(out, '<main>', '<a class="skip" href="#inspector">Skip to the inspector</a>\n');
     if (isCollection) out = insertBefore(out, '<span class="views">', selector(choices(), canCreate));
     out = insertBefore(out, '<span class="spacer"></span>', '<button id="list-toggle" aria-controls="explorer" aria-expanded="false">List</button>');
+    out = insertBefore(out, '</head>', `<script type="application/json" id="topo-data">${JSON.stringify(editorData(model, [...drafts.keys()].map((f) => relative(rootDir(), f)), keep)).replace(/</g, '\\u003c')}</script>`);
     out = insertBefore(out, '</main>', panelHtml(model, past.length > 0, drawnPaths(doc), future.length > 0));
     out = insertBefore(out, '</body>', `<script>${JS}</script>\n${canCreate ? `<script>${NEW_WS_JS}</script>\n` : ''}`);
     return text(200, out, 'text/html; charset=utf-8');
@@ -396,6 +411,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (text === readDisk(target.path)) drafts.delete(target.path);
     else drafts.set(target.path, { text, base: drafts.get(target.path)?.base ?? readDisk(target.path) });
     const model = load();
+    remember(model);
     const problems = problemsOf(model);
     return json(200, { ok: !problems.some((p) => p.severity === 'error'), dirty: drafts.has(target.path), problems, version: ver(model) });
   };
@@ -414,15 +430,45 @@ export function createHandler(options: { workspace: string; token: string; port:
     for (const f of files) writeFileSync(f.file, f.text);
     past = [...past, { before: new Map(files.map((f) => [f.file, f.before])), after: new Map(files.map((f) => [f.file, f.text])) }].slice(-HISTORY);
     future = [];
-    drafts.clear();
+    clearDrafts();
     return json(200, { ok: true, saved: files.map((f) => relative(rootDir(), f.file)), version: ver(load()) });
   };
 
   const discardDraft = (req: Req): Res => {
     const input = jsonBody(req);
     if (isRes(input)) return input;
-    drafts.clear();
+    clearDrafts();
     return json(200, { ok: true, version: ver(load()) });
+  };
+
+  /** Applies cards (the same operations the old forms made) to the text being edited. Dry runs only show; the others become part of the draft. */
+  const cards = (req: Req): Res => {
+    const input = jsonBody(req);
+    if (isRes(input)) return input;
+    const ops = parseOps(input.ops);
+    if (typeof ops === 'string') return json(400, { error: ops });
+    const model = load();
+    if (errorsOf(model).length) return json(422, { errors: ['Fix the problems in the text first, then try again.'] });
+    const refused = ops.flatMap((o) => (o.op === 'addRelationship' && o.source === o.target ? [`${o.source} cannot connect to itself.`] : o.op === 'addRelationship' && model.relationships.some((r) => r.source === o.source && r.target === o.target && (r.label ?? '') === (o.label ?? '') && r.async === Boolean(o.async)) ? [`${o.source} already connects to ${o.target} with that text.`] : []));
+    if (refused.length) return json(422, { errors: refused });
+    const result = applyEdits(model, ops);
+    const errors = result.errors.filter((e) => !e.startsWith('Warning: '));
+    const original = new Map(model.files.map((f) => [f.file.path, f.file.text]));
+    const changed = Object.entries(result.files).filter(([file, content]) => content !== original.get(file));
+    if (!errors.length && !changed.length) errors.push('Nothing to change.');
+    if (errors.length) return json(422, { errors });
+    const warnings = result.errors.filter((e) => e.startsWith('Warning: '));
+    if (input.dry === true) return json(200, { ok: true, diff: result.diff, warnings });
+    for (const [file, content] of changed) drafts.set(file, { text: content, base: drafts.get(file)?.base ?? readDisk(file) });
+    const next = load();
+    remember(next);
+    const files = changed.map(([file, content]) => {
+      const before = (original.get(file) ?? '').split('\n');
+      const lines = content.split('\n');
+      const first = lines.findIndex((l, i) => l !== before[i]);
+      return { file: relative(rootDir(), file), text: content, line: first + 1 };
+    });
+    return json(200, { ok: true, diff: result.diff, warnings, files, problems: problemsOf(next), version: ver(next) });
   };
 
   const element = (url: string): Res => {
@@ -457,7 +503,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     root = join(base, name);
     past = [];
     future = [];
-    drafts.clear();
+    clearDrafts();
     return json(200, { ok: true, name });
   };
 
@@ -471,6 +517,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (req.method === 'GET' && path === '/api/element') return element(req.url);
     if (req.method === 'GET' && path === '/api/source') return source();
     if (req.method === 'POST' && path === '/api/draft') return draft(req);
+    if (req.method === 'POST' && path === '/api/draft/ops') return cards(req);
     if (req.method === 'POST' && path === '/api/draft/save') return saveDraft(req);
     if (req.method === 'POST' && path === '/api/draft/discard') return discardDraft(req);
     if (req.method === 'POST' && path === '/api/layout') return arrange(req);

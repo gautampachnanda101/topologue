@@ -1,0 +1,141 @@
+/** The pure parts of the page editor: what to offer, what a card writes, how to repair, how text is coloured. */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { CARDS, buildOp, findDeclaration, fixesFor, guideFor, highlightHtml, missingFrom, offersFor, slugify, suggest, type Card } from '../editor.js';
+
+const card = (key: string): Card => CARDS.find((c) => c.key === key)!;
+const KINDS = ['person', 'system', 'container', 'datastore'];
+
+describe('the buttons for each kind of diagram', () => {
+  const labels = (type: string, scope: string | null = null) => offersFor({ id: 'v', title: 'V', type, scope }).map((o) => o.label);
+  it('offers people, systems and connections on the landscape', () => {
+    assert.deepEqual(labels('landscape'), ['Person', 'System', 'External system', 'Connection']);
+    assert.deepEqual(labels('unknown-type'), labels('landscape'));
+    assert.deepEqual(offersFor(undefined).map((o) => o.label), labels('landscape'));
+  });
+  it('offers what lives inside the system a container diagram is about', () => {
+    assert.deepEqual(labels('container', 'shop'), ['Container in shop', 'Datastore', 'Queue', 'Person', 'Connection']);
+    assert.deepEqual(offersFor({ id: 'v', title: 'V', type: 'container', scope: 'shop' })[0]!.preset, { kind: 'container', parent: 'shop' });
+    assert.deepEqual(labels('container'), ['Container', 'Connection']);
+  });
+  it('offers components, steps and deployed things on their diagrams', () => {
+    assert.deepEqual(labels('component', 'shop.api'), ['Component in shop.api', 'Connection']);
+    assert.deepEqual(labels('component'), ['Component', 'Connection']);
+    assert.deepEqual(labels('context', 'shop'), ['Person', 'External system', 'Connection']);
+    assert.deepEqual(labels('deployment'), ['Something deployed', 'Connection']);
+    assert.deepEqual(offersFor({ id: 'v', title: 'V', type: 'dynamic', scope: 'checkout' }), [{ card: 'step', label: 'Add a step', preset: { flow: 'checkout' } }]);
+    assert.deepEqual(offersFor({ id: 'v', title: 'V', type: 'dynamic', scope: null })[0]!.preset, {});
+  });
+  it('only offers cards that exist', () => {
+    for (const t of ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment']) for (const o of offersFor({ id: 'v', title: 'V', type: t, scope: 's' })) assert.ok(CARDS.some((c) => c.key === o.card), o.card);
+  });
+});
+
+describe('what a card writes', () => {
+  it('builds the operation from what was filled in, leaving out what is empty', () => {
+    assert.deepEqual(buildOp(card('element'), { kind: 'container', title: ' Web ', id: 'web', parent: 'shop', description: '' }), { op: 'addElement', kind: 'container', title: 'Web', id: 'web', parent: 'shop' });
+    assert.deepEqual(buildOp(card('connection'), { source: 'a', target: 'b', label: 'asks', async: true }), { op: 'addRelationship', source: 'a', target: 'b', label: 'asks', async: true });
+    assert.deepEqual(buildOp(card('connection'), { source: 'a', target: 'b', label: '', async: false }), { op: 'addRelationship', source: 'a', target: 'b' });
+    assert.deepEqual(buildOp(card('decision'), { path: './a.md', affects: 'shop.web, , shop.api' }), { op: 'addDecision', path: './a.md', affects: ['shop.web', 'shop.api'] });
+  });
+  it('names the first thing that is missing, and a short name that cannot work', () => {
+    assert.equal(missingFrom(card('connection'), { source: 'a', target: '' }), 'To is needed.');
+    assert.equal(missingFrom(card('connection'), { source: 'a', target: 'b' }), undefined);
+    assert.match(missingFrom(card('element'), { kind: 'system', title: 'X', id: '9x' })!, /letters, digits/);
+    assert.match(missingFrom(card('rename'), { element: 'a', newId: 'bad id' })!, /letters, digits/);
+    assert.equal(missingFrom(card('element'), { kind: 'system', title: 'X', id: 'x-1' }), undefined);
+  });
+  it('gives every card a button, an intro and a field for each thing it writes', () => {
+    for (const c of CARDS) { assert.ok(c.button && c.intro && c.title && c.fields.length); for (const f of c.fields) assert.ok(f.label && f.name); }
+  });
+});
+
+describe('short names', () => {
+  it('makes a short name from a title and avoids the ones taken', () => {
+    assert.equal(slugify('Web app', []), 'web-app');
+    assert.equal(slugify('Web app', ['web-app']), 'web-app-2');
+    assert.equal(slugify('Web app', ['web-app', 'web-app-2']), 'web-app-3');
+    assert.equal(slugify('9 lives!', []), 'lives');
+    assert.equal(slugify('???', []), 'item');
+  });
+});
+
+describe('one-click repairs', () => {
+  const at = (code: string, message: string, line = 3, column = 9, endColumn = 12) => ({ severity: 'error', code, message, line, column, endColumn });
+  it('uses the name the check suggested', () => {
+    assert.deepEqual(fixesFor(at('unresolved-reference', "Cannot resolve 'aap' (did you mean 'app'?)"), 'user -> aap "x"', []), [{ label: 'Use app', line: 3, from: 8, to: 11, with: 'app' }]);
+    assert.deepEqual(fixesFor(at('unresolved-reference', "Cannot resolve 'zzz'"), 'user -> zzz', []), []);
+  });
+  it('renames the later of two boxes that share a name', () => {
+    assert.deepEqual(fixesFor(at('duplicate-id', "'user' is already defined", 2, 1, 20), 'person user "Again"', ['user']), [{ label: 'Rename this one to user-2', line: 2, from: 7, to: 11, with: 'user-2' }]);
+    assert.deepEqual(fixesFor(at('duplicate-id', 'x'), '???', []), []);
+  });
+  it('deletes a stray character, and leaves other problems alone', () => {
+    assert.deepEqual(fixesFor(at('unexpected-character', "Unexpected character '`'", 6, 1, 2), '`', []), [{ label: 'Delete the stray character', line: 6, from: 0, to: 1, with: '' }]);
+    assert.deepEqual(fixesFor(at('missing-owner', 'x'), 'system a "A"', []), []);
+  });
+});
+
+describe('help while typing', () => {
+  it('says what comes next for each shape of line', () => {
+    assert.match(guideFor('', KINDS), /Start a line/);
+    assert.match(guideFor('// note', KINDS), /comment/);
+    assert.match(guideFor('a -> b', KINDS), /from -> to/);
+    assert.match(guideFor('a ~> b', KINDS), /messages/);
+    assert.match(guideFor('system', KINDS), /short name/);
+    assert.match(guideFor('system shop', KINDS), /in quotes/);
+    assert.match(guideFor('system shop "Shop"', KINDS), /Optional/);
+    assert.match(guideFor('shop', KINDS), /Type ->/);
+    assert.match(guideFor('owner', KINDS), /a fact about/);
+    assert.match(guideFor('???', KINDS), /Keep going/);
+  });
+  const ctx = { kinds: KINDS, paths: ['shop', 'shop.web'], owners: ['pay'] };
+  it('suggests kinds and names at the start of a line, and names after an arrow', () => {
+    assert.deepEqual(suggest('sy', ctx), { from: 0, items: [{ text: 'system', detail: 'a kind of box' }] });
+    assert.deepEqual(suggest('shop -> sh', ctx)!.items.map((i) => i.text), ['shop', 'shop.web']);
+    assert.equal(suggest('shop -> sh', ctx)!.from, 8);
+    assert.deepEqual(suggest('shop ->', ctx)!.items.map((i) => i.text), ['shop', 'shop.web']);
+  });
+  it('suggests facts, and the arrow after a lone name', () => {
+    assert.deepEqual(suggest('  owner p', ctx)!.items, [{ text: 'pay', detail: 'a team' }]);
+    assert.deepEqual(suggest('lifecycle pro', ctx)!.items.map((i) => i.text), ['production']);
+    assert.deepEqual(suggest('visibility ', ctx)!.items.map((i) => i.text), ['public', 'partner', 'internal', 'private']);
+    assert.deepEqual(suggest('shop ', ctx)!.items.map((i) => i.text), ['->', '~>']);
+    assert.equal(suggest('system shop "Shop" xyz', ctx), undefined);
+    assert.equal(suggest('zzz', ctx), undefined);
+  });
+  it('finds where a box is written', () => {
+    const text = 'workspace w "W"\nsystem shop "Shop" {\n  container web "Web"\n}\n';
+    assert.equal(findDeclaration(text, 'shop.web', KINDS), 3);
+    assert.equal(findDeclaration(text, 'shop', KINDS), 2);
+    assert.equal(findDeclaration(text, 'nothing', KINDS), undefined);
+  });
+});
+
+describe('colouring the text', () => {
+  const html = (t: string, marks: Record<number, string> = {}) => highlightHtml(t, KINDS, marks);
+  it('colours kinds, names, strings, arrows, facts, numbers and comments', () => {
+    const h = html('system shop "Shop" { owner pay } // hi\na -> b "x"\nsize 12');
+    assert.match(h, /<span class="tk">system<\/span> <span class="ti">shop<\/span> <span class="ts">&#34;Shop&#34;<\/span>/);
+    assert.match(h, /<span class="tp">owner<\/span>/);
+    assert.match(h, /<span class="tc">\/\/ hi<\/span>/);
+    assert.match(h, /<span class="ta">-&#62;<\/span>/);
+    assert.match(h, /<span class="tn">12<\/span>/);
+    assert.match(h, /<span class="tx">\{<\/span>/);
+  });
+  it('carries block comments across lines, and an unfinished string to the end of its line', () => {
+    const h = html('/* one\ntwo */ system\n"open');
+    assert.match(h, /<span class="tc">\/\* one<\/span>/);
+    assert.match(h, /<span class="tc">two \*\/<\/span> <span class="tk">system<\/span>/);
+    assert.match(h, /<span class="ts">&#34;open<\/span>/);
+    assert.match(html('/* a */ b'), /<span class="tc">\/\* a \*\/<\/span> <span class="ti">b<\/span>/);
+  });
+  it('marks lines, keeps empty ones, and escapes everything', () => {
+    const h = html('<b>"\n\nx', { 1: 'err', 3: 'sel' });
+    assert.match(h, /^<span class="ln err">/);
+    assert.match(h, /<span class="ln"> <\/span>/);
+    assert.match(h, /<span class="ln sel">/);
+    assert.doesNotMatch(h, /<b>/);
+    assert.match(h, /&#60;/);
+  });
+});

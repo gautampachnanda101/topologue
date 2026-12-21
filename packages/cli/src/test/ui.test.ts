@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { ELEMENT_KINDS, loadSources, loadWorkspace } from '@topologue/core';
-import { CSS, JS, anchorOf, arrangeHtml, datalists, decisionFormHtml, diagramFormHtml, editHint, ruleFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
+import { CSS, PAGE_JS as JS, anchorOf, arrangeHtml, datalists, editHint, elementHtml, esc, explorerHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -268,109 +268,6 @@ describe('the overview and the problems', () => {
   });
 });
 
-describe('guidance in the Edit tab', () => {
-  const page = panelHtml(load(CLEAN), false);
-  const forms = formsHtml() + diagramFormHtml() + ruleFormHtml() + decisionFormHtml();
-
-  it('opens with the steps of editing, in order, before any form', () => {
-    const guide = /<details id="edit-guide" open>[\s\S]*?<\/details>/.exec(page)?.[0] ?? '';
-    assert.ok(guide, 'there is a guide');
-    const steps = [...guide.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]!);
-    assert.equal(steps.length, 4);
-    assert.match(steps[0]!, /Choose/);
-    assert.match(steps[1]!, /form/);
-    assert.match(steps[2]!, /Add to changes/);
-    assert.match(steps[3]!, /Changes[\s\S]*Save to files/);
-    assert.ok(page.indexOf('id="edit-guide"') < page.indexOf('data-form="addView"'), 'before the forms');
-  });
-
-  it('says what to do before anything is chosen, and that a diagram needs no choice', () => {
-    assert.match(page, /id="edit-target"[^>]*>Nothing is chosen yet\./);
-    assert.match(page, /You can add a diagram below without choosing anything/);
-  });
-
-  it('introduces every form in a sentence, so nobody has to guess what it does', () => {
-    const cards = [...forms.matchAll(/<form data-form="(\w+)">([\s\S]*?)<\/form>/g)];
-    assert.equal(cards.length, 10);
-    for (const [, name, body] of cards) assert.match(body!, /<\/summary><p class="hint">[^<]{30,}<\/p>/, `${name} has no introduction`);
-  });
-
-  it('has a form for a rule and one for a decision, shown without choosing anything', () => {
-    assert.ok(page.includes(arrangeHtml()), 'the Edit tab explains moving boxes and has the Auto-arrange button');
-    assert.match(arrangeHtml(), /Drag a box[\s\S]*Click a line to bend it[\s\S]*Drag the text of a line[\s\S]*Shift with an arrow key[\s\S]*topo\.layout\.json[\s\S]*id="tidy-line" disabled[^>]*>Put this line back to automatic<[\s\S]*id="tidy"[^>]*>Auto-arrange this diagram</);
-    assert.ok(page.indexOf('data-form="addRule"') < page.indexOf('<div id="forms" hidden>'));
-    assert.ok(page.indexOf('data-form="addDecision"') < page.indexOf('<div id="forms" hidden>'));
-    const rule = ruleFormHtml();
-    assert.match(rule, /<option selected>deny relationship<\/option><option>require element<\/option>/);
-    assert.match(rule, /name="where"[^>]*required[^>]*placeholder="target\.kind == datastore"/);
-    assert.match(rule, /name="when"[^>]*placeholder="lifecycle == production"/);
-    assert.match(rule, /<option selected>error<\/option><option>warning<\/option><option>info<\/option>/);
-    assert.match(rule, /Letters, digits, - and _/);
-    assert.match(rule, /exists, and, or, not, in/);
-    const decision = decisionFormHtml();
-    assert.match(decision, /name="path"[^>]*required[^>]*placeholder="\.\/docs\/adr\/0001-use-queues\.md"/);
-    assert.match(decision, /name="affects"[^>]*list="all-paths"/);
-    assert.match(decision, /create the file first|Create the file/i);
-  });
-
-  it('explains the identifier fields and gives each an example to follow', () => {
-    for (const name of ['rename', 'addElement', 'addView']) {
-      const body = new RegExp(`<form data-form="${name}">[\\s\\S]*?</form>`).exec(forms)![0];
-      assert.match(body, /Letters, digits, - and _/, `${name} explains identifiers`);
-      assert.match(body, /<input name="(id|newId)"[^>]*placeholder="[a-z][a-z0-9-]*"/, `${name} has an example`);
-    }
-    assert.match(forms, /name="target"[^>]*placeholder="[^"]+"/);
-    assert.match(forms, /name="label"[^>]*placeholder="[^"]+"/);
-  });
-
-  it('suggests what to do with each kind of thing, and has an answer for a kind it does not know', () => {
-    assert.match(editHint('system'), /container/);
-    assert.match(editHint('person'), /connect/i);
-    assert.match(editHint('container'), /component/);
-    assert.match(editHint('team'), /owns|owner/i);
-    for (const kind of ELEMENT_KINDS) assert.ok(editHint(kind).length > 20, kind);
-    assert.match(editHint('made-up-kind'), /Pick a form below/);
-  });
-
-  it('tells the page which kind was chosen and what to do with it', () => {
-    assert.match(JS, /d\.hint/);
-    assert.match(JS, /d\.kind/);
-    assert.match(JS, /id="edit-hint"|edit-hint/);
-    assert.match(page, /id="edit-hint"/);
-  });
-});
-
-describe('the edit forms', () => {
-  const html = formsHtml();
-
-  it('has one form for each kind of change', () => {
-    for (const name of ['setTitle', 'rename', 'addElement', 'addRelationship', 'setProperty', 'removeProperty', 'removeElement']) {
-      assert.match(html, new RegExp(`data-form="${name}"`), name);
-    }
-  });
-
-  it('keeps the form that adds a diagram out of the ones that wait for a choice, so it is always there', () => {
-    assert.doesNotMatch(html, /data-form="addView"/);
-    assert.match(diagramFormHtml(), /data-form="addView"/);
-    assert.match(diagramFormHtml(), /<option selected>container<\/option>/);
-    const page = panelHtml(load(CLEAN), false);
-    assert.ok(page.indexOf('data-form="addView"') < page.indexOf('<div id="forms" hidden>'), 'before the hidden forms, not inside them');
-  });
-
-  it('offers kinds, lifecycles and visibilities as choices', () => {
-    assert.match(html, /<option selected>container<\/option>/);
-    assert.match(datalists(load(hostile)), /<datalist id="hints-lifecycle"><option>experimental<\/option>/);
-    assert.match(datalists(load(hostile)), /<datalist id="hints-visibility"><option>public<\/option><option>partner<\/option>/);
-    assert.doesNotMatch(html, /<option>workspace<\/option>/);
-  });
-
-  it('offers every element and every team as a pick-list', () => {
-    const lists = datalists(load(hostile));
-    assert.match(lists, /<datalist id="all-paths">[\s\S]*value="s\.c"/);
-    assert.match(lists, /<datalist id="owners"><option value="[^"]*p">/);
-  });
-});
-
 describe('the styles', () => {
   it('give the selected item and the tabs a look', () => {
     assert.match(CSS, /\.item\.selected/);
@@ -452,9 +349,9 @@ describe('the explorer and details, after the review', () => {
 
   it('explains disabled buttons with a line of text, not only a grey button', () => {
     const page = panelHtml(model, false);
-    assert.match(page, /id="bar-hint"[^>]*>Nothing to save yet/);
-    assert.match(page, /id="forms" hidden/);
-    assert.match(page, /Nothing is chosen yet/);
+    assert.match(page, /id="ed-save"[^>]*disabled/);
+    assert.match(page, /id="ed-state" class="state" role="status"/);
+    assert.match(page, /aria-label="Workspace text"/);
     assert.match(CSS, /\[hidden\]\{display:none!important\}/);
     assert.match(CSS, /#explorer\{order:-1;flex:none/);
   });
@@ -483,24 +380,6 @@ describe('the explorer and details, after the review', () => {
     const m = load(CLEAN);
     m.diagnostics.push({ severity: 'warning', code: 'odd', message: 'm', file: m.files[0]!.file.path, span: { start: m.files[0]!.file.text.length + 5, end: m.files[0]!.file.text.length + 6 } });
     assert.doesNotMatch(problemsHtml(m), /Show /);
-  });
-
-  it('folds out only the first form, and labels the forms in plain words', () => {
-    const forms = formsHtml();
-    assert.equal(forms.match(/<details class="card" open>/g)!.length, 1);
-    assert.match(forms, /Add a connection/);
-    assert.match(forms, /Delete this element/);
-    assert.match(forms, /New identifier/);
-  });
-
-  it('has a banner, a tab list that can be driven by keys, and a bar that stays visible', () => {
-    const page = panelHtml(model, false);
-    assert.match(page, /id="banner" role="status" hidden/);
-    assert.match(page, /role="tablist" id="tabs"/);
-    assert.match(page, /id="t-edit"[^>]*tabindex="-1"/);
-    assert.match(page, /id="p-edit"[^>]*tabindex="0"/);
-    assert.match(page, /id="bar"[\s\S]*id="save"/);
-    assert.match(page, /Undo last save<\/button> <button id="redo" disabled>Redo/);
   });
 
   it('has colours that work in both themes and a layout for small windows', () => {
@@ -1034,26 +913,7 @@ describe('dropping boxes on the page', () => {
 describe('the page script', () => {
   it('is valid and starts without touching anything it should not', () => {
     const page = browser({});
-    assert.equal(page.byId('staged-count').textContent, '0');
-    assert.equal(page.byId('preview').disabled, true);
-    assert.equal(page.byId('staged-empty').hidden, false);
-    assert.equal(page.byId('bar-count').textContent, 'No changes yet');
     assert.equal(page.byId('banner').hidden, false, 'the stand-in starts every element visible; the real banner starts hidden in the markup');
-  });
-
-  it('shows the details of what you click, fills the title form and reveals it on the diagram', async () => {
-    const page = browser({ '/api/element': element });
-    await page.select('shop.web');
-    await tick();
-    assert.equal(page.byId('p-details').innerHTML, '<p>Hello</p>');
-    assert.equal(page.byId('edit-target').textContent, 'Changing Shop (container, shop.web)');
-    assert.equal(page.byId('edit-hint').textContent, 'Add components inside it.');
-    assert.equal(page.byId('edit-hint').hidden, false);
-    assert.equal(page.byId('in-title').value, 'Shop');
-    assert.equal(page.byId('in-description').value, 'Sells');
-    assert.equal(page.byId('forms').hidden, false);
-    assert.deepEqual(page.revealed, ['shop.web']);
-    assert.match(page.calls[0]!.url, /^\/api\/element\?path=shop\.web$/);
   });
 
   it('shows the details of something that is not drawn without hunting for it on the diagram', async () => {
@@ -1062,15 +922,6 @@ describe('the page script', () => {
     assert.equal(page.byId('p-details').innerHTML, '<p>Hello</p>');
     assert.deepEqual(page.revealed, []);
     assert.equal(page.byId('toast').textContent, '', 'no scolding');
-  });
-
-  it('hides the forms for something imported and says why', async () => {
-    const page = browser({ '/api/element': { json: { html: '', readOnly: true } } });
-    await page.select('lib.x');
-    assert.equal(page.byId('forms').hidden, true);
-    assert.equal(page.byId('edit-target').textContent, 'lib.x is imported, so it is read only.');
-    assert.equal(page.byId('edit-hint').hidden, true, 'no suggestion for something you cannot change');
-    assert.equal(page.byId('in-title').value, '');
   });
 
   it('says so when the details cannot be loaded', async () => {
@@ -1094,199 +945,6 @@ describe('the page script', () => {
     bare.window.topologue = undefined;
     bare.click({ '[data-reveal]': { dataset: { target: 'a' } } });
     assert.deepEqual(bare.revealed, []);
-  });
-
-  it('asks you to pick something first', () => {
-    const page = browser({});
-    page.handlers.get('submit')!(page.form('rename', { newId: 'x' }));
-    assert.equal(page.byId('toast').textContent, 'Click a box or a list item first.');
-    assert.equal(page.byId('staged-count').textContent, '0');
-  });
-
-  it('adds a rule and a decision without anything being chosen first', async () => {
-    const items: Fake[] = [];
-    const page = browser({});
-    page.byId('staged').append = (li: Fake) => items.push(li);
-    page.handlers.get('submit')!(page.form('addRule', { id: 'owned', title: 'Has an owner', check: 'require element', when: 'lifecycle == production', where: 'owner exists', severity: 'error' }));
-    page.handlers.get('submit')!(page.form('addRule', { id: 'plain', title: 'No datastores', check: 'deny relationship', when: '', where: 'target.kind == datastore', severity: 'warning' }));
-    page.handlers.get('submit')!(page.form('addDecision', { path: './adr/0001.md', affects: 'shop, shop.web ,' }));
-    page.handlers.get('submit')!(page.form('addDecision', { path: './adr/0002.md', affects: '' }));
-    assert.equal(page.byId('staged-count').textContent, '4');
-    page.byId('t-changes').onclick();
-    const saved = JSON.parse(page.session.get('topologue-ui')!) as { staged: unknown[] };
-    assert.deepEqual(saved.staged, [
-      { op: 'addRule', id: 'owned', title: 'Has an owner', check: 'require element', when: 'lifecycle == production', where: 'owner exists', severity: 'error' },
-      { op: 'addRule', id: 'plain', title: 'No datastores', check: 'deny relationship', where: 'target.kind == datastore', severity: 'warning' },
-      { op: 'addDecision', path: './adr/0001.md', affects: ['shop', 'shop.web'] },
-      { op: 'addDecision', path: './adr/0002.md' },
-    ]);
-    const words = items.slice(-4).map((li) => li.textContent as string);
-    assert.match(words[0]!, /^Add the rule owned \(“Has an owner”\)/);
-    assert.match(words[2]!, /^Record the decision \.\/adr\/0001\.md affecting shop, shop\.web/);
-    assert.match(words[3]!, /^Record the decision \.\/adr\/0002\.md /);
-  });
-
-  it('adds a diagram without anything being chosen first', async () => {
-    const page = browser({});
-    page.handlers.get('submit')!(page.form('addView', { type: 'container', id: 'shop-inside', title: 'Inside', scope: 'shop' }));
-    assert.equal(page.byId('staged-count').textContent, '1');
-    assert.equal(page.byId('toast').textContent, 'Added. 1 waiting to be saved.');
-    page.handlers.get('submit')!(page.form('addView', { type: 'landscape', id: 'all', title: '', scope: '' }));
-    assert.equal(page.byId('staged-count').textContent, '2');
-    page.byId('t-changes').onclick();
-    const saved = JSON.parse(page.session.get('topologue-ui')!) as { staged: unknown[] };
-    assert.deepEqual(saved.staged, [{ op: 'addView', id: 'shop-inside', type: 'container', scope: 'shop', title: 'Inside' }, { op: 'addView', id: 'all', type: 'landscape' }]);
-  });
-
-  it('collects changes, checks them on its own, and saves', async () => {
-    const page = browser({
-      '/api/element': element,
-      '/api/preview': { json: { ok: true, version: 'v1', diff: '+a\n-b\n@@ x\n', errors: [], introduced: [], warnings: ['careful'], files: 2 } },
-      '/api/save': { json: { ok: true, files: 2 } },
-    });
-    await page.select('a');
-    const submit = page.handlers.get('submit')!;
-    submit(page.form('setTitle', { title: ' New ', description: '' }));
-    submit(page.form('rename', { newId: 'b' }));
-    submit(page.form('addElement', { kind: 'container', id: 'c', title: '' }));
-    submit(page.form('addRelationship', { target: 'z', label: 'calls' }, { elements: { async: { checked: true } } }));
-    submit(page.form('setProperty', { key: 'owner', value: 'p' }));
-    submit(page.form('removeProperty', { key: 'owner' }));
-    submit(page.form('removeElement', {}));
-    assert.equal(page.byId('staged-count').textContent, '7');
-    assert.equal(page.byId('bar-count').textContent, '7 changes waiting');
-    assert.equal(page.byId('toast').textContent, 'Added. 7 waiting to be saved.');
-
-    const check = page.timers.at(-1)!;
-    await check();
-    const preview = page.calls.find((c) => c.url === '/api/preview')!;
-    assert.equal(preview.init!.headers!['x-topologue-token'], 'tok');
-    assert.deepEqual(JSON.parse(preview.init!.body!).ops, [
-      { op: 'setTitle', element: 'a', title: 'New' }, { op: 'rename', element: 'a', newId: 'b' },
-      { op: 'addElement', parent: 'a', kind: 'container', id: 'c' }, { op: 'addRelationship', source: 'a', target: 'z', label: 'calls', async: true },
-      { op: 'setProperty', element: 'a', key: 'owner', value: 'p' }, { op: 'removeProperty', element: 'a', key: 'owner' }, { op: 'removeElement', element: 'a' },
-    ]);
-    assert.equal(page.byId('save').disabled, false);
-    assert.match(page.byId('note').textContent, /Preview OK: 2 files will change\..*careful/);
-    assert.equal(page.byId('note').attributes.role, 'status');
-
-    await page.byId('save').onclick();
-    assert.equal(JSON.parse(page.calls.find((c) => c.url === '/api/save')!.init!.body!).version, 'v1');
-    assert.equal(page.reloads.length, 1);
-    assert.equal(page.session.get('topologue-banner'), 'Saved 7 changes to 2 files.');
-    assert.deepEqual(JSON.parse(page.session.get('topologue-ui')!).staged, []);
-  });
-
-  it('says "1 change" and "1 file" in the singular', async () => {
-    const page = browser({ '/api/element': element, '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } }, '/api/save': { json: { ok: true, files: 1 } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    assert.equal(page.byId('bar-count').textContent, '1 change waiting');
-    await page.byId('preview').onclick();
-    assert.match(page.byId('note').textContent, /1 file will change/);
-    await page.byId('save').onclick();
-    assert.equal(page.session.get('topologue-banner'), 'Saved 1 change to 1 file.');
-  });
-
-  it('reports a refused check as an alert, and will not save', async () => {
-    const page = browser({
-      '/api/element': element,
-      '/api/preview': { json: { ok: false, version: 'v', diff: '', errors: ['Unknown element'], introduced: ['bad'], warnings: [], files: 0 } },
-    });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await page.byId('preview').onclick();
-    assert.equal(page.byId('save').disabled, true);
-    assert.match(page.byId('note').textContent, /Not saved yet: Unknown element; bad/);
-    assert.equal(page.byId('note').attributes.role, 'alert');
-    assert.match(page.byId('note').className, /bad/);
-    await page.byId('save').onclick();
-    assert.equal(page.calls.some((c) => c.url === '/api/save'), false, 'save must wait for a good check');
-  });
-
-  it('shows what the server says when the request itself is refused, and keeps the changes', async () => {
-    const page = browser({ '/api/element': element, '/api/preview': { json: { error: 'Send JSON.' } }, '/api/save': { json: { ok: false, error: 'stale' } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await page.byId('preview').onclick();
-    assert.equal(page.byId('note').textContent, 'Send JSON.');
-    assert.equal(page.byId('staged-count').textContent, '1');
-  });
-
-  it('keeps the changes and says so when the server cannot be reached', async () => {
-    const page = browser({ '/api/element': element }, { fail: true });
-    page.handlers.get('submit')!(page.form('addElement', { kind: 'system', id: 's', title: '' }));
-    await page.byId('preview').onclick();
-    assert.match(page.byId('note').textContent, /did not answer.*still here/);
-    assert.equal(page.byId('staged-count').textContent, '1');
-  });
-
-  it('refuses a stale save and shows the reason', async () => {
-    const page = browser({
-      '/api/element': element,
-      '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } },
-      '/api/save': { json: { ok: false, errors: ['e1'], introduced: ['e2'] } },
-    });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await page.byId('preview').onclick();
-    await page.byId('save').onclick();
-    assert.match(page.byId('note').textContent, /Not saved: e1; e2/);
-    assert.equal(page.reloads.length, 0);
-    const bare = browser({
-      '/api/element': element,
-      '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } },
-      '/api/save': { json: { ok: false } },
-    });
-    await bare.select('a');
-    bare.handlers.get('submit')!(bare.form('removeElement', {}));
-    await bare.byId('preview').onclick();
-    await bare.byId('save').onclick();
-    assert.equal(bare.byId('note').textContent, 'Not saved: ');
-  });
-
-  it('ignores a check that was overtaken by a newer change', async () => {
-    const page = browser({ '/api/element': element, '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    const pending = page.byId('preview').onclick();
-    page.byId('discard').onclick();
-    await pending;
-    assert.equal(page.byId('save').disabled, true);
-  });
-
-  it('removes a staged change, or all of them', async () => {
-    const page = browser({ '/api/element': element });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    page.byId('discard').onclick();
-    assert.equal(page.byId('staged-count').textContent, '0');
-    assert.equal(page.byId('staged-empty').hidden, false);
-    page.byId('preview').onclick();
-    assert.equal(page.calls.filter((c) => c.url === '/api/preview').length, 0, 'nothing to check');
-  });
-
-  it('describes each kind of change in words', async () => {
-    const kept: string[] = [];
-    const items: Fake[] = [];
-    const page = browser({ '/api/element': element });
-    page.byId('staged').append = (li: Fake) => items.push(li);
-    await page.select('a');
-    const submit = page.handlers.get('submit')!;
-    submit(page.form('setTitle', { title: 'T', description: 'D' }));
-    submit(page.form('setTitle', { title: '', description: 'D' }));
-    submit(page.form('rename', { newId: 'b' }));
-    submit(page.form('addElement', { kind: 'system', id: 's', title: '' }));
-    submit(page.form('addRelationship', { target: 'z' }));
-    submit(page.form('addRelationship', { target: 'z' }, { elements: { async: { checked: true } } }));
-    submit(page.form('setProperty', { key: 'k', value: 'v' }));
-    submit(page.form('removeProperty', { key: 'k' }));
-    submit(page.form('removeElement', {}));
-    kept.push(...items.slice(-9).map((li) => li.textContent as string));
-    assert.deepEqual(kept.map((t) => t.trim()), [
-      'Set title of a to “T” and its description', 'Set title of a and its description', 'Rename a to b', 'Add system s inside a', 'Connect a -> z', 'Connect a ~> z',
-      'Set k of a to v', 'Remove k from a', 'Remove a',
-    ]);
   });
 
   it('undoes the last save, or says why it cannot', async () => {
@@ -1353,29 +1011,6 @@ describe('the page script', () => {
     assert.equal(page.calls.length, before, 'the same element: nothing to fetch');
   });
 
-  it('keeps the selection, the tab, the view, the filter and the changes across a reload', async () => {
-    const page = browser({ '/api/element': element, '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    page.byId('t-changes').onclick();
-    page.byId('explorer-filter').value = 'shop';
-    const saved = JSON.parse(page.session.get('topologue-ui')!) as Record<string, unknown>;
-    assert.deepEqual([saved.selected, saved.tab, saved.view], ['a', 't-changes', 2]);
-    assert.deepEqual(saved.staged, [{ op: 'removeElement', element: 'a' }]);
-    assert.deepEqual(saved.boxes, { 2: [10, 20, 300, 200] }, 'pan and zoom are kept across a reload');
-
-    const again = browser({ '/api/element': element }, { session: { 'topologue-ui': JSON.stringify({ ...saved, filter: 'shop' }) } });
-    await tick();
-    await tick();
-    assert.equal(again.byId('staged-count').textContent, '1');
-    assert.equal(again.byId('explorer-filter').value, 'shop');
-    assert.equal(again.byId('edit-target').textContent, 'Changing Shop (container, a)');
-    assert.equal(again.byId('p-changes').hidden, false);
-    assert.ok(again.revealed.includes('view 2'));
-    assert.ok(again.revealed.includes('boxes {"2":[10,20,300,200]}'), 'pan and zoom come back');
-    assert.equal(again.timers.length, 1, 'the restored changes are checked again');
-  });
-
   it('does not restore a tab number the workspace does not have', async () => {
     const saved = JSON.stringify({ view: 7, staged: [], boxes: {} });
     const fewer = browser({}, { session: { 'topologue-ui': saved }, views: 3 });
@@ -1385,64 +1020,21 @@ describe('the page script', () => {
   });
 
   it('keeps the saved state to the workspace it was saved in', async () => {
-    const other = JSON.stringify({ at: '?workspace=acme-retail', view: 2, selected: 'a', staged: [{ op: 'removeElement', element: 'a' }], filter: 'shop' });
+    const other = JSON.stringify({ at: '?workspace=acme-retail', view: 2, selected: 'a', filter: 'shop' });
     const moved = browser({ '/api/element': element }, { session: { 'topologue-ui': other }, search: '?workspace=acme-payments' });
     await tick();
-    assert.equal(moved.byId('staged-count').textContent, '0', 'changes staged in another workspace are not carried over');
     assert.equal(moved.byId('explorer-filter').value, '');
     assert.deepEqual(moved.revealed.filter((r) => r.startsWith('view')), []);
     const same = browser({ '/api/element': element }, { session: { 'topologue-ui': other }, search: '?workspace=acme-retail' });
-    assert.equal(same.byId('staged-count').textContent, '1', 'the same workspace still restores');
+    assert.equal(same.byId('explorer-filter').value, 'shop', 'the same workspace still restores');
   });
 
   it('survives rubbish in the saved state', async () => {
     const broken = browser({}, { session: { 'topologue-ui': '{nope' } });
-    assert.equal(broken.byId('staged-count').textContent, '0');
-    const odd = browser({}, { session: { 'topologue-ui': JSON.stringify({ staged: [{ op: 'constructor' }, null, { op: 7 }, { op: 'removeElement', element: 'a' }], filter: 7, tab: 't-problems' }) } });
-    assert.equal(odd.byId('staged-count').textContent, '1');
+    assert.equal(broken.byId('explorer-filter').value, '');
+    const odd = browser({}, { session: { 'topologue-ui': JSON.stringify({ filter: 7, tab: 't-problems' }) } });
     assert.equal(odd.byId('explorer-filter').value, '');
     assert.equal(odd.byId('p-problems').hidden, false);
-    const notList = browser({}, { session: { 'topologue-ui': JSON.stringify({ staged: 'x', view: 0 }) } });
-    assert.equal(notList.byId('staged-count').textContent, '0');
-  });
-
-  it('warns before leaving with changes that are not saved', async () => {
-    const page = browser({ '/api/element': element });
-    const leave = page.windowHandlers.get('beforeunload')!;
-    const idle = { prevented: false, returnValue: undefined as unknown, preventDefault() { this.prevented = true; } };
-    leave(idle);
-    assert.equal(idle.prevented, false);
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    const busy = { prevented: false, returnValue: undefined as unknown, preventDefault() { this.prevented = true; } };
-    leave(busy);
-    assert.equal(busy.prevented, true);
-    assert.equal(busy.returnValue, '');
-  });
-
-  it('does not warn when the page reloads itself', async () => {
-    const page = browser({ '/api/element': element, '/api/undo': { json: { ok: true } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await page.byId('undo').onclick();
-    const event = { prevented: false, preventDefault() { this.prevented = true; } };
-    page.windowHandlers.get('beforeunload')!(event);
-    assert.equal(event.prevented, false);
-  });
-
-  it('reloads when the files change, unless changes are waiting or the tab is hidden', async () => {
-    const page = browser({ '/api/version': { json: { version: 'new' } }, '/api/element': element });
-    const poll = page.intervals[0]! as () => Promise<void>;
-    await poll();
-    assert.equal(page.reloads.length, 1);
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await poll();
-    assert.equal(page.reloads.length, 1, 'changes are waiting');
-    page.byId('discard').onclick();
-    const offline = browser({}, { fail: true });
-    await (offline.intervals[0]! as () => Promise<void>)();
-    assert.equal(offline.reloads.length, 0);
   });
 
   it('filters the list, opens what holds a match, and says when nothing matches', () => {
@@ -1509,24 +1101,6 @@ describe('the page script', () => {
     assert.equal(page.byId('list-toggle').attributes['aria-expanded'], 'true');
     page.byId('list-toggle').onclick();
     assert.equal(page.byId('list-toggle').attributes['aria-expanded'], 'false');
-  });
-
-  it('suggests values that fit the property being set', () => {
-    const page = browser({});
-    const input = page.handlers.get('input')!;
-    const field = (name: string, value: string, inForm = true) => ({ target: { name, value, closest: () => (inForm ? {} : null) } });
-    input(field('key', 'lifecycle'));
-    assert.equal(page.byId('in-value').attributes.list, 'hints-lifecycle');
-    input(field('key', ' visibility '));
-    assert.equal(page.byId('in-value').attributes.list, 'hints-visibility');
-    input(field('key', 'owner'));
-    assert.equal(page.byId('in-value').attributes.list, 'owners');
-    input(field('key', 'technology'));
-    assert.equal(page.byId('in-value').attributes.list, '');
-    input(field('key', 'owner', false));
-    input({ target: { name: 'other', value: 'owner', closest: () => ({}) } });
-    input({ target: null });
-    assert.equal(page.byId('in-value').attributes.list, '');
   });
 
   it('selects a box by clicking or pressing a key on it, but not after dragging', async () => {

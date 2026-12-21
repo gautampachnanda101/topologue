@@ -198,3 +198,97 @@ describe('saving a draft', () => {
     assert.equal(s.call('POST', '/api/draft/save', { force: 'yes' }).status, 400);
   }));
 });
+
+describe('cards that write text', () => {
+  const connect = { op: 'addRelationship', source: 'user', target: 'app', label: 'asks' };
+  it('shows exactly what a card would write, without keeping it', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    const res = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addElement', kind: 'person', id: 'admin', title: 'Admin' }], dry: true });
+    assert.equal(res.status, 200);
+    assert.match(res.body.diff, /\+person admin "Admin"/);
+    assert.equal(s.get('/api/source').body.files[0].dirty, false);
+  }));
+
+  it('writes the same text into the draft, in the same place, and says which line to show', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    const op = { ops: [{ op: 'addElement', kind: 'person', id: 'admin', title: 'Admin' }] };
+    const shown = s.call('POST', '/api/draft/ops', { ...op, dry: true }).body;
+    const res = s.call('POST', '/api/draft/ops', op);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.diff, shown.diff);
+    assert.equal(res.body.files[0].file, 'workspace.topo');
+    assert.equal(res.body.files[0].text, s.get('/api/source').body.files[0].text);
+    assert.match(res.body.files[0].text, /person admin "Admin"/);
+    assert.equal(res.body.files[0].line, res.body.files[0].text.split('\n').findIndex((l: string) => l.startsWith('person admin')) + 1);
+    assert.equal(readFileSync(join(dir, 'workspace.topo'), 'utf8'), GOOD);
+  }));
+
+  it('builds on the text already typed, not on the saved file', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('workspace.topo', GOOD + 'person boss "Boss"\n');
+    const res = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addRelationship', source: 'boss', target: 'app', label: 'runs' }] });
+    assert.equal(res.status, 200);
+    assert.match(res.body.files[0].text, /person boss "Boss"/);
+    assert.match(res.body.files[0].text, /boss -> app "runs"/);
+  }));
+
+  it('refuses what cannot be written, saying why', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    const self = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addRelationship', source: 'app', target: 'app' }] });
+    assert.equal(self.status, 422);
+    assert.ok(self.body.errors.length > 0);
+    assert.match(self.body.errors[0], /itself/);
+    const again = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addRelationship', source: 'user', target: 'app', label: 'uses' }] });
+    assert.match(again.body.errors[0], /already connects/);
+    assert.equal(s.call('POST', '/api/draft/ops', { ops: [{ op: 'nothing' }] }).status, 400);
+    assert.equal(s.call('POST', '/api/draft/ops', { ops: [{ op: 'setTitle', element: 'app', title: 'App' }] }).status, 422, 'nothing changes');
+  }));
+
+  it('waits while the text has a mistake in it', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('workspace.topo', GOOD + 'buyer -> app\n');
+    const res = s.call('POST', '/api/draft/ops', { ops: [connect] });
+    assert.equal(res.status, 422);
+    assert.match(res.body.errors[0], /Fix the problems/);
+  }));
+
+  it('needs the token and JSON like every other change', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    assert.equal(s.call('POST', '/api/draft/ops', { ops: [connect] }, { 'x-topologue-token': 'nope' }).status, 403);
+    assert.equal(s.call('POST', '/api/draft/ops', { dry: true }).status, 400);
+  }));
+});
+
+describe('the page while the text has a mistake', () => {
+  it('keeps drawing the last text that worked, and carries the diagram data the editor needs', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('workspace.topo', GOOD.replace('"App"', '"Shop"'));
+    s.draft('workspace.topo', GOOD.replace('"App"', '"Shop"') + 'buyer -> app\n');
+    const page = s.get('/').text;
+    assert.match(page, /Shop/);
+    assert.doesNotMatch(page, /This workspace has errors/);
+    const data = JSON.parse(/<script type="application\/json" id="topo-data">(.*?)<\/script>/s.exec(page)![1]!.replace(/\\u003c/g, '<'));
+    assert.deepEqual(data.views.map((v: { id: string; type: string }) => [v.id, v.type]), [['landscape', 'landscape'], ['context-app', 'context'], ['container-app', 'container']]);
+    assert.ok(data.elements.some((e: { path: string; kind: string }) => e.path === 'app' && e.kind === 'system'));
+    assert.deepEqual(data.drafts, ['workspace.topo']);
+    assert.ok(Array.isArray(data.kinds) && data.kinds.includes('system'));
+  }));
+
+  it('falls back to the saved files when the very first thing typed was a mistake', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('workspace.topo', GOOD + 'buyer -> app\n');
+    const page = s.get('/').text;
+    assert.match(page, /App/);
+    assert.doesNotMatch(page, /This workspace has errors/);
+  }));
+
+  it('still says so when the saved files themselves have errors', withWorkspace('buyer -> app\n', (dir) => {
+    assert.match(api(dir).get('/').text, /This workspace has errors/);
+  }));
+
+  it('follows the draft when the text is fine', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('workspace.topo', GOOD.replace('"App"', '"Shop"'));
+    assert.match(s.get('/').text, /Shop/);
+  }));
+});

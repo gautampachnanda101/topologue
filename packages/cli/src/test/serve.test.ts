@@ -578,7 +578,7 @@ describe('creating a workspace from the page', () => {
   it('puts a New workspace button beside the workspace selector', inFolder(['alpha'], (dir) => {
     const page = server(dir).call('GET', '/').body;
     assert.match(page, /<button type="button" id="newws" aria-label="New workspace" title="New workspace">\+ New<\/button>/);
-    assert.match(page, /<form id="newws-form" hidden>/);
+    assert.match(page, /<form id="newws-form" class="pop" hidden>/);
     assert.match(page, /name="name"[^>]*pattern=/);
   }));
 

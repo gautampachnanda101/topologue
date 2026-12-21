@@ -3,6 +3,7 @@
  * the explorer, the details of one element, the problems list and the edit forms.
  * Every piece of text from the workspace goes through `esc`, because workspace files are untrusted.
  */
+import { EDITOR_CSS, EDITOR_JS, editorHtml } from './editor-ui.js';
 import { check, ELEMENT_KINDS, LIFECYCLES, VISIBILITIES, layerNames, layerOf, layerTitle, type Element, type Model } from '@topologue/core';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -190,38 +191,6 @@ export function arrangeHtml(): string {
     '<button type="button" id="tidy" title="Put every box and line in the diagram you are looking at back to automatic placement">Auto-arrange this diagram</button></div>';
 }
 
-/** The form that adds a diagram. It needs nothing to be chosen first, so it is always shown. */
-export function diagramFormHtml(): string {
-  return form('addView', 'Add a diagram', 'Add another picture of your workspace. Choose its type, give it a short name, and say what it is about. You do not need to choose anything first.',
-      `<label>Type<select name="type">${opt(['container', 'landscape', 'context', 'component', 'dynamic', 'deployment'], 'container')}</select></label>` + IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="overview" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title shown on the tab') +
-      field('scope', 'What it is about (leave empty for everything)', 'list="all-paths" id="in-scope"') + '<p class="muted">Container and component diagrams are about a system or container; dynamic ones about a flow; deployment ones about a deployment.</p>', 'Add this diagram');
-}
-
-/** The form that adds a rule. Always shown, because a rule is about the whole workspace. */
-export function ruleFormHtml(): string {
-  return form('addRule', 'Add a rule', 'A rule is a check your workspace must keep passing. Give it a name, say what it forbids or requires, and how serious a breach is. You do not need to choose anything first.',
-      IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="no-direct-db" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'What the rule says, in a sentence', 'required placeholder="Only the order service reads the orders database"') +
-      `<label>Kind of check<select name="check">${opt(['deny relationship', 'require element'], 'deny relationship')}</select></label>` +
-      '<p class="hint">Deny relationship fails when a connection matches the condition. Require element fails when an element that matches “only when” does not meet the condition.</p>' +
-      field('when', 'Only when (require element only, optional)', 'placeholder="lifecycle == production"') +
-      field('where', 'Condition', 'required placeholder="target.kind == datastore"') +
-      '<p class="hint">Conditions compare things with ==, !=, and use exists, and, or, not, in. For example owner exists, or source.kind == person and target.kind == datastore.</p>' +
-      `<label>How serious<select name="severity">${opt(['error', 'warning', 'info'], 'error')}</select></label>`, 'Add this rule');
-}
-
-/** The form that records a decision. Always shown. */
-export function decisionFormHtml(): string {
-  return form('addDecision', 'Record a decision', 'Link a decision record (such as an ADR written in Markdown) to the parts of the workspace it affects. Create the file first; the check warns if it is missing. You do not need to choose anything first.',
-      field('path', 'Path to the decision file', 'required placeholder="./docs/adr/0001-use-queues.md"') +
-      field('affects', 'What it affects (names separated by commas, optional)', 'list="all-paths" placeholder="shop.web, shop.api"'), 'Record this decision');
-}
-
-/** The edit forms. Each one is a fold-out card that builds a single change and adds it to the list of changes. */
-const form = (id: string, title: string, help: string, body: string, button = 'Add to changes', open = false) =>
-    `<form data-form="${id}"><details class="card"${open ? ' open' : ''}><summary>${esc(title)}</summary><p class="hint">${esc(help)}</p>${body}<button type="submit">${esc(button)}</button></details></form>`;
-const field = (name: string, text: string, extra = '') => `<label>${esc(text)}<input name="${name}" autocomplete="off" ${extra}></label>`;
-const IDENTIFIER_HELP = '<p class="hint">Letters, digits, - and _, starting with a letter or underscore. It shows up in paths such as shop.web.</p>';
-
 /** What you could do with the chosen kind of thing, in a sentence. Shown above the forms. */
 const HINTS: Record<string, string> = {
   person: 'A person or role. Connect it to the systems it uses, and say in words what it does there.',
@@ -237,21 +206,7 @@ const HINTS: Record<string, string> = {
   enterprise: 'The whole organisation. Add organisations, domains and teams inside it.',
   domain: 'A business domain. Add the systems and teams that belong to it.',
 };
-export const editHint = (kind: string): string => HINTS[kind] ?? 'Pick a form below to change it.';
-
-export function formsHtml(): string {
-  return form('setTitle', 'Change the title or description', 'The title is the name written on its box. The description is the sentence under it, and what readers see when they click it.', field('title', 'Title', 'id="in-title" placeholder="Checkout"') + field('description', 'Description', 'id="in-description" placeholder="Takes the order and the payment"'), 'Add to changes', true) +
-    form('rename', 'Rename (change its identifier)', 'Change its short name, the one used in paths and in connections. Every line that points at it is updated for you.', IDENTIFIER_HELP + field('newId', 'New identifier', 'required placeholder="checkout" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"')) +
-    form('addElement', 'Add something inside it', 'Put something new inside the chosen box, such as a container inside a system. The kind says what it is. The identifier is its short name, and the title is what the box says.',
-      `<label>Kind<select name="kind">${opt(KINDS, 'container')}</select></label>` + IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="web" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title', 'placeholder="Web app"')) +
-    form('addRelationship', 'Add a connection', 'Draw a line from the chosen box to another one. Start typing to choose the other end from the list. Say in words what the line means, as you would to a colleague.',
-      field('target', 'Connects to', 'required list="all-paths" placeholder="start typing a name"') + field('label', 'What it does, in words', 'placeholder="sends orders to"') + '<label class="check"><input type="checkbox" name="async"> Asynchronous (messages, events)</label>') +
-    form('setProperty', 'Set a property', 'Record a fact about it, such as who owns it, what technology it uses or how critical it is. Pick a property from the list, or type your own.',
-      `<label>Property<input name="key" required list="property-names" autocomplete="off" placeholder="owner"></label><datalist id="property-names">${opt(PROPERTIES)}</datalist>` +
-      field('value', 'Value', 'id="in-value" placeholder="payments-team"')) +
-    form('removeProperty', 'Remove a property', 'Take one of those facts away again.', field('key', 'Property', 'required list="property-names" placeholder="owner"')) +
-    form('removeElement', 'Delete this element', 'Take this element, and everything inside it, out of your files. You see exactly which lines go before anything is saved.', '<p class="muted">The element and everything inside it are taken out of the files. You see exactly which lines go before anything is saved.</p>', 'Add deletion to changes');
-}
+export const editHint = (kind: string): string => HINTS[kind] ?? 'Edit its text, or use the buttons above the text.';
 
 /** The explorer, the inspector and the undo button, filled in from the model. */
 export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<string> = new Set(model.elements.keys()), redoable = false): string {
@@ -262,31 +217,16 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 <div role="tablist" id="tabs" aria-label="Inspector sections" class="tabs">
 <button role="tab" id="t-details" aria-controls="p-details" aria-selected="true" tabindex="0">Details</button>
 <button role="tab" id="t-edit" aria-controls="p-edit" aria-selected="false" tabindex="-1">Edit</button>
-<button role="tab" id="t-changes" aria-controls="p-changes" aria-selected="false" tabindex="-1">Changes <span id="staged-count" class="count">0</span></button>
 <button role="tab" id="t-problems" aria-controls="p-problems" aria-selected="false" tabindex="-1">Problems <span id="problem-count" class="count">${problems}</span></button>
 </div>
-<div id="bar" class="bar"><span id="bar-count">No changes yet</span> <button id="preview" disabled>Preview</button> <button id="save" disabled>Save to files</button> <button id="discard" disabled>Discard</button><p id="bar-hint" class="muted">Nothing to save yet. Choose something, open the Edit tab and make a change.</p></div>
-<p id="note" class="note" role="status"></p>
 <div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0">${overviewHtml(model)}</div>
-<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden><details id="edit-guide" open><summary>How to make a change</summary><ol>
-<li><strong>Choose</strong> a box on the diagram or an item in the list.</li>
-<li>Pick a <strong>form</strong> below. Each one makes a single change, such as a new title or a new connection.</li>
-<li>Press <strong>Add to changes</strong>. Nothing is written to your files yet, and you can add as many as you like.</li>
-<li>Open <strong>Changes</strong>, check the lines in green and red, then press <strong>Save to files</strong>. <strong>Undo last save</strong> takes it back.</li>
-</ol></details>
-<p id="edit-target" class="target">Nothing is chosen yet. Click a box on the diagram or an item in the list, and the forms for changing it appear here. You can add a diagram below without choosing anything.</p><p id="edit-hint" class="hint" hidden></p>${arrangeHtml()}${diagramFormHtml()}${ruleFormHtml()}${decisionFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
-<div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
-<ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
-<pre id="diff" aria-label="What will change"></pre>
-<div class="row"><button id="undo"${undoable ? '' : ' disabled'}>Undo last save</button> <button id="redo"${redoable ? '' : ' disabled'}>Redo</button></div>
-<p class="muted">Undo goes back through your last 50 saves. It only works while this server runs, and only if the files have not been edited since.</p>
-</div>
+<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden>${editorHtml()}${arrangeHtml()}<div class="row"><button id="undo"${undoable ? '' : ' disabled'} hidden>Undo last save</button><button id="redo"${redoable ? '' : ' disabled'} hidden>Redo</button></div></div>
 <div role="tabpanel" id="p-problems" aria-labelledby="t-problems" tabindex="0" hidden>${problemsHtml(model)}</div>
 </aside>
 <div id="toast" role="status" aria-live="polite"></div>`;
 }
 
-export const CSS = `
+export const CSS = EDITOR_CSS + `
 :root{--ok:#2e7d4f;--bad:#b3261e;--warn:#8b6915}
 :root[data-theme=dark]{--ok:#6fcf97;--bad:#ff8a80;--warn:#e6c76b}
 [hidden]{display:none!important}
@@ -400,22 +340,18 @@ try{const r=await fetch('/api/workspace',{method:'POST',headers:{'content-type':
 const j=await r.json();if(r.ok)location.href='/?workspace='+encodeURIComponent(j.name);else e.textContent=j.error}catch{e.textContent='Could not reach the server.'}}})();
 `;
 
-export const JS = `
+const page = (editor: string) => `
 (()=>{
 const $=(id)=>document.getElementById(id);
 const meta=(n)=>document.querySelector('meta[name="'+n+'"]').content;
-const token=meta('topologue-token'),start=meta('topologue-version');
+const token=meta('topologue-token');
 const tabs=[...document.querySelectorAll('#inspector [role=tab]')];
 const store={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}},del(k){try{sessionStorage.removeItem(k)}catch{}}};
-const DESCRIBE={setTitle:(o)=>'Set title of '+o.element+(o.title?' to “'+o.title+'”':'')+(o.description?' and its description':''),rename:(o)=>'Rename '+o.element+' to '+o.newId,
-  addElement:(o)=>'Add '+o.kind+' '+o.id+(o.parent?' inside '+o.parent:''),addView:(o)=>'Add the '+o.type+' diagram '+o.id+(o.scope?' about '+o.scope:''),addRule:(o)=>'Add the rule '+o.id+' (“'+o.title+'”)',addDecision:(o)=>'Record the decision '+o.path+(o.affects?' affecting '+o.affects.join(', '):''),addRelationship:(o)=>'Connect '+o.source+' '+(o.async?'~>':'->')+' '+o.target,
-  setProperty:(o)=>'Set '+o.key+' of '+o.element+' to '+o.value,removeProperty:(o)=>'Remove '+o.key+' from '+o.element,removeElement:(o)=>'Remove '+o.element};
-const HINTS={lifecycle:'hints-lifecycle',visibility:'hints-visibility',owner:'owners'};
-let selected=null,staged=[],previewed=false,version=null,timer=0,tab='t-details',leaving=false;
+let selected=null,tab='t-details',leaving=false,start=meta('topologue-version');
 const toast=(t)=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)};
 const say=(t,bad)=>{const n=$('note');n.textContent=t;n.className=bad?'note bad':'note';n.setAttribute('role',bad?'alert':'status')};
-function persist(){store.set('topologue-ui',JSON.stringify({at:location.search,selected,tab,staged,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0,boxes:window.topologue?window.topologue.saveBoxes():{}}))}
-function openTab(id){tab=id;for(const t of tabs){const on=t.id===id;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}persist()}
+function persist(){if(window.__editorState)store.set('topologue-ed',JSON.stringify(window.__editorState()));store.set('topologue-ui',JSON.stringify({at:location.search,selected,tab,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0,boxes:window.topologue?window.topologue.saveBoxes():{}}))}
+function openTab(id){tab=id;$('inspector').classList.toggle('wide',id==='t-edit');for(const t of tabs){const on=t.id===id;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}persist()}
 tabs.forEach((t)=>{t.onclick=()=>openTab(t.id)});
 $('tabs').addEventListener('keydown',(e)=>{const i=tabs.indexOf(e.target);if(i<0)return;
   const to={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(to===undefined)return;e.preventDefault();
@@ -426,14 +362,10 @@ function reload(){leaving=true;persist();location.reload()}
 async function choose(path,reveal){selected=path;
   document.querySelectorAll('.item.selected').forEach((n)=>n.classList.remove('selected'));
   document.querySelectorAll('.item').forEach((n)=>{if(n.dataset.select===path)n.classList.add('selected')});
-  $('edit-target').textContent='Changing: '+path;
   let r=null;try{r=await fetch('/api/element?path='+encodeURIComponent(path))}catch{}
   if(!r||!r.ok){toast('Could not load '+path+'.');return}
   const d=await r.json();$('p-details').innerHTML=d.html;
-  $('forms').hidden=d.readOnly;$('edit-target').textContent=d.readOnly?path+' is imported, so it is read only.':'Changing '+(d.title||path)+' ('+d.kind+', '+path+')';
-  $('edit-hint').textContent=d.readOnly?'':d.hint;$('edit-hint').hidden=d.readOnly;
-  $('in-title').value=d.title||'';$('in-description').value=d.description||'';
-  if(tab!=='t-edit')openTab('t-details');
+  if(tab!=='t-edit')openTab('t-details');else if(window.__showInText)window.__showInText(path);
   if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}
 /* The picture's own panel (operations, parameters, schemas, links to the next layer) is shown just under the element's details. */
 $('p-details').after($('details'));
@@ -551,58 +483,24 @@ function applyFilter(){const q=$('explorer-filter').value.trim().toLowerCase();c
   document.querySelectorAll('#explorer section').forEach((s)=>{s.hidden=!s.querySelector('li:not([hidden])')});
   $('filter-count').textContent=n?n+' found':'Nothing matches.'}
 $('explorer').addEventListener('input',(e)=>{if(e.target.id!=='explorer-filter')return;applyFilter();persist()});
-document.addEventListener('input',(e)=>{const t=e.target;if(t&&t.name==='key'&&t.closest&&t.closest('[data-form=setProperty]'))$('in-value').setAttribute('list',HINTS[t.value.trim()]||'')});
-function renderStaged(){const ol=$('staged');ol.replaceChildren();
-  staged.forEach((o,i)=>{const li=document.createElement('li');li.textContent=DESCRIBE[o.op](o)+' ';const x=document.createElement('button');x.textContent='Remove';
-    x.setAttribute('aria-label','Remove this change');x.onclick=()=>{staged.splice(i,1);changed()};li.append(x);ol.append(li)});
-  const n=staged.length;$('staged-count').textContent=String(n);$('staged-empty').hidden=n>0;
-  $('bar-count').textContent=n?n+' change'+(n===1?'':'s')+' waiting':'No changes yet';
-  $('preview').disabled=!n;$('discard').disabled=!n;$('save').disabled=true;
-  $('bar-hint').textContent=n?'Checking your changes. Save turns on when the check passes.':'Nothing to save yet. Choose something, open the Edit tab and make a change.'}
-function changed(){previewed=false;$('diff').replaceChildren();say('');renderStaged();persist();clearTimeout(timer);if(staged.length)timer=setTimeout(runPreview,400)}
-const NO_SELECTION=['addElement','addView','addRule','addDecision'];
-function build(form){const f=Object.fromEntries(new FormData(form).entries());const g=(k)=>(f[k]||'').trim()||undefined;const el=selected||undefined;
-  switch(form.dataset.form){
-    case 'setTitle':return{op:'setTitle',element:el,title:g('title'),description:g('description')};
-    case 'rename':return{op:'rename',element:el,newId:g('newId')};
-    case 'addElement':return{op:'addElement',parent:el,kind:g('kind'),id:g('id'),title:g('title')};
-    case 'addView':return{op:'addView',id:g('id'),type:g('type'),scope:g('scope'),title:g('title')};
-    case 'addRule':return{op:'addRule',id:g('id'),title:g('title'),check:g('check'),when:g('when'),where:g('where'),severity:g('severity')};
-    case 'addDecision':return{op:'addDecision',path:g('path'),affects:g('affects')?g('affects').split(',').map((a)=>a.trim()).filter(Boolean):undefined};
-    case 'addRelationship':return{op:'addRelationship',source:el,target:g('target'),label:g('label'),async:form.elements.async.checked||undefined};
-    case 'setProperty':return{op:'setProperty',element:el,key:g('key'),value:g('value')};
-    case 'removeProperty':return{op:'removeProperty',element:el,key:g('key')};
-    default:return{op:'removeElement',element:el}}}
-document.addEventListener('submit',(e)=>{const form=e.target.closest&&e.target.closest('[data-form]');if(!form)return;e.preventDefault();
-  if(!selected&&!NO_SELECTION.includes(form.dataset.form)){toast('Click a box or a list item first.');return}
-  staged.push(build(form));if(form.dataset.form!=='setTitle')form.reset();changed();toast('Added. '+staged.length+' waiting to be saved.')});
-function showDiff(text){const pre=$('diff');pre.replaceChildren();
-  for(const line of text.split('\\n')){const s=document.createElement('span');s.textContent=line+'\\n';
-    s.className=line.startsWith('+')&&!line.startsWith('+++')?'add':line.startsWith('-')&&!line.startsWith('---')?'del':line.startsWith('@@')?'hunk':'';pre.append(s)}}
-async function runPreview(){if(!staged.length)return;const snapshot=JSON.stringify(staged);say('Checking…');
-  const r=await api('/api/preview',{ops:staged});if(JSON.stringify(staged)!==snapshot)return;
-  if(r.error){say(r.error,true);return}
-  version=r.version;showDiff(r.diff||'');const problems=[...r.errors,...r.introduced,...r.warnings];
-  previewed=r.ok;$('save').disabled=!r.ok;$('bar-hint').textContent=r.ok?'Ready. Press Save to files to write these changes.':'Save is off because of the problems above. Change or remove the change that causes them.';
-  say(r.ok?'Preview OK: '+r.files+' file'+(r.files===1?'':'s')+' will change.'+(problems.length?' '+problems.join('; '):''):'Not saved yet: '+problems.join('; '),!r.ok)}
-$('preview').onclick=runPreview;
-$('save').onclick=async()=>{if(!previewed)return;const n=staged.length;const r=await api('/api/save',{ops:staged,version});
-  if(r.ok){staged=[];store.set('topologue-banner','Saved '+n+' change'+(n===1?'':'s')+' to '+r.files+' file'+(r.files===1?'':'s')+'.');reload()}
-  else say(r.error||'Not saved: '+[...(r.errors||[]),...(r.introduced||[])].join('; '),true)};
-$('discard').onclick=()=>{staged=[];changed()};
 async function undo(){const r=await api('/api/undo',{});if(r.ok){store.set('topologue-banner','Undone. Your files are back as they were.');reload()}else{toast(r.error);say(r.error,true)}}
 async function redo(){const r=await api('/api/redo',{});if(r.ok){store.set('topologue-banner','Redone. The save is back.');reload()}else{toast(r.error);say(r.error,true)}}
 $('undo').onclick=undo;$('redo').onclick=redo;$('banner-undo').onclick=undo;$('banner-close').onclick=()=>{$('banner').hidden=true};
-window.addEventListener('beforeunload',(e)=>{if(staged.length&&!leaving){e.preventDefault();e.returnValue=''}});
-setInterval(async()=>{if(document.hidden)return;try{const r=await fetch('/api/version');if((await r.json()).version!==start&&!staged.length)reload()}catch{}},2000);
+setInterval(async()=>{if(document.hidden)return;try{const r=await fetch('/api/version');if((await r.json()).version!==start&&!(window.__editing&&window.__editing()))reload()}catch{}},2000);
 const banner=store.get('topologue-banner');
 if(banner){store.del('topologue-banner');$('banner-text').textContent=banner;$('banner-undo').hidden=banner.startsWith('Undone');$('banner').hidden=false}
 const saved=(()=>{try{const s=JSON.parse(store.get('topologue-ui')||'null');return s&&(s.at||'')===location.search?s:null}catch{return null}})();
-if(saved){staged=Array.isArray(saved.staged)?saved.staged.filter((o)=>o&&typeof o.op==='string'&&Object.hasOwn(DESCRIBE,o.op)):[];
+if(saved){
   $('explorer-filter').value=typeof saved.filter==='string'?saved.filter:'';applyFilter();
   if(saved.view&&window.topologue&&!location.hash&&saved.view<window.topologue.views())window.topologue.show(saved.view);
   if(saved.boxes&&window.topologue)window.topologue.restoreBoxes(saved.boxes);
   if(saved.selected)choose(saved.selected,false).then(()=>{if(saved.tab)openTab(saved.tab)});else if(saved.tab)openTab(saved.tab)}
-renderStaged();if(staged.length)timer=setTimeout(runPreview,400);
+${editor}
 })();
 `;
+
+/** The page script without the text editor: the part that chooses, moves and filters. */
+export const PAGE_JS = page('');
+
+/** The page script the server sends. */
+export const JS = page(EDITOR_JS);
