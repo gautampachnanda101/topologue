@@ -49,7 +49,7 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
       for (let k = 0; k + 1 < crossings.length; k += 2) rect(crossings[k]!, y, crossings[k + 1]! - crossings[k]!, 1, c);
     }
   };
-  const poly = (points: [number, number][], c: RGB, dashed = false) => {
+  const poly = (points: [number, number][], c: RGB, dashed = false, weight = 3) => {
     let travelled = 0;
     for (let i = 1; i < points.length; i++) {
       const [ax, ay] = points[i - 1]!, [bx, by] = points[i]!;
@@ -105,7 +105,7 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
       for (const l of o.lines) poly(scaled(l), ink);
       for (const l of o.solid) fillPoly(scaled(l), ink);
     } else {
-      rect(X, Y, W, H, rgb(node.external ? COLOURS.external : COLOURS.box));
+      rect(X, Y, W, H, rgb(node.tint ?? (node.external ? COLOURS.external : COLOURS.box)));
       poly([[X, Y], [X + W, Y], [X + W, Y + H], [X, Y + H], [X, Y]], ink, node.external);
       if (node.kind !== 'person') rect(X + 2, Y + 2, 10, H - 4, rgb(accent(node.kind)));
     }
@@ -121,7 +121,7 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
   for (const e of s.edges) {
     const points = e.points.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]);
     const [x2, y2] = points.at(-1)!;
-    poly(points, muted, e.async);
+    poly(points, muted, e.async || e.style === 'dotted', e.style === 'heavy' ? 6 : 3);
     for (let i = 0; i <= 16; i++) line(x2 - e.direction * 16, y2 - 8 + i, x2, y2, muted, 1.5);
   }
   for (const e of s.edges) centred(fit(e.label, 34), e.x, e.y, 2, ink, paper);

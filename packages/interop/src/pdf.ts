@@ -42,7 +42,7 @@ function page(s: Scene): string {
     icon(g.shape, g.x + g.width - 32, g.y + 4, 24, g.icon);
   }
   for (const { node, x, y, h, detail } of s.nodes) {
-    fill(node.external ? COLOURS.external : COLOURS.box);
+    fill(node.tint ?? (node.external ? COLOURS.external : COLOURS.box));
     stroke(COLOURS.ink);
     const o = outlineOf(node.shape, x, y, BOX.w, h);
     const path = (p: [number, number][]) => p.map(([px, py], i) => `${n(px)} ${Y(py)} ${i ? 'l' : 'm'}`).join(' ');
@@ -76,7 +76,7 @@ function page(s: Scene): string {
   for (const e of s.edges) {
     const [x2, y2] = e.points.at(-1)!;
     stroke(COLOURS.muted);
-    out.push(e.async ? '[6 4] 0 d' : '[] 0 d', `${e.points.map(([px, py], i) => `${n(px)} ${Y(py)} ${i ? 'l' : 'm'}`).join(' ')} S`);
+    out.push(e.async ? '[6 4] 0 d' : e.style === 'dotted' ? '[2 5] 0 d' : '[] 0 d', e.style === 'heavy' ? '4 w' : '1.5 w', `${e.points.map(([px, py], i) => `${n(px)} ${Y(py)} ${i ? 'l' : 'm'}`).join(' ')} S`);
     fill(COLOURS.muted);
     out.push(`${n(x2)} ${Y(y2)} m ${n(x2 - e.direction * 9)} ${Y(y2 - 4.5)} l ${n(x2 - e.direction * 9)} ${Y(y2 + 4.5)} l f`);
   }

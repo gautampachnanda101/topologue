@@ -5,7 +5,7 @@ description: Every export format, what it makes and what it is good for.
 
 # Formats
 
-Use the name in the first column after `--format`, or `all` for everything. There are 35. All 35 are supported. 13 are verified in a real tool and 22 are awaiting user feedback (see the note at the end of this page).
+Use the name in the first column after `--format`, or `all` for everything. There are 35. All 35 are supported. 24 are verified in a real tool and 11 are awaiting user feedback (see the note at the end of this page).
 
 ## For reading and sharing
 
@@ -56,4 +56,4 @@ Data formats need at least one `schema` with fields. Flow formats need a `flow`.
 
 > **Verified, and awaiting user feedback**
 >
-> A real tool or reader has accepted 13 formats, on all 21 examples: `backstage`, `bpmn`, `confluence`, `dbml`, `docx`, `graphviz`, `jsonschema`, `nomnoml`, `pdf`, `png`, `svg`, `vega` and `vegalite`. CI repeats the check on every change. The other 22 are awaiting user feedback. Our tests check what is inside each file, but we haven't opened the files in the tool that reads them, so we don't call them verified. Please [tell us how a format worked for you](https://github.com/gautampachnanda101/topologue/issues/new?template=format-feedback.yml), whether it worked or not.
+> A real tool or reader has accepted 24 formats, on all 21 examples: `actdiag`, `backstage`, `blockdiag`, `bpmn`, `c4plantuml`, `d2`, `dbml`, `ditaa`, `docx`, `goat`, `graphviz`, `jsonschema`, `nomnoml`, `nwdiag`, `pdf`, `plantuml`, `png`, `seqdiag`, `structurizr`, `svg`, `svgbob`, `tikz`, `vega` and `vegalite`. Twelve of those are rechecked in CI on every change; the rest run in a container image that holds the other tools, which CI does not run yet. The other 11 are awaiting user feedback. That includes `confluence`: our tests check that the page is well-formed XML and uses only elements Confluence takes, but nobody has imported it into a Confluence site yet. Our tests check what is inside each file, but we haven't opened the files in the tool that reads them, so we don't call them verified. Please [tell us how a format worked for you](https://github.com/gautampachnanda101/topologue/issues/new?template=format-feedback.yml), whether it worked or not.
