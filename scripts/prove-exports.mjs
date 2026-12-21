@@ -42,6 +42,9 @@ const PROGRAMS = {
 const run = (cmd, argv, opts = {}) => {
   const path = PROGRAMS[cmd];
   if (!path || !existsSync(path)) throw Object.assign(new Error(`${cmd} is not installed`), { missing: true });
+  // A Java program whose jar file is not there counts as missing too.
+  const jar = argv[argv.indexOf('-jar') + 1];
+  if (argv.includes('-jar') && !existsSync(jar)) throw Object.assign(new Error(`${jar} is not installed`), { missing: true });
   const r = spawnSync(path, argv, { encoding: 'utf8', timeout: 120000, ...opts });
   // macOS ships a java that only says Java is not installed.
   if (/Unable to locate a Java Runtime/.test(r.stderr ?? '')) throw Object.assign(new Error('Java is not installed'), { missing: true });
