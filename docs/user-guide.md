@@ -624,7 +624,7 @@ To add a diagram, open **Edit** and use **Add a diagram**. It is there even when
 To change something:
 
 1. Click a box or an item in the list.
-2. Open **Edit**. Choose a form: change the title or description, rename it, add something inside it, connect it to something else, set or remove a property, or remove it. The boxes for owners and targets suggest names as you type.
+2. Open **Edit**. The tab starts with a short guide to these steps, and each form has a sentence saying what it does. Once you have chosen something, the tab names it and suggests what to do with that kind of thing. Choose a form: change the title or description, rename it, add something inside it, connect it to something else, set or remove a property, or remove it. The boxes for owners and targets suggest names as you type.
 3. Press the form's button. The change goes onto the **Changes** list. Make as many changes as you like, on as many things as you like.
 4. Topologue checks your changes a moment after you add them. Press **Preview** to check again. In **Changes** you see exactly which lines change, with additions in green and removals in red, and any problem the change would cause.
 5. Press **Save to files**. Topologue writes your `.topo` files and the page reloads.
@@ -639,7 +639,7 @@ Good to know:
 
 - **Save writes real files.** To try it safely, serve a copy. `topo examples --out playground` writes a copy of the examples, and `topo serve playground` opens it.
 - **A folder of workspaces gets a selector.** If the folder you give has no `workspace.topo` but the folders inside it do, the page opens the first one. The **Workspace** menu is the first thing in the header, before the **Views** menu, because you choose what to look at first and then which picture of it. It lists each workspace by the title it gives itself (the text after its name on the `workspace` line), or by its folder name when it has none, and it switches to any of the others.
-- **You can make a new workspace from the page.** In a folder of workspaces, press **New workspace** beside the selector, give it a folder name and, if you like, a title, and press **Create**. Topologue makes the folder, writes a `workspace.topo` in it and opens it. In an empty folder the page offers the same form on its own. It never overwrites a folder that is already there. The file it writes for the name `my-shop` and the title `My shop` is:
+- **You can make a new workspace from the page.** In a folder of workspaces, press **New workspace** beside the selector, give it a folder name and, if you like, a title, and press **Create**. Topologue makes the folder, writes a `workspace.topo` in it and opens it. It is saved on the spot, in the folder you are serving, and the form says which folder that is. Nothing more needs saving, and you will find it there the next time you run `topo serve` on that folder. With no workspace named, `topo serve` opens `~/.topo/workspaces` once that folder exists (`topo home --init` makes it), so run that once and your workspaces always come back. It does not offer the button in the examples copy. In an empty folder the page offers the same form on its own. It never overwrites a folder that is already there. The file it writes for the name `my-shop` and the title `My shop` is:
 
 ```topo
 workspace my-shop "My shop"

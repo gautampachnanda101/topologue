@@ -184,28 +184,46 @@ const PROPERTIES = ['owner', 'technology', 'lifecycle', 'visibility', 'criticali
 
 /** The form that adds a diagram. It needs nothing to be chosen first, so it is always shown. */
 export function diagramFormHtml(): string {
-  return form('addView', 'Add a diagram',
-      `<label>Type<select name="type">${opt(['container', 'landscape', 'context', 'component', 'dynamic', 'deployment'], 'container')}</select></label>` + field('id', 'Identifier (used in paths)', 'required pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title shown on the tab') +
+  return form('addView', 'Add a diagram', 'Add another picture of your workspace. Choose its type, give it a short name, and say what it is about. You do not need to choose anything first.',
+      `<label>Type<select name="type">${opt(['container', 'landscape', 'context', 'component', 'dynamic', 'deployment'], 'container')}</select></label>` + IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="overview" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title shown on the tab') +
       field('scope', 'What it is about (leave empty for everything)', 'list="all-paths" id="in-scope"') + '<p class="muted">Container and component diagrams are about a system or container; dynamic ones about a flow; deployment ones about a deployment.</p>', 'Add this diagram');
 }
 
 /** The edit forms. Each one is a fold-out card that builds a single change and adds it to the list of changes. */
-const form = (id: string, title: string, body: string, button = 'Add to changes', open = false) =>
-    `<form data-form="${id}"><details class="card"${open ? ' open' : ''}><summary>${esc(title)}</summary>${body}<button type="submit">${esc(button)}</button></details></form>`;
+const form = (id: string, title: string, help: string, body: string, button = 'Add to changes', open = false) =>
+    `<form data-form="${id}"><details class="card"${open ? ' open' : ''}><summary>${esc(title)}</summary><p class="hint">${esc(help)}</p>${body}<button type="submit">${esc(button)}</button></details></form>`;
 const field = (name: string, text: string, extra = '') => `<label>${esc(text)}<input name="${name}" autocomplete="off" ${extra}></label>`;
+const IDENTIFIER_HELP = '<p class="hint">Letters, digits, - and _, starting with a letter or underscore. It shows up in paths such as shop.web.</p>';
+
+/** What you could do with the chosen kind of thing, in a sentence. Shown above the forms. */
+const HINTS: Record<string, string> = {
+  person: 'A person or role. Connect it to the systems it uses, and say in words what it does there.',
+  external: 'A system outside your own. Connect your systems to it, and describe it so readers know who runs it.',
+  system: 'A system. Add containers inside it, connect it to other systems, or set its owner and lifecycle.',
+  container: 'A container: an app, a service or a store. Add components inside it, connect it to what it calls, and set its technology.',
+  component: 'A component inside a container. Connect it to the components it uses, or describe what it is for.',
+  datastore: 'A place data is kept. Connect the containers that read or write it, and set its technology.',
+  database: 'A place data is kept. Connect the containers that read or write it, and set its technology.',
+  queue: 'A queue or topic. Connect what publishes to it and what reads from it, and tick Asynchronous.',
+  team: 'A team. Set its owner and tags (such as stream-aligned or platform), and connect it to the teams it works with, using collaboration, x-as-a-service or facilitating.',
+  org: 'A group in your organisation. Add teams or domains inside it.',
+  enterprise: 'The whole organisation. Add organisations, domains and teams inside it.',
+  domain: 'A business domain. Add the systems and teams that belong to it.',
+};
+export const editHint = (kind: string): string => HINTS[kind] ?? 'Pick a form below to change it.';
 
 export function formsHtml(): string {
-  return form('setTitle', 'Change the title or description', field('title', 'Title', 'id="in-title"') + field('description', 'Description', 'id="in-description"'), 'Add to changes', true) +
-    form('rename', 'Rename (change its identifier)', field('newId', 'New identifier (used in paths)', 'required pattern="[A-Za-z_][A-Za-z0-9_\\-]*"')) +
-    form('addElement', 'Add something inside it',
-      `<label>Kind<select name="kind">${opt(KINDS, 'container')}</select></label>` + field('id', 'Identifier (used in paths)', 'required pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title')) +
-    form('addRelationship', 'Add a connection',
-      field('target', 'Connects to', 'required list="all-paths"') + field('label', 'What it does, in words') + '<label class="check"><input type="checkbox" name="async"> Asynchronous (messages, events)</label>') +
-    form('setProperty', 'Set a property',
-      `<label>Property<input name="key" required list="property-names" autocomplete="off"></label><datalist id="property-names">${opt(PROPERTIES)}</datalist>` +
-      field('value', 'Value', 'id="in-value"')) +
-    form('removeProperty', 'Remove a property', field('key', 'Property', 'required list="property-names"')) +
-    form('removeElement', 'Delete this element', '<p class="muted">The element and everything inside it are taken out of the files. You see exactly which lines go before anything is saved.</p>', 'Add deletion to changes');
+  return form('setTitle', 'Change the title or description', 'The title is the name written on its box. The description is the sentence under it, and what readers see when they click it.', field('title', 'Title', 'id="in-title" placeholder="Checkout"') + field('description', 'Description', 'id="in-description" placeholder="Takes the order and the payment"'), 'Add to changes', true) +
+    form('rename', 'Rename (change its identifier)', 'Change its short name, the one used in paths and in connections. Every line that points at it is updated for you.', IDENTIFIER_HELP + field('newId', 'New identifier', 'required placeholder="checkout" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"')) +
+    form('addElement', 'Add something inside it', 'Put something new inside the chosen box, such as a container inside a system. The kind says what it is. The identifier is its short name, and the title is what the box says.',
+      `<label>Kind<select name="kind">${opt(KINDS, 'container')}</select></label>` + IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="web" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title', 'placeholder="Web app"')) +
+    form('addRelationship', 'Add a connection', 'Draw a line from the chosen box to another one. Start typing to choose the other end from the list. Say in words what the line means, as you would to a colleague.',
+      field('target', 'Connects to', 'required list="all-paths" placeholder="start typing a name"') + field('label', 'What it does, in words', 'placeholder="sends orders to"') + '<label class="check"><input type="checkbox" name="async"> Asynchronous (messages, events)</label>') +
+    form('setProperty', 'Set a property', 'Record a fact about it, such as who owns it, what technology it uses or how critical it is. Pick a property from the list, or type your own.',
+      `<label>Property<input name="key" required list="property-names" autocomplete="off" placeholder="owner"></label><datalist id="property-names">${opt(PROPERTIES)}</datalist>` +
+      field('value', 'Value', 'id="in-value" placeholder="payments-team"')) +
+    form('removeProperty', 'Remove a property', 'Take one of those facts away again.', field('key', 'Property', 'required list="property-names" placeholder="owner"')) +
+    form('removeElement', 'Delete this element', 'Take this element, and everything inside it, out of your files. You see exactly which lines go before anything is saved.', '<p class="muted">The element and everything inside it are taken out of the files. You see exactly which lines go before anything is saved.</p>', 'Add deletion to changes');
 }
 
 /** The explorer, the inspector and the undo button, filled in from the model. */
@@ -223,7 +241,13 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 <div id="bar" class="bar"><span id="bar-count">No changes yet</span> <button id="preview" disabled>Preview</button> <button id="save" disabled>Save to files</button> <button id="discard" disabled>Discard</button><p id="bar-hint" class="muted">Nothing to save yet. Choose something, open the Edit tab and make a change.</p></div>
 <p id="note" class="note" role="status"></p>
 <div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0">${overviewHtml(model)}</div>
-<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden><p id="edit-target" class="target">Choose something first: click a box on the diagram or an item in the list. The forms appear here.</p>${diagramFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
+<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden><details id="edit-guide" open><summary>How to make a change</summary><ol>
+<li><strong>Choose</strong> a box on the diagram or an item in the list.</li>
+<li>Pick a <strong>form</strong> below. Each one makes a single change, such as a new title or a new connection.</li>
+<li>Press <strong>Add to changes</strong>. Nothing is written to your files yet, and you can add as many as you like.</li>
+<li>Open <strong>Changes</strong>, check the lines in green and red, then press <strong>Save to files</strong>. <strong>Undo last save</strong> takes it back.</li>
+</ol></details>
+<p id="edit-target" class="target">Nothing is chosen yet. Click a box on the diagram or an item in the list, and the forms for changing it appear here. You can add a diagram below without choosing anything.</p><p id="edit-hint" class="hint" hidden></p>${diagramFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
 <div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
 <ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
 <pre id="diff" aria-label="What will change"></pre>
@@ -320,6 +344,7 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 #inspector button[type=submit],#inspector .bar #save{background:var(--accent);color:var(--paper);border-color:var(--accent)}
 #inspector button:disabled{opacity:.45;cursor:not-allowed}
 #inspector .row{display:flex;gap:6px;margin:10px 0}
+#inspector .hint{color:var(--muted);font-size:12px;margin:4px 0 8px}#inspector #edit-guide{background:var(--box);border:1px solid var(--external);padding:6px 10px;margin:0 0 10px;font-size:13px}#inspector #edit-guide summary{cursor:pointer;font-weight:600}#inspector #edit-guide ol{margin:6px 0 2px;padding-left:20px}#inspector #edit-guide li{margin:3px 0}
 #inspector .target{background:var(--box);padding:6px 8px;border-left:3px solid var(--accent);margin:0 0 10px}
 #inspector li.error{border-left:3px solid var(--bad)}#inspector li.warning{border-left:3px solid var(--warn)}
 #inspector .problems{list-style:none;padding:0}#inspector .problems li{padding:6px 8px;margin-bottom:6px;background:var(--box)}
@@ -377,7 +402,8 @@ async function choose(path,reveal){selected=path;
   let r=null;try{r=await fetch('/api/element?path='+encodeURIComponent(path))}catch{}
   if(!r||!r.ok){toast('Could not load '+path+'.');return}
   const d=await r.json();$('p-details').innerHTML=d.html;
-  $('forms').hidden=d.readOnly;$('edit-target').textContent=d.readOnly?path+' is imported, so it is read only.':'Changing: '+path;
+  $('forms').hidden=d.readOnly;$('edit-target').textContent=d.readOnly?path+' is imported, so it is read only.':'Changing '+(d.title||path)+' ('+d.kind+', '+path+')';
+  $('edit-hint').textContent=d.readOnly?'':d.hint;$('edit-hint').hidden=d.readOnly;
   $('in-title').value=d.title||'';$('in-description').value=d.description||'';
   openTab('t-details');
   if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}

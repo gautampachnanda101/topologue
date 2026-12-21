@@ -387,6 +387,61 @@ describe('undoing and redoing several saves', () => {
   }));
 });
 
+describe('what the page is told about a chosen element', () => {
+  it('includes its kind and what to do with it', withWorkspace('system s "Shop" {\n}\n', (dir) => {
+    const body = JSON.parse(server(dir).call('GET', '/api/element?path=s').body) as Record<string, unknown>;
+    assert.equal(body.kind, 'system');
+    assert.match(String(body.hint), /container/);
+  }));
+});
+
+describe('where new workspaces go, and finding them again', () => {
+  const inFolder = (test: (dir: string) => void) => () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-where-'));
+    try { writeFileSync(join(dir, 'placeholder.txt'), ''); test(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const handlerFor = (workspace: string, canCreate?: boolean) => {
+    const handle = createHandler({ workspace, token: TOKEN, port: PORT, ...(canCreate === undefined ? {} : { canCreate }) });
+    return (method: string, url: string, body?: unknown) => handle({ method, url, body: body === undefined ? '' : JSON.stringify(body), headers: { host: `127.0.0.1:${PORT}`, 'content-type': 'application/json', 'x-topologue-token': TOKEN } });
+  };
+
+  it('says on the page which folder new workspaces are saved in', inFolder((dir) => {
+    const call = handlerFor(dir);
+    assert.equal(call('POST', '/api/workspace', { name: 'first' }).status, 200);
+    call('POST', '/api/workspace', { name: 'second' });
+    assert.match(call('GET', '/').body, new RegExp(`saved as a folder in <code>${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</code>`));
+  }));
+
+  it('says the same on the page of an empty folder', inFolder((dir) => {
+    assert.match(handlerFor(dir)('GET', '/').body, new RegExp(`saved as a folder in <code>${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</code>`));
+  }));
+
+  it('finds a workspace and its saved edits again after the server is started afresh', inFolder((dir) => {
+    const first = handlerFor(dir);
+    assert.equal(first('POST', '/api/workspace', { name: 'mine', title: 'Mine' }).status, 200);
+    const ops = [{ op: 'setTitle', element: 'app', title: 'Renamed app' }];
+    const version = JSON.parse(first('POST', '/api/preview', { ops }).body).version as string;
+    assert.equal(first('POST', '/api/save', { ops, version }).status, 200);
+    const again = handlerFor(dir)('GET', '/?workspace=mine').body;
+    assert.match(again, /<option value="mine" selected/);
+    assert.match(again, /Renamed app/);
+    assert.match(readFileSync(join(dir, 'mine', 'workspace.topo'), 'utf8'), /Renamed app/);
+  }));
+
+  it('offers no way to make a workspace where that is not wanted, and says so', inFolder((dir) => {
+    mkdirSync(join(dir, 'one'));
+    writeFileSync(join(dir, 'one', 'workspace.topo'), 'person p "P"\n');
+    const call = handlerFor(dir, false);
+    const page = call('GET', '/').body;
+    assert.doesNotMatch(page, /id="newws"/);
+    assert.doesNotMatch(page, /id="newws-form"/);
+    const res = call('POST', '/api/workspace', { name: 'x' });
+    assert.equal(res.status, 409);
+    assert.match(res.body, /topo home --init/);
+    assert.equal(existsSync(join(dir, 'x')), false);
+  }));
+});
+
 describe('creating a workspace from the page', () => {
   const inFolder = (names: string[], test: (dir: string) => void | Promise<void>) => async () => {
     const dir = mkdtempSync(join(tmpdir(), 'topo-new-'));
