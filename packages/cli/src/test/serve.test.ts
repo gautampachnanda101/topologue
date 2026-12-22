@@ -405,6 +405,8 @@ describe('adding a rule and a decision through the server', () => {
   it('accepts the shapes of both, and only lists where a list belongs', () => {
     assert.deepEqual(parseOps([{ op: 'addRule', id: 'r', title: 'T', check: 'deny relationship', where: 'owner exists', severity: 'error' }]), [{ op: 'addRule', id: 'r', title: 'T', check: 'deny relationship', where: 'owner exists', severity: 'error' }]);
     assert.deepEqual(parseOps([{ op: 'addDecision', path: './d.md', affects: ['s', 's.web'] }]), [{ op: 'addDecision', path: './d.md', affects: ['s', 's.web'] }]);
+    assert.deepEqual(parseOps([{ op: 'addView', id: 'n', type: 'neighbourhood', scope: 's', hops: '3', follow: ['uses'] }, { op: 'addView', id: 'm', type: 'neighbourhood', scope: 's', hops: 'all' }]), [{ op: 'addView', id: 'n', type: 'neighbourhood', scope: 's', hops: 3, follow: ['uses'] }, { op: 'addView', id: 'm', type: 'neighbourhood', scope: 's', hops: 'all' }], 'a number written as text becomes a number');
+    assert.deepEqual(parseOps([{ op: 'addRelationship', source: 'a', target: 'b', type: 'part-of' }]), [{ op: 'addRelationship', source: 'a', target: 'b', type: 'part-of' }]);
     assert.match(String(parseOps([{ op: 'addDecision', path: './d.md', affects: 's' }])), /addDecision: only/);
     assert.match(String(parseOps([{ op: 'addDecision', path: './d.md', affects: [1] }])), /addDecision: only/);
     assert.match(String(parseOps([{ op: 'addRule', id: 'r', title: ['x'], check: 'deny relationship', where: 'x', severity: 'error' }])), /addRule: only/);

@@ -258,7 +258,7 @@ const auto=$('ed-auto');auto.checked=keep.get('topologue-autosave')==='1';auto.o
 /* Cards: each asks for what one change needs, shows the exact text it will write, and refuses what cannot work. */
 const dlist=(id,items)=>{const d=$(id);d.replaceChildren();for(const t of items){const o=document.createElement('option');o.value=t;d.append(o)}};
 function lists(){dlist('dl-elements',names());dlist('dl-scopes',DATA.elements.filter((e)=>['system','container','component','team','pod'].includes(e.kind)).map((e)=>e.path));
-  dlist('dl-flows',DATA.elements.filter((e)=>e.kind==='flow').map((e)=>e.path));dlist('dl-kinds',DATA.kinds.filter((k)=>!['workspace','vocabulary','view','rule','decision'].includes(k)));dlist('dl-props',PROPS);dlist('dl-types',['landscape','context','container','component','dynamic','deployment'])}
+  dlist('dl-flows',DATA.elements.filter((e)=>e.kind==='flow').map((e)=>e.path));dlist('dl-kinds',DATA.kinds.filter((k)=>!['workspace','vocabulary','view','rule','decision'].includes(k)));dlist('dl-props',PROPS);dlist('dl-types',['landscape','context','container','component','dynamic','deployment','neighbourhood'])}
 const SOURCES={elements:'dl-elements',scopes:'dl-scopes',flows:'dl-flows',kinds:'dl-kinds',properties:'dl-props',viewtypes:'dl-types',owners:'dl-elements'};
 let cardNow=null;
 function openCard(key,preset){const c=CARDS.find((x)=>x.key===key);if(!c)return;cardNow={c,preset:preset||{},touched:false,opener:document.activeElement};E.held=true;

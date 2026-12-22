@@ -100,6 +100,7 @@ export const CARDS: Card[] = [
       { name: 'source', label: 'From', type: 'pick', from: 'elements', required: true },
       { name: 'target', label: 'To', type: 'pick', from: 'elements', required: true },
       { name: 'label', label: 'What it does, in words', type: 'text', placeholder: 'sends orders to' },
+      { name: 'type', label: 'Kind of connection', type: 'select', options: ['uses', 'depends-on', 'part-of', 'owned-by', 'runs-on'], hint: 'uses is the plain arrow. depends-on, part-of, owned-by and runs-on say what the connection means, so diagrams can follow one kind.' },
       { name: 'async', label: 'Asynchronous (messages, events)', type: 'check' },
     ],
   },
@@ -131,6 +132,9 @@ export const CARDS: Card[] = [
       { name: 'scope', label: 'What it is about', type: 'pick', from: 'scopes' },
       { name: 'title', label: 'Title shown on the tab', type: 'text' },
       { name: 'id', label: 'Short name', type: 'text', required: true, hint: ID_HINT },
+      { name: 'direction', label: 'Which way to follow (neighbourhood diagrams)', type: 'select', options: ['both', 'uses', 'used-by'] },
+      { name: 'hops', label: 'How many steps (a number, or all)', type: 'text', placeholder: '2' },
+      { name: 'follow', label: 'Kinds of connection to follow, separated by commas', type: 'text', placeholder: 'uses, depends-on' },
     ],
   },
   {
@@ -182,9 +186,12 @@ export function buildOp(card: Card, values: Record<string, string | boolean>): R
     if (f.type === 'check') {
       if (v === true) out[f.name] = true;
     } else if (typeof v === 'string' && v.trim() !== '') {
-      out[f.name] = f.name === 'affects' ? v.split(',').map((a) => a.trim()).filter(Boolean) : v.trim();
+      out[f.name] = f.name === 'affects' || f.name === 'follow' ? v.split(',').map((a) => a.trim()).filter(Boolean) : v.trim();
     }
   }
+  // How far to follow only means something for a neighbourhood diagram, and uses is what an arrow is without a type.
+  if (card.key === 'view' && out.type !== 'neighbourhood') for (const k of ['direction', 'hops', 'follow']) delete out[k];
+  if (card.key === 'connection' && out.type === 'uses') delete out.type;
   return out;
 }
 

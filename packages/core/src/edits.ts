@@ -4,6 +4,7 @@ import { unifiedDiff } from './diff.js';
 import { ORG_KINDS, joinPath, type Element, type Model } from './model.js';
 import { parse } from './parser.js';
 import { quote } from './printer.js';
+import { isRelationType, RELATION_TYPES } from './relations.js';
 import { parseCondition } from './rules.js';
 
 /**
@@ -13,10 +14,10 @@ import { parseCondition } from './rules.js';
  */
 export type EditOp =
   | { op: 'addElement'; parent?: string; file?: string; kind: string; id: string; title?: string; description?: string; properties?: Record<string, string> }
-  | { op: 'addView'; id: string; type: string; scope?: string; title?: string; file?: string }
+  | { op: 'addView'; id: string; type: string; scope?: string; title?: string; file?: string; direction?: string; hops?: number | 'all'; follow?: string[] }
   | { op: 'addRule'; id: string; title: string; check: 'deny relationship' | 'require element'; when?: string; where: string; severity: 'error' | 'warning' | 'info'; file?: string }
   | { op: 'addDecision'; path: string; affects?: string[]; file?: string }
-  | { op: 'addRelationship'; source: string; target: string; label?: string; async?: boolean; properties?: Record<string, string>; file?: string; flow?: string }
+  | { op: 'addRelationship'; source: string; target: string; label?: string; async?: boolean; type?: string; properties?: Record<string, string>; file?: string; flow?: string }
   | { op: 'setProperty'; element: string; key: string; value: string }
   | { op: 'removeProperty'; element: string; key: string }
   | { op: 'removeElement'; element: string }
@@ -211,7 +212,11 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
         if (model.elements.has(op.id) || added.has(op.id)) { errors.push(`'${op.id}' already exists`); break; }
         const file = op.file ?? defaultFile();
         if (!writableFile(file)) break;
-        appendToFile(file, [header('view', op.id, op.title), '  type ' + op.type, ...(op.scope ? ['  scope ' + written(op.scope)] : [])].map((l, i) => (i === 0 ? l + ' {' : l)).concat('}'));
+        if (op.direction !== undefined && !['uses', 'used-by', 'both'].includes(op.direction)) { errors.push("The direction is uses, used-by or both"); break; }
+        if (op.hops !== undefined && op.hops !== 'all' && !(Number.isInteger(op.hops) && op.hops >= 1)) { errors.push("The number of steps is a whole number from 1, or 'all'"); break; }
+        if (op.follow !== undefined && (!op.follow.length || !op.follow.every(isRelationType))) { errors.push(`Follow lists some of ${RELATION_TYPES.join(', ')}`); break; }
+        const more = [...(op.direction ? ['  direction ' + op.direction] : []), ...(op.hops !== undefined ? ['  hops ' + op.hops] : []), ...(op.follow ? ['  follow [' + op.follow.join(', ') + ']'] : [])];
+        appendToFile(file, [header('view', op.id, op.title), '  type ' + op.type, ...(op.scope ? ['  scope ' + written(op.scope)] : []), ...more].map((l, i) => (i === 0 ? l + ' {' : l)).concat('}'));
         added.add(op.id);
         break;
       }
@@ -256,6 +261,10 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
         const near = (path: string) => (shared ? path.slice(shared.prefix.length + 1) : path);
         let line = `${near(written(op.source))} ${op.async ? '~>' : '->'} ${near(written(element))}${op.target.slice(element.length)}`;
         if (op.label) line += ' ' + quote(op.label);
+        if (op.type !== undefined && op.type !== 'uses') {
+          if (!isRelationType(op.type)) { errors.push(`A connection is ${RELATION_TYPES.join(', ')}`); break; }
+          line += ' type=' + op.type;
+        }
         const lines = props.length ? [line + ' {', ...props.map(([k, v]) => `  ${k} ${valueFor(k, v)}`), '}'] : [line];
         if (op.flow) {
           const f = el(op.flow);

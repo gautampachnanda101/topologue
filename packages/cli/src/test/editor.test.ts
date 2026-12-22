@@ -50,6 +50,10 @@ describe('what a card writes', () => {
     assert.deepEqual(buildOp(card('element'), { kind: 'container', title: ' Web ', id: 'web', parent: 'shop', description: '' }), { op: 'addElement', kind: 'container', title: 'Web', id: 'web', parent: 'shop' });
     assert.deepEqual(buildOp(card('connection'), { source: 'a', target: 'b', label: 'asks', async: true }), { op: 'addRelationship', source: 'a', target: 'b', label: 'asks', async: true });
     assert.deepEqual(buildOp(card('connection'), { source: 'a', target: 'b', label: '', async: false }), { op: 'addRelationship', source: 'a', target: 'b' });
+    assert.deepEqual(buildOp(card('connection'), { source: 'a', target: 'b', type: 'uses' }), { op: 'addRelationship', source: 'a', target: 'b' }, 'the plain kind is what an arrow is without a type');
+    assert.deepEqual(buildOp(card('connection'), { source: 'a', target: 'b', type: 'depends-on' }), { op: 'addRelationship', source: 'a', target: 'b', type: 'depends-on' });
+    assert.deepEqual(buildOp(card('view'), { type: 'neighbourhood', scope: 'a', id: 'n', direction: 'uses', hops: '3', follow: 'uses, part-of' }), { op: 'addView', type: 'neighbourhood', scope: 'a', id: 'n', direction: 'uses', hops: '3', follow: ['uses', 'part-of'] });
+    assert.deepEqual(buildOp(card('view'), { type: 'container', scope: 'a', id: 'c', direction: 'both', hops: '2', follow: 'uses' }), { op: 'addView', type: 'container', scope: 'a', id: 'c' }, 'how far to follow is only for neighbourhood diagrams');
     assert.deepEqual(buildOp(card('decision'), { path: './a.md', affects: 'shop.web, , shop.api' }), { op: 'addDecision', path: './a.md', affects: ['shop.web', 'shop.api'] });
   });
   it('names the first thing that is missing, and a short name that cannot work', () => {
