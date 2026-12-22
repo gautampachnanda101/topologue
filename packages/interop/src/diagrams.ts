@@ -1,9 +1,9 @@
 /** Exporters for the diagram languages in SPEC.md sections 7 and 7.1. All output is deterministic. */
-import { allViews, type Model } from '@topologue/core';
+import { allViews, computeView, type Model, type NeighbourOptions } from '@topologue/core';
 import { asciiArt } from './ascii.js';
 import { confluence, docx, markdown, notion } from './documents.js';
 import { html } from './html.js';
-import { apiCatalogue, apiReference, decisionLog, layerView, ruleCatalogue, teamTopology, clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode } from './graph.js';
+import { apiCatalogue, apiReference, decisionLog, layerView, ruleCatalogue, teamTopology, clean, dataModel, entities, eventCatalogue, graphOf, graphs, type Entity, type Drawable, type GNode } from './graph.js';
 import { mermaidForView } from './c4text.js';
 import { pdf } from './pdf.js';
 import { png } from './png.js';
@@ -245,6 +245,18 @@ export function previewConnectors(model: Model, name: string, moves: Record<stri
   for (const [key, t] of Object.entries(routes)) if (t === null) delete merged[key]; else merged[key] = t;
   const s = placed(model, g, autoPlaces(model, g), { ...model.positions?.[name], ...moves }, merged);
   return { origin: s.origin, edges: s.edges.map((e) => ({ from: e.from, to: e.to, points: e.points, x: e.x, y: e.y })) };
+}
+
+/**
+ * What is within some steps of one element, drawn as a picture of its own and returned as the markup of one view of the HTML page,
+ * so the page can show it in place of a diagram and draw it again around another box. Nothing is saved. The boxes go where the
+ * layout puts them, because a picture that was asked for a moment ago has no dragged positions.
+ */
+export function aroundDrawing(model: Model, scope: string, options: NeighbourOptions): { title: string; count: number; markup: string } | undefined {
+  if (!model.elements.has(scope)) return undefined;
+  const g = graphOf(model, computeView(model, { type: 'neighbourhood', scope, direction: options.direction, follow: options.follow ? [...options.follow] : undefined, hops: options.hops === Infinity ? 'all' : options.hops }));
+  const drawn = scene(g, layout(g, SPACING.x, SPACING.y, (spots) => crossings(scene(g, spots, undefined, { labels: false }))));
+  return { title: drawn.title, count: g.nodes.length, markup: svg(drawn, 'around-') };
 }
 
 /** Laying out a picture is most of the cost of drawing it, and svg, html, png, pdf, docx and the rest all draw the same pictures. */

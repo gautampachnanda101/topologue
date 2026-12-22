@@ -189,8 +189,8 @@ function fullReload(text){E.drawn=text;leaving=true;persist();location.reload()}
 async function softReload(text){E.drawn=text;
   try{const r=await fetch('/');if(!r.ok)return fullReload(text);
     const doc=new DOMParser().parseFromString(await r.text(),'text/html');
-    const now=[...document.querySelectorAll('.view')],next=[...doc.querySelectorAll('.view')];
-    const names=(d,vs)=>vs.map((v)=>(v.querySelector('svg')&&v.querySelector('svg').dataset.view)||'').join('|')+'#'+[...d.querySelectorAll('header [role=tab]')].map((t)=>t.textContent.trim()).join('|');
+    const now=[...document.querySelectorAll('.view:not(#around)')],next=[...doc.querySelectorAll('.view:not(#around)')];
+    const names=(d,vs)=>vs.map((v)=>(v.querySelector('svg')&&v.querySelector('svg').dataset.view)||'').join('|')+'#'+[...d.querySelectorAll('header [role=tab]:not(#tabaround)')].map((t)=>t.textContent.trim()).join('|');
     if(!window.topologue||!next.length||names(document,now)!==names(doc,next)||!doc.querySelector('#explorer section'))return fullReload(text);
     const data=parse((doc.getElementById('topo-data')||{}).textContent||'null',null);if(!data)return fullReload(text);
     if(line)clearLine();
@@ -202,6 +202,7 @@ async function softReload(text){E.drawn=text;
     $('p-problems').innerHTML=doc.getElementById('p-problems').innerHTML;$('problem-count').textContent=doc.getElementById('problem-count').textContent;
     DATA.views=data.views;DATA.elements=data.elements;DATA.kinds=data.kinds;lists();emptyDiagrams();lastView=-1;buttons();
     window.topologue.restoreBoxes(boxes);window.topologue.show(here);applyFilter();
+    if(window.topologue.aroundKeys)window.topologue.aroundKeys.refresh();
     if(selected){document.querySelectorAll('.item').forEach((n)=>{if(n.dataset.select===selected)n.classList.add('selected')});const n=document.querySelector('.view:not([hidden]) .node[data-path="'+selected+'"]');if(n)n.classList.add('selected')}
   }catch{fullReload(text)}}
 ta.addEventListener('input',()=>{clearTimeout(E.histTimer);E.histTimer=setTimeout(commit,700);E.sel=0;paint();changed();guide();offer(false)});

@@ -140,7 +140,8 @@ export function computeView(model: Model, spec: ViewSpec): ComputedView {
   return view;
 }
 
-const DRAWN_BY_DEFAULT: RelationType[] = ['uses', 'depends-on'];
+/** The kinds of connection a neighbourhood diagram follows when it does not say, and the ones the page starts with. */
+export const DRAWN_BY_DEFAULT: RelationType[] = ['uses', 'depends-on'];
 
 /** Everything within some steps of one element: the elements, and the connections between them, with their types. */
 function neighbourhoodView(model: Model, spec: ViewSpec): ComputedView {

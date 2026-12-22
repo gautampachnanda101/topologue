@@ -604,6 +604,127 @@ test.describe('following connections from a box', () => {
   });
 });
 
+test.describe('drawing what is around a box', () => {
+  const choose = async (page, name) => {
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: new RegExp('^' + name + '\\b') }).first().click();
+    const follow = page.locator('details.follow');
+    await follow.locator('summary').click();
+    await expect(follow.locator('.follow-result li').first()).toBeVisible();
+    return follow;
+  };
+  const around = (page) => page.locator('#around');
+
+  test('shows the picture in place of the diagram, steps it with [ and ], centres it with c and Esc puts the diagram back', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    const follow = await choose(page, 'Shop');
+    const draw = follow.getByRole('button', { name: 'Draw it on the picture' });
+    await expect(draw).toHaveAttribute('aria-pressed', 'false');
+    await draw.click();
+    const aroundTab = page.locator('#tabaround');
+    await expect(aroundTab).toBeVisible();
+    await expect(aroundTab).toHaveAttribute('aria-selected', 'true');
+    await expect(aroundTab).toContainText(/^Around Shop \(\d+ boxes\)$/);
+    await expect(around(page)).toBeVisible();
+    await expect(around(page).locator('.node.selected')).toHaveAttribute('data-path', 'shop');
+    await expect(follow.getByRole('button', { name: 'Stop drawing it' })).toHaveAttribute('aria-pressed', 'true');
+    const count = async () => around(page).locator('.node').count();
+    const two = await count();
+    await page.keyboard.press(']');
+    await expect(follow.getByRole('button', { name: '3 steps' })).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(count).toBeGreaterThanOrEqual(two);
+    await page.keyboard.press('[');
+    await page.keyboard.press('[');
+    await expect(follow.getByRole('button', { name: '1 step' })).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(count).toBeLessThanOrEqual(two);
+    await page.keyboard.press('[');
+    await expect(page.locator('#toast')).toContainText('as close as it gets');
+    // Choose another box in the picture and centre on it.
+    await page.keyboard.press(']');
+    const other = around(page).locator('.node:not([data-path="shop"])').first();
+    const name = (await other.getAttribute('data-path'));
+    await other.click();
+    await page.keyboard.press('c');
+    await expect(around(page).locator('.node.selected')).toHaveAttribute('data-path', name);
+    await expect(aroundTab).not.toContainText('Around Shop');
+    await expect(aroundTab).toContainText('Around ');
+    await expect(page.locator('#p-card .follow')).toHaveAttribute('data-path', name);
+    // Esc clears the chosen box first, then closes the picture and shows the diagram it came from.
+    await page.keyboard.press('Escape');
+    await expect(around(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(around(page)).toBeHidden();
+    await expect(aroundTab).toBeHidden();
+    await expect(tab(page, /landscape/).first()).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#p-card .follow').getByRole('button', { name: 'Draw it on the picture' })).toHaveAttribute('aria-pressed', 'false');
+    expect(problems).toEqual([]);
+  });
+
+  test('changing the direction, steps or kinds redraws it, and choosing a diagram or Stop drawing it takes it away', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    const follow = await choose(page, 'Shop');
+    await follow.getByRole('button', { name: 'Draw it on the picture' }).click();
+    await expect(around(page).locator('.node').first()).toBeVisible();
+    const before = await around(page).locator('.node').count();
+    await follow.getByLabel('Part of').check();
+    await expect.poll(() => around(page).locator('.node').count()).toBeGreaterThan(before);
+    await follow.getByRole('button', { name: 'All' }).click();
+    await expect(page.locator('#tabaround')).toContainText('Around Shop');
+    await follow.getByRole('button', { name: 'Uses', exact: true }).click();
+    await expect(around(page).locator('.edge').first()).toBeVisible();
+    for (const kind of ['Depends on', 'Part of', 'Owned by', 'Runs on']) await follow.getByLabel(kind).uncheck();
+    await expect(follow.locator('.follow-result')).toContainText('Connects to');
+    await follow.getByRole('button', { name: 'Stop drawing it' }).click();
+    await expect(around(page)).toBeHidden();
+    await follow.getByRole('button', { name: 'Draw it on the picture' }).click();
+    await expect(around(page)).toBeVisible();
+    await tab(page, /landscape/).first().click();
+    await expect(around(page)).toBeHidden();
+    await expect(page.locator('#tabaround')).toBeHidden();
+    await expect(follow.getByRole('button', { name: 'Draw it on the picture' })).toHaveAttribute('aria-pressed', 'false');
+    expect(problems).toEqual([]);
+  });
+
+  test('the keyboard alone does all of it, and a new card starts from what was chosen last', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    const follow = await choose(page, 'Shop');
+    await follow.getByRole('button', { name: '3 steps' }).click();
+    await follow.getByRole('button', { name: 'Draw it on the picture' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(around(page)).toBeVisible();
+    await expect(around(page).locator('.node.selected')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('c');
+    await expect(page.locator('#p-card .follow').getByRole('button', { name: '3 steps' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#p-card .follow')).toHaveJSProperty('open', true);
+    expect(problems).toEqual([]);
+  });
+
+  test('says why Go up or Go down cannot be used, in words and not only in a tooltip', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    await expect(page.locator('#go-up')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('#why-bar')).toContainText('This is the top: nothing is above it.');
+    await expect(page.locator('#go-up')).toHaveAttribute('aria-describedby', 'why-bar');
+    await expect(page.locator('#go-down')).not.toHaveAttribute('aria-disabled', 'true');
+    await page.evaluate(() => window.topologue.reveal('shop.web'));
+    await expect(page.locator('#go-down')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('#why-bar')).toContainText('Nothing is drawn inside this box.');
+    await page.locator('#go-down').click({ force: true });
+    await expect(page.locator('#why-bar')).toContainText('Nothing is drawn inside this box.');
+    await expect(page.locator('#go-down')).toHaveAttribute('title', /Nothing is drawn inside/);
+    await page.locator('#go-down').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#status')).toContainText('Nothing is drawn inside this box.');
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe('accessibility', () => {
   /** Runs in the page: what a keyboard or screen-reader user would trip on, in whatever is on screen now. */
   const audit = () => {
@@ -661,6 +782,48 @@ test.describe('accessibility', () => {
         expect(found.focusRing, name + ': the focus ring').not.toBe('none');
         expect(Number(found.focusRing), name + ': focus ring on the panel, at least 3:1').toBeGreaterThanOrEqual(3);
       }
+      expect(problems).toEqual([]);
+    });
+
+    test(`the follow panel and the picture drawn around a box can be used without seeing them (${theme})`, async ({ page }) => {
+      const problems = watch(page);
+      await page.goto(RETAIL);
+      if (theme === 'dark') await page.locator('#theme').click();
+      await tab(page, /landscape/).first().click();
+      await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+      const follow = page.locator('details.follow');
+      await follow.locator('summary').click();
+      await expect(follow.locator('.follow-result li').first()).toBeVisible();
+      await follow.getByLabel('Part of').check();
+      await follow.getByRole('button', { name: 'Draw it on the picture' }).click();
+      await expect(page.locator('#around .node').first()).toBeVisible();
+      const found = await page.evaluate(audit);
+      expect(found.unnamed, 'controls without a name').toEqual([]);
+      expect(found.duplicateIds, 'ids used twice').toEqual([]);
+      expect(found.contrast, 'text below 4.5:1 (3:1 for large text)').toEqual([]);
+      expect(found.headingJumps, 'headings that skip a level').toEqual([]);
+      // The picture is a tab panel named by its tab, with a title, a description, and boxes that can be reached and named.
+      await expect(page.locator('#tabaround')).toHaveAttribute('aria-controls', 'around');
+      await expect(page.locator('#around')).toHaveAttribute('aria-labelledby', 'tabaround');
+      const picture = await page.evaluate(() => {
+        const svg = document.querySelector('#around svg'), nodes = [...document.querySelectorAll('#around .node')];
+        const named = (id) => { const e = document.getElementById(id); return !!(e && e.textContent.trim()); };
+        return {
+          title: named(svg.getAttribute('aria-labelledby').split(' ')[0]), described: named(svg.getAttribute('aria-labelledby').split(' ')[1]),
+          every: nodes.every((n) => n.getAttribute('role') === 'button' && n.tabIndex === 0 && (n.getAttribute('aria-label') || '').length > 2),
+          edgesNamed: [...document.querySelectorAll('#around .edge')].every((e) => (e.querySelector('title') || {}).textContent),
+        };
+      });
+      expect(picture).toEqual({ title: true, described: true, every: true, edgesNamed: true });
+      // What changes is said aloud: the status is a live region, and the follow list is one too.
+      await expect(page.locator('#status')).toHaveAttribute('role', 'status');
+      await expect(follow.locator('.follow-result')).toHaveAttribute('aria-live', 'polite');
+      // A box in the picture is reached with the arrow keys and chosen with Enter, like any other.
+      await page.locator('#around .node.selected').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(page.locator('#around .node:focus')).toHaveCount(1);
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#around .node.selected')).toHaveCount(1);
       expect(problems).toEqual([]);
     });
   }

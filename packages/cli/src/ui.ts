@@ -4,7 +4,7 @@
  * Every piece of text from the workspace goes through `esc`, because workspace files are untrusted.
  */
 import { EDITOR_CSS, EDITOR_JS, editorHtml } from './editor-ui.js';
-import { check, ELEMENT_KINDS, LIFECYCLES, RELATION_NAMES, RELATION_TYPES, VISIBILITIES, layerNames, layerOf, layerTitle, linksOf, neighbourhood, relationType, type NeighbourOptions, type Element, type Model } from '@topologue/core';
+import { check, DRAWN_BY_DEFAULT, ELEMENT_KINDS, LIFECYCLES, RELATION_NAMES, RELATION_TYPES, VISIBILITIES, layerNames, layerOf, layerTitle, linksOf, neighbourhood, relationType, type NeighbourOptions, type Element, type Model } from '@topologue/core';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -109,8 +109,9 @@ const followHtml = (path: string): string =>
   `<details class="follow" data-path="${esc(path)}"><summary>Follow the connections</summary>` +
   '<div class="seg" role="group" aria-label="Which way to follow">' + [['both', 'Both ways'], ['used-by', 'Used by'], ['uses', 'Uses']].map(([v, t], i) => `<button type="button" data-follow-direction="${v}" aria-pressed="${i === 0}">${t}</button>`).join('') + '</div> ' +
   '<div class="seg" role="group" aria-label="How far to follow">' + [['1', '1 step'], ['2', '2 steps'], ['3', '3 steps'], ['all', 'All']].map(([v, t]) => `<button type="button" data-follow-hops="${v}" aria-pressed="${v === '2'}">${t}</button>`).join('') + '</div>' +
-  '<fieldset class="kinds"><legend>Kinds of connection</legend>' + RELATION_TYPES.map((t) => `<label><input type="checkbox" data-follow-type="${t}" checked> ${esc(RELATION_NAMES[t].forward)}</label>`).join('') + '</fieldset>' +
-  '<div class="follow-result" aria-live="polite"></div><p class="actions"><button type="button" data-follow-keep>Add this as a diagram</button></p></details>';
+  '<fieldset class="kinds"><legend>Kinds of connection</legend>' + RELATION_TYPES.map((t) => `<label><input type="checkbox" data-follow-type="${t}"${DRAWN_BY_DEFAULT.includes(t) ? ' checked' : ''}> ${esc(RELATION_NAMES[t].forward)}</label>`).join('') + '</fieldset>' +
+  '<div class="follow-result" aria-live="polite"></div><p class="actions"><button type="button" data-follow-draw aria-pressed="false">Draw it on the picture</button> <button type="button" data-follow-keep>Add this as a diagram</button></p>' +
+  '<p class="muted keys">When it is drawn: [ and ] show fewer or more steps, c centres it on the chosen box, Esc closes it.</p></details>';
 
 /** Everything about one element: facts, who owns it, how it connects, and the lines that define it. */
 const statusClass = (status: string) => (/^[1-5]/.test(status) ? `s${status[0]}xx` : 'sother');
@@ -414,7 +415,7 @@ async function choose(path,reveal){selected=path;
   document.querySelectorAll('.item').forEach((n)=>{if(n.dataset.select===path)n.classList.add('selected')});
   let r=null;try{r=await fetch('/api/element?path='+encodeURIComponent(path))}catch{}
   if(!r||!r.ok){toast('Could not load '+path+'.');return}
-  const d=await r.json();$('p-card').innerHTML=d.html;
+  const d=await r.json();$('p-card').innerHTML=d.html;{const f=$('p-card').querySelector('.follow');if(f)syncFollow(f)}
   if(tab!=='t-edit')openTab('t-details');else if(window.__showInText)window.__showInText(path);
   if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}
 /* The picture's own panel (operations, parameters, schemas, links to the next layer) is shown just under the element's details. */
@@ -422,20 +423,52 @@ $('p-details').append($('details'));
 if(window.topologue)window.topologue.described=(p)=>{if(p!==selected)choose(p,false)};
 const setOpen=(d,open)=>{d.open=open;const c=d.querySelector('[data-toggle]');if(c)c.setAttribute('aria-expanded',String(open))};
 /* Following connections from the selected element: which way, how far and which kinds. The lists come from the server, already escaped. */
-const follow={direction:'both',hops:'2'};
-async function showFollow(box){const kinds=[...box.querySelectorAll('[data-follow-type]')].filter((c)=>c.checked).map((c)=>c.dataset.followType);
+const follow={direction:'both',hops:'2',kinds:null};
+const HOPS=['1','2','3','all'];
+let aroundPath=null;
+const kindsOf=(box)=>[...box.querySelectorAll('[data-follow-type]')].filter((c)=>c.checked).map((c)=>c.dataset.followType);
+const query=(path,kinds)=>new URLSearchParams({path,direction:follow.direction,hops:follow.hops,follow:kinds.join(',')});
+/* A card that has just been shown starts from what was chosen last, not from the defaults. */
+function syncFollow(box){
+  box.querySelectorAll('[data-follow-direction]').forEach((b)=>b.setAttribute('aria-pressed',String(b.dataset.followDirection===follow.direction)));
+  box.querySelectorAll('[data-follow-hops]').forEach((b)=>b.setAttribute('aria-pressed',String(b.dataset.followHops===follow.hops)));
+  if(follow.kinds)box.querySelectorAll('[data-follow-type]').forEach((c)=>{c.checked=follow.kinds.includes(c.dataset.followType)});
+  paintDraw(box)}
+function paintDraw(box){const b=box&&box.querySelector('[data-follow-draw]');if(!b)return;
+  const on=aroundPath!==null&&aroundPath===box.dataset.path;b.setAttribute('aria-pressed',String(on));
+  b.textContent=on?'Stop drawing it':aroundPath!==null?'Draw it around this box':'Draw it on the picture'}
+const paintAll=()=>document.querySelectorAll('.follow').forEach(paintDraw);
+async function showFollow(box,redraw=true){const kinds=kindsOf(box);follow.kinds=kinds;
   const out=box.querySelector('.follow-result');
   if(!kinds.length){out.textContent='Choose at least one kind of connection.';return}
-  const q=new URLSearchParams({path:box.dataset.path,direction:follow.direction,hops:follow.hops,follow:kinds.join(',')});
-  let r=null;try{r=await fetch('/api/neighbourhood?'+q)}catch{}
+  let r=null;try{r=await fetch('/api/neighbourhood?'+query(box.dataset.path,kinds))}catch{}
   if(!r||!r.ok){out.textContent='Could not follow the connections. Try again.';return}
-  out.innerHTML=(await r.json()).html}
-document.addEventListener('toggle',(e)=>{const d=e.target;if(d.classList&&d.classList.contains('follow')&&d.open)showFollow(d)},true);
+  out.innerHTML=(await r.json()).html;
+  if(redraw&&box.isConnected&&aroundPath!==null)await drawAround(box.dataset.path,kinds,true)}
+/* The same settings, drawn as a picture in place of the diagram: the server draws it, the page shows it, and nothing is saved. */
+let drawing=0;
+async function drawAround(path,kinds,keep){
+  if(!window.topologue||!window.topologue.showAround)return false;
+  const use=kinds||follow.kinds||[];if(!use.length)return false;
+  const mine=++drawing;let r=null;try{r=await fetch('/api/around?'+query(path,use))}catch{}
+  if(mine!==drawing)return false;
+  if(!r||!r.ok){toast('Could not draw what is around it. Try again.');return false}
+  const d=await r.json();if(mine!==drawing)return false;const same=aroundPath===path;aroundPath=path;window.topologue.showAround(d.title+' ('+d.count+(d.count===1?' box)':' boxes)'),d.markup,path,keep&&same);paintAll();return true}
+if(window.topologue)window.topologue.aroundKeys={
+  step:(d)=>{if(aroundPath===null)return;const i=Math.min(HOPS.length-1,Math.max(0,HOPS.indexOf(follow.hops)+d));if(HOPS[i]===follow.hops){toast(d>0?'That is as far as it goes.':'That is as close as it gets.');return}
+    follow.hops=HOPS[i];document.querySelectorAll('.follow [data-follow-hops]').forEach((b)=>b.setAttribute('aria-pressed',String(b.dataset.followHops===follow.hops)));drawAround(aroundPath,undefined,true);const f=document.querySelector('.follow[data-path="'+CSS.escape(aroundPath)+'"]');if(f&&f.open)showFollow(f,false)},
+  centre:async(path)=>{await choose(path,false);const f=$('p-card').querySelector('.follow');if(f){f.open=true;await showFollow(f,false)}await drawAround(path)},
+  refresh:()=>{if(aroundPath!==null)drawAround(aroundPath,undefined,true)},
+  closed:()=>{drawing++;aroundPath=null;paintAll()}};
+document.addEventListener('toggle',(e)=>{const d=e.target;if(d.classList&&d.classList.contains('follow')&&d.open)showFollow(d,false)},true);
 document.addEventListener('change',(e)=>{const c=e.target.closest&&e.target.closest('[data-follow-type]');if(c)showFollow(c.closest('.follow'))});
-document.addEventListener('click',(e)=>{const t=e.target.closest&&e.target.closest('[data-follow-direction],[data-follow-hops],[data-follow-keep]');if(!t)return;
+document.addEventListener('click',(e)=>{const t=e.target.closest&&e.target.closest('[data-follow-direction],[data-follow-hops],[data-follow-keep],[data-follow-draw]');if(!t)return;
   const box=t.closest('.follow');
-  if(t.dataset.followKeep!==undefined){const kinds=[...box.querySelectorAll('[data-follow-type]')].filter((c)=>c.checked).map((c)=>c.dataset.followType);
-    if(window.__openCard){openTab('t-edit');window.__openCard('view',{type:'neighbourhood',scope:box.dataset.path,direction:follow.direction,hops:follow.hops,follow:kinds.join(', ')})}return}
+  if(t.dataset.followKeep!==undefined){
+    if(window.__openCard){openTab('t-edit');window.__openCard('view',{type:'neighbourhood',scope:box.dataset.path,direction:follow.direction,hops:follow.hops,follow:kindsOf(box).join(', ')})}return}
+  if(t.dataset.followDraw!==undefined){
+    if(aroundPath===box.dataset.path){window.topologue.closeAround();return}
+    follow.kinds=kindsOf(box);drawAround(box.dataset.path,follow.kinds).then((ok)=>{if(ok){const g=document.getElementById('around');if(g&&g.querySelector('.node.selected'))g.querySelector('.node.selected').focus()}});return}
   const key=t.dataset.followDirection!==undefined?'direction':'hops';follow[key]=t.dataset.followDirection||t.dataset.followHops;
   box.querySelectorAll('['+(key==='direction'?'data-follow-direction':'data-follow-hops')+']').forEach((b)=>b.setAttribute('aria-pressed',String(b===t)));showFollow(box)});
 document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.closest('[data-toggle]');

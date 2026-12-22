@@ -56,7 +56,7 @@ aside li{margin-bottom:6px}
 #viewlist .group{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 8px 2px}
 #viewlist [hidden]{display:none}
 .levelmenu{border:1px solid var(--accent);background:var(--box);padding:6px 10px;margin:0 0 10px;border-radius:6px}.levelmenu p{margin:0 0 4px;font-weight:700}.levelmenu ul{margin:0;padding-left:16px}
-.levelbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.levelbar button{flex:1;font-weight:700;border-color:var(--ink);color:var(--ink)}.levelbar button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--muted)}.levelbar .hint{flex:1 0 100%;margin:0;font-size:11.5px;color:var(--muted)}
+.levelbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.levelbar button{flex:1;font-weight:700;border-color:var(--ink);color:var(--ink)}.levelbar button[aria-disabled=true]{opacity:.45;cursor:not-allowed;border-color:var(--muted)}.levelbar .why{flex:1 0 100%;margin:0;font-size:12.5px;color:var(--ink)}.levelbar .why:empty{display:none}[role=tab][hidden]{display:none}p.hint{margin:0 0 12px;font-size:11.5px;color:var(--muted)}
 #crumbs{display:flex;align-items:center;gap:8px;padding:6px 16px;border-bottom:1px solid var(--muted);font-size:13px}#crumbs[hidden]{display:none}#crumbs .leave{margin-left:auto;white-space:nowrap}#crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}#crumbs li+li::before{content:"\\203A";margin-right:4px;color:var(--muted)}#crumbs [aria-current=page]{font-weight:700;color:var(--accent)}#crumbs button{padding:2px 8px;border-radius:10px;min-height:24px}
 .badge{cursor:pointer}.badge circle{fill:var(--box);stroke:var(--accent);stroke-width:1.5}.badge text{fill:var(--accent);font:700 10px system-ui,sans-serif;text-anchor:middle}
 .node.came{filter:drop-shadow(0 0 5px var(--accent))}.camelabel{fill:var(--accent);font:700 11px system-ui,sans-serif;text-anchor:middle}
@@ -85,6 +85,8 @@ const JS = `
 const views=[...document.querySelectorAll('.view')],tabs=[...document.querySelectorAll('[role=tab]')];
 const search=document.getElementById('search'),details=document.getElementById('details'),status=document.getElementById('status');
 let current=0;
+/* The last view and the last tab are a slot for a picture drawn on request (what is around one box). It has no place in the Views menu. */
+const around=views.length-1,aroundTab=tabs[around];
 const boxes=new Map();
 const svgOf=()=>views[current].querySelector('svg');
 const full=(s)=>[0,0,+s.getAttribute('width'),+s.getAttribute('height')];
@@ -149,7 +151,7 @@ function markCame(n,b){n.classList.add('came');const t=document.createElementNS(
 const here=()=>{const n=selectedNode();return '#v='+current+(n?'&p='+encodeURIComponent(n.dataset.path):'')};
 function stamp(replace){if(restoring)return;try{if(window.location.hash!==here())window.history[replace?'replaceState':'pushState'](null,'',here())}catch{}}
 function restore(){const m=/^#v=(\\d+)(?:&p=(.*))?$/.exec(window.location.hash);if(!m)return false;restoring=true;
-  try{const i=+m[1];if(i<views.length)show(i);if(m[2])reveal(decodeURIComponent(m[2]))}finally{restoring=false}return true}
+  try{const i=+m[1];if(i<around)show(i);if(m[2])reveal(decodeURIComponent(m[2]))}finally{restoring=false}return true}
 window.addEventListener('hashchange',restore);
 function crumbs(n){const chain=[];let at=n;for(let k=0;k<12;k++){const up=levelOf(at).up[0],f=up&&findBox(up);if(!f)break;chain.unshift({target:up,label:up.split('|')[1]});at=f[1]}
   const items=chain.map((c)=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=c.label;b.onclick=()=>go(c.target,selectedNode(),'up');li.append(b);return li});
@@ -174,10 +176,13 @@ function back(){const p=trail.pop();if(!p){announce('Nothing to go back to.');re
   const from=selectedNode(),where=from&&from.getBBox();leave();if(p.view!==current)show(p.view);select(n);if(from&&from!==n)markCame(from,where);n.focus();announce('Back at '+nameOf(n)+'.');stamp();return true}
 backButton.onclick=back;
 function levelBar(n){const l=levelOf(n);if(!l.up.length&&!l.down.length)return null;const bar=document.createElement('div');bar.className='levelbar';
-  const mk=(id,text,on,title,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;b.disabled=!on;b.title=title;if(on)b.onclick=fn;return b};
-  const hint=document.createElement('p');hint.className='hint';hint.textContent='Keys: Alt+Down goes down, Alt+Up or Backspace goes up, Alt+Left goes back, Esc shows the whole diagram again.';
-  bar.append(mk('go-up','\u2191 Go up',l.up.length>0,l.up.length?'Open the box this is part of (Alt+Up or Backspace)':'This is the top: nothing is above it',goUp),
-    mk('go-down','\u2193 Go down'+(l.down.length?' ('+l.down.length+')':''),l.down.length>0,l.down.length?'Open what is inside (Alt+Down, Enter again, or double-click)':'Nothing is drawn inside this box',goDown),hint);return bar}
+  const reasonUp=l.up.length?'':'This is the top: nothing is above it.',reasonDown=l.down.length?'':'Nothing is drawn inside this box.';
+  const why=document.createElement('p');why.className='why';why.id='why-bar';why.setAttribute('aria-live','polite');why.textContent=[reasonUp,reasonDown].filter(Boolean).join(' ');
+  const mk=(id,text,on,title,reason,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;b.title=title;
+    if(on)b.onclick=fn;else{b.setAttribute('aria-disabled','true');b.setAttribute('aria-describedby','why-bar');b.onclick=()=>{why.textContent=reason;announce(reason)}}return b};
+  const hint=document.createElement('p');hint.className='hint';hint.textContent='Alt+\u2191 up, Alt+\u2193 down, Alt+\u2190 back, arrow keys move between boxes, Esc clears.';
+  bar.append(mk('go-up','\u2191 Go up',l.up.length>0,l.up.length?'Open the box this is part of (Alt+Up or Backspace)':reasonUp,reasonUp,goUp),
+    mk('go-down','\u2193 Go down'+(l.down.length?' ('+l.down.length+')':''),l.down.length>0,l.down.length?'Open what is inside (Alt+Down, Enter again, or double-click)':reasonDown,reasonDown,goDown),why);bar.hintEl=hint;return bar}
 /* A small badge on every box that has something inside it, so you can see where you can go down. */
 function badges(v){if(v.dataset.badged)return;v.dataset.badged='1';
   for(const n of v.querySelectorAll('.node')){const d=levelOf(n).down;if(!d.length)continue;const b=n.getBBox(),g=document.createElementNS(NS,'g'),c=document.createElementNS(NS,'circle'),t=document.createElementNS(NS,'text');
@@ -190,20 +195,20 @@ function select(node){if(node.classList.contains('boundary'))return selectBounda
   describe(node,found.length?found:['No connections in this view']);crumbs(node)}
 function drill(title,lines,targets,parts){const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');
   for(const t of lines){const li=document.createElement('li'),at=targets[lines.indexOf(t)];if(findBox(at)){const b=document.createElement('button');b.type='button';b.className='drill';b.textContent=t;b.onclick=()=>go(at,selectedNode(),/^Go up/.test(title)?'up':'down');li.append(b)}else li.textContent=t+' (not drawn in any view)';ul.append(li)}parts.push(h,ul)}
-function findBox(target){const[path,label]=target.split('|');const order=[...views.keys()].filter((i)=>i!==current).concat(current);
+function findBox(target){const[path,label]=target.split('|');const order=[...views.keys()].filter((i)=>i!==current&&i!==around).concat(current);
   for(const i of order){const n=[...views[i].querySelectorAll('.node')].find((m)=>m.dataset.path===path&&titleOf(m).startsWith(label+'.'));if(n)return[i,n]}
   return null}
 function openBox(target){const found=findBox(target);if(!found)return false;const[i,n]=found;
   if(i!==current)show(i);select(n);const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*3,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}
 function describe(node,found){let secs=[];try{secs=JSON.parse(node.dataset.sections||'[]')}catch{}
   if(!secs.length)return list(titleOf(node),found);const parts=[];const add=(title,lines)=>{const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');for(const t of lines){const li=document.createElement('li');li.textContent=t;ul.append(li)}parts.push(h,ul)};
-  const h=document.createElement('h2');h.textContent=nameOf(node);parts.push(h);const sub=titleOf(node).slice(nameOf(node).length).replace(/^\\.\\s*/,'');if(sub){const p=document.createElement('p');p.className='path';p.textContent=sub;parts.push(p)}const lb=levelBar(node);if(lb)parts.push(lb);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
+  const h=document.createElement('h2');h.textContent=nameOf(node);parts.push(h);const sub=titleOf(node).slice(nameOf(node).length).replace(/^\\.\\s*/,'');if(sub){const p=document.createElement('p');p.className='path';p.textContent=sub;parts.push(p)}const lb=levelBar(node);if(lb)parts.push(lb,lb.hintEl);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
 function filter(){const q=search.value.trim().toLowerCase();if(!q){status.textContent='';return overview()}
   overview();let n=0;views[current].querySelectorAll('.node').forEach(g=>{const hit=titleOf(g).toLowerCase().includes(q);g.classList.toggle('dim',!hit);if(hit)n++});
   status.textContent=n+' found'+(n?'':', try another view')}
 function show(i){current=i;views.forEach((v,j)=>v.hidden=j!==i);tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1});if(tabs[i]&&tabs[i].scrollIntoView)tabs[i].scrollIntoView({inline:'nearest',block:'nearest'});badges(views[i]);drawMini();setBox(box());filter()}
-tabs.forEach((t,i)=>{t.onclick=()=>{show(i);stamp()};t.onkeydown=(e)=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
-  if(d){const j=(i+d+tabs.length)%tabs.length;show(j);tabs[j].focus()}}});
+tabs.forEach((t,i)=>{t.onclick=()=>{if(i===around&&current===around)return;if(current===around&&i!==around)dropAround();show(i);stamp()};t.onkeydown=(e)=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;
+  if(d){let j=i;do{j=(j+d+tabs.length)%tabs.length}while(tabs[j].hidden);show(j);tabs[j].focus()}}});
 /* The Views menu: every view in one searchable list, for when the row of tabs is too long to scan. */
 const viewBtn=document.getElementById('viewsbtn'),viewMenu=document.getElementById('viewmenu'),viewFilter=document.getElementById('viewfilter'),viewEmpty=document.getElementById('viewempty'),opts=[...document.querySelectorAll('#viewlist [role=option]')],groups=[...document.querySelectorAll('#viewlist .group')];
 const visibleOpts=()=>opts.filter(o=>!o.hidden);
@@ -212,7 +217,7 @@ function fillMenu(){const q=viewFilter.value.trim().toLowerCase();opts.forEach(o
   groups.forEach(g=>{g.hidden=!opts.some(o=>o.dataset.group===g.dataset.group&&!o.hidden)});
   const v=visibleOpts();mark(v.find(o=>+o.dataset.i===current)||v[0]);viewEmpty.hidden=v.length>0}
 function menuOpen(on){viewMenu.hidden=!on;viewBtn.setAttribute('aria-expanded',String(on));if(on){viewFilter.value='';fillMenu();viewFilter.focus()}else viewBtn.focus()}
-const chooseView=(i)=>{show(i);menuOpen(false);stamp()};
+const chooseView=(i)=>{if(current===around)dropAround();show(i);menuOpen(false);stamp()};
 viewBtn.onclick=()=>menuOpen(viewMenu.hidden);
 viewFilter.oninput=fillMenu;
 viewFilter.onkeydown=(e)=>{const v=visibleOpts(),at=v.findIndex(o=>o.classList.contains('active'));
@@ -246,12 +251,14 @@ function keepInView(n){const[x,y]=centre(n),[bx,by,w,h]=box();if(x<bx||x>bx+w||y
 document.onkeydown=(e)=>{if(e.target===search||(e.target.closest&&e.target.closest('input,select,textarea,[contenteditable],[role=tab]'))||e.target.getAttribute('role')==='tab')return;
   if(e.altKey&&!e.ctrlKey&&!e.metaKey){const act={ArrowDown:goDown,ArrowUp:goUp,ArrowLeft:back}[e.key];if(act){e.preventDefault();act()}return}
   if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(current===around&&(e.key==='['||e.key===']')){e.preventDefault();if(window.topologue.aroundKeys)window.topologue.aroundKeys.step(e.key===']'?1:-1);return}
+  if(current===around&&e.key==='c'){const n=selectedNode();e.preventDefault();if(n&&window.topologue.aroundKeys)window.topologue.aroundKeys.centre(n.dataset.path);else announce('Choose a box first, then press c to centre the picture on it.');return}
   if(e.key==='Backspace'){e.preventDefault();goUp();return}
   const here=e.target.closest&&e.target.closest('.node');
   if(here&&DIRECTIONS[e.key]){const next=neighbour(here,e.key);if(next){next.focus();keepInView(next)}e.preventDefault();return}
   const moves={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]};
   if(e.key==='+'||e.key==='=')zoom(1/1.2);else if(e.key==='-')zoom(1.2);else if(e.key==='0')setBox(fitted(svgOf()));
-  else if(e.key==='Escape')overview();else if(e.key==='/'){search.focus()}else if(moves[e.key])pan(...moves[e.key]);else return;e.preventDefault()};
+  else if(e.key==='Escape'){if(current===around&&!selectedNode()&&!views[current].querySelector('.dim'))closeAround();else overview()}else if(e.key==='/'){search.focus()}else if(moves[e.key])pan(...moves[e.key]);else return;e.preventDefault()};
 document.getElementById('in').onclick=()=>zoom(1/1.2);
 document.getElementById('out').onclick=()=>zoom(1.2);
 document.getElementById('fit').onclick=()=>setBox(fitted(svgOf()));
@@ -266,11 +273,17 @@ themeButton.onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':
 search.oninput=filter;
 search.onkeydown=(e)=>{if(e.key!=='Enter')return;const hit=[...views[current].querySelectorAll('.node')].find((n)=>!n.classList.contains('dim'));if(hit&&search.value.trim()){select(hit);reveal(hit.dataset.path)}};
 function reveal(path){const at=(i)=>['.node','.boundary'].map((k)=>[...views[i].querySelectorAll(k)].find((n)=>n.dataset.path===path)).find(Boolean);
-  const i=at(current)?current:views.findIndex((_,j)=>at(j));if(i<0)return false;if(i!==current)show(i);const n=at(i);select(n);
+  const i=at(current)?current:views.findIndex((_,j)=>j!==around&&at(j));if(i<0)return false;if(i!==current)show(i);const n=at(i);select(n);
   const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*5,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}
 const saveBoxes=()=>Object.fromEntries(boxes);
-const restoreBoxes=(saved)=>{for(const k in saved){const b=saved[k];if(+k<views.length&&Array.isArray(b)&&b.length===4&&b.every(Number.isFinite))boxes.set(+k,b)}setBox(box())};
-window.topologue={show,reveal,saveBoxes,restoreBoxes,views:()=>views.length,current:()=>current};
+const restoreBoxes=(saved)=>{for(const k in saved){const b=saved[k];if(+k<around&&Array.isArray(b)&&b.length===4&&b.every(Number.isFinite))boxes.set(+k,b)}setBox(box())};
+/* Drawing what is around one box, in the slot: the page asks the server for the picture and hands it over here. */
+let cameFrom=0;
+function showAround(title,markup,scope,keep){const v=views[around],was=keep&&current===around&&selectedNode()?selectedNode().dataset.path:null;if(current!==around)cameFrom=current;v.innerHTML=markup;delete v.dataset.badged;boxes.delete(around);
+  aroundTab.textContent=title;aroundTab.hidden=false;show(around);const at=(p)=>[...v.querySelectorAll('.node')].find((m)=>m.dataset.path===p),n=(was&&at(was))||at(scope);if(n){select(n);n.focus()}announce(title+'.')}
+function dropAround(){aroundTab.hidden=true;views[around].replaceChildren();const k=window.topologue.aroundKeys;if(k)k.closed()}
+function closeAround(){if(current!==around)return false;dropAround();show(cameFrom);announce('Back to '+tabs[cameFrom].textContent+'.');return true}
+window.topologue={show,reveal,saveBoxes,restoreBoxes,showAround,closeAround,aroundKeys:null,views:()=>around,current:()=>current};
 show(0);
 restore();
 `;
@@ -299,6 +312,7 @@ export function html(title: string, scenes: readonly Scene[]): string {
     '<meta name="viewport" content="width=device-width, initial-scale=1">', `<title>${xml(title)}</title>`, `<link rel="icon" href="${FAVICON}">`, `<style>${CSS}</style>`, '</head>', '<body>',
     `<header><span class="brand" role="img" aria-label="Topologue">${LOGO}<span class="name" aria-hidden="true"><b>Topo<i>logue</i></b><small>Architecture as text</small></span></span><h1>${xml(title)}</h1>`, viewsMenu(scenes), '<span role="tablist" aria-label="Views">',
     ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}"${CATALOGUES.has(s.name) ? ` class="catalogue${scenes.findIndex((o) => CATALOGUES.has(o.name)) === i ? ' first-catalogue' : ''}"` : ''}>${xml(s.title)}</button>`),
+    `<button role="tab" id="tabaround" aria-controls="around" class="aroundtab" hidden></button>`,
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
     '<span class="tools"><button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme" class="themeswitch" aria-pressed="false" aria-label="Dark theme" title="Dark theme: off. Press to switch to the dark theme."><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span class="knob" aria-hidden="true"><svg class="in-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><svg class="in-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span></button></span></header>',
@@ -306,6 +320,7 @@ export function html(title: string, scenes: readonly Scene[]): string {
     '<main>',
     '<div id="stage">',
     ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),
+    '<div class="view" id="around" role="tabpanel" aria-labelledby="tabaround" hidden></div>',
     '<div id="focus" hidden><span id="focustext"></span><button type="button" id="focuszoom">Zoom to it</button><button type="button" id="focusclear">Clear</button></div>', '<div id="minimap" aria-hidden="true" title="Overview: click or drag to move"><svg id="mini" xmlns="http://www.w3.org/2000/svg"></svg></div>', '</div>',
     '<aside id="details"></aside>', '</main>', `<script>${JS}</script>`, '</body>', '</html>',
   ].join('\n') + '\n';

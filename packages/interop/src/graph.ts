@@ -1,5 +1,5 @@
 /** Format-neutral pictures of the model that the diagram exporters draw from. */
-import { allViews, computeView, iconKey, layerNames, layerOwner, layerTitle, ruleHits, type ComputedView, type ContractInfo, type Element, type ContractOperation, type Model } from '@topologue/core';
+import { allViews, computeView, iconKey, layerNames, layerOwner, layerTitle, RELATION_NAMES, ruleHits, type ComputedView, type ContractInfo, type Element, type ContractOperation, type Model } from '@topologue/core';
 import type { MappingNote } from './types.js';
 
 export interface GNode {
@@ -156,7 +156,7 @@ export function graphOf(model: Model, view: ComputedView): Graph {
     const scope = view.scope ? els.get(view.scope) : undefined;
     for (const e of view.elements) add(e.path, scope && e.path.startsWith(scope.path + '.') ? [{ label: name(scope.path), path: scope.path, shape: scope.shape, icon: scope.icon }] : undefined);
     for (const e of view.edges) {
-      edges.push({ from: add(e.source), to: add(e.target), label: clean(e.label ?? (e.async ? 'publishes/subscribes' : 'uses')), async: e.async, step: e.step });
+      edges.push({ from: add(e.source), to: add(e.target), label: clean(e.label ?? (e.async ? 'publishes/subscribes' : e.type && e.type !== 'uses' ? RELATION_NAMES[e.type].forward.toLowerCase() : 'uses')), async: e.async, step: e.step });
     }
   }
   return { name: fileName(view.id), title: clean(view.title), view, nodes, edges };

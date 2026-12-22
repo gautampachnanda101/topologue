@@ -9,8 +9,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, join, relative, resolve } from 'node:path';
-import { ELEMENT_KINDS, LAYOUT_FILE, RELATION_TYPES, isRelationType, type Direction, LineIndex, MAX_VIA, allViews, applyEdits, check, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type FileSystem, type Model, type Positions, type Route, type Routes } from '@topologue/core';
-import { exportModel, previewConnectors } from '@topologue/interop';
+import { ELEMENT_KINDS, LAYOUT_FILE, RELATION_TYPES, isRelationType, type Direction, type RelationType, LineIndex, MAX_VIA, allViews, applyEdits, check, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type FileSystem, type Model, type Positions, type Route, type Routes } from '@topologue/core';
+import { aroundDrawing, exportModel, previewConnectors } from '@topologue/interop';
 import { firstRunHtml } from './editor-ui.js';
 import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, neighbourhoodHtml, panelHtml } from './ui.js';
 
@@ -507,14 +507,26 @@ export function createHandler(options: { workspace: string; token: string; port:
   };
 
   /** What is within some steps of one element, as lists grouped by the kind of connection. */
-  const neighbours = (url: string): Res => {
-    const q = new URLSearchParams(url.split('?')[1] ?? '');
+  /** What the page asked to follow, or the answer to send back when it asked for something that cannot be followed. */
+  const traversal = (q: URLSearchParams): { options: { direction: Direction; hops: number; follow: RelationType[] } } | { refused: Res } => {
     const direction = q.get('direction') ?? 'both', hops = q.get('hops') ?? '2', follow = (q.get('follow') ?? RELATION_TYPES.join(',')).split(',');
-    if (!['uses', 'used-by', 'both'].includes(direction)) return json(400, { error: 'direction is uses, used-by or both.' });
-    if (hops !== 'all' && !/^[1-9]\d?$/.test(hops)) return json(400, { error: "hops is a number from 1, or 'all'." });
-    if (!follow.every(isRelationType)) return json(400, { error: `follow lists some of ${RELATION_TYPES.join(', ')}.` });
-    const html = neighbourhoodHtml(load(), q.get('path') ?? '', { direction: direction as Direction, hops: hops === 'all' ? Infinity : Number(hops), follow });
+    if (!['uses', 'used-by', 'both'].includes(direction)) return { refused: json(400, { error: 'direction is uses, used-by or both.' }) };
+    if (hops !== 'all' && !/^[1-9]\d?$/.test(hops)) return { refused: json(400, { error: "hops is a number from 1, or 'all'." }) };
+    if (!follow.every(isRelationType)) return { refused: json(400, { error: `follow lists some of ${RELATION_TYPES.join(', ')}.` }) };
+    return { options: { direction: direction as Direction, hops: hops === 'all' ? Infinity : Number(hops), follow: follow as RelationType[] } };
+  };
+  const neighbours = (url: string): Res => {
+    const q = new URLSearchParams(url.split('?')[1] ?? ''), asked = traversal(q);
+    if ('refused' in asked) return asked.refused;
+    const html = neighbourhoodHtml(load(), q.get('path') ?? '', asked.options);
     return html === undefined ? json(404, { error: 'No such element.' }) : json(200, { html });
+  };
+  /** The picture of what is around one element, as the markup of one view of the page, drawn when it is asked for and not saved. */
+  const around = (url: string): Res => {
+    const q = new URLSearchParams(url.split('?')[1] ?? ''), asked = traversal(q);
+    if ('refused' in asked) return asked.refused;
+    const drawn = aroundDrawing(load(), q.get('path') ?? '', asked.options);
+    return drawn === undefined ? json(404, { error: 'No such element.' }) : json(200, drawn);
   };
 
   /** Makes a folder with a starter workspace.topo inside the folder of workspaces, and shows it. */
@@ -552,6 +564,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (req.method === 'GET' && path === '/api/version') return json(200, { version: ver(load()) });
     if (req.method === 'GET' && path === '/api/element') return element(req.url);
     if (req.method === 'GET' && path === '/api/neighbourhood') return neighbours(req.url);
+    if (req.method === 'GET' && path === '/api/around') return around(req.url);
     if (req.method === 'GET' && path === '/api/source') return source();
     if (req.method === 'POST' && path === '/api/draft') return draft(req);
     if (req.method === 'POST' && path === '/api/draft/ops') return cards(req);

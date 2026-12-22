@@ -35,6 +35,8 @@ view around-api "Around the api" {
 
 `direction` is `uses`, `used-by` or `both`. `hops` is a number from 1, or `all`. `follow` lists the kinds of connection to follow: `uses`, `depends-on`, `part-of`, `owned-by` and `runs-on`. Left out, it follows `uses` and `depends-on`, so the picture shows what talks to what. [Kinds of connection](../dsl.md) says how to write them. You do not have to write this by hand: select a box in the browser, open **Follow the connections** in the side panel, choose, and press **Add this as a diagram**.
 
+In the interactive page you do not have to write the view first. **Follow the connections** in the details has **Draw it on the picture**, which draws the same thing around the box you have chosen, on the spot and without saving it. Press **Add this as a diagram** there when you want to keep it.
+
 ## You get views for free
 
 If you define none, Topologue draws a landscape, two views for each system (from outside and from inside), and one view for each flow and each deployment.

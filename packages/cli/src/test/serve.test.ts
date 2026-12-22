@@ -250,6 +250,31 @@ describe('following connections from one element', () => {
   }));
 });
 
+describe('drawing what is around one element', () => {
+  it('answers with the markup of a picture for the direction, steps and kinds asked for, and saves nothing', withExamples((retail) => {
+    const { call } = server(retail);
+    const before = readFileSync(join(retail, 'workspace.topo'), 'utf8');
+    const ok = call('GET', '/api/around?path=shop&direction=both&hops=1&follow=uses,part-of');
+    assert.equal(ok.status, 200);
+    const drawn = JSON.parse(ok.body) as { title: string; count: number; markup: string };
+    assert.match(drawn.title, /^Around /);
+    assert.ok(drawn.count >= 1);
+    assert.match(drawn.markup, /^<svg [^>]*data-view="neighbourhood-shop"/);
+    assert.match(drawn.markup, /data-path="shop"/);
+    assert.ok((JSON.parse(call('GET', '/api/around?path=shop&hops=all').body) as { count: number }).count >= drawn.count);
+    assert.equal(readFileSync(join(retail, 'workspace.topo'), 'utf8'), before);
+  }));
+
+  it('refuses what it cannot draw, and says what is wrong', withExamples((retail) => {
+    const { call } = server(retail);
+    assert.match((JSON.parse(call('GET', '/api/around?path=shop&direction=up').body) as { error: string }).error, /uses, used-by or both/);
+    assert.equal(call('GET', '/api/around?path=shop&hops=0').status, 400);
+    assert.equal(call('GET', '/api/around?path=shop&follow=friends').status, 400);
+    assert.equal(call('GET', '/api/around?path=nowhere').status, 404);
+    assert.equal(call('GET', '/api/around').status, 404);
+  }));
+});
+
 describe('looking at one element', () => {
   it('returns the details as escaped HTML', withExamples((retail) => {
     const { call } = server(retail);

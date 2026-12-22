@@ -1221,6 +1221,8 @@ s.api -> s.web "belongs to" type=part-of
     assert.match(html, /data-follow-hops="2" aria-pressed="true"/);
     assert.equal((html.match(/data-follow-type=/g) ?? []).length, 5);
     assert.match(html, /data-follow-keep/);
+    assert.match(html, /<button type="button" data-follow-draw aria-pressed="false">Draw it on the picture<\/button>/);
+    assert.match(html, /\[ and \] show fewer or more steps, c centres it on the chosen box, Esc closes it\./);
   });
 
   it('lists what is reached under the name of each kind of connection, and how far away it is', () => {

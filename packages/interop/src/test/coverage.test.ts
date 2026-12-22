@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { allViews, type ComputedView } from '@topologue/core';
+import { allViews, computeView, type ComputedView } from '@topologue/core';
 import { asciiArt } from '../ascii.js';
 import { graphOf, type Graph } from '../graph.js';
-import { exportModel, EXPORT_FORMATS, mermaidExtras, mermaidForView, toDiagram, toMermaid } from '../index.js';
+import { aroundDrawing, exportModel, EXPORT_FORMATS, mermaidExtras, mermaidForView, toDiagram, toMermaid } from '../index.js';
 import { pdf } from '../pdf.js';
 import { png } from '../png.js';
 import { scene } from '../scene.js';
@@ -111,6 +111,26 @@ describe('drawing edge cases', () => {
       [{ from: 'n0', to: 'n1', label: 'down', async: false }, { from: 'n2', to: 'n0', label: 'back', async: false }, { from: 'n0', to: 'n2', label: 'on', async: false }],
     ), at);
     assert.deepEqual(s.edges.map((e) => e.direction), [-1, -1, 1]);
+  });
+
+  it('names a connection by its kind when it has no label of its own', () => {
+    const model = load('workspace w "W" {\n}\nsystem a "A" {\n  container c "C"\n  container d "D"\n}\nsystem b "B"\na -> b\na -> b "pays" type=depends-on\na.c -> a.d type=depends-on\n');
+    const labels = (scope: string, follow: string[]) => graphOf(model, computeView(model, { type: 'neighbourhood', scope, hops: 1, follow })).edges.map((e) => e.label).sort();
+    assert.deepEqual(labels('a.c', ['part-of', 'depends-on']), ['depends on', 'part of', 'part of']);
+    assert.deepEqual(labels('a', ['uses', 'depends-on']), ['pays', 'uses']);
+  });
+
+  it('draws what is around one element as the markup of a view, and not at all for an unknown element', () => {
+    const model = load('workspace w "W" {\n}\nsystem a "A"\nsystem b "B"\nsystem c "C"\na -> b "calls"\nb -> c\n');
+    const near = aroundDrawing(model, 'a', { hops: 1, follow: ['uses'] })!;
+    assert.deepEqual([near.title, near.count], ['Around A', 2]);
+    assert.match(near.markup, /^<svg [^>]*data-view/);
+    assert.match(near.markup, /data-path="a"/);
+    assert.doesNotMatch(near.markup, /data-path="c"/);
+    const far = aroundDrawing(model, 'a', { hops: Infinity, direction: 'uses' })!;
+    assert.equal(far.count, 3);
+    assert.match(far.markup, /id="around-t"/, 'its ids cannot clash with the diagrams in the page');
+    assert.equal(aroundDrawing(model, 'nowhere', {}), undefined);
   });
 
   it('draws a box at the width and height it was given, and the usual size where none was', () => {
