@@ -11,6 +11,7 @@ import { GUIDE, NEXT_STEP } from './steps.js';
 import { PAGES, START, render, suggest } from './help.js';
 import { styler, wantsColour, type Style } from './style.js';
 import { initHome, readConfig, topoHome } from './home.js';
+import { ASSISTANTS, choose, install, remove, verify, type Done } from './assistants.js';
 
 const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo export [workspace] --format <format>[,<format>…] [--view <id>] [--out <dir>]
@@ -21,6 +22,8 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo home [--init]
        topo language
        topo agent [name] [--out <dir>]
+       topo agent install|remove|check [--for <assistant>[,…]|all|auto] [--dir <folder>] [--dry-run] [--force]
+       topo agent assistants
        topo version
        topo --version
        topo icons [--out <dir>]
@@ -79,7 +82,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   try {
     args = parseArgs({
       args: argv, allowPositionals: true,
-      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, version: { type: 'boolean', short: 'v' }, init: { type: 'boolean' }, system: { type: 'string' }, depth: { type: 'string' }, owner: { type: 'string' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
+      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, version: { type: 'boolean', short: 'v' }, init: { type: 'boolean' }, system: { type: 'string' }, depth: { type: 'string' }, owner: { type: 'string' }, force: { type: 'boolean' }, for: { type: 'string' }, dir: { type: 'string' }, 'dry-run': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
     });
   } catch (error) {
     return fail((error as Error).message);
@@ -102,7 +105,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   if (command === 'home') return home(positionals[1], values.init === true, io, fail);
   if (command === 'examples') return examples(positionals[1], positionals[2], values.out, io, fail);
   if (command === 'import') return importBill(positionals[1], positionals[2], values, io, fail);
-  if (command === 'agent') return agent(positionals[1], positionals[2], values.out, io, fail);
+  if (command === 'agent') return AGENT_ACTIONS.includes(positionals[1] ?? '') ? assistants(positionals[1]!, positionals[2], values, io, fail) : agent(positionals[1], positionals[2], values.out, io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
   if (command === 'check') return checkWorkspace(resolve(workspace), values, io, fail);
   let config;
@@ -281,6 +284,28 @@ function agent(name: string | undefined, stray: string | undefined, out: string 
   for (const [item, [, what]] of Object.entries(AGENT_ITEMS)) io.out(`${item.padEnd(20)} ${what}\n`);
   io.out('\nname one to print it, or add --out <dir> to write them all.\n');
   return 0;
+}
+
+const AGENT_ACTIONS = ['install', 'remove', 'check', 'assistants'];
+
+/** `topo agent install | remove | check | assistants`: set up the steering and skills for the AI assistants a repository uses. */
+function assistants(action: string, stray: string | undefined, values: { for?: string; dir?: string; 'dry-run'?: boolean; force?: boolean; out?: string }, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  if (action === 'assistants') {
+    for (const [id, a] of Object.entries(ASSISTANTS)) io.out(`${id.padEnd(9)} ${a.label}\n${' '.repeat(10)}writes ${a.how}\n`);
+    io.out('\nchoose with --for <name>[,<name>], --for all, or leave it out to use the ones this repository already has.\n');
+    return 0;
+  }
+  const root = resolve(values.dir ?? '.'), dry = values['dry-run'] === true;
+  let ids: string[];
+  try { ids = choose(values.for, root); } catch (error) { return fail((error as Error).message); }
+  const done: Done[] = action === 'install' ? install(root, ids, { dry, force: values.force === true }) : action === 'remove' ? remove(root, ids, { dry }) : verify(root, ids);
+  io.err(`${action === 'check' ? 'Checking' : dry ? 'Would write for' : action === 'install' ? 'Setting up' : 'Removing from'}: ${ids.map((id) => ASSISTANTS[id]!.label.split(' (')[0]).join(', ')}${values.for === undefined ? ' (found in this folder)' : ''}\n`);
+  for (const d of done) io.out(`${(dry && d.outcome !== 'unchanged' && action !== 'check' ? `would be ${d.outcome}` : d.outcome).padEnd(18)} ${d.path}${d.why ? `  (${d.why})` : ''}\n`);
+  const bad = done.filter((d) => ['blocked', 'missing', 'stale'].includes(d.outcome) && action !== 'remove');
+  if (action === 'install' && !dry) io.err(bad.length ? 'Some files were left alone; see above.\n' : `Done. They match topo ${version()}. Next: open the repository in your assistant and ask it to draw the architecture. Run topo agent check any time to see that they are still there and current.\n`);
+  if (action === 'check' && !bad.length) io.err('Everything is in place and matches this version of topo.\n');
+  return bad.length ? 1 : 0;
 }
 
 /** `topo import`: a bill of materials as a workspace. Without --out it prints the text, so it can be piped. */

@@ -13,17 +13,40 @@ An agent that draws pictures directly cannot show you what it changed. An agent 
 
 ## Set it up
 
-1. Ask the program for the kit, so the steering, the skills and the language all match the version you run. This also works on a remote machine where only `topo` is installed:
+Run one command in your repository:
 
-    ```sh
-    topo agent --out agent-kit
-    ```
+```sh
+topo agent install
+```
 
-    The folder has `steering.md`, `skills/`, `language.md` and a `VERSION` file. Then do the next two steps with it. If you would rather read the files in the repository, they are the same.
+It sets up the assistants your repository already uses, and `AGENTS.md` if it finds none. Name the ones you want with `--for`, for example `topo agent install --for copilot,cursor`, or use `--for all`. Add `--dry-run` first to see each file it would write.
 
-2. Copy [`agent-kit/steering.md`](https://github.com/gautampachnanda101/topologue/blob/main/agent-kit/steering.md) into the instruction file your agent reads. These are the standing rules.
-3. Copy the [`agent-kit/skills`](https://github.com/gautampachnanda101/topologue/tree/main/agent-kit/skills) folder to where your agent looks for skills. There are four: **scan-repository** reads a codebase and drafts a workspace, **draw-architecture** writes and exports one, **check-architecture** checks it, and **write-architecture-docs** writes the words that go with the pictures. It builds on the `markdown` export, uses only names found in the model or the code, and marks anything it inferred.
-4. Make sure the agent can run commands in the repository. It needs `topo check` and `topo export`.
+The files come from the program you run, so the steering, the skills and the language all match its version. Run `topo agent check` later to see that they are all still there and current, and `topo agent install` again after you upgrade `topo`. `topo agent remove` takes them away.
+
+### What each assistant gets
+
+The four skills are written as [Agent Skills](https://agentskills.io/specification.md): one folder for each, with a `SKILL.md` inside, exactly as `topo agent <name>` prints it. An assistant reads only the name and description until a task matches, then loads the whole skill. One folder, `.agents/skills/`, is read by several assistants, and three have a folder of their own. The always-on rules go in the file each assistant reads first.
+
+| Assistant | Always-on rules | The four skills |
+| --- | --- | --- |
+| GitHub Copilot (VS Code, Visual Studio, JetBrains) | a block in `.github/copilot-instructions.md` | `.agents/skills/` |
+| Claude Code | a block in `CLAUDE.md` | `.claude/skills/` |
+| Cursor | `.cursor/rules/topologue.mdc`, always on | `.agents/skills/` |
+| Kiro | `.kiro/steering/topologue.md`, always on | `.kiro/skills/` |
+| Windsurf | `.windsurf/rules/topologue.md`, always on | `.agents/skills/` |
+| Cline | `.clinerules/topologue.md` | `.cline/skills/` |
+| Gemini CLI and Code Assist | a block in `GEMINI.md` | `.agents/skills/` |
+| Anything that reads `AGENTS.md` (Codex, OpenCode, the Copilot coding agent and others) | a block in `AGENTS.md` | `.agents/skills/` |
+
+The four skills are **scan-repository**, which reads a codebase and drafts a workspace, **draw-architecture**, which writes and exports one, **check-architecture**, which checks it, and **write-architecture-docs**, which writes the words that go with the pictures. It builds on the `markdown` export, uses only names found in the model or the code, and marks anything it inferred.
+
+Your own text is safe. In a file you also write in, such as `AGENTS.md`, Topologue adds one marked block and changes only that block when you run it again. A file of yours with the same name as one of ours is left alone unless you add `--force`.
+
+Two things the assistant needs: permission to run commands in the repository (it runs `topo check` and `topo export`, so allow the terminal tool in agent mode and approve `topo` when it asks), and `topo` on the machine where it runs, which for a dev container or a remote machine means installing it there.
+
+If you would rather copy the files yourself, `topo agent --out agent-kit` writes them to a folder, with `language.md` and a `VERSION` file.
+
+> **What has and has not been checked.** The tests check that each skill passes the Agent Skills specification (the name matches its folder, the description fits, the file is short), that each rules file is in the form its assistant reads, and that each file is whole and current. Claude Code was seen to list the skills in a project once they were written to `.claude/skills/`. The other assistants have not been run against these files here, and they change their layouts from time to time. If one does not pick them up, tell us which, and run `topo agent check` to rule out a missing file.
 
 ## Ask for what you want
 

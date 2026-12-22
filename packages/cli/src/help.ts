@@ -65,11 +65,11 @@ export const PAGES: Record<string, Page> = {
     next: 'topo examples shows the language in use.',
   },
   agent: {
-    usage: 'topo agent [name] [--out <dir>]',
-    about: 'The steering and skills that let an AI agent draw with Topologue, exactly as they belong to this version. With no name it lists them. Name one to print it. With --out it writes all of them, with the language reference and a VERSION file, so you can use them on a remote machine.',
-    options: [['[name]', 'steering, scan-repository, draw-architecture, check-architecture or write-architecture-docs'], ['--out, -o', 'write everything into this folder']],
-    examples: [['topo agent', 'list them'], ['topo agent scan-repository', 'print one skill'], ['topo agent --out agent-kit', 'write them all']],
-    next: 'Copy steering.md into your agent\u2019s instruction file and the skills folder to where it reads skills.',
+    usage: 'topo agent [name] [--out <dir>]  |  topo agent install|remove|check [--for <assistant>[,…]|all|auto] [--dir <folder>] [--dry-run] [--force]  |  topo agent assistants',
+    about: 'The steering and skills that let an AI assistant draw with Topologue, exactly as they belong to this version. install puts them where each assistant reads them (GitHub Copilot, Claude Code, Cursor, Kiro, Windsurf, Cline, Gemini and any tool that reads AGENTS.md): the skills as Agent Skills folders and the rules in the file each one reads first, and never touches text of yours outside its own marked block. check says whether they are all there and current, remove takes them away, and assistants lists what each one gets. With no word it lists the pieces; name one to print it; --out writes them all to a folder, with the language reference and a VERSION file, for a remote machine.',
+    options: [['install | remove | check', 'set up, take away, or verify the files for the assistants'], ['assistants', 'list the assistants and what each one gets'], ['--for', 'which assistants: names separated by commas, all, or auto (the default: the ones this folder already has, or AGENTS.md if none)'], ['--dir', 'the repository folder; the default is the current one'], ['--dry-run', 'say what would change and write nothing'], ['--force', 'replace a file of yours that has the same name as one of ours'], ['[name]', 'steering, scan-repository, draw-architecture, check-architecture or write-architecture-docs'], ['--out, -o', 'write everything into this folder']],
+    examples: [['topo agent install', 'set up the assistants this repository already uses'], ['topo agent install --for copilot,cursor', 'set up two by name'], ['topo agent install --for all --dry-run', 'see every file it would write'], ['topo agent check', 'check that they are in place and current'], ['topo agent remove', 'take them away again'], ['topo agent scan-repository', 'print one skill']],
+    next: 'Open the repository in your assistant and ask it to scan the repository and draw its architecture.',
   },
   version: {
     usage: 'topo version',

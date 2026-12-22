@@ -608,9 +608,25 @@ topo check examples/security-architecture --against diagrams --format mermaid
 
 It lists each file as `missing` or `out of date` and exits 1 if any differ. Use the same `--format` you exported with. With several formats, each is read from its own folder under the `--against` folder, just as `export` wrote it. To fix a failure, run `export` again and commit the new files.
 
-### Let an AI agent draw for you
+### Let an AI assistant draw for you
 
-The `agent-kit` folder holds steering and two skills that tell an AI agent how to describe a system in a `.topo` file, check it and export the pictures. Run `topo agent --out agent-kit` to write them from the program you have, so they match its version, and copy them to where your agent reads instructions. `topo language` prints the language reference for the same version. The steps are in [Use Topologue with an AI agent](guides/ai-agents.md). An agent cannot call Topologue as a tool yet; it uses the command line.
+`topo agent install` puts the standing rules and the four skills where your AI assistant reads them, so you do not copy files by hand. Run it in your repository:
+
+```sh
+topo agent install
+```
+
+It looks for the assistants the folder already uses (a `.cursor` folder, a `CLAUDE.md`, a `.github/copilot-instructions.md` and so on) and sets those up. If it finds none, it writes `AGENTS.md`, which most assistants read. To choose, name them: `topo agent install --for copilot,cursor`, or `--for all`. `topo agent assistants` lists them: GitHub Copilot, Claude Code, Cursor, Kiro, Windsurf, Cline, Gemini, and any tool that reads `AGENTS.md`.
+
+The four skills are written as Agent Skills, one folder each with a `SKILL.md`: in `.agents/skills/` for Copilot, Cursor, Windsurf, Gemini and anything that reads `AGENTS.md`, and in `.claude/skills/`, `.kiro/skills/` and `.cline/skills/` for Claude Code, Kiro and Cline. The always-on rules go in the file each one reads first, such as `AGENTS.md` or `.cursor/rules/topologue.mdc`. In files you also write in, Topologue keeps to one marked block and never changes your text around it.
+
+```sh
+topo agent install --for all --dry-run   # see every file, write nothing
+topo agent check                          # are they all there, and for this version?
+topo agent remove                         # take them away again
+```
+
+`check` exits 1 when a file is missing or was written by an older `topo`; run `install` again to bring it up to date. `install` leaves a file of yours alone if it has the same name as one of ours, and says so; `--force` replaces it. `topo agent --out agent-kit` still writes the plain files to a folder, for a remote machine. The steps are in [Use Topologue with an AI agent](guides/ai-agents.md). An agent cannot call Topologue as a tool yet; it uses the command line.
 
 ## Explore the interactive page
 

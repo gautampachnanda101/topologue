@@ -58,7 +58,9 @@ describe('documentation site', () => {
     assert.ok(count >= 10);
   });
 
-  it('says nothing about any coding assistant or vendor', () => {
-    for (const page of [...site, 'README.md', 'SPEC.md', 'CONTRIBUTING.md', 'QA.md']) assert.doesNotMatch(read(page), /claude|anthropic|copilot|chatgpt|codex/i, page);
+  it('names a coding assistant only where it says where topo agent install writes for it', () => {
+    // The pages that say where `topo agent install` writes for each assistant have to name them; no other page does.
+    const names = ['docs/guides/ai-agents.md', 'docs/user-guide.md', 'docs/reference/cli.md'];
+    for (const page of [...site, 'README.md', 'SPEC.md', 'CONTRIBUTING.md', 'QA.md']) if (!names.includes(page)) assert.doesNotMatch(read(page), /claude|anthropic|copilot|chatgpt|codex/i, page);
   });
 });

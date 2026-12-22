@@ -16,7 +16,7 @@ topo --version
 topo language
 ```
 
-Use `topo`. If it is not on the PATH, say so and stop; do not try another way to run it. If this skill is older or newer than the program, `topo agent --out <folder>` writes the steering and skills that match the program.
+Use `topo`. If it is not on the PATH, say so and stop: do not install it and do not try another way to run it. Tell the person how to install it themselves: `brew install gautampachnanda101/tap/topo` (macOS and Linux), `scoop install topo` on Windows (after `scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket`), or `npm install --global @gpachnanda/topologue`. However it was installed, the command is the same. If this skill is older or newer than the program, `topo agent check` says so, and `topo agent install` brings the skills up to date.
 
 ## 1. Run the check
 
