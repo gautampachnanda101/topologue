@@ -47,7 +47,7 @@ export function explorerHtml(model: Model, drawn: ReadonlySet<string> = new Set(
   const roots = [...model.elements.values()].filter((e) => !e.parent);
   const sections = GROUPS.map(([group, title]) => {
     const mine = roots.filter((e) => (group === 'software' ? e.group === 'software' || e.group === 'contract' : e.group === group));
-    return mine.length ? `<section><h3>${esc(title)} <span class="count">${mine.length}</span></h3><ul>${mine.map((e) => item(e)).join('')}</ul></section>` : '';
+    return mine.length ? `<section><h2>${esc(title)} <span class="count">${mine.length}</span></h2><ul>${mine.map((e) => item(e)).join('')}</ul></section>` : '';
   });
   return `<input id="explorer-filter" type="search" placeholder="Filter the list" aria-label="Filter the list"><p id="filter-count" class="muted" aria-live="polite"></p>` +
     `<p class="muted legend">Grey italics: no view draws this on its own. Click it anyway to see its details.</p>` +
@@ -127,11 +127,11 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
   const e = model.elements.get(path);
   if (!e) return undefined;
   const facts: [string, string | undefined][] = [
-    ['Kind', e.kind], ['Technology', e.technology], ['Lifecycle', e.lifecycle], ['Visibility', e.visibility],
+    ['Technology', e.technology], ['Lifecycle', e.lifecycle], ['Visibility', e.visibility],
     ['Criticality', e.properties.criticality?.join(', ')], ['Workspace', e.workspace || undefined], ['Layer', layerText(model, e.path)],
   ];
   const factRows = facts.filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v!)}</dd>`).join('');
-  const owners = [['Owner', e.owner], ['Team', e.pod], ['Domain', e.domain], ['Organisation', e.org]].filter(([, v]) => v && v !== e.path)
+  const owners = [['Owner', e.owner], ['Team', e.pod === e.owner ? undefined : e.pod], ['Domain', e.domain], ['Organisation', e.org]].filter(([, v]) => v && v !== e.path)
     .map(([k, v]) => `<dt>${esc(k!)}</dt><dd>${model.elements.has(v!) ? `<button class="link" data-select="${esc(v!)}">${esc(label(model.elements.get(v!)!))}</button>` : esc(v!)}</dd>`).join('');
   const inside = (p: string) => p === e.path || p.startsWith(e.path + '.');
   const rels = model.relationships.filter((r) => !r.flow && r.source && r.target && (inside(r.source) !== inside(r.target)));
@@ -164,7 +164,7 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
     `<dl>${factRows}${owners}</dl>` +
     (e.tags.length ? `<p>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '') +
     members + list('Contains', children) + list('Reaches into the layers below', below) + list('Reached from the layers above', above) + list('Connects to', outgoing) + list('Used by', incoming) + list('Appears in flows', flows) +
-    `<h3>Defined at <span class="muted">${esc(where(model, e))}</span></h3><pre class="source">${esc(source)}</pre>`;
+    `<details class="defined"><summary>Defined at <span class="muted">${esc(where(model, e))}</span></summary><pre class="source">${esc(source)}</pre></details>`;
 }
 
 /** The list of errors and warnings, each with the line it is on. */
@@ -227,7 +227,7 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 }
 
 export const CSS = EDITOR_CSS + `
-:root{--ok:#2e7d4f;--bad:#b3261e;--warn:#8b6915}
+:root{--ok:#2a7549;--bad:#b3261e;--warn:#8b6915}
 /* The element's own heading is above; the picture's panel under it does not say the same name again. */
 #p-card ~ #details>h2:first-child,#p-card ~ #details>h2:first-child+p.path{display:none}
 :root[data-theme=dark]{--ok:#6fcf97;--bad:#ff8a80;--warn:#e6c76b}
@@ -243,7 +243,7 @@ main{position:relative}
 #explorer .row button{flex:1;font-size:12px;padding:3px}
 #explorer #filter-count{margin:0 10px;min-height:1em;font-size:12px}
 #explorer section{padding:0 10px 8px}
-#explorer h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;display:flex;justify-content:space-between}
+#explorer h2{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;display:flex;justify-content:space-between}
 #explorer ul{list-style:none;margin:0;padding:0 0 0 14px}
 #explorer section>ul{padding:0}
 #explorer summary{list-style:none;display:flex;align-items:center}
@@ -278,6 +278,7 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 #inspector .note.bad{border-left-color:var(--bad);color:var(--bad)}
 #inspector h2{font-size:17px;margin:0 0 2px;display:flex;gap:6px;align-items:center}
 #inspector h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 4px}
+#inspector table:not([class]) th{text-align:left;font-weight:600;padding-right:14px}#inspector table:not([class]) td{color:var(--muted)}#inspector details.defined{margin-top:14px}#inspector details.defined summary{cursor:pointer;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 #inspector dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0}
 #inspector dt{color:var(--muted)}#inspector dd{margin:0}
 #inspector .path,.muted{color:var(--muted);font-size:12px}

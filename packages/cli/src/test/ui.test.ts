@@ -65,8 +65,8 @@ describe('the explorer', () => {
   it('groups the workspace and marks nothing imported when nothing is', () => {
     const html = explorerHtml(load(hostile));
     assert.match(html, /id="explorer-filter"/);
-    assert.match(html, /<h3>Software <span class="count">2<\/span>/);
-    assert.match(html, /<h3>Organisation /);
+    assert.match(html, /<h2>Software <span class="count">2<\/span>/);
+    assert.match(html, /<h2>Organisation /);
     assert.match(html, /data-select="s\.c"/);
     assert.doesNotMatch(html, /class="lock"/);
   });
@@ -89,7 +89,8 @@ describe('the details of one element', () => {
     assert.match(html, /<h2>.*&#60;img/);
     assert.match(html, /desc &#38; &#60;b&#62;bold/);
     assert.match(html, /<dt>Technology<\/dt><dd>&#60;i&#62;Go/);
-    assert.match(html, /<dt>Team<\/dt><dd><button class="link" data-select="[^"]*p"/);
+    assert.match(html, /<dt>Owner<\/dt><dd><button class="link" data-select="[^"]*p"/);
+    assert.doesNotMatch(html, /<dt>Team<\/dt>/, "the team that is also the owner is not said twice");
     assert.match(html, /<h3>Contains<\/h3>/);
     assert.match(html, /<h3>Connects to<\/h3>[\s\S]*a &#60;b&#62;label/);
     assert.match(html, /<h3>Used by<\/h3>[\s\S]*back/);
@@ -225,6 +226,7 @@ describe('details that only some elements have', () => {
     assert.match(html, /<dt>Criticality<\/dt><dd>high, medium/);
     assert.match(html, /<dt>Workspace<\/dt><dd>platform/);
     assert.match(html, /<dt>Owner<\/dt><dd>ghost<\/dd>/);
+    assert.match(html, /<dt>Team<\/dt><dd><button/, 'a team that is not the owner is still shown');
     assert.match(html, /agreement A-&#60;1&#62;/);
     assert.match(html, /<li>ghost<span/);
     assert.match(html, /imported, read only/);

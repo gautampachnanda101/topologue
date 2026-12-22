@@ -522,6 +522,68 @@ test.describe('choosing something gives feedback', () => {
   });
 });
 
+test.describe('accessibility', () => {
+  /** Runs in the page: what a keyboard or screen-reader user would trip on, in whatever is on screen now. */
+  const audit = () => {
+    const found = { unnamed: [], duplicateIds: [], contrast: [], headingJumps: [], focusRing: '' };
+    const nums = (s) => s.match(/[\d.]+/g).map(Number);
+    const visible = (el) => el.checkVisibility() && el.getBoundingClientRect().width > 0;
+    const lum = (c) => { const k = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2]; };
+    const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+    const back = (el) => { for (; el; el = el.parentElement) { const c = nums(getComputedStyle(el).backgroundColor); if (c.length < 4 || c[3] > 0.5) return c.slice(0, 3); } return [255, 255, 255]; };
+    for (const el of document.querySelectorAll('button,a[href],input,select,textarea,summary,[role=tab]')) {
+      if (!visible(el)) continue;
+      const name = el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.textContent.trim() || el.title || (el.labels && el.labels[0] && el.labels[0].textContent.trim());
+      if (!name) found.unnamed.push(el.outerHTML.slice(0, 90));
+    }
+    const ids = {};
+    for (const e of document.querySelectorAll('[id]')) ids[e.id] = (ids[e.id] || 0) + 1;
+    found.duplicateIds = Object.keys(ids).filter((k) => ids[k] > 1);
+    const seen = new Set(), walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) {
+      const el = n.parentElement;
+      if (!n.textContent.trim() || seen.has(el) || el.closest('svg') || !visible(el) || el.closest('[disabled]')) continue;
+      seen.add(el);
+      const cs = getComputedStyle(el), size = parseFloat(cs.fontSize), large = size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight) >= 700);
+      const r = ratio(nums(cs.color).slice(0, 3), back(el));
+      if (r < (large ? 3 : 4.5)) found.contrast.push(r.toFixed(2) + ' ' + n.textContent.trim().slice(0, 30));
+    }
+    let last = 0;
+    for (const h of document.querySelectorAll('h1,h2,h3,h4')) {
+      if (!visible(h)) continue;
+      const level = Number(h.tagName[1]);
+      if (last && level > last + 1) found.headingJumps.push(h.tagName + ' ' + h.textContent.trim().slice(0, 20));
+      last = level;
+    }
+    const probe = [...document.querySelectorAll('#inspector [role=tabpanel] button, #inspector [role=tabpanel] summary, #explorer button')].find(visible) || document.querySelector('button');
+    probe.focus({ focusVisible: true });
+    const ring = getComputedStyle(probe);
+    found.focusRing = ring.outlineStyle === 'none' ? 'none' : ratio(nums(ring.outlineColor).slice(0, 3), back(probe.parentElement)).toFixed(2);
+    return found;
+  };
+
+  for (const theme of ['light', 'dark']) {
+    test(`every control has a name, ids are unique, text and focus rings have enough contrast, headings do not skip a level (${theme})`, async ({ page }) => {
+      const problems = watch(page);
+      await page.goto(RETAIL);
+      if (theme === 'dark') await page.locator('#theme').click();
+      await tab(page, /landscape/).first().click();
+      await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+      for (const name of ['Details', 'Edit', 'Problems']) {
+        await page.getByRole('tab', { name: new RegExp(name) }).first().click();
+        const found = await page.evaluate(audit);
+        expect(found.unnamed, name + ': controls without a name').toEqual([]);
+        expect(found.duplicateIds, name + ': ids used twice').toEqual([]);
+        expect(found.contrast, name + ': text below 4.5:1 (3:1 for large text)').toEqual([]);
+        expect(found.headingJumps, name + ': headings that skip a level').toEqual([]);
+        expect(found.focusRing, name + ': the focus ring').not.toBe('none');
+        expect(Number(found.focusRing), name + ': focus ring on the panel, at least 3:1').toBeGreaterThanOrEqual(3);
+      }
+      expect(problems).toEqual([]);
+    });
+  }
+});
+
 test.describe('going down and up the levels', () => {
   test('the details of a box say its name once: a heading with its kind, not the long description as a second heading', async ({ page }) => {
     const problems = watch(page);

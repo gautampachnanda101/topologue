@@ -235,6 +235,10 @@ describe('looking at one element', () => {
     const { html } = JSON.parse(res.body) as { html: string };
     assert.match(html, /data-select=/);
     assert.match(html, /Defined at/);
+    assert.match(html, /<details class="defined"><summary>Defined at/, 'the source is folded away until asked for');
+    assert.doesNotMatch(html, /<dt>Kind<\/dt>/, 'the badge already says the kind');
+    const owned = (JSON.parse(call('GET', '/api/element?path=shop').body) as { html: string }).html;
+    assert.equal(/<dt>Team<\/dt>/.test(owned) && /<dt>Owner<\/dt>/.test(owned) && owned.match(/<dt>Team<\/dt><dd>(.*?)<\/dd>/)![1] === owned.match(/<dt>Owner<\/dt><dd>(.*?)<\/dd>/)![1], false, 'a team that is the owner is said once');
     const details = JSON.parse(res.body) as { readOnly: boolean; title: string; description: string };
     assert.equal(details.readOnly, false);
     assert.equal(typeof details.title, 'string');

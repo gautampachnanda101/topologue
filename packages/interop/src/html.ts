@@ -28,7 +28,8 @@ h1{font-size:16px;margin:0 16px 0 0;flex:1 1 0;min-width:64px;max-width:260px;ov
 button,input{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #8f989e;background:transparent;color:inherit}
 button{cursor:pointer}
 button[aria-selected=true]{background:#c8a64b;border-color:#c8a64b;color:#101c24}
-:focus-visible{outline:2px solid #c8a64b;outline-offset:2px}
+:focus-visible{outline:2px solid #8a6a1f;outline-offset:2px}
+:root[data-theme=dark] :focus-visible,header :focus-visible,#crumbs :focus-visible{outline-color:#d7ba68}
 .spacer{flex:1}
 header>[role=tablist]{display:flex;gap:4px;flex:1 0 100%;order:5;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
 [role=tablist] .catalogue{border-style:dashed}
