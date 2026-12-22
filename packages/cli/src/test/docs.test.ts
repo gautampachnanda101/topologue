@@ -405,6 +405,17 @@ describe('the agent kit', () => {
     assert.match(skill, /tags \[inferred\]/);
   });
 
+  it('says how to install topo when it is missing, whichever way it was installed, and how to bring the skills up to date', () => {
+    const route = ['brew install gautampachnanda101/tap/topo', 'scoop install topo', 'npm install --global @gpachnanda/topologue'];
+    for (const file of kit.filter((f) => f.endsWith('steering.md') || f.endsWith('SKILL.md'))) {
+      const text = read(file);
+      for (const r of route) assert.ok(text.includes(r), `${file} says ${r}`);
+      assert.match(text, /do not install it/, file);
+    }
+    for (const skill of ['scan-repository', 'draw-architecture', 'check-architecture']) assert.match(read(`agent-kit/skills/${skill}/SKILL.md`), /`topo agent check` says so, and `topo agent install` brings the skills up to date/, skill);
+    assert.ok(read('docs/start/install.md').includes('brew install gautampachnanda101/tap/topo'), 'the commands are the ones on the install page');
+  });
+
   it('names no vendor in what the agent reads, so it works with any agent', () => {
     const banned = /claude|anthropic|openai|chatgpt|gpt-|copilot|cursor|gemini|kiro|cline|windsurf|aider/i;
     // The steering and the skills are the same for every assistant. Only the pages that say where `topo agent install` puts them name the assistants.

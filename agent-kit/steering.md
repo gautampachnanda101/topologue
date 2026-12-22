@@ -8,9 +8,9 @@ The `.topo` files are the source of truth. Pictures and documents are made from 
 
 ## Use the version that matches the program
 
-The language changes between versions. Before you write, run `topo --version` and `topo language`, and write to what `topo language` says. Do not rely on a copy in the repository, a web page or your memory: they may be for another version. If `topo` is not on the PATH, say so and stop; do not try another way to run it.
+The language changes between versions. Before you write, run `topo --version` and `topo language`, and write to what `topo language` says. Do not rely on a copy in the repository, a web page or your memory: they may be for another version. If `topo` is not on the PATH, say so and stop: do not install it and do not try another way to run it. Tell the person how to install it themselves: `brew install gautampachnanda101/tap/topo` (macOS and Linux), `scoop install topo` on Windows, or `npm install --global @gpachnanda/topologue`. However it was installed, the command is the same.
 
-To set this kit up in a repository, or on a remote machine, use the program itself, so the skills and the language come from the same version:
+To set this kit up in a repository, or on a remote machine, use the program itself, so the skills and the language come from the same version. `topo agent check` says whether what is installed matches the program, and running `topo agent install` again brings it up to date:
 
 ```sh
 topo agent install
