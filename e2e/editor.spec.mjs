@@ -15,6 +15,8 @@ const watch = (page) => {
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
   return problems;
 };
+const openAdd = openMoreOnce;
+async function openMoreOnce(page) { if (!(await page.locator('#ed-more').evaluate((d) => d.open))) await page.locator('#ed-more summary').click(); }
 const openMore = async (page) => { if (!(await page.locator('#ed-more').evaluate((d) => d.open))) await page.locator('#ed-more summary').click(); };
 const tab = (page, name) => page.getByRole('tab', { name });
 const shown = (page) => page.locator('.view:not([hidden])');
@@ -136,6 +138,7 @@ test.describe('editing the text of a workspace', () => {
     await page.keyboard.type(text, { delay: 8 });
   };
   const card = async (page, button, fields) => {
+    await openAdd(page);
     await page.locator('#ed-buttons button', { hasText: button }).first().click();
     await expect(page.locator('#card[open]')).toBeVisible();
     for (const [name, value] of Object.entries(fields)) {
@@ -156,12 +159,16 @@ test.describe('editing the text of a workspace', () => {
     await expect(page.locator('#ed-hl .tk').first()).toBeVisible();
     await expect(page.locator('#ed-guide')).not.toBeEmpty();
     await tab(page, /Acme Retail landscape/).click();
-    for (const name of ['+ Person', '+ System', '+ External system', '+ Connection']) await expect(page.locator('#ed-buttons button', { hasText: name })).toBeVisible();
+    await openAdd(page);
+    for (const name of ['Person', 'System', 'External system', 'Connection']) await expect(page.locator('#ed-buttons').getByRole('button', { name, exact: true })).toBeVisible();
     await tab(page, /Shop: containers/).click();
+    await openAdd(page);
     await expect(page.locator('#ed-buttons button').first()).toContainText('Container in');
+    await page.keyboard.press('Escape');
     await shown(page).locator('.node[data-path="shop.web"]').click();
     await expect(page.locator('#ed-file')).toHaveValue('systems/shop.topo');
     await page.getByRole('tab', { name: 'Edit' }).click();
+    await openAdd(page);
     await expect(page.locator('#ed-buttons button', { hasText: 'Connection from' })).toBeVisible();
     await expect(page.locator('#ed-hl .ln.sel')).toHaveCount(1); // the line that declares the box is marked
     expect(problems).toEqual([]);
@@ -192,6 +199,34 @@ test.describe('editing the text of a workspace', () => {
     expect(gutter.same).toBe(true);
     expect(gutter.left).toBeGreaterThanOrEqual(24);
     expect(gutter.gap).toBeGreaterThanOrEqual(24); // the mark sits left of the words, with room
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(page.locator('#banner-text')).toContainText('thrown away', { timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+
+  test('the positions file is one more file in the editor: coloured, explained, the picture follows it, and a mistake in it is pointed at', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    await expect(page.locator('#ed-file option', { hasText: 'Positions and sizes' })).toHaveCount(1);
+    await page.locator('#ed-file').selectOption('topo.layout.json');
+    await expect(page.locator('#src')).toHaveValue(/"version": 1/);
+    await expect(page.locator('#ed-guide')).toContainText('where boxes sit');
+    await expect(page.locator('#ed-hl .tp').first()).toBeVisible(); // names are coloured as names
+    await tab(page, /Acme Retail landscape/).click();
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    const first = shown(page).locator('.node').first();
+    const was = await first.locator('rect').first().getAttribute('x');
+    const path = await first.getAttribute('data-path');
+    await page.locator('#src').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText(`{\n  "version": 1,\n  "views": {\n    "landscape": {\n      "${path}": { "x": 900, "y": 300 }\n    }\n  }\n}\n`);
+    await expect(page.locator('#ed-state')).toContainText('Unsaved changes', { timeout: 10_000 });
+    await expect(first.locator('rect').first()).not.toHaveAttribute('x', was, { timeout: 10_000 });
+    expect(await first.locator('rect').first().getAttribute('x')).toBe('932');
+    await page.keyboard.insertText('{');
+    await expect(page.locator('#ed-problems li.error')).toContainText('not valid JSON', { timeout: 10_000 });
+    await expect(page.locator('#ed-save')).toBeDisabled();
+    await expect(page.locator('#ed-hl .sq').first()).toBeVisible();
     await page.getByRole('button', { name: 'Discard' }).click();
     await expect(page.locator('#banner-text')).toContainText('thrown away', { timeout: 20_000 });
     expect(problems).toEqual([]);
@@ -237,7 +272,7 @@ test.describe('editing the text of a workspace', () => {
     const shownText = await card(page, 'Person', { title: 'Auditor' });
     await expect(page.locator('#src')).toHaveValue(new RegExp(shownText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     await expect(page.locator('#ed-state')).toContainText('Unsaved changes');
-    await expect(page.locator('#ed-undo')).toContainText('Undo Add a box');
+    await expect(page.locator('#ed-undo')).toHaveAttribute('aria-label', /Undo Add a box/);
     await page.locator('#ed-save').click();
     await expect(page.locator('#banner-text')).toContainText('Saved', { timeout: 20_000 });
     await tab(page, /Acme Retail landscape/).click();
@@ -251,8 +286,9 @@ test.describe('editing the text of a workspace', () => {
   test('a card refuses what cannot work, in words, and the cards close with Escape and give focus back', async ({ page }) => {
     const problems = watch(page);
     await edit(page, EDIT);
-    const opener = page.locator('#ed-buttons button', { hasText: 'Connection' }).first();
-    await opener.click();
+    await openAdd(page);
+    const opener = page.locator('#ed-more summary');
+    await page.locator('#ed-buttons button', { hasText: 'Connection' }).first().click();
     await expect(page.locator('#card[open]')).toBeVisible();
     await page.locator('#card-fields [name=source]').fill('shop');
     await page.locator('#card-fields [name=target]').fill('shop');
@@ -308,8 +344,10 @@ test.describe('editing the text of a workspace', () => {
     await page.locator('#ed-save').click();
     await expect(page.getByRole('tab', { name: 'Everything we run' })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('tab', { name: 'Edit' }).click();
+    await page.locator('#ed-opts summary').click();
     await page.getByRole('button', { name: 'Full screen' }).click();
     await expect(page.locator('#inspector.full')).toBeVisible();
+    await page.locator('#ed-opts summary').click();
     await page.getByRole('button', { name: 'Leave full screen' }).click();
     await expect(page.locator('#inspector.full')).toHaveCount(0);
     expect(problems).toEqual([]);
@@ -328,6 +366,7 @@ test.describe('modelling a real system from nothing, only in the editor', () => 
     await page.getByRole('tab', { name: 'Edit' }).click();
     await expect(page.locator('#ed-state')).not.toHaveText(/Loading/);
     const add = async (button, fields) => {
+      await openAdd(page);
       await page.locator('#ed-buttons button', { hasText: button }).first().click();
       await expect(page.locator('#card[open]')).toBeVisible();
       for (const [name, value] of Object.entries(fields)) {
@@ -484,11 +523,43 @@ test.describe('choosing something gives feedback', () => {
 });
 
 test.describe('going down and up the levels', () => {
+  test('the details of a box say its name once: a heading with its kind, not the long description as a second heading', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    await expect(page.locator('#p-details h2')).toContainText('Shop');
+    await expect(page.locator('#details h2').first()).toBeHidden();
+    const headings = await page.locator('#p-details h2, #details h2').evaluateAll((hs) => hs.filter((h) => h.offsetParent !== null).map((h) => h.textContent.trim()));
+    expect(headings.filter((t) => /Shop/.test(t)).length).toBe(1);
+    expect(headings.every((t) => t.length < 40)).toBe(true);
+    expect(problems).toEqual([]);
+  });
+
+  test('there is a way out of going down and up: one button, or Esc, shows the whole diagram again', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    await page.locator('#details button.drill', { hasText: 'Orders service' }).click();
+    await expect(page.locator('#crumbs')).toBeVisible();
+    await page.locator('#leave').click();
+    await expect(page.locator('#crumbs')).toBeHidden();
+    await expect(shown(page).locator('.node.selected')).toHaveCount(0);
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    await page.locator('#details button.drill', { hasText: 'Orders service' }).click();
+    await expect(page.locator('#crumbs')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#crumbs')).toBeHidden();
+    expect(problems).toEqual([]);
+  });
+
   test('the theme switch shows sun and moon, says which is on, works from the keyboard and is remembered', async ({ page }) => {
     const problems = watch(page);
     await page.goto(RETAIL);
     const sw = page.locator('#theme');
-    await expect(sw.locator('svg')).toHaveCount(2);
+    await expect(sw.locator('svg')).toHaveCount(4); // the sun and moon on the track, and the one on the knob
     await expect(sw).toHaveAttribute('aria-pressed', 'false');
     await expect(sw).toHaveAttribute('title', /Dark theme: off/);
     const box = await sw.boundingBox();

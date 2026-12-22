@@ -228,6 +228,8 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 
 export const CSS = EDITOR_CSS + `
 :root{--ok:#2e7d4f;--bad:#b3261e;--warn:#8b6915}
+/* The element's own heading is above; the picture's panel under it does not say the same name again. */
+#p-details ~ #details>h2:first-child,#p-details ~ #details>h2:first-child+p.path{display:none}
 :root[data-theme=dark]{--ok:#6fcf97;--bad:#ff8a80;--warn:#e6c76b}
 [hidden]{display:none!important}
 main{position:relative}

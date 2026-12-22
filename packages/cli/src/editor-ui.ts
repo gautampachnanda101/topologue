@@ -3,13 +3,14 @@ import { CARDS, PROPERTY_NAMES, buildOp, findDeclaration, fixesFor, guideFor, hi
 
 export function editorHtml(): string {
   return `<div id="ed" class="ed">
-<div class="edbar"><span id="ed-buttons" role="group" aria-label="Add to this diagram"></span>
-<details id="ed-more" class="more"><summary>More</summary><div id="ed-more-list" role="group" aria-label="More things to add or change"></div></details></div>
-<div id="ed-empty" class="note2" hidden></div>
-<div class="edact"><label class="inline" id="ed-file-label">File <select id="ed-file" aria-label="File to edit"></select></label>
-<button type="button" id="ed-undo" title="Undo (Ctrl+Z)">Undo</button><button type="button" id="ed-redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+<div class="edbar">
+<details id="ed-more" class="menu"><summary>+ Add</summary><div class="pop" role="group" aria-label="Add or change something"><p class="sec">In this diagram</p><div id="ed-buttons" role="group" aria-label="Add to this diagram"></div><p class="sec">Anything else</p><div id="ed-more-list" role="group" aria-label="More things to add or change"></div></div></details>
+<label class="inline" id="ed-file-label"><span class="sr">File</span><select id="ed-file" aria-label="File to edit"></select></label>
+<span class="grow"></span>
+<button type="button" id="ed-undo" title="Undo (Ctrl+Z)" aria-label="Undo">Undo</button><button type="button" id="ed-redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">Redo</button>
 <button type="button" id="ed-save" class="primary" title="Write the text to your files (Ctrl+S)" disabled>Save to files</button><button type="button" id="ed-discard" disabled>Discard</button>
-<label class="inline"><input type="checkbox" id="ed-auto"> Autosave</label><button type="button" id="ed-full" aria-pressed="false" title="Use the whole window for the text">Full screen</button></div>
+<details id="ed-opts" class="menu"><summary aria-label="Options" title="Options">&#8943;</summary><div class="pop right" role="group" aria-label="Options"><label class="inline"><input type="checkbox" id="ed-auto"> Autosave</label><button type="button" id="ed-full" aria-pressed="false" title="Use the whole window for the text">Full screen</button></div></details></div>
+<div id="ed-empty" class="note2" hidden></div>
 <p class="stateline"><span id="ed-state" class="state" role="status">Loading the text…</span> <button type="button" id="ed-first" hidden>Show the first problem</button></p>
 <div id="ed-note" class="note2" role="status" hidden></div>
 <p id="ed-guide" class="guide" role="status" aria-live="off"></p>
@@ -37,11 +38,19 @@ export const EDITOR_CSS = `
 #inspector.wide{width:clamp(380px,46vw,720px)}
 .ed{display:flex;flex-direction:column;gap:8px}
 .edbar,.edact{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#ed-buttons{display:flex;flex-wrap:wrap;gap:6px}
-#ed-buttons button,#ed-more-list button{border:1px solid var(--muted);background:var(--box);color:var(--ink);border-radius:6px;padding:5px 9px;cursor:pointer;min-height:30px}
-#ed-more-list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
-.more summary{cursor:pointer;padding:5px 9px;border:1px solid var(--muted);border-radius:6px;list-style:none}
-.more{position:relative}
+.grow{flex:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.menu{position:relative}
+.menu summary{cursor:pointer;padding:5px 11px;border:1px solid var(--muted);border-radius:6px;list-style:none;min-height:30px;box-sizing:border-box;display:inline-flex;align-items:center;background:var(--box)}
+#ed-more summary{font-weight:700;border-color:var(--ink)}
+.menu summary::-webkit-details-marker{display:none}
+.menu[open] summary{background:var(--ink);color:var(--paper)}
+.pop{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:240px;max-width:min(92vw,360px);max-height:min(70vh,520px);overflow:auto;padding:8px;background:var(--box);color:var(--ink);border:1px solid var(--muted);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:2px}
+.pop.right{left:auto;right:0;min-width:180px}
+.pop .sec{margin:6px 6px 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pop .sec:first-child{margin-top:0}
+#ed-buttons,#ed-more-list{display:flex;flex-direction:column;gap:1px}
+.pop button{text-align:left;border:0;background:transparent;color:var(--ink);border-radius:5px;padding:6px 8px;cursor:pointer;min-height:30px}
+.pop button:hover,.pop button:focus-visible{background:var(--external)}
 .primary{background:var(--accent);color:var(--paper);border:1px solid var(--accent);border-radius:6px;padding:5px 11px;cursor:pointer}
 .primary:disabled,.ed button:disabled{opacity:.45;cursor:default}
 #inspector .ed label.inline{display:inline-flex;flex-direction:row;gap:5px;align-items:center;margin:0;width:auto}
@@ -121,11 +130,12 @@ function paint(){const m={...E.marks};for(const p of E.problems)if(p.file===E.fi
   if(E.sel)m[E.sel]=m[E.sel]||'sel';for(const l of E.fresh)m[l]='new';
   const sq={},ls=ta.value.split(NL);
   for(const p of E.problems)if(p.file===E.file&&p.severity==='error'){const to=p.endLine&&p.endLine!==p.line?(ls[p.line-1]||'').length:p.endColumn-1;(sq[p.line]=sq[p.line]||[]).push([p.column-1,Math.max(to,p.column)])}
-  hl.innerHTML=highlight(ta.value,DATA.kinds,m,sq);hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft}
+  hl.innerHTML=highlight(ta.value,DATA.kinds,m,sq,isData());hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft}
 const lineAt=(pos)=>ta.value.slice(0,pos).split(NL).length;
 const offsetOf=(line,col)=>{const ls=ta.value.split(NL);let o=0;for(let i=0;i<line-1&&i<ls.length;i++)o+=ls[i].length+1;return o+col};
 function goto(line,col,focus){const o=offsetOf(line,col||0);if(focus!==false)ta.focus();ta.setSelectionRange(o,o);ta.scrollTop=Math.max(0,(line-4)*20);hl.scrollTop=ta.scrollTop;guide()}
-function guide(){const s=ta.selectionStart,line=ta.value.slice(ta.value.lastIndexOf(NL,s-1)+1,s);$('ed-guide').textContent=guideFor(line,DATA.kinds)}
+const isData=()=>!!E.file&&E.file.endsWith('.json');
+function guide(){if(isData()){$('ed-guide').textContent='This file keeps where boxes sit (x, y), how big they are (w, h) and how lines bend. Change a number and the picture follows. Delete an entry to put that box back where the layout would put it.';return}const s=ta.selectionStart,line=ta.value.slice(ta.value.lastIndexOf(NL,s-1)+1,s);$('ed-guide').textContent=guideFor(line,DATA.kinds)}
 function status(){const errs=E.problems.filter((p)=>p.severity==='error').length,notes=E.problems.length-errs;
   const save=$('ed-save'),discard=$('ed-discard');save.disabled=!E.dirty||errs>0;discard.disabled=!E.dirty;$('ed-first').hidden=!errs;
   if(E.sending||E.typing)sayState('Checking…',E.dirty?'dirty':'');
@@ -154,8 +164,8 @@ function applyFix(f){const ls=ta.value.split(NL);const l=ls[f.line-1];if(l===und
 function commit(label){clearTimeout(E.histTimer);const top=E.hist[E.at];if(top&&top.file===E.file&&top.text===ta.value)return;
   E.hist=E.hist.slice(0,E.at+1);E.hist.push({file:E.file,text:ta.value,caret:ta.selectionStart,label:typeof label==='string'?label:'typing'});E.edits++;if(E.hist.length>200)E.hist.shift();E.at=E.hist.length-1;undoLabels()}
 function undoLabels(){const u=E.hist[E.at],r=E.hist[E.at+1];
-  $('ed-undo').textContent=E.at>0&&u?'Undo '+u.label:'Undo last save';$('ed-undo').title=E.at>0?'Takes back: '+(u?u.label:'')+' (Ctrl+Z)':'Takes back the last save in your files (Ctrl+Z)';
-  $('ed-redo').textContent=r?'Redo '+r.label:'Redo'}
+  $('ed-undo').setAttribute('aria-label',E.at>0&&u?'Undo '+u.label:'Undo last save');$('ed-undo').title=E.at>0?'Takes back: '+(u?u.label:'')+' (Ctrl+Z)':'Takes back the last save in your files (Ctrl+Z)';
+  $('ed-redo').setAttribute('aria-label',r?'Redo '+r.label:'Redo');$('ed-redo').title=r?'Puts back: '+r.label+' (Ctrl+Shift+Z)':'Redo (Ctrl+Shift+Z)'}
 function setText(text,opt){commit();ta.value=text;if(opt&&opt.caret!==undefined)ta.setSelectionRange(opt.caret,opt.caret);E.fresh=opt&&opt.fresh||[];commit(opt&&opt.label||'change');paint();changed(0);
   if(E.fresh.length)setTimeout(()=>{E.fresh=[];paint()},3000)}
 function restoreFrom(h){if(h.file!==E.file)selectFile(h.file,true);ta.value=h.text;ta.setSelectionRange(h.caret,h.caret);undoLabels();paint();changed(0)}
@@ -199,7 +209,7 @@ ta.addEventListener('scroll',()=>{hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scr
 ta.addEventListener('click',()=>{guide();closeSugg()});ta.addEventListener('keyup',(e)=>{if(e.key.startsWith('Arrow')||e.key==='Home'||e.key==='End')guide()});
 /* Suggestions: a list under the caret. Tab takes the highlighted one while the list is open; otherwise Tab moves on as it always does. */
 function closeSugg(){E.sugg=null;const l=$('ed-sugg');l.hidden=true;l.replaceChildren();ta.setAttribute('aria-expanded','false');ta.removeAttribute('aria-activedescendant')}
-function offer(force){const s=ta.selectionStart;if(s!==ta.selectionEnd){closeSugg();return}
+function offer(force){const s=ta.selectionStart;if(s!==ta.selectionEnd||isData()){closeSugg();return}
   const before=ta.value.slice(ta.value.lastIndexOf(NL,s-1)+1,s);const r=suggest(before,{kinds:DATA.kinds,paths:names(),owners:owners()});
   if(!r||(!force&&!/[A-Za-z0-9_>.-]$/.test(before))){closeSugg();return}
   E.sugg={from:s-(before.length-r.from),items:r.items};E.pick=0;showSugg()}
@@ -221,7 +231,7 @@ ta.addEventListener('keydown',(e)=>{const mod=e.ctrlKey||e.metaKey;
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeSugg();return}}
   if(e.key==='Escape'){ta.blur()}});
 /* Files */
-function fillFiles(){const sel=$('ed-file');sel.replaceChildren();for(const f of E.files){const o=document.createElement('option');o.value=f.file;o.textContent=f.file+(f.dirty?' (changed)':'');sel.append(o)}
+function fillFiles(){const sel=$('ed-file');sel.replaceChildren();for(const f of E.files){const o=document.createElement('option');o.value=f.file;o.textContent=(f.file.endsWith('.json')?'Positions and sizes (topo.layout.json)':f.file)+(f.dirty?' (changed)':'');sel.append(o)}
   sel.value=E.file;$('ed-file-label').hidden=E.files.length<2}
 function selectFile(name,quiet){if(!quiet)commit();const f=E.files.find((x)=>x.file===name);if(!f)return;E.file=name;ta.value=f.text;E.sel=0;fillFiles();paint();guide()}
 $('ed-file').onchange=()=>selectFile($('ed-file').value);
@@ -280,7 +290,7 @@ function checkCard(){clearTimeout(cardTimer);if(!cardNow)return;const v=cardValu
 $('card-fields').addEventListener('input',(e)=>{if(e.target.name==='id')cardNow.touched=true;checkCard()});
 $('card-cancel').onclick=()=>$('card').close();
 $('card').addEventListener('keydown',(e)=>{if(e.key==='Escape'){e.preventDefault();$('card').close()}});
-$('card').addEventListener('close',()=>{const back=cardNow&&cardNow.opener;cardNow=null;if(back&&back.isConnected&&back.focus)back.focus();E.held=false;if(!E.problems.some((p)=>p.severity==='error')&&E.dirty&&E.drawn!==ta.value)softReload(ta.value)});
+$('card').addEventListener('close',()=>{const was=cardNow&&cardNow.opener;cardNow=null;const back=was&&was.isConnected&&was.checkVisibility()&&!was.closest('details:not([open])')?was:$('ed-more').querySelector('summary');back.focus();E.held=false;if(!E.problems.some((p)=>p.severity==='error')&&E.dirty&&E.drawn!==ta.value)softReload(ta.value)});
 async function runCard(again){if(!cardNow)return;const c=cardNow.c,op=buildOp(c,cardValues());
   const r=await api('/api/draft/ops',{ops:[op]});
   if(r.errors||r.error){$('card-error').textContent=(r.errors||[r.error]).join(' ');return}
@@ -297,7 +307,7 @@ $('card-more').onclick=()=>runCard(true);
 let lastView=-1,lastSel=null;
 function buttons(){const i=window.topologue?window.topologue.current():0;if(i===lastView&&lastSel===selected)return;lastView=i;lastSel=selected;
   const box=$('ed-buttons');box.replaceChildren();const v=DATA.views[i];
-  const titles=Object.fromEntries(DATA.elements.map((e)=>[e.path,e.title]));const ch=selected?DATA.elements.find((e)=>e.path===selected):null;for(const o of offersFor(v,ch?{path:ch.path,kind:ch.kind}:undefined,titles)){const b=document.createElement('button');b.type='button';b.textContent='+ '+o.label;if(o.hint)b.title=o.hint;b.onclick=()=>openCard(o.card,o.preset);box.append(b)}}
+  const titles=Object.fromEntries(DATA.elements.map((e)=>[e.path,e.title]));const ch=selected?DATA.elements.find((e)=>e.path===selected):null;for(const o of offersFor(v,ch?{path:ch.path,kind:ch.kind}:undefined,titles)){const b=document.createElement('button');b.type='button';b.textContent=o.label;if(o.hint)b.title=o.hint;b.onclick=()=>{$('ed-more').open=false;openCard(o.card,o.preset)};box.append(b)}}
 /* A diagram with nothing in it is not drawn, so it cannot be opened. Say so, and offer to put the first thing in it. */
 function emptyDiagrams(){const box=$('ed-empty');box.replaceChildren();const gone=DATA.views.filter((v)=>v.empty);box.hidden=!gone.length;
   for(const v of gone){const first=offersFor(v).find((o)=>o.card!=='connection')||offersFor(v)[0];const p=document.createElement('p');p.style.margin='2px 0';
@@ -321,7 +331,9 @@ async function startEditor(){lists();more();emptyDiagrams();if(!await loadSource
   if(store.get('topologue-offer-auto')){store.del('topologue-offer-auto');note('Saved. Want your changes saved automatically from now on?',[['Turn autosave on',()=>{auto.checked=true;auto.onchange()}],['No thanks',()=>keep.set('topologue-autosave','0')]])}}
 function editorState(){return{edits:E.edits,file:E.file,caret:[ta.selectionStart,ta.selectionEnd],scroll:ta.scrollTop,focus:document.activeElement===ta,hist:JSON.stringify(E.hist).length<200000?E.hist:E.hist.slice(-20)}}
 window.__editorState=editorState;
-$('ed-full').onclick=()=>{const on=$('inspector').classList.toggle('full');$('ed-full').setAttribute('aria-pressed',String(on));$('ed-full').textContent=on?'Leave full screen':'Full screen';if(on)ta.focus()};
+document.addEventListener('click',(e)=>{for(const d of document.querySelectorAll('#ed details.menu[open]'))if(!d.contains(e.target))d.open=false});
+document.addEventListener('keydown',(e)=>{if(e.key!=='Escape'||$('card').open)return;for(const d of document.querySelectorAll('#ed details.menu[open]')){d.open=false;d.querySelector('summary').focus()}});
+$('ed-full').onclick=()=>{$('ed-opts').open=false;const on=$('inspector').classList.toggle('full');$('ed-full').setAttribute('aria-pressed',String(on));$('ed-full').textContent=on?'Leave full screen':'Full screen';if(on)ta.focus()};
 const viewTabs=document.querySelector('header>[role=tablist]');
 if(viewTabs){const cue=()=>viewTabs.classList.toggle('fade',viewTabs.scrollWidth>viewTabs.clientWidth+viewTabs.scrollLeft+4);cue();viewTabs.addEventListener('scroll',cue);window.addEventListener('resize',cue)}
 $('t-edit').addEventListener('click',()=>{if(innerWidth<=700&&!$('inspector').classList.contains('full'))$('ed-full').click()});

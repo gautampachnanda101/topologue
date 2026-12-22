@@ -56,7 +56,7 @@ aside li{margin-bottom:6px}
 #viewlist [hidden]{display:none}
 .levelmenu{border:1px solid var(--accent);background:var(--box);padding:6px 10px;margin:0 0 10px;border-radius:6px}.levelmenu p{margin:0 0 4px;font-weight:700}.levelmenu ul{margin:0;padding-left:16px}
 .levelbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}.levelbar button{flex:1;font-weight:700;border-color:var(--ink);color:var(--ink)}.levelbar button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--muted)}.levelbar .hint{flex:1 0 100%;margin:0;font-size:11.5px;color:var(--muted)}
-#crumbs{display:flex;align-items:center;gap:8px;padding:6px 16px;border-bottom:1px solid var(--muted);font-size:13px}#crumbs[hidden]{display:none}#crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}#crumbs li+li::before{content:"\\203A";margin-right:4px;color:var(--muted)}#crumbs [aria-current=page]{font-weight:700;color:var(--accent)}#crumbs button{padding:2px 8px;border-radius:10px;min-height:24px}
+#crumbs{display:flex;align-items:center;gap:8px;padding:6px 16px;border-bottom:1px solid var(--muted);font-size:13px}#crumbs[hidden]{display:none}#crumbs .leave{margin-left:auto;white-space:nowrap}#crumbs ol{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}#crumbs li+li::before{content:"\\203A";margin-right:4px;color:var(--muted)}#crumbs [aria-current=page]{font-weight:700;color:var(--accent)}#crumbs button{padding:2px 8px;border-radius:10px;min-height:24px}
 .badge{cursor:pointer}.badge circle{fill:var(--box);stroke:var(--accent);stroke-width:1.5}.badge text{fill:var(--accent);font:700 10px system-ui,sans-serif;text-anchor:middle}
 .node.came{filter:drop-shadow(0 0 5px var(--accent))}.camelabel{fill:var(--accent);font:700 11px system-ui,sans-serif;text-anchor:middle}
 .drill{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
@@ -135,7 +135,7 @@ function selectBoundary(g){overview();const v=views[current],r=g.querySelector('
   v.querySelectorAll('.edge').forEach(e=>e.classList.toggle('dim',!(ids.has(e.dataset.from)&&ids.has(e.dataset.to))));
   g.classList.add('selected','pulse');focused('Showing '+titleOf(g));list(titleOf(g),held.length?held.map(n=>'Holds: '+titleOf(n)):['Nothing is drawn inside it'])}
 /* Going down and up the levels: buttons, keys, a trail of links, a back list, a marker for where you came from, and the address bar. */
-const trail=[],crumbsNav=document.getElementById('crumbs'),crumbList=crumbsNav.querySelector('ol'),backButton=document.getElementById('back');
+const trail=[],crumbsNav=document.getElementById('crumbs'),crumbList=crumbsNav.querySelector('ol'),backButton=document.getElementById('back');document.getElementById('leave').onclick=()=>overview();
 let restoring=false;
 const sectionsOf=(n)=>{try{return JSON.parse(n.dataset.sections||'[]')}catch{return[]}};
 const levelOf=(n)=>{const s=sectionsOf(n),pick=(re)=>s.find((x)=>x.targets&&re.test(x.title));const u=pick(/^Go up/),d=pick(/^Go down/);return{up:(u?u.targets:[]).filter(findBox),down:(d?d.targets:[]).filter(findBox)}};
@@ -173,7 +173,7 @@ function back(){const p=trail.pop();if(!p){announce('Nothing to go back to.');re
 backButton.onclick=back;
 function levelBar(n){const l=levelOf(n);if(!l.up.length&&!l.down.length)return null;const bar=document.createElement('div');bar.className='levelbar';
   const mk=(id,text,on,title,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=text;b.disabled=!on;b.title=title;if(on)b.onclick=fn;return b};
-  const hint=document.createElement('p');hint.className='hint';hint.textContent='Keys: Alt+Down goes down, Alt+Up or Backspace goes up, Alt+Left goes back.';
+  const hint=document.createElement('p');hint.className='hint';hint.textContent='Keys: Alt+Down goes down, Alt+Up or Backspace goes up, Alt+Left goes back, Esc shows the whole diagram again.';
   bar.append(mk('go-up','\u2191 Go up',l.up.length>0,l.up.length?'Open the box this is part of (Alt+Up or Backspace)':'This is the top: nothing is above it',goUp),
     mk('go-down','\u2193 Go down'+(l.down.length?' ('+l.down.length+')':''),l.down.length>0,l.down.length?'Open what is inside (Alt+Down, Enter again, or double-click)':'Nothing is drawn inside this box',goDown),hint);return bar}
 /* A small badge on every box that has something inside it, so you can see where you can go down. */
@@ -195,7 +195,7 @@ function openBox(target){const found=findBox(target);if(!found)return false;cons
   if(i!==current)show(i);select(n);const b=n.getBBox(),f=full(svgOf()),w=Math.max(b.width*3,f[2]/3),h=w*f[3]/f[2];setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h]);return true}
 function describe(node,found){let secs=[];try{secs=JSON.parse(node.dataset.sections||'[]')}catch{}
   if(!secs.length)return list(titleOf(node),found);const parts=[];const add=(title,lines)=>{const h=document.createElement('h3');h.textContent=title;const ul=document.createElement('ul');for(const t of lines){const li=document.createElement('li');li.textContent=t;ul.append(li)}parts.push(h,ul)};
-  const h=document.createElement('h2');h.textContent=titleOf(node);parts.push(h);const lb=levelBar(node);if(lb)parts.push(lb);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
+  const h=document.createElement('h2');h.textContent=nameOf(node);parts.push(h);const sub=titleOf(node).slice(nameOf(node).length).replace(/^\\.\\s*/,'');if(sub){const p=document.createElement('p');p.className='path';p.textContent=sub;parts.push(p)}const lb=levelBar(node);if(lb)parts.push(lb);for(const s of secs){if(s.targets)drill(s.title,s.lines,s.targets,parts);else add(s.title,s.lines)}add('Connections',found);details.replaceChildren(...parts);if(window.topologue&&window.topologue.described)window.topologue.described(node.dataset.path)}
 function filter(){const q=search.value.trim().toLowerCase();if(!q){status.textContent='';return overview()}
   overview();let n=0;views[current].querySelectorAll('.node').forEach(g=>{const hit=titleOf(g).toLowerCase().includes(q);g.classList.toggle('dim',!hit);if(hit)n++});
   status.textContent=n+' found'+(n?'':', try another view')}
@@ -300,7 +300,7 @@ export function html(title: string, scenes: readonly Scene[]): string {
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
     '<span class="tools"><button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme" class="themeswitch" aria-pressed="false" aria-label="Dark theme" title="Dark theme: off. Press to switch to the dark theme."><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span class="knob" aria-hidden="true"><svg class="in-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><svg class="in-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span></button></span></header>',
-    '<nav id="crumbs" aria-label="Where you are" hidden><button type="button" id="back" title="Go back to the box you came from (Alt+Left)" disabled>\u2190 Back</button><ol></ol></nav>',
+    '<nav id="crumbs" aria-label="Where you are" hidden><button type="button" id="back" title="Go back to the box you came from (Alt+Left)" disabled>\u2190 Back</button><ol></ol><button type="button" id="leave" class="leave" title="Stop following boxes and show the whole diagram again (Esc)">\u2715 Show the whole diagram</button></nav>',
     '<main>',
     '<div id="stage">',
     ...scenes.map((s, i) => `<div class="view" id="view${i}" role="tabpanel" aria-labelledby="tab${i}">\n${svg(s, `v${i}-`)}</div>`),

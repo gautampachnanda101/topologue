@@ -302,7 +302,7 @@ export function findDeclaration(text: string, path: string, kinds: string[]): nu
  * The text as coloured HTML, one block per line, so the page can lay it under the text box.
  * `marks` gives a class to a line (err, warn, sel, new). Nothing from the text is ever left unescaped.
  */
-export function highlightHtml(text: string, kinds: string[], marks: Record<number, string>, squiggles: Record<number, number[][]> = {}): string {
+export function highlightHtml(text: string, kinds: string[], marks: Record<number, string>, squiggles: Record<number, number[][]> = {}, json = false): string {
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const facts = ['owner', 'technology', 'lifecycle', 'visibility', 'criticality', 'tags', 'protocol', 'icon', 'shape', 'description', 'url', 'type', 'scope', 'severity', 'where', 'when', 'check', 'affects', 'include', 'exclude', 'import', 'async'];
   let inBlock = false;
@@ -326,17 +326,17 @@ export function highlightHtml(text: string, kinds: string[], marks: Record<numbe
       if (inBlock) {
         const end = rest.indexOf('*/');
         if (end < 0) { put('tc', rest); p = line.length; } else { put('tc', rest.slice(0, end + 2)); p += end + 2; inBlock = false; }
-      } else if (rest.startsWith('/*')) {
+      } else if (!json && rest.startsWith('/*')) {
         inBlock = true;
         const end = rest.indexOf('*/', 2);
         if (end < 0) { put('tc', rest); p = line.length; } else { put('tc', rest.slice(0, end + 2)); p += end + 2; inBlock = false; }
-      } else if (rest.startsWith('//')) { put('tc', rest); p = line.length; }
-      else if ((m = /^"(?:[^"\\]|\\.)*"?/.exec(rest))) { put('ts', m[0]); p += m[0].length; }
+      } else if (!json && rest.startsWith('//')) { put('tc', rest); p = line.length; }
+      else if ((m = /^"(?:[^"\\]|\\.)*"?/.exec(rest))) { put(json && /^\s*:/.test(rest.slice(m[0].length)) ? 'tp' : 'ts', m[0]); p += m[0].length; }
       else if ((m = /^\s+/.exec(rest))) { put('', m[0]); p += m[0].length; }
       else if ((m = /^(->|~>)/.exec(rest))) { put('ta', m[0]); p += 2; }
       else if ((m = /^[A-Za-z_][A-Za-z0-9_-]*/.exec(rest))) {
         const w = m[0];
-        put(kinds.includes(w) || w === 'flow' || w === 'view' || w === 'rule' || w === 'decision' || w === 'workspace' ? 'tk' : facts.includes(w) ? 'tp' : 'ti', w);
+        put(json ? (w === 'true' || w === 'false' || w === 'null' ? 'tk' : 'ti') : kinds.includes(w) || w === 'flow' || w === 'view' || w === 'rule' || w === 'decision' || w === 'workspace' ? 'tk' : facts.includes(w) ? 'tp' : 'ti', w);
         p += w.length;
       }
       else if ((m = /^[0-9][0-9.]*/.exec(rest))) { put('tn', m[0]); p += m[0].length; }

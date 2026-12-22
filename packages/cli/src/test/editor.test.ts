@@ -150,6 +150,9 @@ describe('colouring the text', () => {
     assert.match(h, /<span class="ti sq">bc<\/span><span class="ti">d<\/span>/);
     const spread = highlightHtml('/* one\nstill in it\nends */ person a "A"', KINDS, {});
     for (const part of ['tc">/* one', 'tc">still in it', 'tc">ends */', 'tk">person']) assert.ok(spread.includes(part), part);
+    const data = highlightHtml('{ "x": -3.5, "ok": true, "none": null, "name": "a // b", e: 1 } // not a comment', KINDS, {}, {}, true);
+    for (const part of ['tp">&#34;x&#34;', 'tn">3.5', 'tk">true', 'tk">null', 'ts">&#34;a // b&#34;', 'ti">e', 'ti">not']) assert.ok(data.includes(part), part);
+    assert.ok(!data.includes('tc"'), 'JSON has no comments');
     assert.doesNotMatch(highlightHtml('a', KINDS, {}, { 2: [[0, 1]] }), /sq/);
     assert.match(highlightHtml('  q', KINDS, {}, { 1: [[0, 3]] }), /<span class="sq">  <\/span><span class="ti sq">q<\/span>/);
   });
