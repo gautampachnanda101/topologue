@@ -146,7 +146,7 @@ function spdx(doc: Record<string, unknown>, notes: MappingNote[]): Bom {
     else if (BACKWARD.has(kind)) push(needs, b, a);
     else ignored.add(kind);
   }
-  for (const kind of [...ignored].sort()) notes.push({ level: 'dropped', item: kind, message: 'relationships of this type are not connections between parts, so they were left out' });
+  for (const kind of [...ignored].sort((a, b) => a.localeCompare(b))) notes.push({ level: 'dropped', item: kind, message: 'relationships of this type are not connections between parts, so they were left out' });
   return { format: `SPDX ${text(doc.spdxVersion)?.replace(/^SPDX-/, '') ?? ''}`.trim(), title: root.name, root, parts, needs, uses: new Map(), noGraph: !rels.length };
 }
 

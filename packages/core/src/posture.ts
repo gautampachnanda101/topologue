@@ -146,7 +146,7 @@ export function infrastructurePosture(model: Model): Infrastructure | undefined 
   if (!model.placements.length) return undefined;
   const copies = new Map<string, number>();
   for (const p of model.placements) copies.set(p.element, (copies.get(p.element) ?? 0) + (p.replicas ?? 1));
-  const once = [...copies].filter(([, n]) => n < 2).map(([p]) => p).sort();
-  const unplaced = [...model.elements.values()].filter((e) => SOFTWARE.has(e.kind) && !e.readOnly && !copies.has(e.path)).map((e) => e.path).sort();
+  const once = [...copies].filter(([, n]) => n < 2).map(([p]) => p).sort((a, b) => a.localeCompare(b));
+  const unplaced = [...model.elements.values()].filter((e) => SOFTWARE.has(e.kind) && !e.readOnly && !copies.has(e.path)).map((e) => e.path).sort((a, b) => a.localeCompare(b));
   return { copies, once, unplaced };
 }
