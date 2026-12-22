@@ -322,7 +322,6 @@ async function startEditor(){lists();more();emptyDiagrams();if(!await loadSource
 function editorState(){return{edits:E.edits,file:E.file,caret:[ta.selectionStart,ta.selectionEnd],scroll:ta.scrollTop,focus:document.activeElement===ta,hist:JSON.stringify(E.hist).length<200000?E.hist:E.hist.slice(-20)}}
 window.__editorState=editorState;
 $('ed-full').onclick=()=>{const on=$('inspector').classList.toggle('full');$('ed-full').setAttribute('aria-pressed',String(on));$('ed-full').textContent=on?'Leave full screen':'Full screen';if(on)ta.focus()};
-const themeBtn=$('theme');if(themeBtn){const show=()=>{const d=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);themeBtn.textContent='Theme: '+(d?'dark':'light');themeBtn.setAttribute('aria-label','Switch theme. Now '+(d?'dark':'light'))};show();themeBtn.addEventListener('click',()=>setTimeout(show,0))}
 const viewTabs=document.querySelector('header>[role=tablist]');
 if(viewTabs){const cue=()=>viewTabs.classList.toggle('fade',viewTabs.scrollWidth>viewTabs.clientWidth+viewTabs.scrollLeft+4);cue();viewTabs.addEventListener('scroll',cue);window.addEventListener('resize',cue)}
 $('t-edit').addEventListener('click',()=>{if(innerWidth<=700&&!$('inspector').classList.contains('full'))$('ed-full').click()});

@@ -7,6 +7,18 @@ const CSS = `
 :root[data-theme=dark]{color-scheme:dark;--paper:#10171c;--box:#19232a;--external:#22343d;--ink:#edf2f5;--muted:#8f989e;--accent:#d7ba68}
 *{box-sizing:border-box}
 body{margin:0;display:flex;flex-direction:column;height:100vh;background:var(--paper);color:var(--ink);font-family:"Space Grotesk",system-ui,sans-serif}
+#theme.themeswitch{position:relative;display:inline-block;flex:none;width:58px;height:30px;padding:0;border-radius:15px;border:1px solid #8f989e;background:rgba(255,255,255,.1);color:#f4f1ea;cursor:pointer;transition:background .2s}
+#theme.themeswitch>svg{position:absolute;top:6px;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.7}
+#theme.themeswitch .sun{left:7px}#theme.themeswitch .moon{right:7px}
+#theme.themeswitch .knob{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#f4f1ea;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .2s}
+#theme.themeswitch .knob svg{position:absolute;top:3px;left:3px;width:16px;height:16px;color:#101c24;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#theme.themeswitch .in-moon,#theme.themeswitch[aria-pressed=true] .in-sun{display:none}#theme.themeswitch[aria-pressed=true] .in-moon{display:block}
+#theme.themeswitch[aria-pressed=true]{background:#2c4658}#theme.themeswitch[aria-pressed=true] .knob{transform:translateX(28px)}
+#theme.themeswitch:focus-visible{outline:2px solid #d7ba68;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){#theme.themeswitch,#theme.themeswitch .knob{transition:none}}
+@media (forced-colors:active){#theme.themeswitch{border-color:ButtonText}#theme.themeswitch .knob{background:ButtonText}}
+#status{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;max-width:min(80vw,720px);padding:7px 14px;border-radius:8px;background:var(--ink);color:var(--paper);font-size:13px;line-height:1.4;box-shadow:0 2px 10px rgba(0,0,0,.3);pointer-events:none}
+#status:empty{display:none}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#101c24;color:#f4f1ea}
 h1{font-size:16px;margin:0 16px 0 0;flex:1 1 0;min-width:64px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #search{flex:1 1 0;min-width:90px;max-width:220px}
@@ -129,7 +141,7 @@ const sectionsOf=(n)=>{try{return JSON.parse(n.dataset.sections||'[]')}catch{ret
 const levelOf=(n)=>{const s=sectionsOf(n),pick=(re)=>s.find((x)=>x.targets&&re.test(x.title));const u=pick(/^Go up/),d=pick(/^Go down/);return{up:(u?u.targets:[]).filter(findBox),down:(d?d.targets:[]).filter(findBox)}};
 const nameOf=(n)=>titleOf(n).split('. ')[0].replace(/\\.$/,'');
 const selectedNode=()=>views[current].querySelector('.node.selected');
-const announce=(t)=>{status.textContent=t};
+let said=0;const announce=(t)=>{status.textContent=t;clearTimeout(said);said=setTimeout(()=>{if(status.textContent===t)status.textContent=''},9000)};
 function leave(){document.querySelectorAll('.came').forEach(n=>n.classList.remove('came'));document.querySelectorAll('.camelabel').forEach(n=>n.remove())}
 function markCame(n,b){n.classList.add('came');const t=document.createElementNS(NS,'text');t.setAttribute('class','camelabel');t.setAttribute('aria-hidden','true');t.setAttribute('x',b.x+b.width/2);t.setAttribute('y',b.y+b.height+14);t.textContent='you came from here';n.append(t)}
 const here=()=>{const n=selectedNode();return '#v='+current+(n?'&p='+encodeURIComponent(n.dataset.path):'')};
@@ -244,8 +256,10 @@ document.getElementById('fit').onclick=()=>setBox(fitted(svgOf()));
 const root=document.documentElement;
 const stored=(()=>{try{return localStorage.getItem('topologue-theme')}catch{return null}})();
 root.dataset.theme=stored||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
-const themeButton=document.getElementById('theme');themeButton.setAttribute('aria-pressed',String(root.dataset.theme==='dark'));
-themeButton.onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';themeButton.setAttribute('aria-pressed',String(root.dataset.theme==='dark'));
+const themeButton=document.getElementById('theme');
+const paintTheme=()=>{const dark=root.dataset.theme==='dark';themeButton.setAttribute('aria-pressed',String(dark));themeButton.setAttribute('title','Dark theme: '+(dark?'on':'off')+'. Press to switch to the '+(dark?'light':'dark')+' theme.')};
+paintTheme();
+themeButton.onclick=()=>{root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';paintTheme();announce((root.dataset.theme==='dark'?'Dark':'Light')+' theme.');
   try{localStorage.setItem('topologue-theme',root.dataset.theme)}catch{}};
 search.oninput=filter;
 search.onkeydown=(e)=>{if(e.key!=='Enter')return;const hit=[...views[current].querySelectorAll('.node')].find((n)=>!n.classList.contains('dim'));if(hit&&search.value.trim()){select(hit);reveal(hit.dataset.path)}};
@@ -285,7 +299,7 @@ export function html(title: string, scenes: readonly Scene[]): string {
     ...scenes.map((s, i) => `<button role="tab" id="tab${i}" aria-controls="view${i}"${CATALOGUES.has(s.name) ? ` class="catalogue${scenes.findIndex((o) => CATALOGUES.has(o.name)) === i ? ' first-catalogue' : ''}"` : ''}>${xml(s.title)}</button>`),
     '</span><span class="spacer"></span>',
     '<input id="search" type="search" placeholder="Filter this view ( / )" aria-label="Filter this view; Enter shows the first match"><span id="status" role="status"></span>',
-    '<span class="tools"><button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme">Light / dark</button></span></header>',
+    '<span class="tools"><button id="out" aria-label="Zoom out">−</button><span id="zoomlevel" title="Zoom level">100%</span><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button><button id="overview" aria-pressed="true" title="Show or hide the small overview">Overview</button><button id="theme" class="themeswitch" aria-pressed="false" aria-label="Dark theme" title="Dark theme: off. Press to switch to the dark theme."><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span class="knob" aria-hidden="true"><svg class="in-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><svg class="in-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span></button></span></header>',
     '<nav id="crumbs" aria-label="Where you are" hidden><button type="button" id="back" title="Go back to the box you came from (Alt+Left)" disabled>\u2190 Back</button><ol></ol></nav>',
     '<main>',
     '<div id="stage">',

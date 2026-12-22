@@ -484,6 +484,52 @@ test.describe('choosing something gives feedback', () => {
 });
 
 test.describe('going down and up the levels', () => {
+  test('the theme switch shows sun and moon, says which is on, works from the keyboard and is remembered', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    const sw = page.locator('#theme');
+    await expect(sw.locator('svg')).toHaveCount(2);
+    await expect(sw).toHaveAttribute('aria-pressed', 'false');
+    await expect(sw).toHaveAttribute('title', /Dark theme: off/);
+    const box = await sw.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(28);
+    await sw.focus();
+    await page.keyboard.press('Space');
+    await expect(sw).toHaveAttribute('aria-pressed', 'true');
+    await expect(sw).toHaveAttribute('title', /Dark theme: on/);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+    await expect(page.locator('#status')).toContainText('Dark theme');
+    await page.reload();
+    await expect(page.locator('#theme')).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dark');
+    await page.locator('#theme').click();
+    await expect(page.locator('#theme')).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
+    expect(problems).toEqual([]);
+  });
+
+  test('going down and up says where you are in a notice that floats, so the top bar and its buttons stay where they are', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    const bar = () => page.evaluate(() => {
+      /* Up and down of each part, and its height: the zoom figure changes width as the picture is zoomed, which may nudge a button sideways by a pixel. */
+      const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [Math.round(r.y), Math.round(r.height)]; };
+      return { header: box('header'), fit: box('#fit'), search: box('#search'), tabs: box('[role=tablist]') };
+    });
+    const before = await bar();
+    await page.locator('#details button.drill', { hasText: 'Orders service' }).click();
+    await expect(page.locator('#status')).toContainText('Went down');
+    expect(await bar()).toEqual(before);
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(page.locator('#status')).toContainText('Went up');
+    expect(await bar()).toEqual(before);
+    expect(await page.locator('#status').evaluate((n) => getComputedStyle(n).position)).toBe('fixed');
+    expect(problems).toEqual([]);
+  });
+
   test('a system opens the containers inside it, and a container opens the system around it', async ({ page }) => {
     const problems = watch(page);
     await page.goto(RETAIL);
