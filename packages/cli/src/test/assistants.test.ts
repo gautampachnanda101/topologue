@@ -30,44 +30,58 @@ describe('the assistants and what each one gets', () => {
     const r = topo('agent', 'assistants');
     assert.equal(r.code, 0);
     for (const id of Object.keys(ASSISTANTS)) assert.match(r.out, new RegExp(`^${id} `, 'm'), id);
-    assert.match(r.out, /writes .*\.github\/prompts\//);
+    assert.match(r.out, /writes the rules as a block in \.github\/copilot-instructions\.md, and the skills in \.agents\/skills\//);
     assert.match(r.out, /--for all/);
     assert.match(topo('agent', 'assistants', 'x').err, /unexpected argument 'x'/);
   });
 
   for (const id of Object.keys(ASSISTANTS)) {
-    it(`${id}: the files are whole and in the form that assistant reads, and every skill can be found`, () => inTemp((dir) => {
+    it(`${id}: the rules and the skills are whole, and every skill meets the Agent Skills specification`, () => inTemp((dir) => {
       const done = install(dir, [id], { dry: false, force: false });
       assert.ok(done.every((d) => d.outcome === 'created'), JSON.stringify(done));
-      const text = (path: string) => get(dir, path);
       const pieces = piecesFor(id);
-      // The standing rules are in, in full, and always on.
-      const rules = KIT['steering.md']!.trimEnd();
-      assert.ok(pieces.some((p) => p.content.includes(rules)), 'the steering is written');
-      for (const p of pieces) assert.ok(text(p.path).includes(p.kind === 'block' ? '<!-- topologue:begin -->' : MARK), p.path);
-      // Every skill is written in full, once, and the assistant can reach it by name.
+      // The standing rules are written, in full.
+      assert.ok(pieces.some((p) => p.content.includes(KIT['steering.md']!.trimEnd())), 'the steering is written');
+      for (const p of pieces) assert.ok(get(dir, p.path).includes(p.kind === 'block' ? '<!-- topologue:begin -->' : MARK), p.path);
+      // Each skill is its own folder with a SKILL.md, as agentskills.io specifies: the name is the folder, the description is short, the file is not long.
+      const where = pieces.filter((p) => p.path.endsWith('/SKILL.md'));
+      assert.equal(where.length, SKILLS.length);
+      assert.equal(new Set(where.map((p) => dirname(dirname(p.path)))).size, 1, 'all four are in one skills folder');
       for (const skill of SKILLS) {
-        const body = /^---\n[\s\S]*?\n---\n+([\s\S]*)$/.exec(KIT[`skills/${skill}/SKILL.md`]!)![1]!;
-        const holders = pieces.filter((p) => p.kind === 'owned' && p.content.includes(body));
-        assert.equal(holders.length, 1, `${skill} is written once, in full`);
-        assert.ok(holders[0]!.path.includes(skill), `${skill} is found by name in its path`);
+        const file = where.find((p) => dirname(p.path).endsWith(`/${skill}`))!;
+        const text = get(dir, file.path), m = /^---\n([\s\S]*?)\n---\n/.exec(text)!;
+        const head = parseYaml(m[1]!) as Record<string, string>;
+        assert.equal(head.name, skill, 'name matches its folder');
+        assert.match(head.name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+        assert.ok(head.name.length <= 64 && head.description.length > 0 && head.description.length <= 1024, 'description is 1 to 1024 characters');
+        assert.ok(text.split('\n').length < 500, 'under 500 lines');
+        // Nothing of the skill is changed but the mark.
+        assert.equal(text.replace(`<!-- ${MARK} -->\n`, ''), KIT[`skills/${skill}/SKILL.md`], `${skill} is as written`);
       }
-      // Front matter is valid YAML with what that assistant needs.
-      const matter = (suffix: string) => pieces.filter((p) => p.path.endsWith(suffix)).map((p) => frontMatter(text(p.path)));
-      if (id === 'claude') for (const m of matter('SKILL.md')) assert.ok(typeof m?.name === 'string' && typeof m.description === 'string', 'name and description');
-      if (id === 'copilot') {
-        for (const m of matter('.prompt.md')) assert.deepEqual(Object.keys(m!).sort(), ['description', 'mode']);
-        assert.equal(matter('.instructions.md')[0]!.applyTo, '**/*.topo');
-      }
-      if (id === 'cursor') { assert.equal(matter('topologue.mdc')[0]!.alwaysApply, true); for (const m of matter('.mdc').slice(1)) assert.equal(m!.alwaysApply, false); }
-      if (id === 'kiro') { assert.equal(matter('topologue.md')[0]!.inclusion, 'always'); for (const m of matter('.md').slice(1)) assert.equal(m!.inclusion, 'manual'); }
-      if (id === 'windsurf') { assert.equal(matter('topologue.md')[0]!.trigger, 'always_on'); for (const m of matter('.md').slice(1)) assert.equal(m!.trigger, 'model_decision'); }
-      if (id === 'continue') { assert.equal(matter('topologue.md')[0]!.alwaysApply, true); for (const m of matter('.md').slice(1)) assert.equal(m!.alwaysApply, false); }
-      // An assistant with no skill folder is told, in the always-on file, where each skill is, and the files are there.
-      if (id === 'agents' || id === 'gemini') for (const skill of SKILLS) { assert.ok(text(id === 'agents' ? 'AGENTS.md' : 'GEMINI.md').includes(`.topologue/skills/${skill}.md`)); assert.ok(existsSync(join(dir, `.topologue/skills/${skill}.md`))); }
+      // The rules file is in the form that assistant reads, and always on.
+      const rules = pieces.find((p) => !p.path.endsWith('/SKILL.md'))!;
+      const matter = frontMatter(get(dir, rules.path));
+      if (id === 'cursor') assert.deepEqual(matter, { description: 'How to describe and draw architecture with Topologue', alwaysApply: true });
+      if (id === 'windsurf') assert.deepEqual(matter, { trigger: 'always_on' });
+      if (id === 'kiro') assert.deepEqual(matter, { inclusion: 'always' });
+      if (['agents', 'claude', 'copilot', 'gemini', 'cline'].includes(id)) assert.equal(matter, undefined, 'plain Markdown');
       assert.deepEqual(verify(dir, [id]).map((d) => d.outcome), pieces.map(() => 'current'));
     }));
   }
+
+  it('puts the skills where each assistant looks: one shared folder, and three folders of their own', () => {
+    const folder = (id: string) => [...new Set(piecesFor(id).filter((p) => p.path.endsWith('/SKILL.md')).map((p) => dirname(dirname(p.path))))];
+    for (const id of ['agents', 'copilot', 'cursor', 'windsurf', 'gemini']) assert.deepEqual(folder(id), ['.agents/skills'], id);
+    assert.deepEqual(folder('claude'), ['.claude/skills']);
+    assert.deepEqual(folder('kiro'), ['.kiro/skills']);
+    assert.deepEqual(folder('cline'), ['.cline/skills']);
+  });
+
+  it('writes a shared file once when several assistants need it', () => inTemp((dir) => {
+    const done = install(dir, ['agents', 'copilot', 'cursor'], { dry: false, force: false });
+    assert.equal(new Set(done.map((d) => d.path)).size, done.length);
+    assert.equal(done.filter((d) => d.path.startsWith('.agents/skills/')).length, SKILLS.length);
+  }));
 });
 
 describe('choosing the assistants', () => {
@@ -101,7 +115,7 @@ describe('topo agent install', () => {
     const r = topo('agent', 'install', '--dir', dir, '--for', 'copilot,claude');
     assert.equal(r.code, 0, r.err);
     assert.match(r.err, /Setting up: GitHub Copilot, Claude Code\n/);
-    assert.ok(existsSync(join(dir, '.github/prompts/draw-architecture.prompt.md')));
+    assert.ok(existsSync(join(dir, '.agents/skills/draw-architecture/SKILL.md')));
     assert.ok(existsSync(join(dir, '.claude/skills/draw-architecture/SKILL.md')));
   }));
 
@@ -130,7 +144,7 @@ describe('topo agent install', () => {
     assert.match(r.out, /^blocked\s+\.cursor\/rules\/topologue\.mdc {2}\(a file of yours is already here; use --force to replace it\)$/m);
     assert.match(r.err, /Some files were left alone/);
     assert.equal(get(dir, '.cursor/rules/topologue.mdc'), 'my own rule\n');
-    assert.ok(existsSync(join(dir, '.cursor/rules/topologue-draw-architecture.mdc')), 'the rest is written');
+    assert.ok(existsSync(join(dir, '.agents/skills/draw-architecture/SKILL.md')), 'the rest is written');
     const forced = topo('agent', 'install', '--dir', dir, '--for', 'cursor', '--force');
     assert.equal(forced.code, 0, forced.err);
     assert.ok(get(dir, '.cursor/rules/topologue.mdc').includes(MARK));
@@ -149,6 +163,20 @@ describe('topo agent install', () => {
   it('refuses a stray word', () => assert.match(topo('agent', 'install', 'extra').err, /unexpected argument 'extra'/));
 });
 
+describe('the folder to work in', () => {
+  it('is the current folder unless --dir says otherwise', () => inTemp((dir) => {
+    const here = process.cwd();
+    process.chdir(dir);
+    try {
+      assert.equal(topo('agent', 'install', '--for', 'cline').code, 0);
+      assert.ok(existsSync(join(dir, '.clinerules/topologue.md')));
+      assert.equal(topo('agent', 'check', '--for', 'cline').code, 0);
+      assert.equal(topo('agent', 'remove', '--for', 'cline').code, 0);
+      assert.ok(!existsSync(join(dir, '.clinerules')));
+    } finally { process.chdir(here); }
+  }));
+});
+
 describe('topo agent check', () => {
   it('says each file is current, or missing, or out of date, and fails unless all are current', () => inTemp((dir) => {
     install(dir, ['claude', 'cursor'], { dry: false, force: false });
@@ -158,13 +186,13 @@ describe('topo agent check', () => {
     assert.match(ok.err, /Everything is in place and matches this version of topo\./);
     put(dir, '.claude/skills/draw-architecture/SKILL.md', get(dir, '.claude/skills/draw-architecture/SKILL.md') + 'edited\n');
     rmSync(join(dir, '.cursor/rules/topologue.mdc'));
-    put(dir, '.cursor/rules/topologue-scan-repository.mdc', 'not from topo\n');
+    put(dir, '.agents/skills/scan-repository/SKILL.md', 'not from topo\n');
     put(dir, 'CLAUDE.md', 'no block here\n');
     const bad = topo('agent', 'check', '--dir', dir);
     assert.equal(bad.code, 1);
     assert.match(bad.out, /^stale\s+\.claude\/skills\/draw-architecture\/SKILL\.md {2}\(it differs from this version of topo; run topo agent install again\)$/m);
     assert.match(bad.out, /^missing\s+\.cursor\/rules\/topologue\.mdc {2}\(run topo agent install\)$/m);
-    assert.match(bad.out, /^missing\s+\.cursor\/rules\/topologue-scan-repository\.mdc {2}\(this file is not from topo\)$/m);
+    assert.match(bad.out, /^missing\s+\.agents\/skills\/scan-repository\/SKILL\.md {2}\(this file is not from topo\)$/m);
     assert.match(bad.out, /^missing\s+CLAUDE\.md {2}\(the Topologue block is not in this file\)$/m);
     assert.doesNotMatch(bad.err, /Everything is in place/);
   }));
@@ -175,12 +203,12 @@ describe('topo agent remove', () => {
     put(dir, 'CLAUDE.md', '# Mine\n\nkeep me\n');
     install(dir, ['claude', 'agents', 'copilot'], { dry: false, force: false });
     put(dir, '.claude/skills/other/SKILL.md', 'someone else\n');
-    put(dir, '.github/prompts/mine.prompt.md', 'mine\n');
+    put(dir, '.agents/skills/mine/SKILL.md', 'mine\n');
     const r = topo('agent', 'remove', '--dir', dir, '--for', 'claude,agents,copilot');
     assert.equal(r.code, 0, r.err);
     assert.match(r.err, /Removing from: Claude Code, AGENTS\.md, GitHub Copilot\n/);
     assert.equal(get(dir, 'CLAUDE.md'), '# Mine\n\nkeep me\n');
-    assert.deepEqual(files(dir), ['.claude/skills/other/SKILL.md', '.github/prompts/mine.prompt.md', 'CLAUDE.md']);
+    assert.deepEqual(files(dir), ['.agents/skills/mine/SKILL.md', '.claude/skills/other/SKILL.md', 'CLAUDE.md']);
     assert.ok(!existsSync(join(dir, '.topologue')), 'the empty folders are gone');
     assert.ok(!existsSync(join(dir, 'AGENTS.md')), 'a file that held only our block is gone');
   }));
@@ -191,7 +219,7 @@ describe('topo agent remove', () => {
     const r = remove(dir, ['cursor', 'agents'], { dry: false });
     assert.equal(r.find((d) => d.path === '.cursor/rules/topologue.mdc')!.outcome, 'kept');
     assert.equal(r.find((d) => d.path === 'AGENTS.md')!.outcome, 'missing');
-    assert.equal(r.find((d) => d.path === '.cursor/rules/topologue-draw-architecture.mdc')!.outcome, 'missing');
+    assert.equal(r.find((d) => d.path === '.agents/skills/draw-architecture/SKILL.md')!.outcome, 'missing');
     assert.equal(get(dir, '.cursor/rules/topologue.mdc'), 'my own rule\n');
     install(dir, ['claude'], { dry: false, force: false });
     const dry = topo('agent', 'remove', '--dir', dir, '--for', 'claude', '--dry-run');

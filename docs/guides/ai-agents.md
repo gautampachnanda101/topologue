@@ -25,17 +25,18 @@ The files come from the program you run, so the steering, the skills and the lan
 
 ### What each assistant gets
 
+The four skills are written as [Agent Skills](https://agentskills.io/specification.md): one folder for each, with a `SKILL.md` inside, exactly as `topo agent <name>` prints it. An assistant reads only the name and description until a task matches, then loads the whole skill. One folder, `.agents/skills/`, is read by several assistants, and three have a folder of their own. The always-on rules go in the file each assistant reads first.
+
 | Assistant | Always-on rules | The four skills |
 | --- | --- | --- |
-| GitHub Copilot (VS Code, Visual Studio, JetBrains) | a block in `.github/copilot-instructions.md`, and `.github/instructions/topologue.instructions.md` for `*.topo` files | prompt files in `.github/prompts/`; in chat, type `/draw-architecture` |
-| Claude Code | a block in `CLAUDE.md` | `.claude/skills/<name>/SKILL.md` |
-| Cursor | `.cursor/rules/topologue.mdc` | rules in `.cursor/rules/` that the agent picks by their description |
-| Kiro | `.kiro/steering/topologue.md` | steering files in `.kiro/steering/`, added to a chat when you want one |
-| Windsurf | `.windsurf/rules/topologue.md` | rules that the agent picks by their description |
-| Cline | `.clinerules/topologue.md` | files beside it |
-| Continue | `.continue/rules/topologue.md` | rules that the agent picks by their description |
-| Gemini CLI and Code Assist | a block in `GEMINI.md` | `.topologue/skills/`, named in that block |
-| Anything that reads `AGENTS.md` (Codex, the Copilot coding agent and others) | a block in `AGENTS.md` | `.topologue/skills/`, named in that block |
+| GitHub Copilot (VS Code, Visual Studio, JetBrains) | a block in `.github/copilot-instructions.md` | `.agents/skills/` |
+| Claude Code | a block in `CLAUDE.md` | `.claude/skills/` |
+| Cursor | `.cursor/rules/topologue.mdc`, always on | `.agents/skills/` |
+| Kiro | `.kiro/steering/topologue.md`, always on | `.kiro/skills/` |
+| Windsurf | `.windsurf/rules/topologue.md`, always on | `.agents/skills/` |
+| Cline | `.clinerules/topologue.md` | `.cline/skills/` |
+| Gemini CLI and Code Assist | a block in `GEMINI.md` | `.agents/skills/` |
+| Anything that reads `AGENTS.md` (Codex, OpenCode, the Copilot coding agent and others) | a block in `AGENTS.md` | `.agents/skills/` |
 
 The four skills are **scan-repository**, which reads a codebase and drafts a workspace, **draw-architecture**, which writes and exports one, **check-architecture**, which checks it, and **write-architecture-docs**, which writes the words that go with the pictures. It builds on the `markdown` export, uses only names found in the model or the code, and marks anything it inferred.
 
@@ -45,7 +46,7 @@ Two things the assistant needs: permission to run commands in the repository (it
 
 If you would rather copy the files yourself, `topo agent --out agent-kit` writes them to a folder, with `language.md` and a `VERSION` file.
 
-> **What has and has not been checked.** The tests check that each file is whole, that its front matter is valid and carries what that assistant's format needs, and that every skill can be found by name. These file layouts follow what each assistant documents, but the assistants themselves have not been run against them here, and they change their formats from time to time. If one does not pick the files up, tell us which, and run `topo agent check` to rule out a missing file.
+> **What has and has not been checked.** The tests check that each skill passes the Agent Skills specification (the name matches its folder, the description fits, the file is short), that each rules file is in the form its assistant reads, and that each file is whole and current. Claude Code was seen to list the skills in a project once they were written to `.claude/skills/`. The other assistants have not been run against these files here, and they change their layouts from time to time. If one does not pick them up, tell us which, and run `topo agent check` to rule out a missing file.
 
 ## Ask for what you want
 
