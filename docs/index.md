@@ -18,13 +18,25 @@ hide:
 [See what it draws](examples.md){ .md-button }
 </div>
 
-<div class="topo-install"><span>$ </span>topo examples --out examples &amp;&amp; topo serve examples</div>
+```sh
+brew install gautampachnanda101/tap/topo
+```
+
+<p class="topo-more-install">On Windows or without Homebrew, use <a href="start/install/#scoop-windows">Scoop</a>, <a href="start/install/#npm-needs-nodejs-228-or-newer">npm</a> or a <a href="start/install/#download-the-file">plain download</a>. Then run <code>topo examples --out examples &amp;&amp; topo serve examples</code>.</p>
+
+<p class="topo-trust">Pre-release <code>0.1.0</code> alpha · <a href="https://github.com/gautampachnanda101/topologue/releases">release notes</a> · Source-available under <a href="https://github.com/gautampachnanda101/topologue/blob/main/LICENSE">BUSL-1.1</a>. This is not open source.</p>
 </div>
 
 <figure class="topo-frame" markdown="0">
   <div class="topo-bar"><i></i><i></i><i></i><b>topo export examples/acme-retail: Shop, container view</b></div>
   <img src="assets/diagrams/retail-containers.svg" alt="A container diagram of an online shop: a customer, a web app, an orders service with its database, a notification service, and two other systems, joined by labelled arrows.">
   <figcaption>This picture was not drawn by hand. Topologue drew it from a few short text files, and it will draw it again, byte for byte, every time you ask.</figcaption>
+</figure>
+
+<figure class="topo-frame" markdown="0">
+  <div class="topo-bar"><i></i><i></i><i></i><b>topo serve examples/acme-retail: the browser editor</b></div>
+  <img src="assets/editor.png" alt="The Topologue editor open on an online shop. A list of the workspace is on the left, the container diagram is in the middle with the Orders service chosen, and the details of the Orders service are on the right: what it connects to, what uses it and where it runs.">
+  <figcaption>The editor runs on your own computer. Click a box to see what it is, who owns it and what depends on it, then change the text and watch the picture follow.</figcaption>
 </figure>
 
 <div class="topo-numbers" markdown="0">
@@ -76,29 +88,37 @@ hide:
 
 </div>
 
-## Start from who you are
+## Start from what you want to do
 
 <div class="grid cards" markdown>
 
--   **I design systems** :material-sitemap-outline:
+-   **Draw my system** :material-pencil-ruler:
 
-    I need the big picture to be right, and to stay right.
+    Write a first workspace and get a picture of it in a few minutes.
 
-    [:octicons-arrow-right-24: For architects](roles/architects.md)
+    [:octicons-arrow-right-24: Your first workspace](start/first-workspace.md)
 
--   **I run and build services** :material-server-network-outline:
+-   **Check security and supply chain** :material-shield-lock-outline:
 
-    I want diagrams I can trust, and checks in my pipeline.
+    See who can reach what, what runs where, and bring in a software or cryptography bill of materials.
 
-    [:octicons-arrow-right-24: For engineers](roles/engineers.md)
+    [:octicons-arrow-right-24: Security and supply chain](guides/security-and-supply-chain.md)
 
--   **I write the code** :material-code-braces:
+-   **Put the diagrams in my docs and pipeline** :material-export-variant:
 
-    I want to see how my service fits, without leaving my editor.
+    Export to the tools your team already uses, and fail a build when a rule is broken.
 
-    [:octicons-arrow-right-24: For developers](roles/developers.md)
+    [:octicons-arrow-right-24: Use your exports](guides/use-your-exports.md)
+
+-   **Look at a real example** :material-folder-open-outline:
+
+    Twenty-four complete workspaces, from a shop to a whole bank.
+
+    [:octicons-arrow-right-24: The examples](examples.md)
 
 </div>
+
+Prefer to start from your job? There are pages for [architects](roles/architects.md), [engineers](roles/engineers.md), [developers](roles/developers.md) and [eight more roles](examples.md#examples-by-role).
 
 ## A taste of the language
 

@@ -205,3 +205,11 @@
 
 .md-footer { background: var(--topo-ink); }
 .md-footer-meta { background: #091117; }
+
+/* ---- Install line and trust line in the hero ---- */
+.md-typeset .topo-hero .highlight { max-width: 34rem; margin: 0 0 0.6rem; border: 1px solid rgba(200, 166, 75, 0.3); border-radius: 10px; background: rgba(0, 0, 0, 0.38); }
+.md-typeset .topo-hero .highlight pre, .md-typeset .topo-hero .highlight code { background: transparent; color: #dce5e4; margin: 0; }
+.md-typeset .topo-hero .highlight .md-clipboard { color: var(--topo-gold); opacity: 1; }
+.md-typeset .topo-hero .topo-more-install, .md-typeset .topo-hero .topo-trust { font-size: 0.82rem; color: #cfd8dc; margin: 0.4rem 0; max-width: 40rem; }
+.md-typeset .topo-hero .topo-more-install a, .md-typeset .topo-hero .topo-trust a { color: var(--topo-gold-soft); text-decoration: underline; }
+.md-typeset .topo-hero .topo-more-install code, .md-typeset .topo-hero .topo-trust code { background: rgba(0, 0, 0, 0.3); color: #dce5e4; }

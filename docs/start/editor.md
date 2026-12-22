@@ -13,6 +13,8 @@ topo serve my-shop
 
 Open the address it prints, usually `http://127.0.0.1:4321/`. If 4321 is busy, add `--port 5000`.
 
+![The Topologue editor open on an online shop. A list of the workspace is on the left, the container diagram is in the middle with the Orders service chosen, and its details are on the right.](../assets/editor.png)
+
 ## The three parts of the page
 
 - **Left: everything in the workspace.** Teams, people, software, contracts and more, in groups. Type in the box to find something.

@@ -773,3 +773,34 @@ describe('the front page does not claim more than has been checked', () => {
     assert.match(status, /24 of the 35 formats are verified in a real tool/);
   });
 });
+
+describe('the front page helps a new visitor start', () => {
+  const index = read('docs/index.md');
+  it('shows the install command from the install page, ready to copy', () => {
+    const command = 'brew install gautampachnanda101/tap/topo';
+    assert.ok(read('docs/start/install.md').includes(command), 'the install page gives the same command');
+    assert.ok(index.includes('```sh\n' + command + '\n```'), 'the front page has it in a code block, which the site gives a copy button');
+    assert.ok(index.indexOf(command) < index.indexOf('class="topo-frame"'), 'it comes before the pictures');
+  });
+  it('links to the other ways to install at headings that exist', () => {
+    const install = read('docs/start/install.md');
+    for (const heading of ['Scoop (Windows)', 'npm (needs Node.js 22.8 or newer)', 'Download the file']) assert.ok(install.includes(`### ${heading}`), heading);
+    for (const anchor of ['scoop-windows', 'npm-needs-nodejs-228-or-newer', 'download-the-file']) assert.ok(index.includes(`start/install/#${anchor}`), anchor);
+  });
+  it('says plainly that it is a pre-release under BUSL-1.1 and not open source, and links the release notes', () => {
+    assert.match(index, /Pre-release[^\n]*alpha/);
+    assert.match(index, /BUSL-1\.1/);
+    assert.match(index, /not open source/i);
+    assert.match(index, /href="https:\/\/github\.com\/gautampachnanda101\/topologue\/releases"/);
+    assert.match(read('LICENSE'), /Business Source License/);
+  });
+  it('shows a picture of the real editor, with a description, and starts from tasks whose pages exist', () => {
+    assert.ok(existsSync(join(repo, 'docs/assets/editor.png')));
+    assert.match(index, /<img src="assets\/editor\.png" alt="The Topologue editor[^"]{40,}"/);
+    assert.match(index, /## Start from what you want to do/);
+    const section = index.slice(index.indexOf('## Start from what you want to do'), index.indexOf('## A taste of the language'));
+    const links = [...section.matchAll(/\]\(([^)#]+\.md)(?:#[^)]*)?\)/g)].map((m) => m[1]!);
+    assert.ok(links.length >= 7);
+    for (const link of links) assert.ok(existsSync(join(repo, 'docs', link)), link);
+  });
+});
