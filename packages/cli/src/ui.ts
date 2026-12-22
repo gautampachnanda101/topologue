@@ -219,7 +219,7 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 <button role="tab" id="t-edit" aria-controls="p-edit" aria-selected="false" tabindex="-1">Edit</button>
 <button role="tab" id="t-problems" aria-controls="p-problems" aria-selected="false" tabindex="-1">Problems <span id="problem-count" class="count">${problems}</span></button>
 </div>
-<div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0">${overviewHtml(model)}</div>
+<div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0"><div id="p-card">${overviewHtml(model)}</div></div>
 <div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden>${editorHtml()}${arrangeHtml()}<div class="row"><button id="undo"${undoable ? '' : ' disabled'} hidden>Undo last save</button><button id="redo"${redoable ? '' : ' disabled'} hidden>Redo</button></div></div>
 <div role="tabpanel" id="p-problems" aria-labelledby="t-problems" tabindex="0" hidden>${problemsHtml(model)}</div>
 </aside>
@@ -229,7 +229,7 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 export const CSS = EDITOR_CSS + `
 :root{--ok:#2e7d4f;--bad:#b3261e;--warn:#8b6915}
 /* The element's own heading is above; the picture's panel under it does not say the same name again. */
-#p-details ~ #details>h2:first-child,#p-details ~ #details>h2:first-child+p.path{display:none}
+#p-card ~ #details>h2:first-child,#p-card ~ #details>h2:first-child+p.path{display:none}
 :root[data-theme=dark]{--ok:#6fcf97;--bad:#ff8a80;--warn:#e6c76b}
 [hidden]{display:none!important}
 main{position:relative}
@@ -322,8 +322,9 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 svg .handle{fill:#fff;stroke:#8a6a1f;stroke-width:2;cursor:grab}svg .handle.add{fill-opacity:.4;stroke-dasharray:2 2}svg .handle:focus{outline:2px solid #8a6a1f}svg .edge.selected path:not(.hit){stroke:#8a6a1f;stroke-width:2.5}svg .node{cursor:grab}svg .node.dragging{opacity:.7;cursor:grabbing}svg .node.selected{touch-action:none}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#101c24;color:#f4f1ea;padding:8px 16px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 #toast.on{opacity:1}
-#details{display:none;width:auto;border:0;padding:0;overflow:visible}
-#p-details:not([hidden])~#details:has(h3){display:block}
+#details{display:none;width:auto;border:0;padding:0;overflow:visible;margin-top:16px;border-top:1px solid var(--external);padding-top:4px}
+#details:has(h3){display:block}
+#details .levelbar button{flex:1 1 0;min-width:0}
 #list-toggle{display:none}
 @media (max-width:1100px){#explorer{display:none;position:absolute;left:0;top:0;bottom:0;z-index:10;background:var(--paper);box-shadow:4px 0 12px #0003}#explorer.open{display:flex}#list-toggle{display:inline-block}}
 @media (max-width:700px){#inspector{width:auto;max-height:50vh}}
@@ -366,11 +367,11 @@ async function choose(path,reveal){selected=path;
   document.querySelectorAll('.item').forEach((n)=>{if(n.dataset.select===path)n.classList.add('selected')});
   let r=null;try{r=await fetch('/api/element?path='+encodeURIComponent(path))}catch{}
   if(!r||!r.ok){toast('Could not load '+path+'.');return}
-  const d=await r.json();$('p-details').innerHTML=d.html;
+  const d=await r.json();$('p-card').innerHTML=d.html;
   if(tab!=='t-edit')openTab('t-details');else if(window.__showInText)window.__showInText(path);
   if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}
 /* The picture's own panel (operations, parameters, schemas, links to the next layer) is shown just under the element's details. */
-$('p-details').after($('details'));
+$('p-details').append($('details'));
 if(window.topologue)window.topologue.described=(p)=>{if(p!==selected)choose(p,false)};
 const setOpen=(d,open)=>{d.open=open;const c=d.querySelector('[data-toggle]');if(c)c.setAttribute('aria-expanded',String(open))};
 document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.closest('[data-toggle]');

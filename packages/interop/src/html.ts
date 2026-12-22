@@ -66,6 +66,7 @@ aside li{margin-bottom:6px}
 .dim{opacity:.18}
 .boundary .hit{cursor:pointer}
 .boundary:focus>rect:first-of-type,.boundary.selected>rect:first-of-type{stroke:var(--accent);stroke-width:3;stroke-dasharray:none;fill:var(--accent);fill-opacity:.07}
+#focus button{white-space:nowrap}
 #focus{position:absolute;left:10px;top:10px;display:flex;gap:8px;align-items:center;background:var(--accent);color:var(--paper);padding:4px 6px 4px 12px;border-radius:14px;font-size:13px;max-width:60%}
 #focus[hidden]{display:none}
 #focus button{background:transparent;border:1px solid currentColor;color:inherit;border-radius:10px;cursor:pointer;font-size:12px}

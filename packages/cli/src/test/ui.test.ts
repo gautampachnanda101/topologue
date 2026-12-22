@@ -404,7 +404,7 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
       textContent: '', hidden: false, disabled: false, dataset: {}, className: '', value: '', content: 'tok', listeners, attributes, classes, open: false,
       classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), toggle: (c: string) => (classes.has(c) ? (classes.delete(c), false) : (classes.add(c), true)), contains: (c: string) => classes.has(c) },
       setAttribute: (k: string, v: string) => { attributes[k] = v; if (k === 'class') String(v).split(' ').forEach((c) => classes.add(c)); }, getAttribute: (k: string) => attributes[k] ?? '', addEventListener: (t: string, fn: (e: any) => unknown) => listeners.set(t, fn),
-      kids: [] as Fake[], append(...k: Fake[]) { this.kids.push(...k); }, remove() { this.gone = true; }, closest(sel: string) { const last = sel.split(' ').at(-1)!.split('.').filter(Boolean); return last.every((c) => classes.has(c)) ? this : this.near?.[sel] ?? null; }, after(el: Fake) { (this.placed ??= []).push(el); }, replaceChildren() {}, reset() {}, focus() { this.focused = true; }, querySelectorAll: () => [], querySelector: () => null,
+      kids: [] as Fake[], append(...k: Fake[]) { this.kids.push(...k); (this.placed ??= []).push(...k); }, remove() { this.gone = true; }, closest(sel: string) { const last = sel.split(' ').at(-1)!.split('.').filter(Boolean); return last.every((c) => classes.has(c)) ? this : this.near?.[sel] ?? null; }, after(el: Fake) { (this.placed ??= []).push(el); }, replaceChildren() {}, reset() {}, focus() { this.focused = true; }, querySelectorAll: () => [], querySelector: () => null,
     };
   };
   const byId = (id: string) => {
@@ -919,7 +919,7 @@ describe('the page script', () => {
   it('shows the details of something that is not drawn without hunting for it on the diagram', async () => {
     const page = browser({ '/api/element': { json: { ...element.json, anchor: null } } });
     await page.select('contracts.orders-api');
-    assert.equal(page.byId('p-details').innerHTML, '<p>Hello</p>');
+    assert.equal(page.byId('p-card').innerHTML, '<p>Hello</p>');
     assert.deepEqual(page.revealed, []);
     assert.equal(page.byId('toast').textContent, '', 'no scolding');
   });
@@ -999,7 +999,7 @@ describe('the page script', () => {
 
   it('shows the picture\'s own panel under the element details, and follows a link to another box', async () => {
     const page = browser({ '/api/element': element });
-    assert.deepEqual(page.byId('p-details').placed, [page.byId('details')], 'the picture panel sits right after the details');
+    assert.deepEqual(page.byId('p-details').placed, [page.byId('details')], 'the picture panel sits inside the details tab, under the element card');
     page.window.topologue.described('a');
     await tick();
     assert.equal(page.calls.filter((c) => c.url.startsWith('/api/element')).length, 1, 'another element: its details are fetched');

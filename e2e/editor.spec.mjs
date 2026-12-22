@@ -528,11 +528,29 @@ test.describe('going down and up the levels', () => {
     await page.goto(RETAIL);
     await tab(page, /landscape/).first().click();
     await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
-    await expect(page.locator('#p-details h2')).toContainText('Shop');
+    await expect(page.locator('#p-card h2')).toContainText('Shop');
     await expect(page.locator('#details h2').first()).toBeHidden();
-    const headings = await page.locator('#p-details h2, #details h2').evaluateAll((hs) => hs.filter((h) => h.offsetParent !== null).map((h) => h.textContent.trim()));
+    const headings = await page.locator('#p-card h2, #details h2').evaluateAll((hs) => hs.filter((h) => h.offsetParent !== null).map((h) => h.textContent.trim()));
     expect(headings.filter((t) => /Shop/.test(t)).length).toBe(1);
     expect(headings.every((t) => t.length < 40)).toBe(true);
+    expect(problems).toEqual([]);
+  });
+
+  test('the picture\'s own panel sits in the same column as the element card, padded the same, never over it, on a wide and a narrow window', async ({ page }) => {
+    const problems = watch(page);
+    for (const width of [1280, 700]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(RETAIL);
+      await tab(page, /landscape/).first().click();
+      await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+      const card = await page.locator('#p-card').boundingBox();
+      const own = await page.locator('#details').boundingBox();
+      expect(own.y, 'under the card, not over it at ' + width).toBeGreaterThanOrEqual(card.y + card.height);
+      expect(own.x, 'same left edge at ' + width).toBeGreaterThanOrEqual(card.x - 1);
+      const panel = await page.locator('#p-details').boundingBox();
+      expect(own.x, 'padded from the panel edge at ' + width).toBeGreaterThan(panel.x + 8);
+      expect(own.x + own.width, 'inside the panel at ' + width).toBeLessThanOrEqual(panel.x + panel.width);
+    }
     expect(problems).toEqual([]);
   });
 
