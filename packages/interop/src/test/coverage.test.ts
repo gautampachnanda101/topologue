@@ -113,6 +113,19 @@ describe('drawing edge cases', () => {
     assert.deepEqual(s.edges.map((e) => e.direction), [-1, -1, 1]);
   });
 
+  it('draws a box at the width and height it was given, and the usual size where none was', () => {
+    const at = new Map([['n0', { x: 0, y: 0 }], ['n1', { x: 400, y: 0 }], ['n2', { x: 800, y: 0 }]]);
+    const g = graph([node('n0', 'a'), node('n1', 'b'), node('n2', 'c')], []);
+    const sizes = new Map([['n0', { w: 320, h: 120 }], ['n1', { w: 260 }], ['n2', { h: 90 }]]);
+    const box = (s: ReturnType<typeof scene>, id: string) => s.nodes.find((n) => n.node.id === id)!;
+    const plain = scene(g, at), sized = scene(g, at, new Map(), { sizes });
+    assert.deepEqual([box(sized, 'n0').w, box(sized, 'n0').h], [320, 120]);
+    assert.equal(box(sized, 'n1').w, 260);
+    assert.equal(box(sized, 'n1').h, box(plain, 'n1').h);
+    assert.equal(box(sized, 'n2').w, box(plain, 'n2').w);
+    assert.equal(box(sized, 'n2').h, 90);
+  });
+
   it('refuses a PNG that would be too large, and draws a zero-length line', () => {
     const at = (x: number) => new Map([['n0', { x: 0, y: 0 }], ['n1', { x, y: x }]]);
     const g = graph([node('n0', 'é'), node('n1', '☃')], []);

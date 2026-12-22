@@ -96,9 +96,9 @@ export function neighbourhoodHtml(model: Model, path: string, options: Neighbour
   const groups = RELATION_TYPES.flatMap((type) => (['uses', 'used-by'] as const).map((side) => ({ type, side, rows: found.filter((n) => n.side === side && n.via!.link.type === type) })))
     .filter((g) => g.rows.length);
   const row = (n: (typeof found)[number]) => {
-    const e = model.elements.get(n.path);
-    const via = n.hops > 1 ? ` via ${label(model.elements.get(n.via!.from) ?? { id: n.via!.from } as Element)}` : n.via!.link.label ? ` “${n.via!.link.label}”` : '';
-    return `<li class="hop${Math.min(n.hops, 4)}">${e ? `<button class="link" data-select="${esc(n.path)}">${esc(label(e))}</button>` : esc(n.path)}<span class="muted">${esc(via)}${n.via!.link.async && n.hops === 1 ? ' · asynchronous' : ''}</span></li>`;
+    const e = model.elements.get(n.path)!;
+    const via = n.hops > 1 ? ` via ${label(model.elements.get(n.via!.from)!)}` : n.via!.link.label ? ` “${n.via!.link.label}”` : '';
+    return `<li class="hop${Math.min(n.hops, 4)}"><button class="link" data-select="${esc(n.path)}">${esc(label(e))}</button><span class="muted">${esc(via)}${n.via!.link.async && n.hops === 1 ? ' · asynchronous' : ''}</span></li>`;
   };
   return `<p class="muted" role="status">${found.length ? `${count(found.length, 'thing')} within ${hops} of ${esc(label(here))}.` : `Nothing is connected to ${esc(label(here))} in this way.`}</p>` +
     groups.map((g) => `<h4>${esc(RELATION_NAMES[g.type][g.side === 'uses' ? 'forward' : 'backward'])}</h4><ul class="hops">${g.rows.map(row).join('')}</ul>`).join('');

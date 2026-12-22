@@ -1238,6 +1238,14 @@ s.api -> s.web "belongs to" type=part-of
     assert.equal(neighbourhoodHtml(model, 'nowhere', {}), undefined);
   });
 
+  it('says nothing about a connection with no label, and names the step an asynchronous one went through', () => {
+    const plain = loadSources({ '/w/workspace.topo': 'workspace w "W" {\n}\nsystem a "A"\nsystem b "B"\nsystem c "C"\na -> b\nb ~> c "later"\n' }, '/w/workspace.topo');
+    const html = neighbourhoodHtml(plain, 'a', { direction: 'uses', hops: 2, follow: ['uses'] })!;
+    assert.match(html, /<li class="hop1"><button class="link" data-select="b">B<\/button><span class="muted"><\/span>/);
+    assert.match(html, /<li class="hop2"><button class="link" data-select="c">C<\/button><span class="muted"> via B<\/span>/);
+    assert.doesNotMatch(html, /asynchronous/);
+  });
+
   it('names the other kinds both ways', () => {
     const html = neighbourhoodHtml(model, 's.web', { hops: 1, follow: ['part-of'] })!;
     assert.match(html, /<h4>Has parts<\/h4>.*data-select="s.api"/);

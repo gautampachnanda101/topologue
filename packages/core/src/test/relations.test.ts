@@ -151,6 +151,18 @@ describe('the neighbourhood view', () => {
     assert.match(around('  follow uses\n').view.edges.length ? 'ok' : 'none', /ok/);
   });
 
+  it('says what is wrong when a key has no value, and takes a type written as text or in a list of text', () => {
+    assert.match(around('  direction\n').diagnostics[0]!.message, /direction must be one of/);
+    assert.match(around('  hops\n').diagnostics[0]!.message, /hops must be/);
+    assert.match(around('  follow\n').diagnostics[0]!.message, /follow must list some of/);
+    assert.match(around('  follow 3\n').diagnostics[0]!.message, /follow must list some of/);
+    for (const written of ['"depends-on"', '["uses", depends-on]']) {
+      const { diagnostics, m } = around(`  follow ${written}\n`);
+      assert.deepEqual(diagnostics, [], written);
+      assert.ok([...m.elements.values()].some((e) => e.view?.follow?.length), written);
+    }
+  });
+
   it('is added to the automatic diagrams, last, and replaces none of them', () => {
     const { m } = around('');
     const ids = allViews(m).map((v) => v.id);

@@ -388,7 +388,7 @@ export function createHandler(options: { workspace: string; token: string; port:
   /** Everything wrong or worth a note in the text as it is now, with where each thing is. */
   const problemsOf = (model: Model) => {
     const texts = new Map([...model.files.map((f): [string, LineIndex] => [f.file.path, new LineIndex(f.file.text)]), [layoutPath(), new LineIndex(drafts.get(layoutPath())?.text ?? readDisk(layoutPath()))] as [string, LineIndex]]);
-    const where = (file: string, offset: number) => texts.get(file)?.position(offset) ?? { line: 1, column: 1 };
+    const where = (file: string, offset: number) => texts.get(file)!.position(offset);
     return check(model).map((d) => {
       const from = where(d.file, d.span.start), to = where(d.file, d.span.end);
       return {
