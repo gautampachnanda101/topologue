@@ -87,7 +87,8 @@ interface Plan { i: number; from: string; to: string; out: number; into: number;
  */
 function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: Map<string, number>, width: Map<string, number>): { points: [number, number][]; lane?: number }[] {
   const xs = [...new Set([...pos.values()].map((p) => p.x))].sort((a, b) => a - b);
-  const col = (id: string) => xs.indexOf(pos.get(id)!.x);
+  const colAt = new Map(xs.map((x, c) => [x, c] as const));
+  const col = (id: string) => colAt.get(pos.get(id)!.x)!;
   const plans: Plan[] = g.edges.map((e, i) => {
     const a = col(e.from), b = col(e.to);
     const out = b >= a ? a : a - 1, into = b > a ? b - 1 : b;
@@ -122,7 +123,8 @@ function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: 
     settled.push(l);
   }
   /** A column is as wide as its widest box, and a connector leaves a column by that edge. */
-  const wide = xs.map((_, c) => Math.max(...g.nodes.filter((n) => col(n.id) === c).map((n) => width.get(n.id)!)));
+  const wide = xs.map(() => -Infinity);
+  for (const n of g.nodes) { const c = col(n.id); wide[c] = Math.max(wide[c]!, width.get(n.id)!); }
   const left = (c: number) => xs[c] + wide[c], right = (c: number) => xs[c + 1];
   /** The middle of the gap to the right of a column: GAP_X/2 beyond its widest box, or half way when a wider box leaves less room than that. */
   const gapMid = (c: number) => (c + 1 < xs.length ? Math.min(left(c) + GAP_X / 2, (left(c) + right(c)) / 2) : left(c) + GAP_X / 2);
@@ -142,7 +144,8 @@ function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: 
     for (let k = 0; k < 4; k++) for (const b of inTheWay) candidates.push(b.y - 18 - 10 * k, b.y + b.h + 18 + 10 * k);
     for (let k = 0; k <= plans.length; k++) candidates.push(bottom + 18 + 10 * k, top - 18 - 10 * k);
     const mid = (p.y1 + p.y2) / 2;
-    const y = candidates.filter((c) => c >= 56 && free(c)).sort((u, v) => Math.abs(u - mid) - Math.abs(v - mid) || u - v)[0];
+    // Nearest first, and stop at the first that is free: testing every candidate against every connector is what made big pictures slow.
+    const y = candidates.filter((c) => c >= 56).sort((u, v) => Math.abs(u - mid) - Math.abs(v - mid) || u - v).find(free)!;
     lanes.push({ y, from, to });
     p.lane = y;
   }
@@ -326,16 +329,14 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tw
 
 /** How many times one connector crosses another in a drawing. */
 export function crossings(s: Scene): number {
-  const runs = s.edges.flatMap((e, i) => e.points.slice(1).map((b, k) => ({ i, a: e.points[k]!, b })));
+  // Only a flat run and an upright run of two different connectors can cross, so compare those two lists, not every pair.
+  const flat: { i: number; y: number; lo: number; hi: number }[] = [], upright: { i: number; x: number; lo: number; hi: number }[] = [];
+  s.edges.forEach((e, i) => e.points.slice(1).forEach((b, k) => {
+    const a = e.points[k]!;
+    if (a[1] === b[1]) flat.push({ i, y: a[1], lo: Math.min(a[0], b[0]), hi: Math.max(a[0], b[0]) });
+    else upright.push({ i, x: a[0], lo: Math.min(a[1], b[1]), hi: Math.max(a[1], b[1]) });
+  }));
   let n = 0;
-  for (const p of runs) {
-    for (const q of runs) {
-      if (p.i >= q.i) continue;
-      const pFlat = p.a[1] === p.b[1], qFlat = q.a[1] === q.b[1];
-      if (pFlat === qFlat) continue;
-      const [h, v] = pFlat ? [p, q] : [q, p];
-      if (v.a[0] > Math.min(h.a[0], h.b[0]) && v.a[0] < Math.max(h.a[0], h.b[0]) && h.a[1] > Math.min(v.a[1], v.b[1]) && h.a[1] < Math.max(v.a[1], v.b[1])) n++;
-    }
-  }
+  for (const h of flat) for (const v of upright) if (h.i !== v.i && v.x > h.lo && v.x < h.hi && h.y > v.lo && h.y < v.hi) n++;
   return n;
 }
