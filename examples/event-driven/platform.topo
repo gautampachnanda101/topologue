@@ -73,7 +73,7 @@ system insights "Insights" "Counts plays and finds trends" {
 editor -> ingest.upload-api "uploads video" {
   protocol https
 }
-ingest.upload-api -> ingest.originals "stores the file"
+ingest.upload-api -> ingest.originals "stores the file" type=depends-on
 ingest.upload-api ~> bus.video-uploaded "announces the upload"
 bus.video-uploaded ~> ingest.transcoder "starts transcoding"
 ingest.transcoder -> ingest.originals "reads the file"

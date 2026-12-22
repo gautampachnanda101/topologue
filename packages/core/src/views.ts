@@ -140,18 +140,22 @@ export function computeView(model: Model, spec: ViewSpec): ComputedView {
   return view;
 }
 
+const DRAWN_BY_DEFAULT: RelationType[] = ['uses', 'depends-on'];
+
 /** Everything within some steps of one element: the elements, and the connections between them, with their types. */
 function neighbourhoodView(model: Model, spec: ViewSpec): ComputedView {
   const scope = spec.scope && model.elements.has(spec.scope) ? spec.scope : undefined;
+  // A picture of what talks to what: nesting, owners and deployment are left out unless asked for.
+  const follow = spec.follow?.filter(isRelationType) ?? DRAWN_BY_DEFAULT;
   const found = scope ? neighbourhood(linksOf(model), scope, {
     direction: spec.direction as Direction | undefined,
     hops: spec.hops === 'all' ? Infinity : spec.hops,
-    follow: spec.follow?.filter(isRelationType),
+    follow,
   }) : [];
   const kept = new Set(found.map((n) => n.path));
   const edges = new Map<string, ViewEdge>();
   for (const l of scope ? linksOf(model) : []) {
-    if (!kept.has(l.source) || !kept.has(l.target) || (spec.follow && !spec.follow.includes(l.type))) continue;
+    if (!kept.has(l.source) || !kept.has(l.target) || !follow.includes(l.type)) continue;
     const key = `${l.source}|${l.target}|${l.type}|${l.label ?? ''}`;
     if (!edges.has(key)) edges.set(key, { source: l.source, target: l.target, label: l.label, async: l.async, relationships: [], type: l.type });
   }
@@ -174,11 +178,14 @@ function repDynamic(model: Model, p: string): string {
 /**
  * All views. Saved `view` elements replace the default landscape and system views. Every flow, deployment,
  * system with containers and container with components is still drawn unless a saved view already covers it.
+ * A saved neighbourhood view is added after the others and replaces nothing.
  */
 export function allViews(model: Model): ComputedView[] {
   const elements = [...model.elements.values()];
-  const out: ComputedView[] = elements.filter((e) => e.kind === 'view' && e.view).map((v) =>
-    computeView(model, { id: v.id, title: v.title, type: v.view!.type as ViewType, scope: v.view!.scope, include: v.view!.include, exclude: v.view!.exclude, direction: v.view!.direction, hops: v.view!.hops, follow: v.view!.follow }));
+  const compute = (v: Element) => computeView(model, { id: v.id, title: v.title, type: v.view!.type as ViewType, scope: v.view!.scope, include: v.view!.include, exclude: v.view!.exclude, direction: v.view!.direction, hops: v.view!.hops, follow: v.view!.follow });
+  const saved = elements.filter((e) => e.kind === 'view' && e.view);
+  // A neighbourhood view is one more picture, so it does not replace the automatic ones, and it comes last.
+  const out: ComputedView[] = saved.filter((e) => e.view!.type !== 'neighbourhood').map(compute);
   if (!out.length) {
     out.push(computeView(model, { type: 'landscape', id: 'landscape', title: 'System landscape' }));
     for (const s of elements) if (s.kind === 'system' && !s.readOnly) {
@@ -199,5 +206,6 @@ export function allViews(model: Model): ComputedView[] {
     const id = out.some((v) => v.id === e.id) ? `${type}-${e.path}` : e.id;
     out.push(computeView(model, { type, scope: e.path, id, title: e.title }));
   }
+  out.push(...saved.filter((e) => e.view!.type === 'neighbourhood').map(compute));
   return out;
 }

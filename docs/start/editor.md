@@ -23,6 +23,12 @@ Open the address it prints, usually `http://127.0.0.1:4321/`. If 4321 is busy, a
 
 Click a box. The inspector shows what it is, who owns it, what it connects to, what uses it, and which flows it appears in. Press **Zoom to it** to fill the view with the box. Press **Clear** to go back.
 
+The side panel lists each kind of connection under its own name: **Connects to**, **Used by**, **Depends on**, **Needed by**, **Part of**, **Has parts**, **Owns** and **Runs on**. **Contained in** and **Opens into** list the boxes a layer up and down that you can open.
+
+### Follow the connections
+
+Open **Follow the connections** at the bottom of the details. Choose a direction (**Both ways**, **Used by** or **Uses**), how many steps (**1 step**, **2 steps**, **3 steps** or **All**) and which kinds of connection to follow. The list shows everything within that distance, grouped by kind, with the nearest first. A name in the list opens that box. When the list is what you wanted, press **Add this as a diagram**: the **Edit** tab opens with a card filled in, and a `neighbourhood` diagram is written to your text when you save. Keyboard: Tab to the controls and press Enter or Space on a button; every button says whether it is on.
+
 For an API, the **Details** tab reads like a reference page. Click an operation to see its parameters, request and responses.
 
 ## Make a new workspace

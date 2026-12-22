@@ -187,6 +187,14 @@ shop.orders ~> shop.events "announces the order"
 
 Each end of an arrow must be something you have named.
 
+To say what kind of connection it is, add `type=` after the text:
+
+```topo
+shop.orders -> shop.database "needs" type=depends-on
+```
+
+The kinds are `uses` (the default), `depends-on`, `part-of`, `owned-by` and `runs-on`. You get `part-of`, `owned-by` and `runs-on` without writing them: putting a box inside another makes it part of it, `owner` makes it owned, and `run` in a deployment makes it run on a node. The side panel lists each kind under its own name, such as **Depends on**, **Needed by**, **Part of**, **Has parts**, **Owns** and **Runs on**.
+
 ### Say who owns it
 
 Describe your teams, then give each system an `owner`.
@@ -372,9 +380,9 @@ view shop-inside "Inside the shop" {
 }
 ```
 
-The `type` can be `landscape`, `context`, `container`, `component`, `dynamic` (a flow) or `deployment`. The `scope` is the thing you want to look at. A `context`, `container`, `component` or `dynamic` view needs a `scope`; without one it is empty, and you get a warning.
+The `type` can be `landscape`, `context`, `container`, `component`, `dynamic` (a flow), `deployment` or `neighbourhood`. The `scope` is the thing you want to look at. A `context`, `container`, `component` or `dynamic` view needs a `scope`; without one it is empty, and you get a warning.
 
-**Once you define a view, your views replace the automatic landscape and system views.** Add every one you want to keep. Flows and deployments are still drawn, whether or not you define a view for them. So is the inside of your software: a system with containers or datastores gets a container view, and a container with components gets a component view, unless one of your views already covers it. That way every box in your workspace appears on some diagram.
+**Once you define a view, your views replace the automatic landscape and system views.** (A `neighbourhood` view is the exception: it is added to the automatic ones.) Add every one you want to keep. Flows and deployments are still drawn, whether or not you define a view for them. So is the inside of your software: a system with containers or datastores gets a container view, and a container with components gets a component view, unless one of your views already covers it. That way every box in your workspace appears on some diagram.
 
 To export one view, use its name:
 
@@ -383,6 +391,20 @@ topo export my-shop --view checkout-flow --format svg --out my-shop/output
 ```
 
 Automatic views are named `landscape`, `context-shop`, `container-shop`, and after each flow, such as `checkout-flow`.
+
+A `neighbourhood` view follows connections outwards from one box:
+
+```topo
+view around-orders "Around the orders service" {
+  type neighbourhood
+  scope shop.orders
+  direction both
+  hops 2
+  follow [uses, depends-on]
+}
+```
+
+`direction` is `uses`, `used-by` or `both`. `hops` is a number from 1, or `all`. `follow` lists the kinds of connection to follow; left out, it follows `uses` and `depends-on`. It needs a `scope`. What is inside a box counts as the box's own, so a system reaches whatever its containers reach.
 
 Lines run at right angles, in the gaps between columns. A line that has to pass several columns takes its own lane between rows, so it never goes through a box and never runs along another line. Where two lines have to meet, they can still cross.
 
@@ -618,6 +640,8 @@ The page has three parts:
 Some things are not drawn in any view, such as organisations and contracts. They appear in the list in grey italics, and **Show on diagram** is switched off for them. You can still look at them and edit them.
 
 To look at something, click a box or an item in the list. A bar at the top of the diagram says what you chose; press **Zoom to it** there to fill the view with it, and **Clear** to go back. **Details** shows its title, what it is, who owns it, what it connects to, what uses it, the flows it appears in, and the lines of the file that define it. Click any name in those lists to jump to it.
+
+**Follow the connections.** At the bottom of the details is **Follow the connections**. Choose which way to follow (**Both ways**, **Used by** or **Uses**), how many steps (**1 step**, **2 steps**, **3 steps** or **All**) and which kinds of connection. The list under it shows what is reached, grouped by kind and nearest first, and a name in it opens that box. **Add this as a diagram** opens the card for a `neighbourhood` view with your choices filled in. The side panel also names the boxes a layer up and down: **Contained in** and **Opens into**.
 
 ### Change the workspace by editing its text
 

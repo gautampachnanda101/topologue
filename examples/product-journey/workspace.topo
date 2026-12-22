@@ -53,7 +53,7 @@ diner -> bookings.app "finds a table"
 host -> bookings.app "updates availability"
 bookings.app -> bookings.search "searches"
 bookings.app -> bookings.reservations "books"
-bookings.reservations -> bookings.tables "reads and writes"
+bookings.reservations -> bookings.tables "reads and writes" type=depends-on
 bookings.reservations -> bookings.reminders "schedules a reminder"
 bookings.reminders -> sms "sends a text" {
   protocol https
@@ -81,4 +81,12 @@ flow host-updates "The host closes a table" {
   bookings.app -> bookings.reservations "updates availability"
   bookings.reservations -> bookings.tables "saves it"
   bookings.reservations -> bookings.search "removes it from search"
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-app "Around Booking app" {
+  type neighbourhood
+  scope bookings.app
+  direction both
+  hops 2
 }

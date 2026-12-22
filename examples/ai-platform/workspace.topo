@@ -75,7 +75,7 @@ assistant.console -> assistant.orchestrator "sends the question" {
 }
 assistant.orchestrator -> assistant.retriever "looks up context"
 assistant.retriever -> assistant.embedder "embeds the question"
-assistant.retriever -> assistant.vectors "finds similar passages"
+assistant.retriever -> assistant.vectors "finds similar passages" type=depends-on
 assistant.orchestrator -> model-host "asks for a draft answer" {
   protocol https
   data internal
@@ -100,4 +100,12 @@ flow suggest-answer "Suggest an answer" {
 rule models-come-from-the-registry "Services load models only from the registry" {
   deny relationship where target.kind == datastore and source.system != target.system
   severity warning
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-orchestrator "Around Assistant agent" {
+  type neighbourhood
+  scope assistant.orchestrator
+  direction both
+  hops 2
 }

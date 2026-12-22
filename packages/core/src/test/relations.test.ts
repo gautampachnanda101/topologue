@@ -120,15 +120,22 @@ describe('the neighbourhood view', () => {
     assert.deepEqual(view.edges.map((e) => [e.source, e.target, e.type, e.async]).sort(), [['shop.api', 'core.db', 'uses', false], ['shop.api', 'core.queue', 'uses', true]]);
   });
 
-  it('follows everything within two steps, both ways, when it is not told otherwise', () => {
+  it('follows uses and depends-on, two steps, both ways, when it is not told otherwise', () => {
     const { view } = around('');
-    assert.ok(view.elements.some((e) => e.path === 'shop.web') && view.elements.some((e) => e.path === 'live.host'));
+    assert.ok(view.elements.some((e) => e.path === 'shop.web') && view.elements.some((e) => e.path === 'shop.cache'));
+    assert.ok(!view.elements.some((e) => e.path === 'live.host' || e.path === 'ops'), 'owners and where it runs are only drawn when asked for');
+    assert.deepEqual([...new Set(view.edges.map((e) => e.type))].sort(), ['depends-on', 'uses']);
+  });
+
+  it('draws nesting, owners and deployment when follow asks for them', () => {
+    const { view } = around('  follow [uses, part-of, owned-by, runs-on]\n  hops 3\n');
+    assert.ok(view.elements.some((e) => e.path === 'live.host') && view.elements.some((e) => e.path === 'ops'));
     assert.ok(view.edges.some((e) => e.type === 'part-of' && e.relationships.length === 0));
   });
 
   it('goes as far as it can with hops all, and takes a title from the element when it has none', () => {
     const { view } = around('  hops all\n');
-    assert.ok(view.elements.length > around('  hops 1\n').view.elements.length);
+    assert.ok(view.elements.length >= around('  hops 1\n').view.elements.length && around('  hops all\n  follow [uses, part-of, owned-by, runs-on]\n').view.elements.length > around('  hops 1\n').view.elements.length);
     const bare = computeView(model, { type: 'neighbourhood', scope: 'shop.api' });
     assert.equal(bare.title, 'Around Api');
     assert.equal(bare.id, 'neighbourhood-shop.api');
@@ -142,6 +149,17 @@ describe('the neighbourhood view', () => {
     assert.match(around('  follow [uses, friends]\n').diagnostics[0]!.message, /follow must list some of uses, depends-on/);
     assert.match(around('  follow []\n').diagnostics[0]!.message, /follow must list some of/);
     assert.match(around('  follow uses\n').view.edges.length ? 'ok' : 'none', /ok/);
+  });
+
+  it('is added to the automatic diagrams, last, and replaces none of them', () => {
+    const { m } = around('');
+    const ids = allViews(m).map((v) => v.id);
+    assert.equal(ids.at(-1), 'around');
+    assert.ok(ids.includes('landscape') && ids.includes('context-shop'), 'the landscape and system diagrams are still drawn');
+    const both = loadSources({ '/w/workspace.topo': `${text}\nview around "Around" {\n  type neighbourhood\n  scope shop.api\n}\nview inside "Inside" {\n  type container\n  scope shop\n}\n` }, '/w/workspace.topo');
+    const named = allViews(both).map((v) => v.id);
+    assert.ok(named.includes('inside') && !named.includes('landscape'), 'another saved view still replaces the automatic ones');
+    assert.ok(named.indexOf('inside') < named.indexOf('around'));
   });
 
   it('is reported when it has no scope', () => {

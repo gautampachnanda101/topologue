@@ -159,7 +159,7 @@ describe('every example', () => {
 
   it('together use every kind of view', () => {
     const types = new Set(dirs.flatMap((name) => allViews(loadWorkspace(join(repo, 'examples', name))).map((v) => v.type)));
-    assert.deepEqual([...types].sort(), ['component', 'container', 'context', 'deployment', 'dynamic', 'landscape']);
+    assert.deepEqual([...types].sort(), ['component', 'container', 'context', 'deployment', 'dynamic', 'landscape', 'neighbourhood']);
   });
 });
 

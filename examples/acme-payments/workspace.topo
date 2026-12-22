@@ -13,3 +13,11 @@ enterprise acme "Acme Group" {
     }
   }
 }
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-ledger-db "Around Ledger DB" {
+  type neighbourhood
+  scope ledger.ledger-db
+  direction both
+  hops 2
+}

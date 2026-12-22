@@ -92,7 +92,7 @@ system aws-shop "Serverless shop on AWS" "A static site, an API and queues, all 
   aws-shop.cdn -> aws-shop.gateway "forwards API calls to"
   aws-shop.gateway -> aws-shop.sign-in "checks tokens with"
   aws-shop.gateway -> aws-shop.orders "invokes"
-  aws-shop.orders -> aws-shop.table "reads and writes"
+  aws-shop.orders -> aws-shop.table "reads and writes" type=depends-on
   aws-shop.orders ~> aws-shop.queue "queues work on"
   aws-shop.queue ~> aws-shop.workflow "starts"
   aws-shop.workflow ~> aws-shop.bus "publishes to"
@@ -349,4 +349,12 @@ deployment estate "The whole estate" {
 
 view all-clouds "All the architectures" {
   type landscape
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-cluster "Around Services cluster" {
+  type neighbourhood
+  scope azure-erp.cluster
+  direction both
+  hops 2
 }

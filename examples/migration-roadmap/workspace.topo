@@ -85,7 +85,7 @@ portal.web -> mainframe.ledger "reads older accounts" {
   protocol mq
 }
 branch-tools.green-screen -> mainframe.ledger "posts transactions"
-accounts-new.api -> accounts-new.store "reads and writes"
+accounts-new.api -> accounts-new.store "reads and writes" type=depends-on
 accounts-new.api -> mainframe.ledger "syncs balances until cut-over" {
   protocol mq
 }
@@ -105,4 +105,12 @@ rule experimental-not-regulated "Experimental software stays off regulated paths
 
 view landscape "Today" {
   type landscape
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-api "Around Accounts API" {
+  type neighbourhood
+  scope accounts-new.api
+  direction both
+  hops 2
 }

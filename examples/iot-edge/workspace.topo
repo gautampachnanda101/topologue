@@ -81,7 +81,7 @@ depot.edge ~> cloud.ingest "sends readings on" {
   protocol mqtt
 }
 cloud.ingest ~> cloud.processor "delivers readings"
-cloud.processor -> cloud.readings "stores"
+cloud.processor -> cloud.readings "stores" type=depends-on
 cloud.reports -> cloud.readings "reads"
 
 flow too-warm "A reading is too warm" {
@@ -106,4 +106,12 @@ deployment sites "Where it runs" {
       run trucks.gateway
     }
   }
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-ingest "Around Ingest stream" {
+  type neighbourhood
+  scope cloud.ingest
+  direction both
+  hops 2
 }

@@ -11,4 +11,4 @@ system catalogue "Catalogue" {
   }
 }
 
-catalogue.catalogue-api -> catalogue.search "queries"
+catalogue.catalogue-api -> catalogue.search "queries" type=depends-on

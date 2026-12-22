@@ -27,7 +27,7 @@ customer -> shop.web "browses and buys"
 shop.web -> shop.api "calls" {
   protocol https
 }
-shop.api -> shop.db "reads and writes"
+shop.api -> shop.db "reads and writes" type=depends-on
 shop.api -> payments "takes payment" {
   protocol https
 }
@@ -37,4 +37,12 @@ flow checkout "Checkout" {
   shop.web -> shop.api "sends the order"
   shop.api -> payments "charges the card"
   shop.api -> shop.db "saves the order"
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-api "Around Shop API" {
+  type neighbourhood
+  scope shop.api
+  direction both
+  hops 2
 }

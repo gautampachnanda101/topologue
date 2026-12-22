@@ -374,7 +374,7 @@ The status is **Planned**, **Built** or **Verified**. *Built* means code, tests,
 | FR-26 | Planned | `packages/mcp` has no source yet. |
 | FR-27 | Planned | Nothing built. |
 | FR-28 | Planned | Nothing built. |
-| FR-29 | Planned | Part built: landscape, context, container, component, dynamic and deployment views. The other types in Section 13.2 are not. |
+| FR-29 | Planned | Part built: landscape, context, container, component, dynamic, deployment and neighbourhood views (built: a neighbourhood view follows typed connections, `uses`, `depends-on`, `part-of`, `owned-by` and `runs-on`, a set number of steps from one element; tested by unit and browser tests, not yet by a person using it on their own workspace). The other types in Section 13.2 are not. |
 | FR-30 | Planned | Part built: a view's `preset` is read and stored. Nothing recognises or applies a style. |
 | FR-31 | Planned | Part built: a `decision` element reads title and status from one Markdown file. No discovery or other ADR formats. |
 | FR-32 | Planned | Nothing built. |
