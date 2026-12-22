@@ -71,7 +71,7 @@ export interface Neighbour {
   via?: { from: string; link: Link };
 }
 
-/** The elements within some steps of one element, with how far each is and which way. Elements are in the order they were reached. */
+/** The elements within some steps of one element, with how far each is and which way. Elements are in the order they were reached. The connections of what is inside an element count as the element's. */
 export function neighbourhood(links: readonly Link[], scope: string, options: NeighbourOptions = {}): Neighbour[] {
   const direction = options.direction ?? 'both', limit = options.hops ?? 2;
   const follow = new Set<RelationType>(options.follow ?? RELATION_TYPES);
@@ -84,8 +84,10 @@ export function neighbourhood(links: readonly Link[], scope: string, options: Ne
     for (let hops = 1; hops <= limit && edge.length; hops++) {
       const next: string[] = [];
       for (const from of edge) {
+        // What is inside an element counts as the element's own: a system reaches whatever its containers reach.
+        const within = (path: string) => path === from || path.startsWith(from + '.');
         for (const link of usable) {
-          const to = side === 'uses' ? (link.source === from ? link.target : undefined) : (link.target === from ? link.source : undefined);
+          const to = side === 'uses' ? (within(link.source) && !within(link.target) ? link.target : undefined) : (within(link.target) && !within(link.source) ? link.source : undefined);
           if (to === undefined || seen.has(to)) continue;
           seen.add(to);
           next.push(to);

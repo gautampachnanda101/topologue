@@ -227,6 +227,29 @@ describe('previewing and saving', () => {
   }));
 });
 
+describe('following connections from one element', () => {
+  it('answers with the lists for the direction, steps and kinds asked for', withExamples((retail) => {
+    const { call } = server(retail);
+    const ask = (q: string) => call('GET', '/api/neighbourhood?' + q);
+    const ok = ask('path=shop&direction=both&hops=1&follow=uses,part-of');
+    assert.equal(ok.status, 200);
+    assert.match((JSON.parse(ok.body) as { html: string }).html, /within 1 step of/);
+    assert.match((JSON.parse(ask('path=shop&hops=all').body) as { html: string }).html, /within any distance of/);
+    assert.match((JSON.parse(ask('path=shop').body) as { html: string }).html, /within 2 steps of/, 'the same defaults as the diagram');
+  }));
+
+  it('refuses what it cannot follow, and says what is wrong', withExamples((retail) => {
+    const { call } = server(retail);
+    const refused = (q: string) => JSON.parse(call('GET', '/api/neighbourhood?' + q).body) as { error: string };
+    assert.equal(call('GET', '/api/neighbourhood?path=shop&direction=up').status, 400);
+    assert.match(refused('path=shop&direction=up').error, /uses, used-by or both/);
+    assert.match(refused('path=shop&hops=0').error, /number from 1/);
+    assert.match(refused('path=shop&follow=uses,friends').error, /follow lists some of/);
+    assert.equal(call('GET', '/api/neighbourhood?path=nowhere').status, 404);
+    assert.equal(call('GET', '/api/neighbourhood').status, 404);
+  }));
+});
+
 describe('looking at one element', () => {
   it('returns the details as escaped HTML', withExamples((retail) => {
     const { call } = server(retail);

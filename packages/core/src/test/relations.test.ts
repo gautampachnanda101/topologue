@@ -149,3 +149,14 @@ describe('the neighbourhood view', () => {
     assert.ok(check(m).some((d) => d.code === 'view-without-scope'));
   });
 });
+
+describe('following connections from something that holds other things', () => {
+  it('counts the connections of what is inside, and leaves out the ones that stay inside', () => {
+    const reached = (scope: string, options: Parameters<typeof neighbourhood>[2]) => Object.fromEntries(neighbourhood(links, scope, options).map((n) => [n.path, `${n.side}${n.hops}`]));
+    const r = reached('shop', { follow: ['uses'], hops: 1 });
+    assert.equal(r['core.db'], 'uses1', 'the api inside shop reads the db');
+    assert.equal(r['shop.web'], undefined, 'web and api are both inside shop');
+    assert.equal(reached('core', { follow: ['uses'], hops: 1 })['shop'], undefined, 'it is shop.api that reaches core, so shop is not named as a thing that uses it unless it is the one found');
+    assert.equal(reached('core', { follow: ['uses'], hops: 1, direction: 'used-by' })['shop.api'], 'used-by1');
+  });
+});

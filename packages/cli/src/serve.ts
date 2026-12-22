@@ -9,10 +9,10 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { dirname, join, relative, resolve } from 'node:path';
-import { ELEMENT_KINDS, LAYOUT_FILE, LineIndex, MAX_VIA, allViews, applyEdits, check, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type FileSystem, type Model, type Positions, type Route, type Routes } from '@topologue/core';
+import { ELEMENT_KINDS, LAYOUT_FILE, RELATION_TYPES, isRelationType, type Direction, LineIndex, MAX_VIA, allViews, applyEdits, check, loadWorkspace, nodeFileSystem, printPositions, type EditOp, type FileSystem, type Model, type Positions, type Route, type Routes } from '@topologue/core';
 import { exportModel, previewConnectors } from '@topologue/interop';
 import { firstRunHtml } from './editor-ui.js';
-import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, panelHtml } from './ui.js';
+import { CSS, JS, NEW_WS_JS, anchorOf, editHint, elementHtml, neighbourhoodHtml, panelHtml } from './ui.js';
 
 /** The paths of every element that is drawn as a box in some view of the page. */
 const drawnPaths = (page: string | undefined) => new Set([...(page ?? '').matchAll(/ data-path="([^"]*)"/g)].map((m) => m[1]!));
@@ -506,6 +506,17 @@ export function createHandler(options: { workspace: string; token: string; port:
     return json(200, { html, anchor: anchorOf(model, path, shown) ?? null, readOnly: e.readOnly, kind: e.kind, hint: editHint(e.kind), title: e.title ?? '', description: e.description ?? '' });
   };
 
+  /** What is within some steps of one element, as lists grouped by the kind of connection. */
+  const neighbours = (url: string): Res => {
+    const q = new URLSearchParams(url.split('?')[1] ?? '');
+    const direction = q.get('direction') ?? 'both', hops = q.get('hops') ?? '2', follow = (q.get('follow') ?? RELATION_TYPES.join(',')).split(',');
+    if (!['uses', 'used-by', 'both'].includes(direction)) return json(400, { error: 'direction is uses, used-by or both.' });
+    if (hops !== 'all' && !/^[1-9]\d?$/.test(hops)) return json(400, { error: "hops is a number from 1, or 'all'." });
+    if (!follow.every(isRelationType)) return json(400, { error: `follow lists some of ${RELATION_TYPES.join(', ')}.` });
+    const html = neighbourhoodHtml(load(), q.get('path') ?? '', { direction: direction as Direction, hops: hops === 'all' ? Infinity : Number(hops), follow });
+    return html === undefined ? json(404, { error: 'No such element.' }) : json(200, { html });
+  };
+
   /** Makes a folder with a starter workspace.topo inside the folder of workspaces, and shows it. */
   const create = (req: Req): Res => {
     if (!authorised(req)) return json(403, { error: 'Missing or wrong token. Reload the page.' });
@@ -540,6 +551,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (root === undefined) return json(409, { error: 'Choose a workspace first.' });
     if (req.method === 'GET' && path === '/api/version') return json(200, { version: ver(load()) });
     if (req.method === 'GET' && path === '/api/element') return element(req.url);
+    if (req.method === 'GET' && path === '/api/neighbourhood') return neighbours(req.url);
     if (req.method === 'GET' && path === '/api/source') return source();
     if (req.method === 'POST' && path === '/api/draft') return draft(req);
     if (req.method === 'POST' && path === '/api/draft/ops') return cards(req);

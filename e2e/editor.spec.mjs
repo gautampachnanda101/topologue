@@ -522,6 +522,88 @@ test.describe('choosing something gives feedback', () => {
   });
 });
 
+test.describe('following connections from a box', () => {
+  const select = async (page, name) => {
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: new RegExp('^' + name + '\\b') }).first().click();
+  };
+
+  test('the controls list what is reached, change with direction, steps and kinds, and say what is on each side', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await select(page, 'Shop');
+    const follow = page.locator('details.follow');
+    await expect(follow.locator('.follow-result')).toBeEmpty();
+    await follow.locator('summary').click();
+    await expect(follow.locator('.follow-result')).toContainText('within 2 steps of Shop');
+    await expect(follow.locator('h4').first()).toBeVisible();
+    await follow.getByRole('button', { name: '1 step' }).click();
+    await expect(follow.getByRole('button', { name: '1 step' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(follow.getByRole('button', { name: '2 steps' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(follow.locator('.follow-result')).toContainText('within 1 step of Shop');
+    await follow.getByRole('button', { name: 'All' }).click();
+    await expect(follow.locator('.follow-result')).toContainText('within any distance of Shop');
+    await follow.getByRole('button', { name: 'Uses', exact: true }).click();
+    await expect(follow.getByRole('button', { name: 'Uses', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(follow.locator('.follow-result h4', { hasText: 'Used by' })).toHaveCount(0);
+    for (const kind of await follow.locator('[data-follow-type]').all()) await kind.uncheck();
+    await expect(follow.locator('.follow-result')).toContainText('Choose at least one kind of connection.');
+    await follow.getByLabel('Connects to').check();
+    await expect(follow.locator('.follow-result')).toContainText('Connects to');
+    expect(problems).toEqual([]);
+  });
+
+  test('a name in the list selects that box, and the keyboard reaches every control', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    await select(page, 'Shop');
+    const follow = page.locator('details.follow');
+    await follow.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(follow.locator('.follow-result li').first()).toBeVisible();
+    await follow.locator('summary').focus();
+    await page.keyboard.press('Tab');
+    await expect(follow.getByRole('button', { name: 'Both ways' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(follow.getByRole('button', { name: '1 step' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(follow.locator('.follow-result')).toContainText('within 1 step of');
+    await expect(follow.getByRole('button', { name: '1 step' })).toBeFocused();
+    await follow.locator('.follow-result li button').first().click();
+    await expect(page.locator('#p-card h2')).not.toContainText('Shop');
+    expect(problems).toEqual([]);
+  });
+
+  test('Add this as a diagram opens the card with what was chosen, and saving draws it', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(EDIT);
+    await page.getByRole('tab', { name: 'Edit' }).click();
+    await expect(page.locator('#ed-state')).not.toHaveText(/Loading/);
+    await page.getByRole('tab', { name: 'Details' }).click();
+    await tab(page, /landscape/).first().click();
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    const follow = page.locator('details.follow');
+    await follow.locator('summary').click();
+    await follow.getByRole('button', { name: '3 steps' }).click();
+    await follow.getByRole('button', { name: 'Uses', exact: true }).click();
+    await follow.getByRole('button', { name: 'Add this as a diagram' }).click();
+    await expect(page.locator('#card')).toBeVisible();
+    await expect(page.locator('#card-fields [name=type]')).toHaveValue('neighbourhood');
+    await expect(page.locator('#card-fields [name=scope]')).toHaveValue('shop');
+    await expect(page.locator('#card-fields [name=direction]')).toHaveValue('uses');
+    await expect(page.locator('#card-fields [name=hops]')).toHaveValue('3');
+    await page.locator('#card-fields [name=title]').fill('Around the shop');
+    await expect(page.locator('#card-write')).toContainText('type neighbourhood');
+    await expect(page.locator('#card-write')).toContainText('hops 3');
+    await page.locator('#card-add').click();
+    await page.locator('#ed-save').click();
+    await expect(page.getByRole('tab', { name: 'Around the shop' })).toBeVisible({ timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe('accessibility', () => {
   /** Runs in the page: what a keyboard or screen-reader user would trip on, in whatever is on screen now. */
   const audit = () => {

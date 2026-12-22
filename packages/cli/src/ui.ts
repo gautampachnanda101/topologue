@@ -4,7 +4,7 @@
  * Every piece of text from the workspace goes through `esc`, because workspace files are untrusted.
  */
 import { EDITOR_CSS, EDITOR_JS, editorHtml } from './editor-ui.js';
-import { check, ELEMENT_KINDS, LIFECYCLES, RELATION_NAMES, RELATION_TYPES, VISIBILITIES, layerNames, layerOf, layerTitle, linksOf, relationType, type Element, type Model } from '@topologue/core';
+import { check, ELEMENT_KINDS, LIFECYCLES, RELATION_NAMES, RELATION_TYPES, VISIBILITIES, layerNames, layerOf, layerTitle, linksOf, neighbourhood, relationType, type NeighbourOptions, type Element, type Model } from '@topologue/core';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -86,6 +86,31 @@ const layerText = (model: Model, path: string): string | undefined => {
   const layer = layerOf(model, path), names = layerNames(model);
   return layer === undefined ? undefined : `${layerTitle(layer)} (${names.indexOf(layer) + 1} of ${names.length}, top is 1)`;
 };
+
+/** What is within some steps of one element, grouped by the kind of connection and which way it was followed. */
+export function neighbourhoodHtml(model: Model, path: string, options: NeighbourOptions): string | undefined {
+  const here = model.elements.get(path);
+  if (!here) return undefined;
+  const found = neighbourhood(linksOf(model), path, options).filter((n) => n.side !== 'self');
+  const hops = (options.hops ?? 2) === Infinity ? 'any distance' : count(options.hops ?? 2, 'step');
+  const groups = RELATION_TYPES.flatMap((type) => (['uses', 'used-by'] as const).map((side) => ({ type, side, rows: found.filter((n) => n.side === side && n.via!.link.type === type) })))
+    .filter((g) => g.rows.length);
+  const row = (n: (typeof found)[number]) => {
+    const e = model.elements.get(n.path);
+    const via = n.hops > 1 ? ` via ${label(model.elements.get(n.via!.from) ?? { id: n.via!.from } as Element)}` : n.via!.link.label ? ` “${n.via!.link.label}”` : '';
+    return `<li class="hop${Math.min(n.hops, 4)}">${e ? `<button class="link" data-select="${esc(n.path)}">${esc(label(e))}</button>` : esc(n.path)}<span class="muted">${esc(via)}${n.via!.link.async && n.hops === 1 ? ' · asynchronous' : ''}</span></li>`;
+  };
+  return `<p class="muted" role="status">${found.length ? `${count(found.length, 'thing')} within ${hops} of ${esc(label(here))}.` : `Nothing is connected to ${esc(label(here))} in this way.`}</p>` +
+    groups.map((g) => `<h4>${esc(RELATION_NAMES[g.type][g.side === 'uses' ? 'forward' : 'backward'])}</h4><ul class="hops">${g.rows.map(row).join('')}</ul>`).join('');
+}
+
+/** The controls that follow connections from one element: which way, how far, which kinds, and a button to keep the result as a diagram. */
+const followHtml = (path: string): string =>
+  `<details class="follow" data-path="${esc(path)}"><summary>Follow the connections</summary>` +
+  '<div class="seg" role="group" aria-label="Which way to follow">' + [['both', 'Both ways'], ['used-by', 'Used by'], ['uses', 'Uses']].map(([v, t], i) => `<button type="button" data-follow-direction="${v}" aria-pressed="${i === 0}">${t}</button>`).join('') + '</div> ' +
+  '<div class="seg" role="group" aria-label="How far to follow">' + [['1', '1 step'], ['2', '2 steps'], ['3', '3 steps'], ['all', 'All']].map(([v, t]) => `<button type="button" data-follow-hops="${v}" aria-pressed="${v === '2'}">${t}</button>`).join('') + '</div>' +
+  '<fieldset class="kinds"><legend>Kinds of connection</legend>' + RELATION_TYPES.map((t) => `<label><input type="checkbox" data-follow-type="${t}" checked> ${esc(RELATION_NAMES[t].forward)}</label>`).join('') + '</fieldset>' +
+  '<div class="follow-result" aria-live="polite"></div><p class="actions"><button type="button" data-follow-keep>Add this as a diagram</button></p></details>';
 
 /** Everything about one element: facts, who owns it, how it connects, and the lines that define it. */
 const statusClass = (status: string) => (/^[1-5]/.test(status) ? `s${status[0]}xx` : 'sother');
@@ -177,7 +202,7 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
     (e.description ? `<p>${esc(e.description)}</p>` : '') +
     `<dl>${factRows}${owners}</dl>` +
     (e.tags.length ? `<p>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '') +
-    members + list('Contains', children) + list('Reaches into the layers below', below) + list('Reached from the layers above', above) + kindLists.join('') + list('Appears in flows', flows) +
+    members + list('Contains', children) + list('Reaches into the layers below', below) + list('Reached from the layers above', above) + kindLists.join('') + list('Appears in flows', flows) + followHtml(path) +
     `<details class="defined"><summary>Defined at <span class="muted">${esc(where(model, e))}</span></summary><pre class="source">${esc(source)}</pre></details>`;
 }
 
@@ -293,6 +318,13 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 #inspector h2{font-size:17px;margin:0 0 2px;display:flex;gap:6px;align-items:center}
 #inspector h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 4px}
 #inspector table:not([class]) th{text-align:left;font-weight:600;padding-right:14px}#inspector table:not([class]) td{color:var(--muted)}#inspector details.defined{margin-top:14px}#inspector details.defined summary{cursor:pointer;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+#inspector details.follow{margin-top:14px}#inspector details.follow summary{cursor:pointer;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+#inspector .follow .seg{display:inline-flex;border:1px solid var(--ink);border-radius:6px;overflow:hidden;margin:8px 8px 0 0}
+#inspector .follow .seg button{border:0;background:transparent;padding:4px 10px;color:var(--ink)}#inspector .follow .seg button+button{border-left:1px solid var(--ink)}
+#inspector .follow .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#inspector .follow fieldset.kinds{border:0;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:2px 8px}#inspector .follow .kinds legend{padding:0;margin-bottom:4px;font-size:12px;color:var(--muted);grid-column:1/-1}#inspector .follow .kinds label{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}#inspector .follow .kinds input{margin:0}
+#inspector .follow h4{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px}#inspector .follow ul.hops{list-style:none;padding:0;margin:0}
+#inspector .follow ul.hops li{padding:4px 8px;background:var(--box);border-left:3px solid var(--external);margin-bottom:3px}#inspector .follow li.hop2{margin-left:16px;border-left-color:var(--accent)}#inspector .follow li.hop3{margin-left:32px;border-left-color:var(--accent)}#inspector .follow li.hop4{margin-left:48px;border-left-color:var(--accent)}
 #inspector dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0}
 #inspector dt{color:var(--muted)}#inspector dd{margin:0}
 #inspector .path,.muted{color:var(--muted);font-size:12px}
@@ -389,6 +421,23 @@ async function choose(path,reveal){selected=path;
 $('p-details').append($('details'));
 if(window.topologue)window.topologue.described=(p)=>{if(p!==selected)choose(p,false)};
 const setOpen=(d,open)=>{d.open=open;const c=d.querySelector('[data-toggle]');if(c)c.setAttribute('aria-expanded',String(open))};
+/* Following connections from the selected element: which way, how far and which kinds. The lists come from the server, already escaped. */
+const follow={direction:'both',hops:'2'};
+async function showFollow(box){const kinds=[...box.querySelectorAll('[data-follow-type]')].filter((c)=>c.checked).map((c)=>c.dataset.followType);
+  const out=box.querySelector('.follow-result');
+  if(!kinds.length){out.textContent='Choose at least one kind of connection.';return}
+  const q=new URLSearchParams({path:box.dataset.path,direction:follow.direction,hops:follow.hops,follow:kinds.join(',')});
+  let r=null;try{r=await fetch('/api/neighbourhood?'+q)}catch{}
+  if(!r||!r.ok){out.textContent='Could not follow the connections. Try again.';return}
+  out.innerHTML=(await r.json()).html}
+document.addEventListener('toggle',(e)=>{const d=e.target;if(d.classList&&d.classList.contains('follow')&&d.open)showFollow(d)},true);
+document.addEventListener('change',(e)=>{const c=e.target.closest&&e.target.closest('[data-follow-type]');if(c)showFollow(c.closest('.follow'))});
+document.addEventListener('click',(e)=>{const t=e.target.closest&&e.target.closest('[data-follow-direction],[data-follow-hops],[data-follow-keep]');if(!t)return;
+  const box=t.closest('.follow');
+  if(t.dataset.followKeep!==undefined){const kinds=[...box.querySelectorAll('[data-follow-type]')].filter((c)=>c.checked).map((c)=>c.dataset.followType);
+    if(window.__openCard){openTab('t-edit');window.__openCard('view',{type:'neighbourhood',scope:box.dataset.path,direction:follow.direction,hops:follow.hops,follow:kinds.join(', ')})}return}
+  const key=t.dataset.followDirection!==undefined?'direction':'hops';follow[key]=t.dataset.followDirection||t.dataset.followHops;
+  box.querySelectorAll('['+(key==='direction'?'data-follow-direction':'data-follow-hops')+']').forEach((b)=>b.setAttribute('aria-pressed',String(b===t)));showFollow(box)});
 document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.closest('[data-toggle]');
   if(c){e.preventDefault();const d=c.closest('details');setOpen(d,!d.open);return}
   if(e.target.closest&&e.target.closest('[data-edit]')){openTab('t-edit');return}

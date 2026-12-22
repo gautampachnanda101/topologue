@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { ELEMENT_KINDS, loadSources, loadWorkspace } from '@topologue/core';
-import { CSS, PAGE_JS as JS, anchorOf, arrangeHtml, datalists, editHint, elementHtml, esc, explorerHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
+import { CSS, PAGE_JS as JS, anchorOf, arrangeHtml, datalists, editHint, elementHtml, esc, explorerHtml, neighbourhoodHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -1194,5 +1194,52 @@ deployment live "Live" {
     assert.match(heading(elementHtml(model, 'shop.api')!, 'Runs on')!, /data-select="live.host"/);
     assert.match(heading(elementHtml(model, 'live.host')!, 'Runs')!, /data-select="shop.api"/);
     assert.doesNotMatch(elementHtml(model, 'shop.api')!, /<h3>Owned by<\/h3>/, 'the owner is in the facts above');
+  });
+});
+
+describe('following connections from one element', () => {
+  const model = loadSources({
+    '/w/workspace.topo': `workspace w "W" {
+}
+person p "Pat"
+system s "Shop" {
+  container web "Web"
+  container api "Api"
+  container db "Db"
+}
+p -> s.web "browses"
+s.web -> s.api "calls"
+s.api ~> s.db "stores <b>"
+s.api -> s.web "belongs to" type=part-of
+`,
+  }, '/w/workspace.topo');
+
+  it('has controls in the details of every element, closed until asked for', () => {
+    const html = elementHtml(model, 's.api')!;
+    assert.match(html, /<details class="follow" data-path="s.api"><summary>Follow the connections<\/summary>/);
+    assert.match(html, /data-follow-direction="both" aria-pressed="true"/);
+    assert.match(html, /data-follow-hops="2" aria-pressed="true"/);
+    assert.equal((html.match(/data-follow-type=/g) ?? []).length, 5);
+    assert.match(html, /data-follow-keep/);
+  });
+
+  it('lists what is reached under the name of each kind of connection, and how far away it is', () => {
+    const html = neighbourhoodHtml(model, 's.api', { hops: 2, follow: ['uses'] })!;
+    assert.match(html, /3 things within 2 steps of Api/);
+    assert.match(html, /<h4>Connects to<\/h4><ul class="hops"><li class="hop1"><button class="link" data-select="s.db">Db<\/button><span class="muted"> “stores &#60;b&#62;” · asynchronous<\/span>/);
+    assert.match(html, /<h4>Used by<\/h4>.*data-select="s.web">Web.*<li class="hop2"><button class="link" data-select="p">Pat<\/button><span class="muted"> via Web/);
+  });
+
+  it('says so when nothing is connected that way, and counts a single thing in the singular', () => {
+    assert.match(neighbourhoodHtml(model, 's.api', { direction: 'uses', hops: 1, follow: ['runs-on'] })!, /Nothing is connected to Api in this way\./);
+    assert.match(neighbourhoodHtml(model, 'p', { direction: 'uses', hops: 1, follow: ['uses'] })!, /1 thing within 1 step of Pat/);
+    assert.match(neighbourhoodHtml(model, 'p', { follow: ['uses'], hops: Infinity })!, /within any distance of Pat/);
+    assert.match(neighbourhoodHtml(model, 'p', {})!, /within 2 steps/);
+    assert.equal(neighbourhoodHtml(model, 'nowhere', {}), undefined);
+  });
+
+  it('names the other kinds both ways', () => {
+    const html = neighbourhoodHtml(model, 's.web', { hops: 1, follow: ['part-of'] })!;
+    assert.match(html, /<h4>Has parts<\/h4>.*data-select="s.api"/);
   });
 });
