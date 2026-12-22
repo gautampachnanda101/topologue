@@ -318,3 +318,77 @@ describe('the page while the text has a mistake', () => {
     assert.match(s.get('/').text, /Shop/);
   }));
 });
+
+describe('the less usual ways the text is edited', () => {
+  const several = (test: (dir: string) => void) => () => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-source-'));
+    try { cpSync(join(repo, 'examples'), dir, { recursive: true }); test(join(dir, 'acme-retail')); } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+
+  it('reads the files nobody has changed from disk while another one is a draft, also across several cards', several((dir) => {
+    const s = api(dir);
+    const text = readFileSync(join(dir, 'workspace.topo'), 'utf8');
+    assert.equal(s.draft('workspace.topo', text + '\n// a note\n').body.dirty, true);
+    const two = s.call('POST', '/api/draft/ops', { ops: [{ op: 'addElement', kind: 'person', id: 'first', title: 'First' }, { op: 'addElement', kind: 'person', id: 'second', title: 'Second' }] });
+    assert.equal(two.status, 200);
+    assert.ok(two.body.diff.includes('first') && two.body.diff.includes('second'));
+  }));
+
+  it('says what stays behind when a box is removed that other files use, and still removes it', several((dir) => {
+    const res = api(dir).call('POST', '/api/draft/ops', { ops: [{ op: 'removeElement', element: 'shop' }] });
+    assert.equal(res.status, 200);
+    assert.match(res.body.warnings[0], /reference\(s\) to 'shop' remain/);
+  }));
+
+  it('keeps answering when a file with unsaved text has gone from disk, and no longer offers it', several((dir) => {
+    const s = api(dir);
+    s.draft('governance.topo', readFileSync(join(dir, 'governance.topo'), 'utf8') + '\n// more\n');
+    rmSync(join(dir, 'governance.topo'));
+    const res = s.get('/api/source');
+    assert.equal(res.status, 200);
+    assert.equal(typeof res.body.version, 'string');
+    assert.ok(!res.body.files.some((f: { file: string }) => f.file === 'governance.topo'));
+  }));
+
+  it('does not let the old save run while text is being edited', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('workspace.topo', GOOD + '// more\n');
+    const res = s.call('POST', '/api/save', { ops: [] });
+    assert.equal(res.status, 409);
+    assert.match(res.body.error, /Save or discard/);
+  }));
+
+  it('asks for JSON when a request says nothing about what it sends, and for an object when it sends something else', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    assert.equal(s.call('POST', '/api/draft', { file: 'workspace.topo', text: GOOD }, { 'content-type': undefined as unknown as string }).status, 415);
+    const list = s.call('POST', '/api/draft', '[1, 2]');
+    assert.equal(list.status, 400);
+    assert.match(list.body.error, /JSON object/);
+  }));
+
+  it('works when it was given the workspace file itself rather than its folder', withWorkspace(GOOD, (dir) => {
+    const s = api(join(dir, 'workspace.topo'));
+    assert.deepEqual(s.get('/api/source').body.files.map((f: { file: string }) => f.file), ['workspace.topo']);
+  }));
+
+  it('points a problem in a file that is not text (a layout file that cannot be read) at the start of the file', withWorkspace(GOOD, (dir) => {
+    writeFileSync(join(dir, 'topo.layout.json'), '{bad');
+    const res = api(dir).draft('workspace.topo', GOOD + '// more\n');
+    const layout = res.body.problems.find((p: { message: string }) => /not valid JSON/.test(p.message));
+    assert.deepEqual([layout.line, layout.column], [1, 1]);
+  }));
+
+  it('counts the problems in words: one, then two', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('workspace.topo', GOOD + 'a -> b\n');
+    assert.match(s.call('POST', '/api/draft/save', {}).body.error, /Fix 2 problems first/);
+    s.draft('workspace.topo', GOOD + 'user -> nobody\n');
+    assert.match(s.call('POST', '/api/draft/save', {}).body.error, /Fix 1 problem first/);
+  }));
+
+  it('refuses a second connection with no text between the same two boxes', withWorkspace('workspace w "W"\n\nperson user "User"\n\nsystem app "App"\n\nuser -> app\n', (dir) => {
+    const res = api(dir).call('POST', '/api/draft/ops', { ops: [{ op: 'addRelationship', source: 'user', target: 'app' }] });
+    assert.equal(res.status, 422);
+    assert.match(res.body.errors[0], /already connects/);
+  }));
+});

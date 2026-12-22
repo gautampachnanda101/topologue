@@ -12,7 +12,7 @@ const GROUPS: [string, string][] = [
   ['organisation', 'Organisation'], ['actor', 'People and outside systems'], ['software', 'Software'], ['deployment', 'Where it runs'],
   ['behaviour', 'Behaviour'], ['governance', 'Rules, decisions and views'],
 ];
-const opt = (values: readonly string[], selected?: string) => values.map((v) => `<option${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join('');
+const opt = (values: readonly string[]) => values.map((v) => `<option>${esc(v)}</option>`).join('');
 const label = (e: Element) => e.title ?? e.id;
 const badge = (e: Element) => `<span class="kind k-${esc(String(e.group))}" title="${esc(e.kind)}">${esc(e.kind)}</span>`;
 const textOf = (model: Model, file: string) => model.files.find((f) => f.file.path === file)?.file.text;

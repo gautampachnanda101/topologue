@@ -480,7 +480,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     const next = load();
     remember(next);
     const files = changed.map(([file, content]) => {
-      const before = (original.get(file) ?? '').split('\n');
+      const before = original.get(file)!.split('\n');
       const lines = content.split('\n');
       const first = lines.findIndex((l, i) => l !== before[i]);
       return { file: relative(rootDir(), file), text: content, line: first + 1 };

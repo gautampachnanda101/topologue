@@ -282,6 +282,15 @@ Topo files say what exists, not where it is drawn: boxes are placed automaticall
 - Organisation units (`enterprise > org > domain > pod`) form their own namespace, starting from the enterprise.
 - A reference is resolved by looking in the current scope first, then each enclosing scope, then the root. Workspace import aliases (`payments.…`) are checked at the root.
 - IDs must be unique within their parent. The tools report duplicates with both locations.
+- A connection between two things inside the same box can be written inside that box with short names: in `system shop { … }`, `web -> api "calls"` means `shop.web -> shop.api`. When the editor adds a connection for you it writes it that way, in the innermost box both ends share, and puts new boxes and connections after the last one of their kind. Connections between things in different boxes, and every connection in a `flow`, stay at the top level with full names.
+
+```topo
+system shop "Shop" {
+  container web "Web app"
+  container api "API"
+  web -> api "calls"
+}
+```
 
 ## 5. Multi-org, multi-pod modelling
 

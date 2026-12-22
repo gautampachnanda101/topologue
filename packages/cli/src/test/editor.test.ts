@@ -148,6 +148,8 @@ describe('colouring the text', () => {
     const h = highlightHtml('a -> bcd "x"', KINDS, {}, { 1: [[5, 7]] });
     assert.match(h, /<span class="ti">b<\/span>|<span class="ti sq">bc<\/span>/);
     assert.match(h, /<span class="ti sq">bc<\/span><span class="ti">d<\/span>/);
+    const spread = highlightHtml('/* one\nstill in it\nends */ person a "A"', KINDS, {});
+    for (const part of ['tc">/* one', 'tc">still in it', 'tc">ends */', 'tk">person']) assert.ok(spread.includes(part), part);
     assert.doesNotMatch(highlightHtml('a', KINDS, {}, { 2: [[0, 1]] }), /sq/);
     assert.match(highlightHtml('  q', KINDS, {}, { 1: [[0, 3]] }), /<span class="sq">  <\/span><span class="ti sq">q<\/span>/);
   });

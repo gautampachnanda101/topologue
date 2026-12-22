@@ -195,7 +195,7 @@ export function missingFrom(card: Card, values: Record<string, string | boolean>
     if (f.required && f.type !== 'check' && (typeof v !== 'string' || v.trim() === '')) return `${f.label} is needed.`;
   }
   if (card.key === 'element' || card.key === 'view' || card.key === 'rule' || card.key === 'rename') {
-    const id = String(values[card.key === 'rename' ? 'newId' : 'id'] ?? '').trim();
+    const id = String(values[card.key === 'rename' ? 'newId' : 'id']).trim();
     if (id !== '' && !/^[A-Za-z_][A-Za-z0-9_-]*$/.test(id)) return 'The short name can only have letters, digits, - and _, and must start with a letter.';
   }
   return undefined;

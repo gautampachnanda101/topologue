@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { exportModel, previewConnectors } from '../index.js';
+import { bent } from '../scene.js';
 import { load } from './fixture.js';
 
 const source = 'person p "P"\nsystem shop "Shop"\nsystem db "Store"\np -> shop "uses"\nshop -> db "writes"\nview main "Main" {\n  type landscape\n}\n';
@@ -118,5 +119,18 @@ describe('lines the author bent, and text the author moved', () => {
     const back = previewConnectors(model, 'main', {}, { 'p->shop': null })!;
     assert.deepEqual(back.edges.map((e) => e.points), previewConnectors(load(source), 'main', {}, {})!.edges.map((e) => e.points));
     assert.equal(previewConnectors(model, 'nope', {}, {}), undefined);
+  });
+});
+
+describe('the path of a bent connector', () => {
+  const left = { x: 0, y: 0, h: 72 };
+  it('leaves by the left side when the first bend is to the left of the box, and every run is straight', () => {
+    assert.deepEqual(bent({ x: 400, y: 0, h: 72 }, { x: 0, y: 300, h: 72 }, [[100, 200]]), [[400, 36], [100, 36], [100, 200], [-16, 200], [-16, 336], [0, 336]]);
+  });
+  it('enters by the right side when the last bend is to the right of the box, and a first bend behind the stub gets a corner that goes around it', () => {
+    assert.deepEqual(bent(left, { x: 0, y: 300, h: 72 }, [[150, 200]]), [[200, 36], [216, 36], [216, 200], [150, 200], [216, 200], [216, 336], [200, 336]]);
+  });
+  it('keeps a bend that doubles back, and drops a point that only continues the same run', () => {
+    assert.deepEqual(bent(left, { x: 600, y: 0, h: 72 }, [[300, 200], [300, 100]]), [[200, 36], [300, 36], [300, 200], [300, 100], [584, 100], [584, 36], [600, 36]]);
   });
 });
