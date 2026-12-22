@@ -325,7 +325,7 @@ function plantuml(model: Model, viewId: string | undefined, notes: MappingNote[]
 
 function c4plantuml(model: Model, viewId: string | undefined, notes: MappingNote[]): Files {
   const files: Files = {};
-  const include = { landscape: 'C4_Context', context: 'C4_Context', container: 'C4_Container', component: 'C4_Component', dynamic: 'C4_Dynamic', deployment: 'C4_Deployment' };
+  const include = { landscape: 'C4_Context', neighbourhood: 'C4_Context', context: 'C4_Context', container: 'C4_Container', component: 'C4_Component', dynamic: 'C4_Dynamic', deployment: 'C4_Deployment' };
   const element = (n: GNode) => {
     const ext = n.external ? '_Ext' : '';
     const t = `"${pu(n.label)}"`;

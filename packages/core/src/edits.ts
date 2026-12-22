@@ -66,7 +66,7 @@ const REFERENCE_KEYS = new Set(['owner', 'scope', 'run']);
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 /** The kinds of diagram a `view` can be. */
-const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment'];
+const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment', 'neighbourhood'];
 const RULE_CHECKS = ['deny relationship', 'require element'];
 const SEVERITIES = ['error', 'warning', 'info'];
 const PROPERTY_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;

@@ -278,7 +278,7 @@ export function mermaidForView(model: Model, v: ComputedView): string {
     for (const e of v.edges) lines.push(`  ${flat(e.source)}${e.async ? '-)' : '->>'}${flat(e.target)}: ${e.step ? e.step + '. ' : ''}${m(e.label)}`);
     return lines.join('\n') + '\n';
   }
-  const header = { landscape: 'C4Context', context: 'C4Context', container: 'C4Container', component: 'C4Component', deployment: 'C4Deployment' }[v.type];
+  const header = { landscape: 'C4Context', neighbourhood: 'C4Context', context: 'C4Context', container: 'C4Container', component: 'C4Component', deployment: 'C4Deployment' }[v.type];
   const lines = [header, `  title ${m(v.title)}`];
   const node = (e: Element, ind = '  ') => {
     const n = flat(e.path);

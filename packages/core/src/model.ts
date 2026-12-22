@@ -89,6 +89,10 @@ export interface ViewInfo {
   type: string;
   scope?: string;
   preset?: string;
+  /** Neighbourhood views: which way to follow connections, how many steps, and which types. */
+  direction?: string;
+  hops?: number | 'all';
+  follow?: string[];
   include: string[];
   exclude: string[];
 }
