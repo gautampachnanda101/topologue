@@ -271,7 +271,9 @@ describe('the README, the guide and the specification', () => {
 
   it('keeps contributor instructions off the public site', () => {
     const pages = readdirSync(join(repo, 'docs'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`);
-    for (const page of pages) assert.doesNotMatch(read(page), /pip install|mkdocs|make setup|npm run (build|coverage|e2e)|AGENTS\.md|docs-requirements|pre-push|pre-commit|100% (test )?coverage/, `${page} is for contributors; it belongs in CONTRIBUTING.md`);
+    // AGENTS.md is a file the reader writes with `topo agent install`, so the pages that explain that command may name it.
+    const setsUpAssistants = ['docs/user-guide.md', 'docs/guides/ai-agents.md', 'docs/reference/cli.md'];
+    for (const page of pages) assert.doesNotMatch(read(page), setsUpAssistants.includes(page) ? /pip install|mkdocs|make setup|npm run (build|coverage|e2e)|docs-requirements|pre-push|pre-commit|100% (test )?coverage/ : /pip install|mkdocs|make setup|npm run (build|coverage|e2e)|AGENTS\.md|docs-requirements|pre-push|pre-commit|100% (test )?coverage/, `${page} is for contributors; it belongs in CONTRIBUTING.md`);
     assert.ok(!existsSync(join(repo, 'docs/contribute.md')));
     assert.doesNotMatch(read('mkdocs.yml'), /contribute/i);
   });
@@ -381,10 +383,14 @@ describe('the agent kit', () => {
         const words = line.replace('topo ', '').split(/\s+/).map((w) => (w.startsWith('examples/') ? join(repo, w) : w));
         // Anything written goes to a scratch folder, never into the repository.
         const argv = words.map((w, i) => (words[i - 1] === '--out' || words[i - 1] === '--against' ? join(scratch, w) : w));
+        // `topo agent install` and `remove` write into the folder they run in, so run them in the scratch folder.
+        if (argv[0] === 'agent' && ['install', 'remove'].includes(argv[1] ?? '')) argv.push('--dir', scratch);
         run(argv, { out: () => {}, err: (t) => (err += t) });
         assert.doesNotMatch(err, /unknown (option|format|command|item)|Unknown option|^Usage/, line);
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
+    for (const left of ['CLAUDE.md', '.claude/skills/draw-architecture', '.topologue', '.cursor', '.kiro', '.windsurf', '.clinerules', '.continue', 'GEMINI.md', '.github/prompts', '.github/copilot-instructions.md']) assert.ok(!existsSync(join(repo, left)), `running the kit's commands must not write ${left} into the repository`);
+    assert.doesNotMatch(read('AGENTS.md'), /topologue:begin/, 'nor a block into AGENTS.md');
     for (const folder of kit.flatMap((file) => [...read(file).matchAll(/examples\/([a-z-]+)/g)].map((m) => m[1]!))) assert.ok(existsSync(join(repo, 'examples', folder)), folder);
   });
 
@@ -399,9 +405,10 @@ describe('the agent kit', () => {
     assert.match(skill, /tags \[inferred\]/);
   });
 
-  it('names no vendor, so it works with any agent', () => {
+  it('names no vendor in what the agent reads, so it works with any agent', () => {
     const banned = /claude|anthropic|openai|chatgpt|gpt-|copilot|cursor|gemini|kiro|cline|windsurf|aider/i;
-    for (const file of kit) assert.doesNotMatch(read(file), banned, file);
+    // The steering and the skills are the same for every assistant. Only the pages that say where `topo agent install` puts them name the assistants.
+    for (const file of kit.filter((f) => f.endsWith('steering.md') || f.endsWith('SKILL.md'))) assert.doesNotMatch(read(file), banned, file);
   });
 });
 
