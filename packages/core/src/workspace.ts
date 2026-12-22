@@ -42,7 +42,7 @@ export function loadWorkspace(path: string, options: LoadOptions = {}): Model {
   const model = buildModel(files, info, diagnostics, vocabulary, fs, options.readContracts ?? true);
   if (info.icons !== undefined) model.iconPack = loadIconPack(fs, info.icons, rootFile, model.diagnostics);
   const layout = loadPositions(fs, fs.resolve(fs.dirname(rootFile), LAYOUT_FILE), model.diagnostics);
-  if (layout !== undefined) Object.assign(model, { positions: layout.views, routes: layout.routes });
+  if (layout !== undefined) Object.assign(model, { positions: layout.views, routes: layout.routes, sizes: layout.sizes });
   return model;
 }
 

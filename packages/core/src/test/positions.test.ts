@@ -77,4 +77,27 @@ describe('where the author put the boxes', () => {
     assert.equal(text, '{\n  "version": 1,\n  "views": {\n    "m": {\n      "a": { "x": 1, "y": 2 }\n    }\n  },\n  "routes": {\n    "a": {\n      "a->b": { "via": [[9, 9]] },\n      "x->y": { "via": [[1, 2], [3.3, 4]], "label": [0, 0] }\n    },\n    "z": {\n      "b->c": { "label": [3, 4] }\n    }\n  }\n}\n');
     assert.deepEqual(load(text).routes, { a: { 'a->b': { via: [[9, 9]] }, 'x->y': { via: [[1, 2], [3.3, 4]], label: [0, 0] } }, z: { 'b->c': { label: [3, 4] } } });
   });
+
+  it('reads how big the author made a box: a width, a height or both', () => {
+    const m = load('{"version":1,"views":{},"sizes":{"main":{"shop":{"w":300.4,"h":120},"db":{"w":200},"p":{"h":90}}}}');
+    assert.deepEqual(m.sizes, { main: { shop: { w: 300, h: 120 }, db: { w: 200 }, p: { h: 90 } } });
+    assert.deepEqual(m.diagnostics.filter((d) => d.code === 'layout-file'), []);
+    assert.deepEqual(load('{"version":1,"views":{}}').sizes, {});
+    assert.equal(load().sizes, undefined);
+  });
+
+  it('keeps the good sizes, and warns about a size that is missing, not a number or too small or large', () => {
+    const bad = '{"version":1,"views":{},"sizes":{"v":{"a":{},"b":{"w":50},"c":{"w":9999},"d":{"h":10},"e":{"h":"9"},"f":null,"g":{"w":200,"h":9999},"ok":{"w":400,"h":100},"__proto__":{"w":200}},"__proto__":{"a":{"w":200}},"x":5}}';
+    const m = load(bad);
+    assert.deepEqual(m.sizes, { v: { ok: { w: 400, h: 100 } } });
+    assert.equal(m.diagnostics.filter((d) => d.code === 'layout-file').length, 10);
+    assert.deepEqual(load('{"version":1,"views":{},"sizes":5}').sizes, {});
+  });
+
+  it('writes sizes after the places, sorted, and they read back the same', () => {
+    const text = printPositions({ views: { m: { a: { x: 1, y: 2 } } }, sizes: { z: { b: { w: 300 } }, a: { y: { h: 90.4 }, x: { w: 250, h: 100 } } } });
+    assert.equal(text, '{\n  "version": 1,\n  "views": {\n    "m": {\n      "a": { "x": 1, "y": 2 }\n    }\n  },\n  "sizes": {\n    "a": {\n      "x": { "w": 250, "h": 100 },\n      "y": { "h": 90 }\n    },\n    "z": {\n      "b": { "w": 300 }\n    }\n  }\n}\n');
+    assert.deepEqual(load(text).sizes, { a: { x: { w: 250, h: 100 }, y: { h: 90 } }, z: { b: { w: 300 } } });
+    assert.ok(!printPositions({ views: {}, sizes: {} }).includes('sizes'));
+  });
 });

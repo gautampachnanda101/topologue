@@ -21,7 +21,7 @@ export interface Scene {
   description: string;
   width: number;
   height: number;
-  nodes: { node: GNode; x: number; y: number; h: number; detail: string }[];
+  nodes: { node: GNode; x: number; y: number; w: number; h: number; detail: string }[];
   /** What a box position is measured from: a box dropped at (x, y) in a layout file is drawn at (x + origin.x, y + origin.y). */
   origin: { x: number; y: number };
   /** Boundaries such as a system or a deployment node, around their members. */
@@ -85,7 +85,7 @@ interface Plan { i: number; from: string; to: string; out: number; into: number;
  * columns, travels along a lane between rows, so it never crosses a box. Ends are spread along the
  * box edge, and each connector gets its own lane and its own place in the gap.
  */
-function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: Map<string, number>): { points: [number, number][]; lane?: number }[] {
+function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: Map<string, number>, width: Map<string, number>): { points: [number, number][]; lane?: number }[] {
   const xs = [...new Set([...pos.values()].map((p) => p.x))].sort((a, b) => a - b);
   const col = (id: string) => xs.indexOf(pos.get(id)!.x);
   const plans: Plan[] = g.edges.map((e, i) => {
@@ -121,7 +121,11 @@ function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: 
     l.set(l.y);
     settled.push(l);
   }
-  const left = (c: number) => xs[c] + BOX.w, right = (c: number) => xs[c + 1];
+  /** A column is as wide as its widest box, and a connector leaves a column by that edge. */
+  const wide = xs.map((_, c) => Math.max(...g.nodes.filter((n) => col(n.id) === c).map((n) => width.get(n.id)!)));
+  const left = (c: number) => xs[c] + wide[c], right = (c: number) => xs[c + 1];
+  /** The middle of the gap to the right of a column: GAP_X/2 beyond its widest box, or half way when a wider box leaves less room than that. */
+  const gapMid = (c: number) => (c + 1 < xs.length ? Math.min(left(c) + GAP_X / 2, (left(c) + right(c)) / 2) : left(c) + GAP_X / 2);
   const boxes = g.nodes.map((n) => ({ ...pos.get(n.id)!, c: col(n.id), h: height.get(n.id)! }));
   const lanes: { y: number; from: number; to: number }[] = [];
   const bottom = Math.max(...boxes.map((b) => b.y + b.h));
@@ -154,10 +158,10 @@ function route(g: Drawable, pos: Map<string, { x: number; y: number }>, height: 
   for (const [c, list] of slots) {
     list.sort((u, v) => Number(u.to < u.from) - Number(v.to < v.from) || (u.to < u.from ? u.from - v.from : v.from - u.from));
     const step = list.length > 1 ? Math.min(16, (GAP_X - 40) / (list.length - 1)) : 0;
-    list.forEach((u, k) => at.set(`${u.plan.i}.${u.end}`, left(c) + GAP_X / 2 + (k - (list.length - 1) / 2) * step));
+    list.forEach((u, k) => at.set(`${u.plan.i}.${u.end}`, gapMid(c) + (k - (list.length - 1) / 2) * step));
   }
   return plans.map((p) => {
-    const x1 = p.srcRight ? left(col(p.from)) : xs[col(p.from)], x2 = p.dstRight ? left(col(p.to)) : xs[col(p.to)];
+    const x1 = p.srcRight ? pos.get(p.from)!.x + width.get(p.from)! : xs[col(p.from)], x2 = p.dstRight ? pos.get(p.to)!.x + width.get(p.to)! : xs[col(p.to)];
     if (p.out !== p.into && p.lane === undefined) return { points: [[x1, p.y1], [x2, p.y2]] };
     if (p.out === p.into) { const c = at.get(`${p.i}.1`)!; return { points: [[x1, p.y1], [c, p.y1], [c, p.y2], [x2, p.y2]] }; }
     const c1 = at.get(`${p.i}.1`)!, c2 = at.get(`${p.i}.2`)!;
@@ -202,10 +206,11 @@ const STUB = 16;
  * sideways (as every other connector does) after a short straight stub, and a bend that is not level with the one
  * before gets one extra corner.
  */
-export function bent(from: { x: number; y: number; h: number }, to: { x: number; y: number; h: number }, via: [number, number][]): [number, number][] {
-  const out = via[0]![0] >= from.x + BOX.w / 2 ? 1 : -1, into = via.at(-1)![0] <= to.x + BOX.w / 2 ? 1 : -1;
-  const start: [number, number] = [out > 0 ? from.x + BOX.w : from.x, from.y + from.h / 2];
-  const end: [number, number] = [into > 0 ? to.x : to.x + BOX.w, to.y + to.h / 2];
+export function bent(from: { x: number; y: number; h: number; w?: number }, to: { x: number; y: number; h: number; w?: number }, via: [number, number][]): [number, number][] {
+  const fw = from.w ?? BOX.w, tw = to.w ?? BOX.w;
+  const out = via[0]![0] >= from.x + fw / 2 ? 1 : -1, into = via.at(-1)![0] <= to.x + tw / 2 ? 1 : -1;
+  const start: [number, number] = [out > 0 ? from.x + fw : from.x, from.y + from.h / 2];
+  const end: [number, number] = [into > 0 ? to.x : to.x + tw, to.y + to.h / 2];
   const lead: [number, number] = [start[0] + out * STUB, start[1]], trail: [number, number] = [end[0] - into * STUB, end[1]];
   const points: [number, number][] = [start, lead];
   const add = (p: [number, number]) => {
@@ -249,20 +254,22 @@ function clearOfLines(spot: { x: number; y: number }, half: number, own: number,
   Object.assign(spot, { x: best.x, y: best.y });
 }
 
-export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tweaks: ReadonlyMap<string, Tweak> = new Map(), options: { labels?: boolean } = {}): Scene {
+export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tweaks: ReadonlyMap<string, Tweak> = new Map(), options: { labels?: boolean; sizes?: ReadonlyMap<string, { w?: number; h?: number }> } = {}): Scene {
   // Boundaries inside one another need room around the boxes, so the layout and the picture both leave it.
   const depth = nesting(g);
   const pos = new Map(g.nodes.map((n) => [n.id, { x: at.get(n.id)!.x + PAD + 14 * depth, y: at.get(n.id)!.y + PAD + HEAD + 20 * depth }]));
   const name = new Map(g.nodes.map((n) => [n.id, n.label]));
-  const height = new Map(g.nodes.map((n) => [n.id, boxHeight(n)]));
-  const routes = route(g, pos, height);
+  const sized = (id: string) => options.sizes?.get(g.nodes.find((n) => n.id === id)!.path);
+  const height = new Map(g.nodes.map((n) => [n.id, sized(n.id)?.h ?? boxHeight(n)]));
+  const width = new Map(g.nodes.map((n) => [n.id, sized(n.id)?.w ?? BOX.w]));
+  const routes = route(g, pos, height, width);
   const paths = new Map(g.nodes.map((n) => [n.id, n.path]));
   const labelled: { x: number; y: number; half: number }[] = [];
   const origin = { x: PAD + 14 * depth, y: PAD + HEAD + 20 * depth };
   const tweakOf = (i: number) => tweaks.get(`${paths.get(g.edges[i]!.from)}->${paths.get(g.edges[i]!.to)}`);
   const lines = g.edges.map((e, i) => {
     const tweak = tweakOf(i);
-    return tweak?.via?.length ? bent({ ...pos.get(e.from)!, h: height.get(e.from)! }, { ...pos.get(e.to)!, h: height.get(e.to)! }, tweak.via.map((v): [number, number] => [v[0] + origin.x, v[1] + origin.y])) : routes[i]!.points;
+    return tweak?.via?.length ? bent({ ...pos.get(e.from)!, h: height.get(e.from)!, w: width.get(e.from)! }, { ...pos.get(e.to)!, h: height.get(e.to)!, w: width.get(e.to)! }, tweak.via.map((v): [number, number] => [v[0] + origin.x, v[1] + origin.y])) : routes[i]!.points;
   });
   const edges: Scene['edges'] = g.edges.map((e, i) => {
     const tweak = tweakOf(i), step = e.step ? `${e.step}. ` : '';
@@ -271,13 +278,13 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tw
     const label = fit(step + e.label, LABEL_MAX), half = ([...label].length * LETTER) / 2, spot = middle(points);
     // A label never sits over a box or over another label. It moves sideways off a box, and down a line off another label. One the author placed stays where it is put.
     if (tweak?.label) Object.assign(spot, { x: tweak.label[0] + origin.x, y: tweak.label[1] + origin.y });
-    const onBox = (x: number, y: number) => [...pos].some(([id, b]) => y - 12 < b.y + height.get(id)! && y + 4 > b.y && x - half < b.x + BOX.w + 4 && x + half > b.x - 4);
+    const onBox = (x: number, y: number) => [...pos].some(([id, b]) => y - 12 < b.y + height.get(id)! && y + 4 > b.y && x - half < b.x + width.get(id)! + 4 && x + half > b.x - 4);
     const onLabel = (x: number, y: number) => labelled.some((o) => Math.abs(o.y - y) < 12 && Math.abs(o.x - x) < o.half + half);
     for (let moved = !tweak?.label; moved;) {
       moved = false;
       for (const [id, b] of pos) {
         const h = height.get(id)!;
-        if (spot.y - 12 < b.y + h && spot.y + 4 > b.y && spot.x - half < b.x + BOX.w + 4 && spot.x + half > b.x - 4) { spot.x = spot.x < b.x + BOX.w / 2 ? b.x - 4 - half : b.x + BOX.w + 4 + half; moved = true; }
+        if (spot.y - 12 < b.y + h && spot.y + 4 > b.y && spot.x - half < b.x + width.get(id)! + 4 && spot.x + half > b.x - 4) { spot.x = spot.x < b.x + width.get(id)! / 2 ? b.x - 4 - half : b.x + width.get(id)! + 4 + half; moved = true; }
       }
       if (onLabel(spot.x, spot.y)) { spot.y += 12; moved = true; }
     }
@@ -289,20 +296,20 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tw
       description: `${step}${name.get(e.from)} to ${name.get(e.to)}: ${e.label}${e.async ? ' (asynchronous)' : ''}`,
     };
   });
-  const all = g.nodes.map((n) => ({ ...pos.get(n.id)!, h: height.get(n.id)! }));
+  const all = g.nodes.map((n) => ({ ...pos.get(n.id)!, h: height.get(n.id)!, w: width.get(n.id)! }));
   // One boundary for each element that holds boxes. An outer one also holds the boundaries inside it.
-  const held = new Map<string, { label: string; shape?: string; icon?: string; path: string; boxes: { x: number; y: number; h: number }[]; level: number }>();
+  const held = new Map<string, { label: string; shape?: string; icon?: string; path: string; boxes: { x: number; y: number; h: number; w: number }[]; level: number }>();
   for (const n of g.nodes) {
     (n.chain ?? []).forEach((c, i, chain) => {
       const entry = held.get(c.path) ?? held.set(c.path, { label: c.label, shape: c.shape, icon: c.icon, path: c.path, boxes: [], level: 0 }).get(c.path)!;
-      entry.boxes.push({ ...pos.get(n.id)!, h: height.get(n.id)! });
+      entry.boxes.push({ ...pos.get(n.id)!, h: height.get(n.id)!, w: width.get(n.id)! });
       entry.level = Math.max(entry.level, chain.length - 1 - i);
     });
   }
   const groups = [...held.values()].sort((u, v) => v.level - u.level || (u.path < v.path ? -1 : 1)).map((e) => {
     const side = 14 + 14 * e.level, top = 26 + 20 * e.level;
     const x = Math.min(...e.boxes.map((p) => p.x)) - side, y = Math.min(...e.boxes.map((p) => p.y)) - top;
-    return { label: [e.label, typeOf(e.shape, '', e.label)].filter(Boolean).join(' · '), shape: e.shape, icon: e.icon, path: e.path, x, y, width: Math.max(...e.boxes.map((p) => p.x)) + BOX.w + side - x, height: Math.max(...e.boxes.map((p) => p.y + p.h)) + side - y };
+    return { label: [e.label, typeOf(e.shape, '', e.label)].filter(Boolean).join(' · '), shape: e.shape, icon: e.icon, path: e.path, x, y, width: Math.max(...e.boxes.map((p) => p.x + p.w)) + side - x, height: Math.max(...e.boxes.map((p) => p.y + p.h)) + side - y };
   });
   return {
     groups,
@@ -310,9 +317,9 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tw
     name: g.name, title: g.title, ...(g.lineage ? { lineage: true } : {}),
     description: edges.length ? edges.map((e) => e.description).join('; ') : g.nodes.map((n) => n.label).join(', '),
     // A connector can run past the last box, along a lane at the side, so the picture is as wide as the widest connector and label too.
-    width: Math.max(Math.max(...all.map((p) => p.x)) + BOX.w + PAD + 14 * depth, ...edges.flatMap((e) => [...e.points.map((p) => p[0] + 16), e.x + ([...e.label].length * LETTER) / 2 + 8])),
+    width: Math.max(Math.max(...all.map((p) => p.x + p.w)) + PAD + 14 * depth, ...edges.flatMap((e) => [...e.points.map((p) => p[0] + 16), e.x + ([...e.label].length * LETTER) / 2 + 8])),
     height: Math.max(Math.max(...all.map((p) => p.y + p.h)) + PAD + 14 * depth, ...routes.map((r) => (r.lane ?? 0) + 16)),
-    nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, h: height.get(node.id)!, detail: [node.kind, typeOf(node.shape, node.kind), node.technology, node.capacity].filter(Boolean).join(' · ') })),
+    nodes: g.nodes.map((node) => ({ node, ...pos.get(node.id)!, w: width.get(node.id)!, h: height.get(node.id)!, detail: [node.kind, typeOf(node.shape, node.kind), node.technology, node.capacity].filter(Boolean).join(' · ') })),
     edges,
   };
 }

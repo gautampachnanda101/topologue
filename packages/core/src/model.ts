@@ -212,6 +212,8 @@ export interface Model {
   positions?: Record<string, Record<string, { x: number; y: number }>>;
   /** How the author bent connectors and where they put their text, from topo.layout.json. */
   routes?: Record<string, Record<string, { via?: [number, number][]; label?: [number, number] }>>;
+  /** How big the author made boxes, from topo.layout.json: a width, a height or both, for each diagram and box. */
+  sizes?: Record<string, Record<string, { w?: number; h?: number }>>;
 }
 
 export interface LoadedFile {

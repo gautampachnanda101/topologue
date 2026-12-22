@@ -1,6 +1,6 @@
 /** Vector PDF with one page per view, using the Helvetica fonts every reader has. */
 import { glyphLines, outlineOf, tileColour } from '@topologue/core';
-import { accent, BOX, COLOURS, fit, nameLines, nameRows, type Scene } from './scene.js';
+import { accent, COLOURS, fit, nameLines, nameRows, type Scene } from './scene.js';
 
 /** Helvetica advance widths for U+0020–U+007E, in thousandths of the font size. */
 const WIDTHS = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
@@ -41,10 +41,10 @@ function page(s: Scene): string {
     out.push('[8 5] 0 d', `${n(g.x)} ${Y(g.y + g.height)} ${n(g.width)} ${n(g.height)} re S`, `BT /F2 12 Tf ${n(g.x + 10)} ${Y(g.y + 16)} Td ${literal(g.label)} Tj ET`);
     icon(g.shape, g.x + g.width - 32, g.y + 4, 24, g.icon);
   }
-  for (const { node, x, y, h, detail } of s.nodes) {
+  for (const { node, x, y, w, h, detail } of s.nodes) {
     fill(node.tint ?? (node.external ? COLOURS.external : COLOURS.box));
     stroke(COLOURS.ink);
-    const o = outlineOf(node.shape, x, y, BOX.w, h);
+    const o = outlineOf(node.shape, x, y, w, h);
     const path = (p: [number, number][]) => p.map(([px, py], i) => `${n(px)} ${Y(py)} ${i ? 'l' : 'm'}`).join(' ');
     out.push(node.external || o?.dashed ? '[4 3] 0 d' : '[] 0 d');
     if (o) {
@@ -53,23 +53,23 @@ function page(s: Scene): string {
       fill(COLOURS.ink);
       out.push(...o.solid.map((l) => `${path(l)} f`));
     } else if (node.kind === 'person') {
-      const r = 28, k = r * 0.5523, l = x, t = y, rt = x + BOX.w, b = y + h;
+      const r = 28, k = r * 0.5523, l = x, t = y, rt = x + w, b = y + h;
       const c = (...p: number[]) => `${n(p[0]!)} ${Y(p[1]!)} ${n(p[2]!)} ${Y(p[3]!)} ${n(p[4]!)} ${Y(p[5]!)} c`;
       out.push(`${n(l + r)} ${Y(t)} m ${n(rt - r)} ${Y(t)} l`, c(rt - r + k, t, rt, t + r - k, rt, t + r), `${n(rt)} ${Y(b - r)} l`,
         c(rt, b - r + k, rt - r + k, b, rt - r, b), `${n(l + r)} ${Y(b)} l`, c(l + r - k, b, l, b - r + k, l, b - r), `${n(l)} ${Y(t + r)} l`,
         c(l, t + r - k, l + r - k, t, l + r, t), 'b');
-    } else out.push(`${n(x)} ${Y(y + h)} ${BOX.w} ${h} re B`);
+    } else out.push(`${n(x)} ${Y(y + h)} ${w} ${h} re B`);
     if (!o && node.kind !== 'person') {
       fill(accent(node.kind));
       out.push(`${n(x + 1)} ${Y(y + h - 1)} 5 ${h - 2} re f`);
     }
     const lines = nameLines(node, o?.chars), rows = nameRows(lines.length, 30);
-    lines.forEach((t, i) => centred(t, x + BOX.w / 2, y + rows.names[i]! + (o?.shift ?? 0), 14, COLOURS.ink, true));
-    if (o?.roomy !== false) centred(fit(detail, 28), x + BOX.w / 2, y + rows.detail + (o?.shift ?? 0), 11, COLOURS.muted);
-    icon(node.shape, x + BOX.w - 38, y + 4, 32, node.icon);
+    lines.forEach((t, i) => centred(t, x + w / 2, y + rows.names[i]! + (o?.shift ?? 0), 14, COLOURS.ink, true));
+    if (o?.roomy !== false) centred(fit(detail, 28), x + w / 2, y + rows.detail + (o?.shift ?? 0), 11, COLOURS.muted);
+    icon(node.shape, x + w - 38, y + 4, 32, node.icon);
     if (node.rows && o?.roomy !== false) {
       stroke(COLOURS.muted);
-      out.push('[] 0 d', '0.6 w', `${n(x + 10)} ${Y(y + 62)} m ${n(x + BOX.w - 10)} ${Y(y + 62)} l S`, '1.5 w');
+      out.push('[] 0 d', '0.6 w', `${n(x + 10)} ${Y(y + 62)} m ${n(x + w - 10)} ${Y(y + 62)} l S`, '1.5 w');
       node.rows.forEach((t, i) => centred(fit(t, 30), x + 14 + widthOf(fit(t, 30), 10) / 2, y + 80 + 16 * i, 10, COLOURS.ink));
     }
   }
