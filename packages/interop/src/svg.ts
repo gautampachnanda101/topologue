@@ -66,7 +66,7 @@ export function svg(s: Scene, themed?: string): string {
     ...s.edges.map((e) => {
       const d = e.points.map(([x, y], i) => `${i ? 'L' : 'M'} ${x} ${y}`).join(' ');
       const mine = themed ? ` data-key="${xml(e.key)}"${e.tweak?.via ? ` data-via="${xml(JSON.stringify(e.tweak.via))}"` : ''}${e.tweak?.label ? ` data-label="${xml(JSON.stringify(e.tweak.label))}"` : ''} tabindex="0" role="button" aria-label="${xml(e.description)}. Press Enter to bend it or move its text."` : '';
-      return `  <g class="edge" data-from="${e.from}" data-to="${e.to}"${mine}><title>${xml(e.description)}</title>${themed ? `<path class="hit" d="${d}"/>` : ''}<path d="${d}"${e.async ? ' stroke-dasharray="6 4"' : e.style === 'dotted' ? ' stroke-dasharray="2 5"' : ''}${e.style === 'heavy' ? ' style="stroke-width:4"' : ''} marker-end="url(#${id}arrow)"/>` +
+      return `  <g class="edge" data-from="${e.from}" data-to="${e.to}"${mine}><title>${xml(e.description)}</title>${themed ? `<path class="hit" d="${d}"/>` : ''}<path d="${d}"${e.async ? ' stroke-dasharray="6 4"' : e.style === 'dotted' ? ' stroke-dasharray="2 5"' : ''}${e.tone || e.style === 'heavy' ? ` style="${[e.style === 'heavy' && 'stroke-width:4', e.tone && `stroke:${e.tone === 'bad' ? '#a8271d' : '#b36b00'}`].filter(Boolean).join(';')}"` : ''} marker-end="url(#${id}arrow)"/>` +
         `<text class="label" x="${e.x}" y="${e.y}">${xml(fit(e.label, 34))}</text></g>`;
     }),
     '</svg>',

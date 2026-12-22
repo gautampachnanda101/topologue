@@ -29,3 +29,4 @@ export * from './marks.js';
 export * from './layers.js';
 export * from './relations.js';
 export * from './notation.js';
+export * from './posture.js';

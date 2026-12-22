@@ -1,11 +1,11 @@
 ---
 title: Examples
-description: Twenty-one complete workspaces to open, read and copy, for every role.
+description: Twenty-four complete workspaces to open, read and copy, for every role.
 ---
 
 # Examples
 
-The repository has twenty-one workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
+The repository has twenty-four workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
 
 ```sh
 topo serve examples/banking --port 5000
@@ -18,7 +18,9 @@ topo serve examples/banking --port 5000
 | A software architect | `acme-retail` |
 | An API or integration developer | `api-platform`, `event-driven` |
 | A platform, cloud or SRE engineer | `cloud-estate`, `reference-architectures` |
-| A security architect | `security-architecture` |
+| A security architect | `security-architecture`, `crypto-bill` |
+| A supply-chain or compliance engineer | `software-bill` |
+| An SRE who wants to know what has no spare | `platform-runtime` |
 | A data architect or engineer | `data-platform` |
 | An ML or AI engineer | `ai-platform` |
 | A transformation or migration lead | `migration-roadmap` |
@@ -88,11 +90,29 @@ A whole bank: five organisations and twenty-one teams.
 
 ## The rest
 
-The full table of all twenty-one, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
+The full table of all twenty-four, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
 
 ## Examples by role
 
 Each of these is a small, complete workspace for one kind of reader. They load with no problems, so they are safe to copy.
+
+### software-bill
+
+For a supply-chain or compliance engineer. A software bill of materials for a Node.js service, written by `topo import` from the CycloneDX file in the folder (an SPDX file of part of it is there too). Two rules check the licences and vulnerabilities, and a view follows everything the web framework brings in.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/software-bill){ .md-button }
+
+### crypto-bill
+
+For a security architect. A cryptographic bill of materials for a payment gateway: algorithms, a data key, a certificate and TLS 1.3, tagged for quantum safety. Its **Security** tab marks what is and is not quantum safe, and a rule denies weak cryptography.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/crypto-bill){ .md-button }
+
+### platform-runtime
+
+For a platform or security engineer. A storefront and a shop backend with protocol and data on every connection, and a deployment on one cluster. Its **Infrastructure** tab marks what runs once and what is not placed, and its **Security** tab flags a card payment over `http` and a session store on TLS 1.0.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/platform-runtime){ .md-button }
 
 ### security-architecture
 

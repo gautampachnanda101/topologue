@@ -6,6 +6,7 @@ import type { ExportFormat, ExportResult } from './types.js';
 
 export * from './types.js';
 export { DIAGRAM_FORMATS, aroundDrawing, mermaidExtras, previewConnectors, toDiagram, type DiagramFormat } from './diagrams.js';
+export { importBom, slug, type BomImport, type BomOptions } from './bom.js';
 export { bent, type Tweak } from './scene.js';
 export { backstageName, fromBackstage, toBackstage } from './backstage.js';
 export { mermaidForView, toJson, toJsonSchema, toLikeC4, toMermaid, toStructurizr } from './c4text.js';

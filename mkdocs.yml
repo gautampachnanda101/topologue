@@ -95,6 +95,7 @@ nav:
       - Draw cloud architecture: guides/cloud.md
       - Draw UML, ER and flowcharts: guides/notation.md
       - Describe APIs and events: guides/apis-and-events.md
+      - Check security, runtime and supply chain: guides/security-and-supply-chain.md
       - Use it in your pipeline: guides/pipeline.md
       - Use it with an AI agent: guides/ai-agents.md
       - Choose an export format: guides/exports.md

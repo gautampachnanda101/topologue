@@ -14,6 +14,8 @@ You run a developer portal such as Backstage. You want every system in the catal
 - **Imported workspaces keep their names.** An imported workspace gets the same names as in its own export, so the catalog links up.
 - **One source of truth.** Edit the `.topo` file, export again, commit the result.
 
+- **An Infrastructure picture.** Everything that runs where, with what runs once and what no deployment places marked. See [Check security, runtime and supply chain](../guides/security-and-supply-chain.md).
+
 ## Try it
 
 ```sh

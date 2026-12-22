@@ -19,6 +19,8 @@ A view is one diagram. Topologue draws these kinds:
 
 There are also catalogues and reference views for APIs, events, data, decisions and rules. See [APIs and events](../guides/apis-and-events.md) and [Governance](governance.md).
 
+Two more pictures are drawn for the whole workspace when it has something to say: **Security** (who can reach what, over what, and what is wrong) and **Infrastructure** (what runs where, what runs once, what is not placed). You do not write a `view` for them. See [Check security, runtime and supply chain](../guides/security-and-supply-chain.md).
+
 ## Follow the connections around one box
 
 A `neighbourhood` view starts at one box and follows its connections outwards, a few steps in each direction. Use it to answer "what breaks if this goes down?" or "what does this depend on?".

@@ -12,6 +12,8 @@ You need to know what faces the internet, what sits in compliance scope, and whe
 - **A network edge you can read.** DDoS protection, firewall and gateway are drawn in the order traffic meets them, with their own shapes.
 - **Scope as tags.** Tag what is in PCI or regulated scope (`tags [pci, regulated]`).
 - **Rules that say no.** A `deny` rule can say that only the payments API may reach the card vault. A call that breaks it shows up under **Problems** in the editor.
+- **A Security picture.** Every connection that crosses a boundary without encryption, old TLS, algorithms that are not quantum safe and sensitive parts the outside can reach, drawn and listed. See [Check security, runtime and supply chain](../guides/security-and-supply-chain.md).
+- **Bills of materials.** `topo import` turns a CycloneDX or SPDX file into a workspace your rules can check.
 - **Owners on every system.** Each system names the team that owns it, so a finding has someone to go to.
 
 ## Try it
