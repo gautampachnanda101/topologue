@@ -687,11 +687,11 @@ test.describe('going down and up the levels', () => {
     await tab(page, /landscape/).first().click();
     await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
     const down = page.locator('#details button.drill', { hasText: 'Orders service' });
-    await expect(page.locator('#details h3', { hasText: 'Go down' })).toBeVisible();
+    await expect(page.locator('#details h3', { hasText: 'Opens into' })).toBeVisible();
     await down.click();
     await expect(shown(page).locator('.node.selected')).toContainText('Orders service');
     const up = page.locator('#details button.drill', { hasText: 'Shop' });
-    await expect(page.locator('#details h3', { hasText: 'Go up' })).toBeVisible();
+    await expect(page.locator('#details h3', { hasText: 'Contained in' })).toBeVisible();
     await up.click();
     await expect(shown(page).locator('.node.selected')).toContainText('Shop');
     expect(problems).toEqual([]);
@@ -919,7 +919,7 @@ test.describe('drilling down into an API', () => {
     await page.goto(RETAIL);
     await tab(page, /API reference/).click();
     await shown(page).locator('.node', { hasText: 'POST /orders' }).first().click();
-    await page.locator('#details h3', { hasText: 'Go deeper' }).waitFor();
+    await page.locator('#details h3', { hasText: 'Schemas in the data model' }).waitFor();
     await page.locator('#details button.drill', { hasText: /^Order$/ }).click();
     await expect(page.getByRole('tab', { selected: true })).toContainText('Data model');
     await expect(shown(page).locator('.node.selected')).toContainText('placedAt');

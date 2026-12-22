@@ -140,7 +140,7 @@ function selectBoundary(g){overview();const v=views[current],r=g.querySelector('
 const trail=[],crumbsNav=document.getElementById('crumbs'),crumbList=crumbsNav.querySelector('ol'),backButton=document.getElementById('back');document.getElementById('leave').onclick=()=>overview();
 let restoring=false;
 const sectionsOf=(n)=>{try{return JSON.parse(n.dataset.sections||'[]')}catch{return[]}};
-const levelOf=(n)=>{const s=sectionsOf(n),pick=(re)=>s.find((x)=>x.targets&&re.test(x.title));const u=pick(/^Go up/),d=pick(/^Go down/);return{up:(u?u.targets:[]).filter(findBox),down:(d?d.targets:[]).filter(findBox)}};
+const levelOf=(n)=>{const s=sectionsOf(n),pick=(re)=>s.find((x)=>x.targets&&re.test(x.title));const u=pick(/^Contained in/),d=pick(/^Opens into/);return{up:(u?u.targets:[]).filter(findBox),down:(d?d.targets:[]).filter(findBox)}};
 const nameOf=(n)=>titleOf(n).split('. ')[0].replace(/\\.$/,'');
 const selectedNode=()=>views[current].querySelector('.node.selected');
 let said=0;const announce=(t)=>{status.textContent=t;clearTimeout(said);said=setTimeout(()=>{if(status.textContent===t)status.textContent=''},9000)};

@@ -98,8 +98,8 @@ export function levels(model: Model, e: Element | undefined): GNode['sections'] 
   const target = (x: Element) => clean(`${x.path}|${x.title ?? x.id}`);
   const up = [shown(e.parent)].filter(drawn), down = e.children.map((c) => shown(c)).filter(drawn).slice(0, 40);
   const out: NonNullable<GNode['sections']> = [];
-  if (up.length) out.push({ title: 'Go up (choose it to open it)', lines: up.map((x) => clean(x.title ?? x.id)), targets: up.map(target) });
-  if (down.length) out.push({ title: 'Go down (choose one to open it)', lines: down.map((x) => clean(x.title ?? x.id)), targets: down.map(target) });
+  if (up.length) out.push({ title: 'Contained in', lines: up.map((x) => clean(x.title ?? x.id)), targets: up.map(target) });
+  if (down.length) out.push({ title: 'Opens into', lines: down.map((x) => clean(x.title ?? x.id)), targets: down.map(target) });
   return out.length ? out : undefined;
 }
 
@@ -436,8 +436,8 @@ function operationSections(owner: { path: string; title?: string; id: string }, 
   for (const name of new Set(o.responses.map((r) => r.schema).filter((s): s is string => s !== undefined))) add(`Response schema ${name}`, fields(name));
   // The layers below: the schemas this operation uses, and above: the API it belongs to.
   const used = [...new Set([o.request, ...o.responses.map((r) => r.schema)].filter((s): s is string => s !== undefined && contract.schemas.some((x) => x.name === s && x.fields.length)))];
-  if (used.length) out.push({ title: 'Go deeper: schemas in the data model', lines: used.map(clean), targets: used.map((s) => clean(`${owner.path}|${s}`)) });
-  out.push({ title: 'Go up: the API', lines: [clean(owner.title ?? contract.title ?? owner.id)], targets: [clean(`${owner.path}|${owner.title ?? contract.title ?? owner.id}`)] });
+  if (used.length) out.push({ title: 'Schemas in the data model', lines: used.map(clean), targets: used.map((s) => clean(`${owner.path}|${s}`)) });
+  out.push({ title: 'Contained in: the API', lines: [clean(owner.title ?? contract.title ?? owner.id)], targets: [clean(`${owner.path}|${owner.title ?? contract.title ?? owner.id}`)] });
   return out;
 }
 
