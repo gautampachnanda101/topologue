@@ -36,7 +36,8 @@ describe('reading the text of a workspace', () => {
   it('lists the files that can be edited, with their text, and says nothing is changed yet', withWorkspace(GOOD, (dir) => {
     const res = api(dir).get('/api/source');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.files, [{ file: 'workspace.topo', text: GOOD, saved: GOOD, dirty: false, changedOnDisk: false }]);
+    assert.equal(res.body.files.length, 2, 'the text, and the file of places');
+    assert.deepEqual(res.body.files[0], { file: 'workspace.topo', text: GOOD, saved: GOOD, dirty: false, changedOnDisk: false });
     assert.equal(typeof res.body.version, 'string');
   }));
 
@@ -47,7 +48,7 @@ describe('reading the text of a workspace', () => {
       mkdirSync(join(parent, 'pay'));
       writeFileSync(join(parent, 'pay', 'workspace.topo'), 'system ledger "Ledger"\n');
       writeFileSync(join(parent, 'shop', 'workspace.topo'), 'import pay from "../pay"\n' + GOOD);
-      assert.deepEqual(api(join(parent, 'shop')).get('/api/source').body.files.map((f: { file: string }) => f.file), ['workspace.topo']);
+      assert.deepEqual(api(join(parent, 'shop')).get('/api/source').body.files.map((f: { file: string }) => f.file), ['workspace.topo', 'topo.layout.json']);
     } finally { rmSync(parent, { recursive: true, force: true }); }
   });
 
@@ -340,14 +341,16 @@ describe('the less usual ways the text is edited', () => {
     assert.match(res.body.warnings[0], /reference\(s\) to 'shop' remain/);
   }));
 
-  it('keeps answering when a file with unsaved text has gone from disk, and no longer offers it', several((dir) => {
+  it('keeps answering when a file with unsaved text has gone from disk, and still shows the text that is being kept', several((dir) => {
     const s = api(dir);
     s.draft('governance.topo', readFileSync(join(dir, 'governance.topo'), 'utf8') + '\n// more\n');
     rmSync(join(dir, 'governance.topo'));
     const res = s.get('/api/source');
     assert.equal(res.status, 200);
     assert.equal(typeof res.body.version, 'string');
-    assert.ok(!res.body.files.some((f: { file: string }) => f.file === 'governance.topo'));
+    const file = res.body.files.find((f: { file: string }) => f.file === 'governance.topo');
+    assert.equal(file.saved, '');
+    assert.equal(file.dirty, true);
   }));
 
   it('does not let the old save run while text is being edited', withWorkspace(GOOD, (dir) => {
@@ -368,14 +371,14 @@ describe('the less usual ways the text is edited', () => {
 
   it('works when it was given the workspace file itself rather than its folder', withWorkspace(GOOD, (dir) => {
     const s = api(join(dir, 'workspace.topo'));
-    assert.deepEqual(s.get('/api/source').body.files.map((f: { file: string }) => f.file), ['workspace.topo']);
+    assert.deepEqual(s.get('/api/source').body.files.map((f: { file: string }) => f.file), ['workspace.topo', 'topo.layout.json']);
   }));
 
-  it('points a problem in a file that is not text (a layout file that cannot be read) at the start of the file', withWorkspace(GOOD, (dir) => {
+  it('points a problem in a layout file that is not JSON at the place where it stops making sense', withWorkspace(GOOD, (dir) => {
     writeFileSync(join(dir, 'topo.layout.json'), '{bad');
     const res = api(dir).draft('workspace.topo', GOOD + '// more\n');
     const layout = res.body.problems.find((p: { message: string }) => /not valid JSON/.test(p.message));
-    assert.deepEqual([layout.line, layout.column], [1, 1]);
+    assert.deepEqual([layout.line, layout.column], [1, 2], 'where the JSON stops making sense');
   }));
 
   it('counts the problems in words: one, then two', withWorkspace(GOOD, (dir) => {
@@ -390,5 +393,63 @@ describe('the less usual ways the text is edited', () => {
     const res = api(dir).call('POST', '/api/draft/ops', { ops: [{ op: 'addRelationship', source: 'user', target: 'app' }] });
     assert.equal(res.status, 422);
     assert.match(res.body.errors[0], /already connects/);
+  }));
+});
+
+describe('the positions file as one more file of the text', () => {
+  const where = (x: number, y: number) => `{\n  "version": 1,\n  "views": {\n    "landscape": {\n      "app": { "x": ${x}, "y": ${y} }\n    }\n  }\n}\n`;
+
+  it('is listed last, with a starter text when it does not exist yet, and is not a draft until it is changed', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    const files = s.get('/api/source').body.files as { file: string; text: string; dirty: boolean }[];
+    assert.deepEqual(files.map((f) => f.file), ['workspace.topo', 'topo.layout.json']);
+    assert.match(files[1]!.text, /"version": 1/);
+    assert.equal(files[1]!.dirty, false);
+    const same = s.draft('topo.layout.json', files[1]!.text);
+    assert.equal(same.body.dirty, false);
+    assert.equal(existsSync(join(dir, 'topo.layout.json')), false, 'nothing written by looking');
+  }));
+
+  it('moves the picture while it is typed, and writes the file when it is saved, and the save can be undone', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    const typed = s.draft('topo.layout.json', where(600, 300));
+    assert.equal(typed.body.ok, true);
+    assert.equal(typed.body.dirty, true);
+    assert.match(s.get('/').text, /<rect x="632" y="380"/);
+    assert.equal(existsSync(join(dir, 'topo.layout.json')), false, 'not written until saved');
+    assert.equal(s.call('POST', '/api/draft/save', {}).status, 200);
+    assert.equal(readFileSync(join(dir, 'topo.layout.json'), 'utf8'), where(600, 300));
+    assert.equal(s.call('POST', '/api/undo', {}).status, 200);
+    assert.equal(existsSync(join(dir, 'topo.layout.json')), false);
+  }));
+
+  it('points at the mistake in the JSON, refuses to save it, and keeps drawing the last good picture', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('topo.layout.json', where(600, 300));
+    const bad = s.draft('topo.layout.json', where(600, 300).replace('"y": 300', '"y": '));
+    assert.equal(bad.body.ok, false);
+    const mistake = bad.body.problems.find((p: { code: string }) => p.code === 'layout-file');
+    assert.equal(mistake.severity, 'error');
+    assert.equal(mistake.file, 'topo.layout.json');
+    assert.equal(mistake.line, 5, 'the line with the mistake');
+    assert.equal(s.call('POST', '/api/draft/save', {}).status, 422);
+    assert.match(s.get('/').text, /<rect x="632" y="380"/, 'the last text that worked is still drawn');
+    assert.equal(existsSync(join(dir, 'topo.layout.json')), false);
+  }));
+
+  it('points at the box or the diagram that cannot be used', withWorkspace(GOOD, (dir) => {
+    const res = api(dir).draft('topo.layout.json', '{\n  "version": 1,\n  "views": {\n    "landscape": {\n      "app": { "x": "far", "y": 3 }\n    }\n  }\n}\n');
+    const p = res.body.problems.find((q: { code: string }) => q.code === 'layout-file');
+    assert.equal(p.line, 5);
+    assert.equal(p.column, 7);
+    assert.equal(res.body.ok, false);
+  }));
+
+  it('keeps a drag from writing over positions that are being typed', withWorkspace(GOOD, (dir) => {
+    const s = api(dir);
+    s.draft('topo.layout.json', where(10, 10));
+    const res = s.call('POST', '/api/layout', { view: 'landscape', moves: { app: { x: 5, y: 5 } } });
+    assert.equal(res.status, 409);
+    assert.match(res.body.error, /Save or discard/);
   }));
 });

@@ -156,12 +156,17 @@ export function createHandler(options: { workspace: string; token: string; port:
   /** The last text that checked out, so the page keeps its drawing while a mistake is being fixed. */
   let good = new Map<string, string>();
   const clearDrafts = () => { drafts.clear(); good = new Map(); };
-  const remember = (model: Model) => { if (!errorsOf(model).length) good = new Map([...drafts].map(([f, d]) => [f, d.text])); };
-  const readDisk = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '');
-  const withDrafts: FileSystem = { ...nodeFileSystem, readFile: (p) => drafts.get(p)?.text ?? nodeFileSystem.readFile(p) };
+  const remember = (model: Model) => { if (!errorsOf(model).length && !layoutBroken(model)) good = new Map([...drafts].map(([f, d]) => [f, d.text])); };
+  /** Where the places and sizes of boxes are kept, and what the editor shows for it before there is such a file. */
+  const layoutPath = () => join(rootDir(), LAYOUT_FILE);
+  const STARTER = printPositions({ views: {} });
+  const readDisk = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : file === layoutPath() ? STARTER : '');
+  const withDrafts: FileSystem = { ...nodeFileSystem, readFile: (p) => drafts.get(p)?.text ?? nodeFileSystem.readFile(p), exists: (p) => drafts.has(p) || nodeFileSystem.exists(p) };
+  /** A positions file being typed that cannot be used: the picture keeps its last good drawing, and it cannot be saved. */
+  const layoutBroken = (model: Model) => drafts.has(layoutPath()) && model.diagnostics.some((d) => d.code === 'layout-file');
   const load = () => loadWorkspace(root!, drafts.size ? { fs: withDrafts } : {});
   /** The page follows its files, and a draft's file too: if someone else changes it, the page learns of it. */
-  const ver = (model: Model) => versionOf(model, [...drafts.keys()].map((f) => readDisk(f)).join('\0'));
+  const ver = (model: Model) => versionOf(model, [...drafts.keys()].map((f) => readDisk(f)).join('\0') + '\0' + (drafts.get(layoutPath())?.text ?? ''));
   /** What each save wrote and what it replaced, newest last, so saves can be undone and redone. Lives only as long as the server. */
   type Save = { before: Map<string, string | null>; after: Map<string, string | null> };
   const HISTORY = 50;
@@ -197,8 +202,8 @@ export function createHandler(options: { workspace: string; token: string; port:
     const live = load();
     const version = ver(live);
     const errors = errorsOf(live);
-    const keep = errors.length > 0 && drafts.size > 0;
-    const model = keep ? loadWorkspace(root!, { fs: { ...nodeFileSystem, readFile: (p) => good.get(p) ?? nodeFileSystem.readFile(p) } }) : live;
+    const keep = (errors.length > 0 || layoutBroken(live)) && drafts.size > 0;
+    const model = keep ? loadWorkspace(root!, { fs: { ...nodeFileSystem, readFile: (p) => good.get(p) ?? nodeFileSystem.readFile(p), exists: (p) => good.has(p) || nodeFileSystem.exists(p) } }) : live;
     if (errors.length && !keep) return text(200, message('This workspace has errors', `<p>Fix them in your files. This page reloads when you save.</p><ul>${errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`, version), 'text/html; charset=utf-8');
     const doc = drawing(model, keep ? `${version}:kept` : version);
     if (doc === undefined) return text(200, message('Nothing to draw yet', `<p>This workspace has nothing to draw yet.</p>${firstRunHtml(options.token)}`, version), 'text/html; charset=utf-8');
@@ -320,6 +325,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     const asked = layoutRequest(req);
     if ('status' in asked) return asked;
     const { model, view, input } = asked;
+    if (drafts.has(layoutPath())) return json(409, { error: 'Save or discard the positions you are editing first.' });
     const { reset } = input;
     if (reset !== undefined && reset !== true) return json(400, { error: 'reset is true or left out.' });
     if (reset === true ? input.moves !== undefined || input.routes !== undefined : input.moves === undefined && input.routes === undefined) return json(400, { error: 'Send moves or routes, or reset on its own.' });
@@ -376,15 +382,15 @@ export function createHandler(options: { workspace: string; token: string; port:
   };
   const rootDir = () => (root!.endsWith('.topo') ? dirname(root!) : root!);
   /** The files of this workspace that can be edited here, with where each is on disk. Imported workspaces belong to someone else. */
-  const editable = (model: Model) => model.files.filter((f) => !f.readOnly).map((f) => ({ name: relative(rootDir(), f.file.path), path: f.file.path }));
+  const editable = (model: Model) => [...model.files.filter((f) => !f.readOnly).map((f) => ({ name: relative(rootDir(), f.file.path), path: f.file.path })), { name: LAYOUT_FILE, path: layoutPath() }];
   /** Everything wrong or worth a note in the text as it is now, with where each thing is. */
   const problemsOf = (model: Model) => {
-    const texts = new Map(model.files.map((f) => [f.file.path, new LineIndex(f.file.text)]));
+    const texts = new Map([...model.files.map((f): [string, LineIndex] => [f.file.path, new LineIndex(f.file.text)]), [layoutPath(), new LineIndex(drafts.get(layoutPath())?.text ?? readDisk(layoutPath()))] as [string, LineIndex]]);
     const where = (file: string, offset: number) => texts.get(file)?.position(offset) ?? { line: 1, column: 1 };
     return check(model).map((d) => {
       const from = where(d.file, d.span.start), to = where(d.file, d.span.end);
       return {
-        severity: d.severity, code: d.code, message: d.message, file: relative(rootDir(), d.file), line: from.line, column: from.column,
+        severity: d.code === 'layout-file' && drafts.has(d.file) ? 'error' as const : d.severity, code: d.code, message: d.message, file: relative(rootDir(), d.file), line: from.line, column: from.column,
         endLine: to.line, endColumn: to.column,
         ...(d.related ? { related: d.related.map((r) => ({ file: relative(rootDir(), r.file), line: where(r.file, r.span.start).line, message: r.message })) } : {}),
       };
@@ -427,7 +433,7 @@ export function createHandler(options: { workspace: string; token: string; port:
     if (mistakes.length) return json(422, { error: `Fix ${mistakes.length} problem${mistakes.length === 1 ? '' : 's'} first. Nothing was saved.`, problems: mistakes });
     const stale = [...drafts.keys()].filter(changedOnDisk).map((f) => relative(rootDir(), f));
     if (stale.length && input.force !== true) return json(409, { error: `${stale.join(', ')} changed on disk since you began. Reload to see it, or save anyway to replace it.` });
-    const files = [...drafts].map(([file, d]) => ({ file, text: d.text, before: readDisk(file) }));
+    const files = [...drafts].map(([file, d]) => ({ file, text: d.text, before: existsSync(file) ? readDisk(file) : null }));
     for (const f of files) writeFileSync(f.file, f.text);
     past = [...past, { before: new Map(files.map((f) => [f.file, f.before])), after: new Map(files.map((f) => [f.file, f.text])) }].slice(-HISTORY);
     future = [];

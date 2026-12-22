@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { LAYOUT_FILE, loadSources, printPositions } from '../index.js';
+import { LAYOUT_FILE, jsonErrorAt, loadSources, printPositions } from '../index.js';
 
 const load = (layout?: string) => loadSources({ '/w/workspace.topo': 'system s\n', ...(layout === undefined ? {} : { '/w/topo.layout.json': layout }) }, '/w/workspace.topo');
 const warnings = (layout: string) => load(layout).diagnostics.filter((d) => d.code === 'layout-file').map((d) => d.message);
@@ -99,5 +99,37 @@ describe('where the author put the boxes', () => {
     assert.equal(text, '{\n  "version": 1,\n  "views": {\n    "m": {\n      "a": { "x": 1, "y": 2 }\n    }\n  },\n  "sizes": {\n    "a": {\n      "x": { "w": 250, "h": 100 },\n      "y": { "h": 90 }\n    },\n    "z": {\n      "b": { "w": 300 }\n    }\n  }\n}\n');
     assert.deepEqual(load(text).sizes, { a: { x: { w: 250, h: 100 }, y: { h: 90 } }, z: { b: { w: 300 } } });
     assert.ok(!printPositions({ views: {}, sizes: {} }).includes('sizes'));
+  });
+
+  it('says where JSON stops making sense', () => {
+    const at = (text: string) => jsonErrorAt(text);
+    assert.equal(at('{"a": 1}'), undefined);
+    assert.equal(at(' [1, 2.5e3, -4, true, false, null, "x\\"y", {}, []] '), undefined);
+    assert.equal(at('{"a": }'), 6);
+    assert.equal(at('{"a" 1}'), 5);
+    assert.equal(at('{"a": 1,}'), 8);
+    assert.equal(at('{a: 1}'), 1);
+    assert.equal(at('{"a": 1 "b": 2}'), 8);
+    assert.equal(at('[1 2]'), 3);
+    assert.equal(at('[1,'), 3);
+    assert.equal(at('{"a": "open'), 11);
+    assert.equal(at('{"a": "two\nlines"}'), 10);
+    assert.equal(at('{} extra'), 3);
+    assert.equal(at(''), 0);
+    assert.equal(at('{"a": nope}'), 6);
+    assert.equal(at('{'), 1);
+  });
+
+  it('points a warning at the mistake in the file, and at the name it is about', () => {
+    const mistake = load('{\n  "version": 1,\n  "views": {\n    "v": { "a": { "x": 1, "y": } }\n  }\n}\n').diagnostics.find((d) => d.code === 'layout-file')!;
+    assert.equal(mistake.span.start, 62);
+    assert.equal(mistake.span.end, 63);
+    const text = '{"version":1,"views":{"v":{"a":{"x":"1","y":2}}}}';
+    const named = load(text).diagnostics.find((d) => d.code === 'layout-file')!;
+    assert.equal(text.slice(named.span.start, named.span.end), '"a"');
+    const unnamed = load('{"version":2,"views":{}}').diagnostics.find((d) => d.code === 'layout-file')!;
+    assert.deepEqual(unnamed.span, { start: 0, end: 0 });
+    const escaped = load('{"version":1,"views":{"v":{"\\u0061":{"x":"1","y":2}}}}').diagnostics.find((d) => d.code === 'layout-file')!;
+    assert.deepEqual(escaped.span, { start: 0, end: 0 }, 'a name written with an escape is not found in the text, so the warning is for the whole file');
   });
 });

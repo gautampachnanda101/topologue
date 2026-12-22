@@ -32,6 +32,70 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const point = (v: unknown): [number, number] | undefined =>
   Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Math.abs(n) <= LIMIT) ? [v[0] as number, v[1] as number] : undefined;
 
+/**
+ * Where JSON stops making sense: the offset of the first character that does not belong, or the length of the text when it ends too soon.
+ * Newer JavaScript engines say what was wrong but not where, and a person fixing the file needs the place.
+ */
+export function jsonErrorAt(text: string): number | undefined {
+  let i = 0;
+  const fail = (at = i): never => { throw at; };
+  const space = () => { while (i < text.length && ' \n\r\t'.includes(text[i]!)) i++; };
+  const word = () => {
+    if (text[i] !== '"') fail();
+    i++;
+    while (text[i] !== '"') {
+      if (i >= text.length || text[i] === '\n') fail();
+      i += text[i] === '\\' ? 2 : 1;
+    }
+    i++;
+  };
+  const value = (): void => {
+    space();
+    const c = text[i];
+    if (c === '{') {
+      i++;
+      space();
+      if (text[i] === '}') { i++; return; }
+      for (;;) {
+        space(); word(); space();
+        if (text[i] !== ':') fail();
+        i++;
+        value();
+        space();
+        if (text[i] === ',') { i++; continue; }
+        if (text[i] !== '}') fail();
+        i++;
+        return;
+      }
+    } else if (c === '[') {
+      i++;
+      space();
+      if (text[i] === ']') { i++; return; }
+      for (;;) {
+        value();
+        space();
+        if (text[i] === ',') { i++; continue; }
+        if (text[i] !== ']') fail();
+        i++;
+        return;
+      }
+    } else if (c === '"') word();
+    else {
+      const m = /-?\d+(\.\d+)?([eE][+-]?\d+)?|true|false|null/y;
+      m.lastIndex = i;
+      if (!m.test(text)) fail();
+      i = m.lastIndex;
+    }
+  };
+  try {
+    value();
+    space();
+    return i < text.length ? i : undefined;
+  } catch (at) {
+    return at as number;
+  }
+}
+
 /** Reads the layout file. What is good is kept; each thing that is not is skipped with a warning, and that part is laid out automatically. */
 export function loadPositions(fs: FileSystem, file: string, diagnostics: Diagnostic[]): Layout | undefined {
   if (!fs.exists(file)) return undefined;
@@ -51,9 +115,9 @@ export function loadPositions(fs: FileSystem, file: string, diagnostics: Diagnos
   let data: unknown;
   try {
     data = JSON.parse(text);
-  } catch (error) {
-    const at = /position (\d+)/.exec((error as Error).message);
-    warn(`${LAYOUT_FILE} is not valid JSON, so every box is laid out automatically`, undefined, at ? { start: Number(at[1]), end: Number(at[1]) + 1 } : undefined);
+  } catch {
+    const at = jsonErrorAt(text) ?? 0;
+    warn(`${LAYOUT_FILE} is not valid JSON, so every box is laid out automatically`, undefined, { start: Math.min(at, text.length), end: Math.min(at + 1, text.length) });
     return undefined;
   }
   const top = data as { version?: unknown; views?: unknown; routes?: unknown; sizes?: unknown } | null;
