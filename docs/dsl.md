@@ -269,12 +269,58 @@ Topo files say what exists, not where it is drawn: boxes are placed automaticall
 ```
 
 - `"version"` is 1. `"views"` holds one entry for each diagram, named by the view's `id` (`container-view` above), and each entry holds the boxes you placed, named by the path of the element (`shop.web`).
-- `x` and `y` are the top left corner of the box in the diagram's own units, measured from where the diagram starts. They are numbers from 0 to 100000 (a smaller number is drawn at 0), and are kept to one decimal place.
+- `x` and `y` are the top left corner of the box in the diagram's own units, measured from where the diagram starts. They are numbers from -100000 to 100000, kept to one decimal place. A box can sit above or left of where the automatic layout starts; the picture then shifts so the box furthest up and left is at the edge, and every other box keeps its place relative to it.
 - A box that is not listed is placed automatically, and so is every box of a diagram that is not listed. A name that matches no diagram or no box is ignored.
 - A file or an entry that cannot be read is skipped with the warning `layout-file`, and those boxes are placed automatically.
 - Every export that draws a diagram (`svg`, `html`, `png`, `pdf`, `docx`, `markdown`, `confluence` and `notion`) uses the file, and the same files give the same bytes. `topo check --against` therefore compares exports made with your layout. Exports for other tools (Mermaid, Structurizr, PlantUML and so on) do their own layout and ignore it.
 - Only the file beside the root `workspace.topo` is read. A workspace you import keeps its own file for its own diagrams.
 - To go back to automatic placement, press **Auto-arrange this diagram** in the **Edit** tab of the editor, or delete the entry or the file.
+
+### 3.6 Kinds of connection, and following them
+
+An arrow can say what kind of connection it is. Write `type=` after the text:
+
+```topo
+system shop "Shop" {
+  container web "Web"
+  container api "Api"
+  container cache "Cache"
+}
+shop.web -> shop.api "calls"
+shop.api -> shop.cache "needs" type=depends-on
+shop.cache -> shop.api "is part of the api" type=part-of
+```
+
+| Type | Read it as | Other direction |
+|---|---|---|
+| `uses` | A uses B. The default for an arrow with no type. | Used by |
+| `depends-on` | A needs B to work. | Needed by |
+| `part-of` | A is a part of B. | Has parts |
+| `owned-by` | A is owned by B. | Owns |
+| `runs-on` | A runs on B. | Runs |
+
+Some connections are never written as arrows, so you get them without writing anything: nesting is `part-of` (a container is part of its system), `owner` is `owned-by`, and `run` inside a deployment node is `runs-on`. Any other `type=` is an error (`invalid-relation-type`). The steps of a flow have no type.
+
+A `neighbourhood` view draws everything within some steps of one element, following only the kinds of connection you choose:
+
+```topo
+view around-api "Around the api" {
+  type neighbourhood
+  scope shop.api
+  direction both
+  hops 2
+  follow [uses, depends-on]
+}
+```
+
+| Line | Values | Default |
+|---|---|---|
+| `scope` | The element to start from. Needed. | none |
+| `direction` | `uses` follows arrows forwards, `used-by` follows them backwards, `both` does both. | `both` |
+| `hops` | How many steps to follow: a whole number from 1, or `all`. | `2` |
+| `follow` | The types to follow, in a list. | `uses` and `depends-on` |
+
+Nesting, owners and where something runs are left out unless you list them: a picture of what talks to what is easier to read without them. What is inside an element counts as the element's own, so a system reaches whatever its containers reach. An element is drawn once, at its shortest distance. A wrong `direction`, `hops` or `follow` is an error (`invalid-view-direction`, `invalid-view-hops`, `invalid-view-follow`).
 
 ## 4. Scoping and references
 
@@ -282,6 +328,15 @@ Topo files say what exists, not where it is drawn: boxes are placed automaticall
 - Organisation units (`enterprise > org > domain > pod`) form their own namespace, starting from the enterprise.
 - A reference is resolved by looking in the current scope first, then each enclosing scope, then the root. Workspace import aliases (`payments.…`) are checked at the root.
 - IDs must be unique within their parent. The tools report duplicates with both locations.
+- A connection between two things inside the same box can be written inside that box with short names: in `system shop { … }`, `web -> api "calls"` means `shop.web -> shop.api`. When the editor adds a connection for you it writes it that way, in the innermost box both ends share, and puts new boxes and connections after the last one of their kind. Connections between things in different boxes, and every connection in a `flow`, stay at the top level with full names.
+
+```topo
+system shop "Shop" {
+  container web "Web app"
+  container api "API"
+  web -> api "calls"
+}
+```
 
 ## 5. Multi-org, multi-pod modelling
 

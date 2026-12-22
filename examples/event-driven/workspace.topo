@@ -4,3 +4,11 @@ workspace event-driven "Streaming platform" {
   import "./org.topo"
   import "./platform.topo"
 }
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-video-ready "Around video.ready" {
+  type neighbourhood
+  scope bus.video-ready
+  direction both
+  hops 2
+}

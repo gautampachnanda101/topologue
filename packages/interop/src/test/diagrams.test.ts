@@ -50,10 +50,11 @@ describe('diagram exports', () => {
     const svg = el({ getScreenCTM: () => ({ inverse: () => ({}) }) });
     const node = el({ dataset: { path: 'shop.web', id: 'n1' }, getBBox: () => ({ x: 100, y: 100, width: 10, height: 10 }), querySelector: () => ({ textContent: 'Web' }) });
     const view = el({ querySelector: () => svg, querySelectorAll: (sel: string) => (sel === '.node' ? [node] : []), addEventListener() {} });
+    const slot = el({ querySelector: () => svg, querySelectorAll: () => [], addEventListener() {} }), slotTab = el();
     const named: Record<string, Record<string, any>> = {};
     const byId = (id: string) => (named[id] ??= el());
     const document: Record<string, any> = {
-      querySelectorAll: (sel: string) => (sel === '.view' ? [view] : []), getElementById: byId, createElement: () => el(), createElementNS: () => el(),
+      querySelectorAll: (sel: string) => (sel === '.view' ? [view, slot] : sel === '[role=tab]' ? [el(), slotTab] : []), getElementById: byId, createElement: () => el(), createElementNS: () => el(),
       documentElement: el({ dataset: {} }),
     };
     const window: Record<string, any> = { location: { hash: '' }, history: { pushState() {}, replaceState() {} }, addEventListener() {} };
@@ -98,10 +99,11 @@ describe('diagram exports', () => {
       const nodes = { a: at('a', 100, 100), b: at('b', 500, 110), c: at('c', 110, 400), far: at('far', 5000, 100) };
       const svg = el({ getScreenCTM: () => ({ inverse: () => ({}) }) });
       const view = el({ querySelector: () => svg, querySelectorAll: (sel: string) => (sel === '.node' ? Object.values(nodes) : []) });
+      const slot = el({ querySelector: (sel: string) => (sel === 'svg' ? svg : null), querySelectorAll: () => [], addEventListener() {} }), slotTab = el();
       const mini = el({ getScreenCTM: () => ({ inverse: () => ({}) }), replaceChildren(...kids: unknown[]) { this.kids = kids; } });
       const named: Record<string, Record<string, any>> = { mini };
       const document: Record<string, any> = {
-        querySelectorAll: (sel: string) => (sel === '.view' ? [view] : []), getElementById: (id: string) => (named[id] ??= el()),
+        querySelectorAll: (sel: string) => (sel === '.view' ? [view, slot] : sel === '[role=tab]' ? [el(), slotTab] : []), getElementById: (id: string) => (named[id] ??= el()),
         createElement: () => el(), createElementNS: (_: string, tag: string) => el({ tag }), documentElement: el({ dataset: {} }),
       };
       const window: Record<string, any> = { location: { hash: '' }, history: { pushState() {}, replaceState() {} }, addEventListener() {} };
@@ -110,8 +112,33 @@ describe('diagram exports', () => {
       new Function('document', 'window', 'localStorage', 'matchMedia', 'DOMPoint', script)(document, window, { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v) }, () => ({ matches: false }), Point);
       const press = (key: string, target: Record<string, unknown>) => document.onkeydown({ key, target, preventDefault() {} });
       const width = () => Number(svg.attrs.viewBox.split(' ')[2]);
-      return { document, window, svg, view, mini, named, nodes, focused, selected, press, width, stored };
+      return { document, window, svg, view, slot, slotTab, mini, named, nodes, focused, selected, press, width, stored };
     };
+
+    it('shows what is around a box in the spare view, steps it with [ and ], centres it with c, and closes it with Esc', () => {
+      const t = run(), asked: string[] = [];
+      t.window.topologue.aroundKeys = { step: (d: number) => asked.push(`step ${d}`), centre: (p: string) => asked.push(`centre ${p}`), closed: () => asked.push('closed') };
+      const key = (k: string) => t.press(k, { closest: () => null, getAttribute: () => null });
+      key(']');
+      assert.deepEqual(asked, [], 'the keys do nothing on a diagram');
+      t.window.topologue.showAround('Around A (2 boxes)', '<svg></svg>', 'a');
+      assert.equal(t.slot.innerHTML, '<svg></svg>');
+      assert.deepEqual([t.slotTab.hidden, t.slotTab.textContent, t.window.topologue.current(), t.window.topologue.views()], [false, 'Around A (2 boxes)', 1, 1]);
+      assert.equal(t.slot.hidden, false);
+      key(']'); key('[');
+      assert.deepEqual(asked, ['step 1', 'step -1']);
+      key('c');
+      assert.match(t.named.status.textContent, /Choose a box first/);
+      t.slot.querySelector = (sel: string) => (sel === 'svg' ? t.svg : sel === '.node.selected' ? t.nodes.a : null);
+      key('c');
+      assert.deepEqual(asked.slice(2), ['centre a']);
+      key('Escape');
+      assert.equal(t.window.topologue.current(), 1, 'the first Escape only clears the chosen box');
+      t.slot.querySelector = (sel: string) => (sel === 'svg' ? t.svg : null);
+      key('Escape');
+      assert.deepEqual([t.window.topologue.current(), t.slotTab.hidden, asked.at(-1)], [0, true, 'closed']);
+      assert.equal(t.window.topologue.closeAround(), false, 'nothing to close any more');
+    });
 
     it('frames the chosen box when you ask to zoom to it, and does nothing when nothing is chosen', () => {
       const t = run();

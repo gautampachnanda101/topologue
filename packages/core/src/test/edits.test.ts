@@ -267,6 +267,13 @@ describe('every operation', () => {
     const withT = load('import "a.topo"\ns -> t\nsystem t\n', { '/w/a.topo': 'system s' });
     assert.match(applyEdits(withT, [{ op: 'removeElement', element: 's' }]).errors[0]!, /1 reference\(s\) to 's' remain/);
     assert.equal(applyEdits(model, [{ op: 'addElement', kind: 'system', id: 'z' }]).files['/w/a.topo'], 'system s\n\nsystem z\n');
+    const packed = load('person a\nperson b\n\nsystem s\ns -> b\n');
+    assert.equal(applyEdits(packed, [{ op: 'addElement', kind: 'person', id: 'c' }]).files[ROOT], 'person a\nperson b\nperson c\n\nsystem s\ns -> b\n', 'people stay together, packed like the others');
+    assert.equal(applyEdits(packed, [{ op: 'addRelationship', source: 's', target: 'b', label: 'x' }]).files[ROOT], 'person a\nperson b\n\nsystem s\ns -> b\ns -> b "x"\n', 'a connection goes after the other connections');
+    const spaced = load('person a\n\nperson b\n\nsystem s\n');
+    assert.equal(applyEdits(spaced, [{ op: 'addElement', kind: 'person', id: 'c' }]).files[ROOT], 'person a\n\nperson b\n\nperson c\n\nsystem s\n');
+    const lone = load('person a\n');
+    assert.equal(applyEdits(lone, [{ op: 'addElement', kind: 'person', id: 'b' }]).files[ROOT], 'person a\n\nperson b\n', 'a first neighbour is set apart');
     const only = load('workspace w\n');
     assert.equal(applyEdits(only, [{ op: 'addElement', kind: 'system', id: 'z' }]).files[ROOT], 'workspace w\n\nsystem z\n');
   });
@@ -353,5 +360,32 @@ describe('changing a title or description', () => {
     assert.match(error({ op: 'setTitle', element: 's', description: 'x' })!, /title first/);
     assert.match(error({ op: 'setTitle', element: 'adr-d', title: 'x' })!, /no explicit id|decision/);
     assert.match(error({ op: 'setTitle', element: 'nowhere', title: 'x' })!, /Unknown element/);
+  });
+});
+
+describe('typed connections and neighbourhood diagrams', () => {
+  const base = 'system s {\n  container a\n  container b\n}\n';
+  const errors = (op: EditOp) => applyEdits(load(base), [op]).errors;
+
+  it('writes the type of a connection on its line, and nothing for the plain kind', () => {
+    const { text, model } = edit(base, [
+      { op: 'addRelationship', source: 's.a', target: 's.b', label: 'needs', type: 'depends-on' },
+      { op: 'addRelationship', source: 's.b', target: 's.a', label: 'calls', type: 'uses' },
+    ]);
+    assert.match(text, /a -> b "needs" type=depends-on/);
+    assert.match(text, /b -> a "calls"\n/);
+    assert.equal(model.relationships.find((r) => r.label === 'needs')!.properties.type, 'depends-on');
+    assert.match(errors({ op: 'addRelationship', source: 's.a', target: 's.b', type: 'friends' })[0]!, /A connection is uses, depends-on, part-of, owned-by, runs-on/);
+  });
+
+  it('writes how far a neighbourhood diagram follows, and refuses nonsense', () => {
+    const { text, model } = edit(base, [{ op: 'addView', id: 'near', type: 'neighbourhood', scope: 's.a', direction: 'uses', hops: 3, follow: ['uses', 'part-of'] }, { op: 'addView', id: 'far', type: 'neighbourhood', scope: 's.a', hops: 'all' }]);
+    assert.match(text, /view near \{\n  type neighbourhood\n  scope s.a\n  direction uses\n  hops 3\n  follow \[uses, part-of\]\n\}/);
+    assert.match(text, /view far \{\n  type neighbourhood\n  scope s.a\n  hops all\n\}/);
+    assert.deepEqual([model.elements.get('near')!.view!.hops, model.elements.get('far')!.view!.hops, model.elements.get('near')!.view!.follow], [3, 'all', ['uses', 'part-of']]);
+    assert.match(errors({ op: 'addView', id: 'v', type: 'neighbourhood', scope: 's.a', direction: 'up' })[0]!, /uses, used-by or both/);
+    assert.match(errors({ op: 'addView', id: 'v', type: 'neighbourhood', scope: 's.a', hops: 0 })[0]!, /whole number from 1/);
+    assert.match(errors({ op: 'addView', id: 'v', type: 'neighbourhood', scope: 's.a', follow: [] })[0]!, /Follow lists some of/);
+    assert.match(errors({ op: 'addView', id: 'v', type: 'neighbourhood', scope: 's.a', follow: ['x'] })[0]!, /Follow lists some of/);
   });
 });

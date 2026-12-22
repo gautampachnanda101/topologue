@@ -42,7 +42,7 @@ system onboarding "Onboarding" "Opens new accounts" {
   }
 }
 
-accounts.accounts-service -> accounts.ledger "reads and writes"
+accounts.accounts-service -> accounts.ledger "reads and writes" type=depends-on
 accounts.accounts-service -> accounts.statements-store "archives statements"
 accounts.accounts-service.balances -> accounts.ledger "sums the ledger"
 accounts.interest -> accounts.accounts-service.accounts-api "posts interest"

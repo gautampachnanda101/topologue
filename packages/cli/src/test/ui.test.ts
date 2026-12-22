@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { ELEMENT_KINDS, loadSources, loadWorkspace } from '@topologue/core';
-import { CSS, JS, anchorOf, arrangeHtml, datalists, decisionFormHtml, diagramFormHtml, editHint, ruleFormHtml, elementHtml, esc, explorerHtml, formsHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
+import { CSS, PAGE_JS as JS, anchorOf, arrangeHtml, datalists, editHint, elementHtml, esc, explorerHtml, neighbourhoodHtml, overviewHtml, panelHtml, problemsHtml } from '../ui.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
@@ -65,8 +65,8 @@ describe('the explorer', () => {
   it('groups the workspace and marks nothing imported when nothing is', () => {
     const html = explorerHtml(load(hostile));
     assert.match(html, /id="explorer-filter"/);
-    assert.match(html, /<h3>Software <span class="count">2<\/span>/);
-    assert.match(html, /<h3>Organisation /);
+    assert.match(html, /<h2>Software <span class="count">2<\/span>/);
+    assert.match(html, /<h2>Organisation /);
     assert.match(html, /data-select="s\.c"/);
     assert.doesNotMatch(html, /class="lock"/);
   });
@@ -89,7 +89,8 @@ describe('the details of one element', () => {
     assert.match(html, /<h2>.*&#60;img/);
     assert.match(html, /desc &#38; &#60;b&#62;bold/);
     assert.match(html, /<dt>Technology<\/dt><dd>&#60;i&#62;Go/);
-    assert.match(html, /<dt>Team<\/dt><dd><button class="link" data-select="[^"]*p"/);
+    assert.match(html, /<dt>Owner<\/dt><dd><button class="link" data-select="[^"]*p"/);
+    assert.doesNotMatch(html, /<dt>Team<\/dt>/, "the team that is also the owner is not said twice");
     assert.match(html, /<h3>Contains<\/h3>/);
     assert.match(html, /<h3>Connects to<\/h3>[\s\S]*a &#60;b&#62;label/);
     assert.match(html, /<h3>Used by<\/h3>[\s\S]*back/);
@@ -225,6 +226,7 @@ describe('details that only some elements have', () => {
     assert.match(html, /<dt>Criticality<\/dt><dd>high, medium/);
     assert.match(html, /<dt>Workspace<\/dt><dd>platform/);
     assert.match(html, /<dt>Owner<\/dt><dd>ghost<\/dd>/);
+    assert.match(html, /<dt>Team<\/dt><dd><button/, 'a team that is not the owner is still shown');
     assert.match(html, /agreement A-&#60;1&#62;/);
     assert.match(html, /<li>ghost<span/);
     assert.match(html, /imported, read only/);
@@ -265,109 +267,6 @@ describe('the overview and the problems', () => {
   it('shows the count of problems on the tab', () => {
     assert.match(panelHtml(load('system s {\n  owner nobody\n}\n'), false), /id="problem-count" class="count">[1-9]/);
     assert.match(panelHtml(load(CLEAN), false), /id="problem-count" class="count">0</);
-  });
-});
-
-describe('guidance in the Edit tab', () => {
-  const page = panelHtml(load(CLEAN), false);
-  const forms = formsHtml() + diagramFormHtml() + ruleFormHtml() + decisionFormHtml();
-
-  it('opens with the steps of editing, in order, before any form', () => {
-    const guide = /<details id="edit-guide" open>[\s\S]*?<\/details>/.exec(page)?.[0] ?? '';
-    assert.ok(guide, 'there is a guide');
-    const steps = [...guide.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]!);
-    assert.equal(steps.length, 4);
-    assert.match(steps[0]!, /Choose/);
-    assert.match(steps[1]!, /form/);
-    assert.match(steps[2]!, /Add to changes/);
-    assert.match(steps[3]!, /Changes[\s\S]*Save to files/);
-    assert.ok(page.indexOf('id="edit-guide"') < page.indexOf('data-form="addView"'), 'before the forms');
-  });
-
-  it('says what to do before anything is chosen, and that a diagram needs no choice', () => {
-    assert.match(page, /id="edit-target"[^>]*>Nothing is chosen yet\./);
-    assert.match(page, /You can add a diagram below without choosing anything/);
-  });
-
-  it('introduces every form in a sentence, so nobody has to guess what it does', () => {
-    const cards = [...forms.matchAll(/<form data-form="(\w+)">([\s\S]*?)<\/form>/g)];
-    assert.equal(cards.length, 10);
-    for (const [, name, body] of cards) assert.match(body!, /<\/summary><p class="hint">[^<]{30,}<\/p>/, `${name} has no introduction`);
-  });
-
-  it('has a form for a rule and one for a decision, shown without choosing anything', () => {
-    assert.ok(page.includes(arrangeHtml()), 'the Edit tab explains moving boxes and has the Auto-arrange button');
-    assert.match(arrangeHtml(), /drag it[\s\S]*Shift with an arrow key[\s\S]*topo\.layout\.json[\s\S]*id="tidy"[^>]*>Auto-arrange this diagram</);
-    assert.ok(page.indexOf('data-form="addRule"') < page.indexOf('<div id="forms" hidden>'));
-    assert.ok(page.indexOf('data-form="addDecision"') < page.indexOf('<div id="forms" hidden>'));
-    const rule = ruleFormHtml();
-    assert.match(rule, /<option selected>deny relationship<\/option><option>require element<\/option>/);
-    assert.match(rule, /name="where"[^>]*required[^>]*placeholder="target\.kind == datastore"/);
-    assert.match(rule, /name="when"[^>]*placeholder="lifecycle == production"/);
-    assert.match(rule, /<option selected>error<\/option><option>warning<\/option><option>info<\/option>/);
-    assert.match(rule, /Letters, digits, - and _/);
-    assert.match(rule, /exists, and, or, not, in/);
-    const decision = decisionFormHtml();
-    assert.match(decision, /name="path"[^>]*required[^>]*placeholder="\.\/docs\/adr\/0001-use-queues\.md"/);
-    assert.match(decision, /name="affects"[^>]*list="all-paths"/);
-    assert.match(decision, /create the file first|Create the file/i);
-  });
-
-  it('explains the identifier fields and gives each an example to follow', () => {
-    for (const name of ['rename', 'addElement', 'addView']) {
-      const body = new RegExp(`<form data-form="${name}">[\\s\\S]*?</form>`).exec(forms)![0];
-      assert.match(body, /Letters, digits, - and _/, `${name} explains identifiers`);
-      assert.match(body, /<input name="(id|newId)"[^>]*placeholder="[a-z][a-z0-9-]*"/, `${name} has an example`);
-    }
-    assert.match(forms, /name="target"[^>]*placeholder="[^"]+"/);
-    assert.match(forms, /name="label"[^>]*placeholder="[^"]+"/);
-  });
-
-  it('suggests what to do with each kind of thing, and has an answer for a kind it does not know', () => {
-    assert.match(editHint('system'), /container/);
-    assert.match(editHint('person'), /connect/i);
-    assert.match(editHint('container'), /component/);
-    assert.match(editHint('team'), /owns|owner/i);
-    for (const kind of ELEMENT_KINDS) assert.ok(editHint(kind).length > 20, kind);
-    assert.match(editHint('made-up-kind'), /Pick a form below/);
-  });
-
-  it('tells the page which kind was chosen and what to do with it', () => {
-    assert.match(JS, /d\.hint/);
-    assert.match(JS, /d\.kind/);
-    assert.match(JS, /id="edit-hint"|edit-hint/);
-    assert.match(page, /id="edit-hint"/);
-  });
-});
-
-describe('the edit forms', () => {
-  const html = formsHtml();
-
-  it('has one form for each kind of change', () => {
-    for (const name of ['setTitle', 'rename', 'addElement', 'addRelationship', 'setProperty', 'removeProperty', 'removeElement']) {
-      assert.match(html, new RegExp(`data-form="${name}"`), name);
-    }
-  });
-
-  it('keeps the form that adds a diagram out of the ones that wait for a choice, so it is always there', () => {
-    assert.doesNotMatch(html, /data-form="addView"/);
-    assert.match(diagramFormHtml(), /data-form="addView"/);
-    assert.match(diagramFormHtml(), /<option selected>container<\/option>/);
-    const page = panelHtml(load(CLEAN), false);
-    assert.ok(page.indexOf('data-form="addView"') < page.indexOf('<div id="forms" hidden>'), 'before the hidden forms, not inside them');
-  });
-
-  it('offers kinds, lifecycles and visibilities as choices', () => {
-    assert.match(html, /<option selected>container<\/option>/);
-    assert.match(datalists(load(hostile)), /<datalist id="hints-lifecycle"><option>experimental<\/option>/);
-    assert.match(datalists(load(hostile)), /<datalist id="hints-visibility"><option>public<\/option><option>partner<\/option>/);
-    assert.doesNotMatch(html, /<option>workspace<\/option>/);
-  });
-
-  it('offers every element and every team as a pick-list', () => {
-    const lists = datalists(load(hostile));
-    assert.match(lists, /<datalist id="all-paths">[\s\S]*value="s\.c"/);
-    assert.match(lists, /<datalist id="owners"><option value="[^"]*p">/);
   });
 });
 
@@ -452,9 +351,9 @@ describe('the explorer and details, after the review', () => {
 
   it('explains disabled buttons with a line of text, not only a grey button', () => {
     const page = panelHtml(model, false);
-    assert.match(page, /id="bar-hint"[^>]*>Nothing to save yet/);
-    assert.match(page, /id="forms" hidden/);
-    assert.match(page, /Nothing is chosen yet/);
+    assert.match(page, /id="ed-save"[^>]*disabled/);
+    assert.match(page, /id="ed-state" class="state" role="status"/);
+    assert.match(page, /aria-label="Workspace text"/);
     assert.match(CSS, /\[hidden\]\{display:none!important\}/);
     assert.match(CSS, /#explorer\{order:-1;flex:none/);
   });
@@ -485,24 +384,6 @@ describe('the explorer and details, after the review', () => {
     assert.doesNotMatch(problemsHtml(m), /Show /);
   });
 
-  it('folds out only the first form, and labels the forms in plain words', () => {
-    const forms = formsHtml();
-    assert.equal(forms.match(/<details class="card" open>/g)!.length, 1);
-    assert.match(forms, /Add a connection/);
-    assert.match(forms, /Delete this element/);
-    assert.match(forms, /New identifier/);
-  });
-
-  it('has a banner, a tab list that can be driven by keys, and a bar that stays visible', () => {
-    const page = panelHtml(model, false);
-    assert.match(page, /id="banner" role="status" hidden/);
-    assert.match(page, /role="tablist" id="tabs"/);
-    assert.match(page, /id="t-edit"[^>]*tabindex="-1"/);
-    assert.match(page, /id="p-edit"[^>]*tabindex="0"/);
-    assert.match(page, /id="bar"[\s\S]*id="save"/);
-    assert.match(page, /Undo last save<\/button> <button id="redo" disabled>Redo/);
-  });
-
   it('has colours that work in both themes and a layout for small windows', () => {
     assert.match(CSS, /:root\[data-theme=dark\]\{--ok:#6fcf97;--bad:#ff8a80/);
     assert.match(CSS, /@media \(max-width:1100px\)[^}]*#explorer\{display:none/);
@@ -524,8 +405,8 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
     return {
       textContent: '', hidden: false, disabled: false, dataset: {}, className: '', value: '', content: 'tok', listeners, attributes, classes, open: false,
       classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), toggle: (c: string) => (classes.has(c) ? (classes.delete(c), false) : (classes.add(c), true)), contains: (c: string) => classes.has(c) },
-      setAttribute: (k: string, v: string) => { attributes[k] = v; }, getAttribute: (k: string) => attributes[k] ?? '', addEventListener: (t: string, fn: (e: any) => unknown) => listeners.set(t, fn),
-      append() {}, after(el: Fake) { (this.placed ??= []).push(el); }, replaceChildren() {}, reset() {}, focus() { this.focused = true; }, querySelectorAll: () => [], querySelector: () => null,
+      setAttribute: (k: string, v: string) => { attributes[k] = v; if (k === 'class') String(v).split(' ').forEach((c) => classes.add(c)); }, getAttribute: (k: string) => attributes[k] ?? '', addEventListener: (t: string, fn: (e: any) => unknown) => listeners.set(t, fn),
+      kids: [] as Fake[], append(...k: Fake[]) { this.kids.push(...k); (this.placed ??= []).push(...k); }, remove() { this.gone = true; }, closest(sel: string) { const last = sel.split(' ').at(-1)!.split('.').filter(Boolean); return last.every((c) => classes.has(c)) ? this : this.near?.[sel] ?? null; }, after(el: Fake) { (this.placed ??= []).push(el); }, replaceChildren() {}, reset() {}, focus() { this.focused = true; }, querySelectorAll: () => [], querySelector: () => null,
     };
   };
   const byId = (id: string) => {
@@ -547,7 +428,7 @@ function browser(responses: Record<string, unknown>, options: { session?: Record
   const session = new Map(Object.entries(options.session ?? {}));
   const lists = options.lists ?? {};
   const document = {
-    hidden: false, getElementById: byId, createElement: make,
+    hidden: false, getElementById: byId, createElement: make, createElementNS: (_: string, tag: string) => Object.assign(make(), { tag }),
     querySelector: (selector: string) => (selector.includes('svg[data-view]') ? options.svg ?? null : { content: 'tok' }),
     elementFromPoint: () => options.under ?? null,
     querySelectorAll: (selector: string) => (selector.includes('role=tab') ? ['details', 'edit', 'changes', 'problems'].map((n) => byId(`t-${n}`)) : lists[selector] ?? []),
@@ -583,17 +464,271 @@ const tick = () => new Promise((done) => setImmediate(done));
 const element = { json: { html: '<p>Hello</p>', anchor: 'shop.web', readOnly: false, kind: 'container', hint: 'Add components inside it.', title: 'Shop', description: 'Sells' } };
 
 /** Stand-ins for a diagram and its boxes, enough for the page script to measure and move them. A box is drawn 100 across and 200 down; the diagram starts at 32 and 80. */
-const diagram = (view = 'main', origin = '32 80', usable = true) => ({ dataset: { view, origin }, getScreenCTM: () => (usable ? { inverse: () => ({}) } : null), createSVGPoint: () => ({ x: 0, y: 0, matrixTransform() { return { x: this.x, y: this.y }; } }) });
-const box = (path: string, svg: unknown, over: { badge?: boolean; selected?: boolean } = {}) => {
+const diagram = (view = 'main', origin = '32 80', usable = true, parts: { nodes?: unknown[]; edges?: unknown[] } = {}) => ({ querySelectorAll: (sel: string) => (sel === '.node' ? parts.nodes ?? [] : sel === '.edge' ? parts.edges ?? [] : []), dataset: { view, origin }, getScreenCTM: () => (usable ? { inverse: () => ({}) } : null), createSVGPoint: () => ({ x: 0, y: 0, matrixTransform() { return { x: this.x, y: this.y }; } }) });
+const box = (path: string, svg: unknown, over: { badge?: boolean; selected?: boolean; at?: number[] } = {}) => {
   const attrs: Record<string, string> = {};
   const classes = new Set<string>(over.selected ? ['selected'] : []);
-  const rect = { getAttribute: (k: string) => (k === 'x' ? '100' : '200') };
-  const self: any = { dataset: { path }, ownerSVGElement: svg, attrs, classes, closest: (sel: string) => (sel === '.node' ? self : sel === '.badge' && over.badge ? {} : null), querySelector: () => rect,
+  const rect = { getAttribute: (k: string) => ({ x: String(over.at?.[0] ?? 100), y: String(over.at?.[1] ?? 200), width: '200', height: '72' })[k] };
+  const self: any = { dataset: { path, id: path }, ownerSVGElement: svg, attrs, classes, closest: (sel: string) => (sel === '.node' ? self : sel === '.badge' && over.badge ? {} : null), querySelector: () => rect,
     setAttribute: (k: string, v: string) => { attrs[k] = v; }, removeAttribute: (k: string) => { delete attrs[k]; }, classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), contains: (c: string) => classes.has(c) } };
   return self;
 };
 const pointer = (target: unknown, x: number, y: number, extra: Record<string, unknown> = {}) => ({ target, clientX: x, clientY: y, button: 0, pointerType: 'mouse', pointerId: 1, stopPropagation() {}, ...extra });
 const body = (call: { init?: { body?: string } }) => JSON.parse(call.init!.body!) as Record<string, any>;
+
+/** A connector as the page draws it: a line (and the wide invisible one over it), and its text. */
+const connector = (key: string, svg: any, over: { via?: number[][]; label?: number[]; d?: string } = {}) => {
+  const attr = (a: Record<string, string>) => ({ a, getAttribute: (k: string) => a[k], setAttribute: (k: string, v: string | number) => { a[k] = String(v); } });
+  const hit = attr({ d: over.d ?? 'M 0 0 L 100 0' }), line = attr({ d: over.d ?? 'M 0 0 L 100 0' }), text = attr({ x: '50', y: '-6' });
+  const classes = new Set<string>();
+  const self: any = { dataset: { key, ...(over.via ? { via: JSON.stringify(over.via) } : {}), ...(over.label ? { label: JSON.stringify(over.label) } : {}) }, ownerSVGElement: svg, classes,
+    classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c), contains: (c: string) => classes.has(c) },
+    querySelector: (sel: string) => (sel === 'path' ? line : sel === '.label' ? text : sel === 'title' ? { textContent: 'Customer to Shop: uses' } : null), querySelectorAll: () => [hit, line], hit, line, text, closest: (sel: string) => (sel === '.edge' ? self : null) };
+  const pick = (target: any, extra: Record<string, unknown>) => Object.assign(target, { closest: (sel: string) => (sel === '.edge' ? self : Object.hasOwn(extra, sel) ? extra[sel] : null) });
+  pick(hit, {}); pick(line, {}); pick(text, { '.edge .label': text });
+  return self;
+};
+const world = (route: { edges?: { points: number[][]; x: number; y: number }[] } = {}) => {
+  const parts: { nodes: unknown[]; edges: any[] } = { nodes: [], edges: [] };
+  const svg: any = diagram('main', '32 80', true, parts);
+  svg.handles = null;
+  svg.append = (g: any) => { svg.handles = g; g.kids.forEach((k: any) => { k.ownerSVGElement = svg; }); };
+  svg.querySelector = (sel: string) => (sel === '.handles' ? svg.handles : null);
+  const edge = connector('p->shop', svg, { via: [[300, 250]], label: [10, 20] });
+  const plain = connector('shop->db', svg);
+  parts.edges.push(edge, plain);
+  const page = browser({ '/api/layout': { json: { ok: true } }, '/api/layout-preview': { json: { origin: { x: 32, y: 80 }, edges: route.edges ?? [{ points: [[1, 2], [3, 2], [3, 4], [5, 4]], x: 9, y: 8 }, { points: [[10, 20], [30, 40]], x: 11, y: 12 }] } } }, { lists: { '.edge': parts.edges }, svg });
+  const handle = (kind: string, k: number) => svg.handles.kids.find((h: any) => h.dataset.kind === kind && h.dataset.k === String(k));
+  return { svg, edge, plain, page, handle };
+};
+const press = (page: ReturnType<typeof browser>, target: unknown, x: number, y: number) => page.handlers.get('pointerdown')!(pointer(target, x, y));
+const slide = (page: ReturnType<typeof browser>, target: unknown, x: number, y: number) => page.handlers.get('pointermove')!(pointer(target, x, y));
+const lift = (page: ReturnType<typeof browser>, target: unknown, x: number, y: number) => page.handlers.get('pointerup')!(pointer(target, x, y));
+
+describe('lines follow while a box is dragged, and are drawn by the server the way they are saved', () => {
+  it('asks for the lines on every move and draws what comes back, so nothing jumps when the box is let go', async () => {
+    const g = box('shop', diagram('main', '32 80', true, { nodes: [], edges: [] }));
+    const { svg, edge, plain, page } = world();
+    g.ownerSVGElement = svg;
+    press(page, g, 10, 10);
+    slide(page, g, 50, 30);
+    await tick();
+    const ask = page.calls.find((c) => c.url === '/api/layout-preview')!;
+    assert.deepEqual(body(ask), { view: 'main', moves: { shop: { x: 112, y: 144 } } });
+    assert.equal(edge.line.a.d, 'M 1 2 L 3 2 L 3 4 L 5 4');
+    assert.equal(edge.hit.a.d, 'M 1 2 L 3 2 L 3 4 L 5 4', 'the wide invisible line moves with it');
+    assert.deepEqual([edge.text.a.x, edge.text.a.y], ['9', '8']);
+    assert.equal(plain.line.a.d, 'M 10 20 L 30 40');
+    lift(page, g, 50, 30);
+    await tick();
+    assert.equal(page.reloads.length, 1);
+  });
+
+  it('asks again only with the newest place when moves come faster than answers', async () => {
+    const g = box('shop', diagram());
+    const { svg, page } = world();
+    g.ownerSVGElement = svg;
+    press(page, g, 0, 0);
+    slide(page, g, 40, 0);
+    slide(page, g, 80, 0);
+    slide(page, g, 120, 0);
+    await tick();
+    await tick();
+    const asked = page.calls.filter((c) => c.url === '/api/layout-preview').map((c) => body(c).moves.shop.x);
+    assert.ok(asked.length <= 2 && asked.at(-1) === 192, `asked for ${asked}`);
+  });
+
+  it('puts the lines back where they were when the move is refused', async () => {
+    const g = box('shop', diagram());
+    const { svg, edge, page } = world();
+    g.ownerSVGElement = svg;
+    const refused = browser({ '/api/layout': { ok: false, json: { error: 'No.' } }, '/api/layout-preview': { json: { edges: [{ points: [[1, 2], [3, 4]], x: 9, y: 8 }] } } }, { lists: { '.edge': [edge] }, svg });
+    press(refused, g, 0, 0);
+    slide(refused, g, 40, 0);
+    await tick();
+    assert.equal(edge.line.a.d, 'M 1 2 L 3 4');
+    lift(refused, g, 40, 0);
+    await tick();
+    assert.equal(edge.line.a.d, 'M 0 0 L 100 0');
+    assert.deepEqual([edge.text.a.x, edge.text.a.y], ['50', '-6']);
+    assert.equal(refused.byId('toast').textContent, 'No.');
+    assert.ok(page);
+  });
+});
+
+describe('choosing a line, bending it and moving its text', () => {
+  it('chooses a line when it is clicked, and shows a dot on each bend and a faint dot between', () => {
+    const { edge, page, svg, handle } = world();
+    page.byId('tidy-line').disabled = true;
+    press(page, edge.hit, 5, 5);
+    lift(page, edge.hit, 5, 5);
+    assert.ok(edge.classes.has('selected'));
+    assert.equal(page.byId('tidy-line').disabled, false);
+    assert.match(page.byId('line-target').textContent, /^Chosen line: Customer to Shop: uses\. Drag a dot to bend it/);
+    assert.equal(svg.handles.kids.length, 3, 'two faint dots round one bend, and the bend');
+    assert.deepEqual([handle('bend', 0).attributes.cx, handle('bend', 0).attributes.cy], [332, 330], 'a bend is drawn where it was put, measured from where the diagram starts');
+    assert.match(handle('bend', 0).attributes['aria-label'], /^Bend 1\./);
+    assert.match(handle('add', 1).attributes['aria-label'], /^Add a bend here/);
+    const other = svg.querySelectorAll('.edge')[1];
+    press(page, other.hit, 5, 5);
+    lift(page, other.hit, 5, 5);
+    assert.ok(!edge.classes.has('selected'), 'only one line is chosen');
+    assert.equal(svg.handles.kids.length, 1, 'a line with no bends has one faint dot');
+  });
+
+  it('moves a bend by dragging its dot, shows the line following, and keeps it on a grid', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    const dot = handle('bend', 0);
+    press(page, dot, 332, 330);
+    slide(page, dot, 432, 382);
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout-preview')!), { view: 'main', routes: { 'p->shop': { via: [[400, 304]], label: [10, 20] } } });
+    assert.equal(dot.attributes.cx, 432, 'the dot is under the pointer');
+    lift(page, dot, 432, 382);
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'p->shop': { via: [[400, 304]], label: [10, 20] } } });
+    assert.equal(page.session.get('topologue-banner'), 'Bent the line. Undo puts it back.');
+    assert.deepEqual(JSON.parse(page.session.get('topologue-line')!), ['main', 'p->shop'], 'the line is still chosen after the page redraws');
+    assert.equal(page.reloads.length, 1);
+  });
+
+  it('adds a bend by dragging a faint dot, in the place along the line where it was', async () => {
+    const { plain, page, handle } = world();
+    press(page, plain.line, 5, 5);
+    lift(page, plain.line, 5, 5);
+    const dot = handle('add', 0);
+    press(page, dot, 50, 0);
+    slide(page, dot, 220, 140);
+    lift(page, dot, 220, 140);
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'shop->db': { via: [[192, 64]] } } });
+  });
+
+  it('does nothing when a dot is only clicked', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    press(page, handle('bend', 0), 0, 0);
+    lift(page, handle('bend', 0), 1, 1);
+    await tick();
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false);
+  });
+
+  it('takes a bend away on a double-click or Delete, and keeps the text it had', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    let prevented = 0;
+    page.handlers.get('dblclick')!({ target: handle('add', 0), preventDefault: () => prevented++ });
+    page.handlers.get('dblclick')!({ target: handle('bend', 0), preventDefault: () => prevented++ });
+    await tick();
+    assert.equal(prevented, 1, 'only a bend can be double-clicked away');
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'p->shop': { label: [10, 20] } } });
+    const keyed = world();
+    press(keyed.page, keyed.edge.line, 5, 5);
+    lift(keyed.page, keyed.edge.line, 5, 5);
+    const key = (target: unknown, k: string, extra: Record<string, unknown> = {}) => { const e = { target, key: k, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...extra }; keyed.page.handlers.get('keydown')!(e); return e; };
+    assert.equal(key(keyed.handle('add', 0), 'Delete').prevented, false, 'a faint dot has nothing to take away');
+    assert.equal(key(keyed.handle('bend', 0), 'Backspace').prevented, true);
+    await tick();
+    assert.equal(keyed.page.calls.filter((c) => c.url === '/api/layout').length, 1);
+    assert.equal(key(keyed.handle('bend', 0), 'Delete', { altKey: true }).prevented, false);
+  });
+
+  it('moves a dot from the keyboard, 16 at a time, and keeps it after a pause', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    const dot = handle('bend', 0);
+    const key = (target: unknown, k: string) => { const e = { target, key: k, shiftKey: true, altKey: false, ctrlKey: false, metaKey: false, preventDefault() {}, stopPropagation() {} }; page.handlers.get('keydown')!(e); };
+    key(dot, 'ArrowRight');
+    key(dot, 'ArrowDown');
+    key(dot, 'x');
+    await tick();
+    assert.deepEqual(body(page.calls.filter((c) => c.url === '/api/layout-preview').at(-1)!).routes, { 'p->shop': { via: [[320, 264]], label: [10, 20] } });
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false);
+    page.nudges.at(-1)!();
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!).routes, { 'p->shop': { via: [[320, 264]], label: [10, 20] } });
+  });
+
+  it('moves the text of a line by dragging it, and keeps the bends', async () => {
+    const { edge, page } = world();
+    press(page, edge.text, 50, -6);
+    slide(page, edge.text, 90, 24);
+    assert.deepEqual([edge.text.a.x, edge.text.a.y], ['90', '24'], 'the text follows the pointer');
+    lift(page, edge.text, 90, 24);
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'p->shop': { via: [[300, 250]], label: [56, -56] } } });
+    assert.equal(page.session.get('topologue-banner'), 'Moved the text. Undo puts it back.');
+    const click = world();
+    press(click.page, click.plain.text, 50, -6);
+    lift(click.page, click.plain.text, 51, -6);
+    assert.ok(click.plain.classes.has('selected'), 'a click on the text chooses the line');
+  });
+
+  it('leaves the text where the author put it while the lines are redrawn', async () => {
+    const { edge, page, handle } = world();
+    press(page, edge.text, 50, -6);
+    slide(page, edge.text, 90, 24);
+    lift(page, edge.text, 90, 24);
+    await tick();
+    const dot = handle('bend', 0);
+    press(page, dot, 0, 0);
+    slide(page, dot, 40, 40);
+    await tick();
+    assert.deepEqual([edge.text.a.x, edge.text.a.y], ['90', '24']);
+  });
+
+  it('puts one line back to automatic, and clears the choice with Escape', async () => {
+    const { edge, page, svg } = world();
+    press(page, edge.line, 5, 5);
+    lift(page, edge.line, 5, 5);
+    page.byId('tidy-line').onclick();
+    await tick();
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', routes: { 'p->shop': null } });
+    assert.equal(page.session.get('topologue-banner'), 'Put the line back to automatic. Undo puts it back.');
+    const again = world();
+    again.page.byId('tidy-line').onclick();
+    assert.equal(again.page.calls.length, 0, 'with no line chosen the button does nothing');
+    press(again.page, again.edge.line, 5, 5);
+    lift(again.page, again.edge.line, 5, 5);
+    again.page.handlers.get('keydown')!({ target: again.edge.line, key: 'Escape', altKey: false, ctrlKey: false, metaKey: false });
+    assert.ok(!again.edge.classes.has('selected'));
+    assert.equal(again.svg.handles.gone, true);
+    assert.equal(again.page.byId('tidy-line').disabled, true);
+    assert.equal(again.page.byId('line-target').textContent, 'Click a line to bend it, or its text to move it.');
+    assert.ok(svg);
+  });
+
+  it('chooses a line from the keyboard with Enter or Space', () => {
+    const { edge, plain, page } = world();
+    const key = (target: unknown, k: string, extra: Record<string, unknown> = {}) => { const e = { target, key: k, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, prevented: false, preventDefault() { this.prevented = true; }, stopPropagation() {}, ...extra }; page.handlers.get('keydown')!(e); return e; };
+    assert.equal(key(edge.line, 'Enter').prevented, true);
+    assert.ok(edge.classes.has('selected'));
+    assert.equal(key(plain.line, ' ').prevented, true);
+    assert.ok(plain.classes.has('selected') && !edge.classes.has('selected'));
+    assert.equal(key(edge.line, 'a').prevented, false);
+  });
+
+  it('chooses the same line again after the page redraws', () => {
+    const svg: any = diagram('main');
+    svg.append = (g: any) => { svg.handles = g; };
+    svg.querySelector = () => null;
+    const edge = connector('p->shop', svg);
+    const page = browser({}, { lists: { '.edge': [edge] }, session: { 'topologue-line': JSON.stringify(['main', 'p->shop']) } });
+    assert.ok(edge.classes.has('selected'));
+    assert.ok(page);
+    const other = connector('p->shop', diagram('other'));
+    browser({}, { lists: { '.edge': [other] }, session: { 'topologue-line': JSON.stringify(['main', 'p->shop']) } });
+    assert.ok(!other.classes.has('selected'), 'a line of another diagram is not chosen');
+    const wrong = connector('a->b', svg);
+    browser({}, { lists: { '.edge': [wrong] }, session: { 'topologue-line': 'nonsense{' } });
+    assert.ok(!wrong.classes.has('selected'));
+  });
+});
 
 describe('dropping boxes on the page', () => {
   const saved = { '/api/layout': { json: { ok: true, version: 'v2' } } };
@@ -619,14 +754,14 @@ describe('dropping boxes on the page', () => {
     assert.equal(page.session.get('topologue-banner'), 'Moved. Undo puts it back.');
   });
 
-  it('never drops a box left of or above the page', async () => {
+  it('lets a box go above or left of where it started', async () => {
     const g = box('shop', diagram());
     const page = browser(saved);
     page.handlers.get('pointerdown')!(pointer(g, 500, 500));
     page.handlers.get('pointermove')!(pointer(g, 0, 0));
     page.handlers.get('pointerup')!(pointer(g, 0, 0));
     await tick();
-    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!).moves, { shop: { x: 0, y: 0 } });
+    assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!).moves, { shop: { x: -432, y: -376 } });
   });
 
   it('treats a click as a click: no move, and the box is chosen', async () => {
@@ -637,6 +772,28 @@ describe('dropping boxes on the page', () => {
     await tick();
     assert.equal(page.calls.some((c) => c.url === '/api/layout'), false);
     assert.ok(page.calls.some((c) => c.url.startsWith('/api/element?path=shop')));
+  });
+
+  it('still treats a press that wobbles by as much as a drag allows as a click', async () => {
+    const g = box('shop', diagram());
+    const page = browser({ '/api/element': element }, { under: g });
+    page.handlers.get('pointerdown')!(pointer(g, 10, 10));
+    page.handlers.get('pointermove')!(pointer(g, 13, 12));
+    page.handlers.get('pointerup')!(pointer(g, 13, 12));
+    await tick();
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false);
+    assert.ok(page.calls.some((c) => c.url.startsWith('/api/element?path=shop')), 'the box is chosen');
+  });
+
+  it('keeps the Edit tab open when a box is chosen while editing, and shows the forms for it', async () => {
+    const g = box('shop', diagram());
+    const page = browser({ '/api/element': element }, { under: g });
+    page.byId('t-edit').onclick();
+    page.handlers.get('pointerdown')!(pointer(g, 10, 10));
+    page.handlers.get('pointerup')!(pointer(g, 10, 10));
+    await tick();
+    assert.equal(page.byId('t-edit').attributes['aria-selected'], 'true');
+    assert.equal(page.byId('forms').hidden, false);
   });
 
   it('puts the box back and says why when the server refuses', async () => {
@@ -655,7 +812,7 @@ describe('dropping boxes on the page', () => {
     silent.handlers.get('pointermove')!(pointer(h, 40, 0));
     silent.handlers.get('pointerup')!(pointer(h, 40, 0));
     await tick();
-    assert.equal(silent.byId('toast').textContent, 'That box could not be moved.');
+    assert.equal(silent.byId('toast').textContent, 'That could not be changed.');
   });
 
   it('leaves alone what is not a box that can be dragged', () => {
@@ -706,7 +863,7 @@ describe('dropping boxes on the page', () => {
     key(g, 'ArrowRight');
     key(g, 'ArrowDown');
     assert.equal(g.attrs.transform, 'translate(32 16)');
-    assert.equal(page.calls.length, 0, 'nothing is asked until the keys stop');
+    assert.equal(page.calls.some((c) => c.url === '/api/layout'), false, 'nothing is saved until the keys stop');
     page.nudges.at(-1)!();
     await tick();
     assert.deepEqual(body(page.calls.find((c) => c.url === '/api/layout')!), { view: 'main', moves: { shop: { x: 104, y: 136 } } });
@@ -739,7 +896,7 @@ describe('dropping boxes on the page', () => {
     await page.byId('tidy').onclick();
     assert.deepEqual(body(page.calls[0]!), { view: 'landscape', reset: true });
     assert.equal(page.reloads.length, 1);
-    assert.equal(page.session.get('topologue-banner'), 'Arranged automatically. Undo puts the boxes back.');
+    assert.equal(page.session.get('topologue-banner'), 'Arranged automatically. Undo puts everything back.');
   });
 
   it('says so when there is nothing to arrange', async () => {
@@ -758,43 +915,15 @@ describe('dropping boxes on the page', () => {
 describe('the page script', () => {
   it('is valid and starts without touching anything it should not', () => {
     const page = browser({});
-    assert.equal(page.byId('staged-count').textContent, '0');
-    assert.equal(page.byId('preview').disabled, true);
-    assert.equal(page.byId('staged-empty').hidden, false);
-    assert.equal(page.byId('bar-count').textContent, 'No changes yet');
     assert.equal(page.byId('banner').hidden, false, 'the stand-in starts every element visible; the real banner starts hidden in the markup');
-  });
-
-  it('shows the details of what you click, fills the title form and reveals it on the diagram', async () => {
-    const page = browser({ '/api/element': element });
-    await page.select('shop.web');
-    await tick();
-    assert.equal(page.byId('p-details').innerHTML, '<p>Hello</p>');
-    assert.equal(page.byId('edit-target').textContent, 'Changing Shop (container, shop.web)');
-    assert.equal(page.byId('edit-hint').textContent, 'Add components inside it.');
-    assert.equal(page.byId('edit-hint').hidden, false);
-    assert.equal(page.byId('in-title').value, 'Shop');
-    assert.equal(page.byId('in-description').value, 'Sells');
-    assert.equal(page.byId('forms').hidden, false);
-    assert.deepEqual(page.revealed, ['shop.web']);
-    assert.match(page.calls[0]!.url, /^\/api\/element\?path=shop\.web$/);
   });
 
   it('shows the details of something that is not drawn without hunting for it on the diagram', async () => {
     const page = browser({ '/api/element': { json: { ...element.json, anchor: null } } });
     await page.select('contracts.orders-api');
-    assert.equal(page.byId('p-details').innerHTML, '<p>Hello</p>');
+    assert.equal(page.byId('p-card').innerHTML, '<p>Hello</p>');
     assert.deepEqual(page.revealed, []);
     assert.equal(page.byId('toast').textContent, '', 'no scolding');
-  });
-
-  it('hides the forms for something imported and says why', async () => {
-    const page = browser({ '/api/element': { json: { html: '', readOnly: true } } });
-    await page.select('lib.x');
-    assert.equal(page.byId('forms').hidden, true);
-    assert.equal(page.byId('edit-target').textContent, 'lib.x is imported, so it is read only.');
-    assert.equal(page.byId('edit-hint').hidden, true, 'no suggestion for something you cannot change');
-    assert.equal(page.byId('in-title').value, '');
   });
 
   it('says so when the details cannot be loaded', async () => {
@@ -803,7 +932,7 @@ describe('the page script', () => {
     assert.equal(refused.byId('toast').textContent, 'Could not load a.');
     const offline = browser({}, { fail: true });
     await offline.select('a');
-    assert.equal(offline.byId('toast').textContent, 'Could not load a.');
+    assert.equal(offline.byId('toast').textContent, 'The server is not answering. Is topo serve still running? Start it again and reload this page.');
   });
 
   it('opens the Edit tab from the details, and shows the element on the diagram again', async () => {
@@ -820,199 +949,6 @@ describe('the page script', () => {
     assert.deepEqual(bare.revealed, []);
   });
 
-  it('asks you to pick something first', () => {
-    const page = browser({});
-    page.handlers.get('submit')!(page.form('rename', { newId: 'x' }));
-    assert.equal(page.byId('toast').textContent, 'Click a box or a list item first.');
-    assert.equal(page.byId('staged-count').textContent, '0');
-  });
-
-  it('adds a rule and a decision without anything being chosen first', async () => {
-    const items: Fake[] = [];
-    const page = browser({});
-    page.byId('staged').append = (li: Fake) => items.push(li);
-    page.handlers.get('submit')!(page.form('addRule', { id: 'owned', title: 'Has an owner', check: 'require element', when: 'lifecycle == production', where: 'owner exists', severity: 'error' }));
-    page.handlers.get('submit')!(page.form('addRule', { id: 'plain', title: 'No datastores', check: 'deny relationship', when: '', where: 'target.kind == datastore', severity: 'warning' }));
-    page.handlers.get('submit')!(page.form('addDecision', { path: './adr/0001.md', affects: 'shop, shop.web ,' }));
-    page.handlers.get('submit')!(page.form('addDecision', { path: './adr/0002.md', affects: '' }));
-    assert.equal(page.byId('staged-count').textContent, '4');
-    page.byId('t-changes').onclick();
-    const saved = JSON.parse(page.session.get('topologue-ui')!) as { staged: unknown[] };
-    assert.deepEqual(saved.staged, [
-      { op: 'addRule', id: 'owned', title: 'Has an owner', check: 'require element', when: 'lifecycle == production', where: 'owner exists', severity: 'error' },
-      { op: 'addRule', id: 'plain', title: 'No datastores', check: 'deny relationship', where: 'target.kind == datastore', severity: 'warning' },
-      { op: 'addDecision', path: './adr/0001.md', affects: ['shop', 'shop.web'] },
-      { op: 'addDecision', path: './adr/0002.md' },
-    ]);
-    const words = items.slice(-4).map((li) => li.textContent as string);
-    assert.match(words[0]!, /^Add the rule owned \(“Has an owner”\)/);
-    assert.match(words[2]!, /^Record the decision \.\/adr\/0001\.md affecting shop, shop\.web/);
-    assert.match(words[3]!, /^Record the decision \.\/adr\/0002\.md /);
-  });
-
-  it('adds a diagram without anything being chosen first', async () => {
-    const page = browser({});
-    page.handlers.get('submit')!(page.form('addView', { type: 'container', id: 'shop-inside', title: 'Inside', scope: 'shop' }));
-    assert.equal(page.byId('staged-count').textContent, '1');
-    assert.equal(page.byId('toast').textContent, 'Added. 1 waiting to be saved.');
-    page.handlers.get('submit')!(page.form('addView', { type: 'landscape', id: 'all', title: '', scope: '' }));
-    assert.equal(page.byId('staged-count').textContent, '2');
-    page.byId('t-changes').onclick();
-    const saved = JSON.parse(page.session.get('topologue-ui')!) as { staged: unknown[] };
-    assert.deepEqual(saved.staged, [{ op: 'addView', id: 'shop-inside', type: 'container', scope: 'shop', title: 'Inside' }, { op: 'addView', id: 'all', type: 'landscape' }]);
-  });
-
-  it('collects changes, checks them on its own, and saves', async () => {
-    const page = browser({
-      '/api/element': element,
-      '/api/preview': { json: { ok: true, version: 'v1', diff: '+a\n-b\n@@ x\n', errors: [], introduced: [], warnings: ['careful'], files: 2 } },
-      '/api/save': { json: { ok: true, files: 2 } },
-    });
-    await page.select('a');
-    const submit = page.handlers.get('submit')!;
-    submit(page.form('setTitle', { title: ' New ', description: '' }));
-    submit(page.form('rename', { newId: 'b' }));
-    submit(page.form('addElement', { kind: 'container', id: 'c', title: '' }));
-    submit(page.form('addRelationship', { target: 'z', label: 'calls' }, { elements: { async: { checked: true } } }));
-    submit(page.form('setProperty', { key: 'owner', value: 'p' }));
-    submit(page.form('removeProperty', { key: 'owner' }));
-    submit(page.form('removeElement', {}));
-    assert.equal(page.byId('staged-count').textContent, '7');
-    assert.equal(page.byId('bar-count').textContent, '7 changes waiting');
-    assert.equal(page.byId('toast').textContent, 'Added. 7 waiting to be saved.');
-
-    const check = page.timers.at(-1)!;
-    await check();
-    const preview = page.calls.find((c) => c.url === '/api/preview')!;
-    assert.equal(preview.init!.headers!['x-topologue-token'], 'tok');
-    assert.deepEqual(JSON.parse(preview.init!.body!).ops, [
-      { op: 'setTitle', element: 'a', title: 'New' }, { op: 'rename', element: 'a', newId: 'b' },
-      { op: 'addElement', parent: 'a', kind: 'container', id: 'c' }, { op: 'addRelationship', source: 'a', target: 'z', label: 'calls', async: true },
-      { op: 'setProperty', element: 'a', key: 'owner', value: 'p' }, { op: 'removeProperty', element: 'a', key: 'owner' }, { op: 'removeElement', element: 'a' },
-    ]);
-    assert.equal(page.byId('save').disabled, false);
-    assert.match(page.byId('note').textContent, /Preview OK: 2 files will change\..*careful/);
-    assert.equal(page.byId('note').attributes.role, 'status');
-
-    await page.byId('save').onclick();
-    assert.equal(JSON.parse(page.calls.find((c) => c.url === '/api/save')!.init!.body!).version, 'v1');
-    assert.equal(page.reloads.length, 1);
-    assert.equal(page.session.get('topologue-banner'), 'Saved 7 changes to 2 files.');
-    assert.deepEqual(JSON.parse(page.session.get('topologue-ui')!).staged, []);
-  });
-
-  it('says "1 change" and "1 file" in the singular', async () => {
-    const page = browser({ '/api/element': element, '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } }, '/api/save': { json: { ok: true, files: 1 } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    assert.equal(page.byId('bar-count').textContent, '1 change waiting');
-    await page.byId('preview').onclick();
-    assert.match(page.byId('note').textContent, /1 file will change/);
-    await page.byId('save').onclick();
-    assert.equal(page.session.get('topologue-banner'), 'Saved 1 change to 1 file.');
-  });
-
-  it('reports a refused check as an alert, and will not save', async () => {
-    const page = browser({
-      '/api/element': element,
-      '/api/preview': { json: { ok: false, version: 'v', diff: '', errors: ['Unknown element'], introduced: ['bad'], warnings: [], files: 0 } },
-    });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await page.byId('preview').onclick();
-    assert.equal(page.byId('save').disabled, true);
-    assert.match(page.byId('note').textContent, /Not saved yet: Unknown element; bad/);
-    assert.equal(page.byId('note').attributes.role, 'alert');
-    assert.match(page.byId('note').className, /bad/);
-    await page.byId('save').onclick();
-    assert.equal(page.calls.some((c) => c.url === '/api/save'), false, 'save must wait for a good check');
-  });
-
-  it('shows what the server says when the request itself is refused, and keeps the changes', async () => {
-    const page = browser({ '/api/element': element, '/api/preview': { json: { error: 'Send JSON.' } }, '/api/save': { json: { ok: false, error: 'stale' } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await page.byId('preview').onclick();
-    assert.equal(page.byId('note').textContent, 'Send JSON.');
-    assert.equal(page.byId('staged-count').textContent, '1');
-  });
-
-  it('keeps the changes and says so when the server cannot be reached', async () => {
-    const page = browser({ '/api/element': element }, { fail: true });
-    page.handlers.get('submit')!(page.form('addElement', { kind: 'system', id: 's', title: '' }));
-    await page.byId('preview').onclick();
-    assert.match(page.byId('note').textContent, /did not answer.*still here/);
-    assert.equal(page.byId('staged-count').textContent, '1');
-  });
-
-  it('refuses a stale save and shows the reason', async () => {
-    const page = browser({
-      '/api/element': element,
-      '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } },
-      '/api/save': { json: { ok: false, errors: ['e1'], introduced: ['e2'] } },
-    });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await page.byId('preview').onclick();
-    await page.byId('save').onclick();
-    assert.match(page.byId('note').textContent, /Not saved: e1; e2/);
-    assert.equal(page.reloads.length, 0);
-    const bare = browser({
-      '/api/element': element,
-      '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } },
-      '/api/save': { json: { ok: false } },
-    });
-    await bare.select('a');
-    bare.handlers.get('submit')!(bare.form('removeElement', {}));
-    await bare.byId('preview').onclick();
-    await bare.byId('save').onclick();
-    assert.equal(bare.byId('note').textContent, 'Not saved: ');
-  });
-
-  it('ignores a check that was overtaken by a newer change', async () => {
-    const page = browser({ '/api/element': element, '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    const pending = page.byId('preview').onclick();
-    page.byId('discard').onclick();
-    await pending;
-    assert.equal(page.byId('save').disabled, true);
-  });
-
-  it('removes a staged change, or all of them', async () => {
-    const page = browser({ '/api/element': element });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    page.byId('discard').onclick();
-    assert.equal(page.byId('staged-count').textContent, '0');
-    assert.equal(page.byId('staged-empty').hidden, false);
-    page.byId('preview').onclick();
-    assert.equal(page.calls.filter((c) => c.url === '/api/preview').length, 0, 'nothing to check');
-  });
-
-  it('describes each kind of change in words', async () => {
-    const kept: string[] = [];
-    const items: Fake[] = [];
-    const page = browser({ '/api/element': element });
-    page.byId('staged').append = (li: Fake) => items.push(li);
-    await page.select('a');
-    const submit = page.handlers.get('submit')!;
-    submit(page.form('setTitle', { title: 'T', description: 'D' }));
-    submit(page.form('setTitle', { title: '', description: 'D' }));
-    submit(page.form('rename', { newId: 'b' }));
-    submit(page.form('addElement', { kind: 'system', id: 's', title: '' }));
-    submit(page.form('addRelationship', { target: 'z' }));
-    submit(page.form('addRelationship', { target: 'z' }, { elements: { async: { checked: true } } }));
-    submit(page.form('setProperty', { key: 'k', value: 'v' }));
-    submit(page.form('removeProperty', { key: 'k' }));
-    submit(page.form('removeElement', {}));
-    kept.push(...items.slice(-9).map((li) => li.textContent as string));
-    assert.deepEqual(kept.map((t) => t.trim()), [
-      'Set title of a to “T” and its description', 'Set title of a and its description', 'Rename a to b', 'Add system s inside a', 'Connect a -> z', 'Connect a ~> z',
-      'Set k of a to v', 'Remove k from a', 'Remove a',
-    ]);
-  });
-
   it('undoes the last save, or says why it cannot', async () => {
     const yes = browser({ '/api/undo': { json: { ok: true } } });
     await yes.byId('undo').onclick();
@@ -1021,8 +957,6 @@ describe('the page script', () => {
     const no = browser({ '/api/undo': { json: { ok: false, error: 'Nothing to undo.' } } });
     await no.byId('banner-undo').onclick();
     assert.equal(no.byId('toast').textContent, 'Nothing to undo.');
-    assert.equal(no.byId('note').textContent, 'Nothing to undo.');
-    assert.equal(no.byId('note').attributes.role, 'alert');
     assert.equal(no.reloads.length, 0);
   });
 
@@ -1067,7 +1001,7 @@ describe('the page script', () => {
 
   it('shows the picture\'s own panel under the element details, and follows a link to another box', async () => {
     const page = browser({ '/api/element': element });
-    assert.deepEqual(page.byId('p-details').placed, [page.byId('details')], 'the picture panel sits right after the details');
+    assert.deepEqual(page.byId('p-details').placed, [page.byId('details')], 'the picture panel sits inside the details tab, under the element card');
     page.window.topologue.described('a');
     await tick();
     assert.equal(page.calls.filter((c) => c.url.startsWith('/api/element')).length, 1, 'another element: its details are fetched');
@@ -1075,29 +1009,6 @@ describe('the page script', () => {
     const before = page.calls.length;
     page.window.topologue.described('a');
     assert.equal(page.calls.length, before, 'the same element: nothing to fetch');
-  });
-
-  it('keeps the selection, the tab, the view, the filter and the changes across a reload', async () => {
-    const page = browser({ '/api/element': element, '/api/preview': { json: { ok: true, version: 'v', diff: '', errors: [], introduced: [], warnings: [], files: 1 } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    page.byId('t-changes').onclick();
-    page.byId('explorer-filter').value = 'shop';
-    const saved = JSON.parse(page.session.get('topologue-ui')!) as Record<string, unknown>;
-    assert.deepEqual([saved.selected, saved.tab, saved.view], ['a', 't-changes', 2]);
-    assert.deepEqual(saved.staged, [{ op: 'removeElement', element: 'a' }]);
-    assert.deepEqual(saved.boxes, { 2: [10, 20, 300, 200] }, 'pan and zoom are kept across a reload');
-
-    const again = browser({ '/api/element': element }, { session: { 'topologue-ui': JSON.stringify({ ...saved, filter: 'shop' }) } });
-    await tick();
-    await tick();
-    assert.equal(again.byId('staged-count').textContent, '1');
-    assert.equal(again.byId('explorer-filter').value, 'shop');
-    assert.equal(again.byId('edit-target').textContent, 'Changing Shop (container, a)');
-    assert.equal(again.byId('p-changes').hidden, false);
-    assert.ok(again.revealed.includes('view 2'));
-    assert.ok(again.revealed.includes('boxes {"2":[10,20,300,200]}'), 'pan and zoom come back');
-    assert.equal(again.timers.length, 1, 'the restored changes are checked again');
   });
 
   it('does not restore a tab number the workspace does not have', async () => {
@@ -1109,64 +1020,21 @@ describe('the page script', () => {
   });
 
   it('keeps the saved state to the workspace it was saved in', async () => {
-    const other = JSON.stringify({ at: '?workspace=acme-retail', view: 2, selected: 'a', staged: [{ op: 'removeElement', element: 'a' }], filter: 'shop' });
+    const other = JSON.stringify({ at: '?workspace=acme-retail', view: 2, selected: 'a', filter: 'shop' });
     const moved = browser({ '/api/element': element }, { session: { 'topologue-ui': other }, search: '?workspace=acme-payments' });
     await tick();
-    assert.equal(moved.byId('staged-count').textContent, '0', 'changes staged in another workspace are not carried over');
     assert.equal(moved.byId('explorer-filter').value, '');
     assert.deepEqual(moved.revealed.filter((r) => r.startsWith('view')), []);
     const same = browser({ '/api/element': element }, { session: { 'topologue-ui': other }, search: '?workspace=acme-retail' });
-    assert.equal(same.byId('staged-count').textContent, '1', 'the same workspace still restores');
+    assert.equal(same.byId('explorer-filter').value, 'shop', 'the same workspace still restores');
   });
 
   it('survives rubbish in the saved state', async () => {
     const broken = browser({}, { session: { 'topologue-ui': '{nope' } });
-    assert.equal(broken.byId('staged-count').textContent, '0');
-    const odd = browser({}, { session: { 'topologue-ui': JSON.stringify({ staged: [{ op: 'constructor' }, null, { op: 7 }, { op: 'removeElement', element: 'a' }], filter: 7, tab: 't-problems' }) } });
-    assert.equal(odd.byId('staged-count').textContent, '1');
+    assert.equal(broken.byId('explorer-filter').value, '');
+    const odd = browser({}, { session: { 'topologue-ui': JSON.stringify({ filter: 7, tab: 't-problems' }) } });
     assert.equal(odd.byId('explorer-filter').value, '');
     assert.equal(odd.byId('p-problems').hidden, false);
-    const notList = browser({}, { session: { 'topologue-ui': JSON.stringify({ staged: 'x', view: 0 }) } });
-    assert.equal(notList.byId('staged-count').textContent, '0');
-  });
-
-  it('warns before leaving with changes that are not saved', async () => {
-    const page = browser({ '/api/element': element });
-    const leave = page.windowHandlers.get('beforeunload')!;
-    const idle = { prevented: false, returnValue: undefined as unknown, preventDefault() { this.prevented = true; } };
-    leave(idle);
-    assert.equal(idle.prevented, false);
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    const busy = { prevented: false, returnValue: undefined as unknown, preventDefault() { this.prevented = true; } };
-    leave(busy);
-    assert.equal(busy.prevented, true);
-    assert.equal(busy.returnValue, '');
-  });
-
-  it('does not warn when the page reloads itself', async () => {
-    const page = browser({ '/api/element': element, '/api/undo': { json: { ok: true } } });
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await page.byId('undo').onclick();
-    const event = { prevented: false, preventDefault() { this.prevented = true; } };
-    page.windowHandlers.get('beforeunload')!(event);
-    assert.equal(event.prevented, false);
-  });
-
-  it('reloads when the files change, unless changes are waiting or the tab is hidden', async () => {
-    const page = browser({ '/api/version': { json: { version: 'new' } }, '/api/element': element });
-    const poll = page.intervals[0]! as () => Promise<void>;
-    await poll();
-    assert.equal(page.reloads.length, 1);
-    await page.select('a');
-    page.handlers.get('submit')!(page.form('removeElement', {}));
-    await poll();
-    assert.equal(page.reloads.length, 1, 'changes are waiting');
-    page.byId('discard').onclick();
-    const offline = browser({}, { fail: true });
-    await (offline.intervals[0]! as () => Promise<void>)();
-    assert.equal(offline.reloads.length, 0);
   });
 
   it('filters the list, opens what holds a match, and says when nothing matches', () => {
@@ -1235,24 +1103,6 @@ describe('the page script', () => {
     assert.equal(page.byId('list-toggle').attributes['aria-expanded'], 'false');
   });
 
-  it('suggests values that fit the property being set', () => {
-    const page = browser({});
-    const input = page.handlers.get('input')!;
-    const field = (name: string, value: string, inForm = true) => ({ target: { name, value, closest: () => (inForm ? {} : null) } });
-    input(field('key', 'lifecycle'));
-    assert.equal(page.byId('in-value').attributes.list, 'hints-lifecycle');
-    input(field('key', ' visibility '));
-    assert.equal(page.byId('in-value').attributes.list, 'hints-visibility');
-    input(field('key', 'owner'));
-    assert.equal(page.byId('in-value').attributes.list, 'owners');
-    input(field('key', 'technology'));
-    assert.equal(page.byId('in-value').attributes.list, '');
-    input(field('key', 'owner', false));
-    input({ target: { name: 'other', value: 'owner', closest: () => ({}) } });
-    input({ target: null });
-    assert.equal(page.byId('in-value').attributes.list, '');
-  });
-
   it('selects a box by clicking or pressing a key on it, but not after dragging', async () => {
     const page = browser({ '/api/element': element });
     const node = { dataset: { path: 'shop.web' } };
@@ -1298,5 +1148,108 @@ loose -> api "also calls"
     const html = elementHtml(model, 'loose')!;
     assert.doesNotMatch(html, /Layer<\/dt>|Reaches into the layers|Reached from the layers/);
     assert.doesNotMatch(elementHtml(model, 'web')!, /Reached from the layers/, 'the top layer has nothing above it');
+  });
+});
+
+describe('every kind of connection has its own lists in the details', () => {
+  const model = loadSources({
+    '/w/workspace.topo': `workspace w "W" {
+}
+team ops "Operations"
+system shop "Shop" {
+  owner ops
+  container api "Api"
+  container cache "Cache"
+  container job "Job"
+}
+shop.api -> shop.cache "needs" type=depends-on
+shop.api -> shop.job "kicks off"
+shop.job -> shop.api "belongs to" type=part-of
+deployment live "Live" {
+  node host "Host" {
+    run shop.api
+  }
+}
+`,
+  }, '/w/workspace.topo');
+  const heading = (html: string, title: string) => new RegExp(`<h3>${title}</h3><ul class="links">([\\s\\S]*?)</ul>`).exec(html)?.[1];
+
+  it('names depends-on both ways, and keeps the plain arrows under their old names', () => {
+    const api = elementHtml(model, 'shop.api')!;
+    assert.match(heading(api, 'Depends on')!, /data-select="shop.cache"/);
+    assert.match(heading(elementHtml(model, 'shop.cache')!, 'Needed by')!, /data-select="shop.api"/);
+    assert.match(heading(api, 'Connects to')!, /data-select="shop.job".*“kicks off”/);
+    assert.match(heading(elementHtml(model, 'shop.job')!, 'Used by')!, /data-select="shop.api"/);
+  });
+
+  it('lists what a written part-of arrow joins, and what nesting says about the whole', () => {
+    assert.match(heading(elementHtml(model, 'shop.job')!, 'Part of')!, /data-select="shop.api"/);
+    assert.match(heading(elementHtml(model, 'shop.api')!, 'Has parts')!, /data-select="shop.job"/);
+    assert.match(heading(elementHtml(model, 'shop.api')!, 'Part of')!, /data-select="shop"/);
+    assert.doesNotMatch(elementHtml(model, 'shop')!, /<h3>Has parts<\/h3>/, 'its parts are under Contains');
+  });
+
+  it('lists what a team owns and what runs on a node, and where an element runs', () => {
+    assert.match(heading(elementHtml(model, 'ops')!, 'Owns')!, /data-select="shop"/);
+    assert.match(heading(elementHtml(model, 'shop.api')!, 'Runs on')!, /data-select="live.host"/);
+    assert.match(heading(elementHtml(model, 'live.host')!, 'Runs')!, /data-select="shop.api"/);
+    assert.doesNotMatch(elementHtml(model, 'shop.api')!, /<h3>Owned by<\/h3>/, 'the owner is in the facts above');
+  });
+});
+
+describe('following connections from one element', () => {
+  const model = loadSources({
+    '/w/workspace.topo': `workspace w "W" {
+}
+person p "Pat"
+system s "Shop" {
+  container web "Web"
+  container api "Api"
+  container db "Db"
+}
+p -> s.web "browses"
+s.web -> s.api "calls"
+s.api ~> s.db "stores <b>"
+s.api -> s.web "belongs to" type=part-of
+`,
+  }, '/w/workspace.topo');
+
+  it('has controls in the details of every element, closed until asked for', () => {
+    const html = elementHtml(model, 's.api')!;
+    assert.match(html, /<details class="follow" data-path="s.api"><summary>Follow the connections<\/summary>/);
+    assert.match(html, /data-follow-direction="both" aria-pressed="true"/);
+    assert.match(html, /data-follow-hops="2" aria-pressed="true"/);
+    assert.equal((html.match(/data-follow-type=/g) ?? []).length, 5);
+    assert.match(html, /data-follow-keep/);
+    assert.match(html, /<button type="button" data-follow-draw aria-pressed="false">Draw it on the picture<\/button>/);
+    assert.match(html, /\[ and \] show fewer or more steps, c centres it on the chosen box, Esc closes it\./);
+  });
+
+  it('lists what is reached under the name of each kind of connection, and how far away it is', () => {
+    const html = neighbourhoodHtml(model, 's.api', { hops: 2, follow: ['uses'] })!;
+    assert.match(html, /3 things within 2 steps of Api/);
+    assert.match(html, /<h4>Connects to<\/h4><ul class="hops"><li class="hop1"><button class="link" data-select="s.db">Db<\/button><span class="muted"> “stores &#60;b&#62;” · asynchronous<\/span>/);
+    assert.match(html, /<h4>Used by<\/h4>.*data-select="s.web">Web.*<li class="hop2"><button class="link" data-select="p">Pat<\/button><span class="muted"> via Web/);
+  });
+
+  it('says so when nothing is connected that way, and counts a single thing in the singular', () => {
+    assert.match(neighbourhoodHtml(model, 's.api', { direction: 'uses', hops: 1, follow: ['runs-on'] })!, /Nothing is connected to Api in this way\./);
+    assert.match(neighbourhoodHtml(model, 'p', { direction: 'uses', hops: 1, follow: ['uses'] })!, /1 thing within 1 step of Pat/);
+    assert.match(neighbourhoodHtml(model, 'p', { follow: ['uses'], hops: Infinity })!, /within any distance of Pat/);
+    assert.match(neighbourhoodHtml(model, 'p', {})!, /within 2 steps/);
+    assert.equal(neighbourhoodHtml(model, 'nowhere', {}), undefined);
+  });
+
+  it('says nothing about a connection with no label, and names the step an asynchronous one went through', () => {
+    const plain = loadSources({ '/w/workspace.topo': 'workspace w "W" {\n}\nsystem a "A"\nsystem b "B"\nsystem c "C"\na -> b\nb ~> c "later"\n' }, '/w/workspace.topo');
+    const html = neighbourhoodHtml(plain, 'a', { direction: 'uses', hops: 2, follow: ['uses'] })!;
+    assert.match(html, /<li class="hop1"><button class="link" data-select="b">B<\/button><span class="muted"><\/span>/);
+    assert.match(html, /<li class="hop2"><button class="link" data-select="c">C<\/button><span class="muted"> via B<\/span>/);
+    assert.doesNotMatch(html, /asynchronous/);
+  });
+
+  it('names the other kinds both ways', () => {
+    const html = neighbourhoodHtml(model, 's.web', { hops: 1, follow: ['part-of'] })!;
+    assert.match(html, /<h4>Has parts<\/h4>.*data-select="s.api"/);
   });
 });

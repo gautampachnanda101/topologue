@@ -15,8 +15,27 @@ A view is one diagram. Topologue draws these kinds:
 | `component` | What is this container made of? | Yes |
 | `dynamic` | What happens, step by step? (a flow) | Yes |
 | `deployment` | Where does it run? | No |
+| `neighbourhood` | What is around this box, a few steps out? | Yes |
 
 There are also catalogues and reference views for APIs, events, data, decisions and rules. See [APIs and events](../guides/apis-and-events.md) and [Governance](governance.md).
+
+## Follow the connections around one box
+
+A `neighbourhood` view starts at one box and follows its connections outwards, a few steps in each direction. Use it to answer "what breaks if this goes down?" or "what does this depend on?".
+
+```topo
+view around-api "Around the api" {
+  type neighbourhood
+  scope shop.api
+  direction both
+  hops 2
+  follow [uses, depends-on]
+}
+```
+
+`direction` is `uses`, `used-by` or `both`. `hops` is a number from 1, or `all`. `follow` lists the kinds of connection to follow: `uses`, `depends-on`, `part-of`, `owned-by` and `runs-on`. Left out, it follows `uses` and `depends-on`, so the picture shows what talks to what. [Kinds of connection](../dsl.md) says how to write them. You do not have to write this by hand: select a box in the browser, open **Follow the connections** in the side panel, choose, and press **Add this as a diagram**.
+
+In the interactive page you do not have to write the view first. **Follow the connections** in the details has **Draw it on the picture**, which draws the same thing around the box you have chosen, on the spot and without saving it. Press **Add this as a diagram** there when you want to keep it.
 
 ## You get views for free
 

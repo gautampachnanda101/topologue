@@ -27,4 +27,5 @@ export function check(model: Model): Diagnostic[] {
 }
 export * from './marks.js';
 export * from './layers.js';
+export * from './relations.js';
 export * from './notation.js';

@@ -1,5 +1,5 @@
 // Browser checks for the editor and the interactive page. Run with `npm run e2e` (see e2e/README.md).
-import { cpSync, mkdtempSync } from 'node:fs';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +13,13 @@ if (!process.env.TOPO_E2E_SCRATCH) {
   cpSync(join(repo, 'examples'), process.env.TOPO_E2E_SCRATCH, { recursive: true });
 }
 const scratch = process.env.TOPO_E2E_SCRATCH;
+// An empty workspace, for the test that models a system from nothing.
+if (!process.env.TOPO_E2E_FOOD) {
+  process.env.TOPO_E2E_FOOD = mkdtempSync(join(tmpdir(), 'topo-e2e-food-'));
+  writeFileSync(join(process.env.TOPO_E2E_FOOD, 'workspace.topo'), 'workspace food "Food delivery"\n');
+}
 
-export const PORTS = { retail: 4411, cloud: 4412, edit: 4413, teams: 4414, collection: 4415 };
+export const PORTS = { retail: 4411, cloud: 4412, edit: 4413, teams: 4414, collection: 4415, food: 4416 };
 const serve = (workspace, port) => ({
   command: `node packages/cli/dist/bin.js serve ${workspace} --port ${port}`,
   cwd: repo,
@@ -37,5 +42,6 @@ export default defineConfig({
     serve(join(scratch, 'acme-retail'), PORTS.edit),
     serve(join(repo, 'examples/team-ownership'), PORTS.teams),
     serve(scratch, PORTS.collection),
+    serve(process.env.TOPO_E2E_FOOD, PORTS.food),
   ],
 });

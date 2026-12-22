@@ -1,7 +1,7 @@
 /** PNG of a view, rasterised here with a built-in 5×7 font so that nothing else is needed. */
 import { deflateSync } from 'node:zlib';
 import { glyphLines, outlineOf, tileColour } from '@topologue/core';
-import { accent, BOX, COLOURS, fit, nameLines, nameRows, type Scene } from './scene.js';
+import { accent, COLOURS, fit, nameLines, nameRows, type Scene } from './scene.js';
 
 /** Glyphs for U+0020–U+007E: five columns each, lowest bit at the top. */
 const FONT = Buffer.from(
@@ -95,9 +95,9 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
     text(g.label, Math.round(X + 20), Math.round(Y + 14), 2, muted);
     icon(g.shape, g.x + g.width - 32, g.y + 4, 24, g.icon);
   }
-  for (const { node, x, y, h, detail } of s.nodes) {
-    const X = x * SCALE, Y = y * SCALE, W = BOX.w * SCALE, H = h * SCALE;
-    const o = outlineOf(node.shape, x, y, BOX.w, h);
+  for (const { node, x, y, w, h, detail } of s.nodes) {
+    const X = x * SCALE, Y = y * SCALE, W = w * SCALE, H = h * SCALE;
+    const o = outlineOf(node.shape, x, y, w, h);
     const scaled = (p: [number, number][]) => p.map(([px, py]): [number, number] => [px * SCALE, py * SCALE]);
     if (o) {
       if (o.body) fillPoly(scaled(o.body), rgb(node.external ? COLOURS.external : COLOURS.box));
@@ -110,9 +110,9 @@ export function png(s: Scene): { data: Buffer; width: number; height: number } {
       if (node.kind !== 'person') rect(X + 2, Y + 2, 10, H - 4, rgb(accent(node.kind)));
     }
     const lines = nameLines(node, o?.chars).map((t) => fit(t, 21)), rows = nameRows(lines.length, 32);
-    lines.forEach((t, i) => centred(t, x + BOX.w / 2, y + rows.names[i]! + (o?.shift ?? 0), 3, ink));
-    if (o?.roomy !== false) centred(fit(detail, 28), x + BOX.w / 2, y + rows.detail + (o?.shift ?? 0), 2, muted);
-    icon(node.shape, x + BOX.w - 38, y + 4, 32, node.icon);
+    lines.forEach((t, i) => centred(t, x + w / 2, y + rows.names[i]! + (o?.shift ?? 0), 3, ink));
+    if (o?.roomy !== false) centred(fit(detail, 28), x + w / 2, y + rows.detail + (o?.shift ?? 0), 2, muted);
+    icon(node.shape, x + w - 38, y + 4, 32, node.icon);
     if (node.rows && o?.roomy !== false) {
       line(X + 20, (y + 62) * SCALE, X + W - 20, (y + 62) * SCALE, muted, 1);
       node.rows.forEach((t, i) => centred(fit(t, 30), x + 14 + textWidth(fit(t, 30), 2) / SCALE / 2, y + 80 + 16 * i, 2, ink));

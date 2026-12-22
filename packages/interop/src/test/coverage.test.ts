@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { allViews, type ComputedView } from '@topologue/core';
+import { allViews, computeView, type ComputedView } from '@topologue/core';
 import { asciiArt } from '../ascii.js';
 import { graphOf, type Graph } from '../graph.js';
-import { exportModel, EXPORT_FORMATS, mermaidExtras, mermaidForView, toDiagram, toMermaid } from '../index.js';
+import { aroundDrawing, exportModel, EXPORT_FORMATS, mermaidExtras, mermaidForView, toDiagram, toMermaid } from '../index.js';
 import { pdf } from '../pdf.js';
 import { png } from '../png.js';
 import { scene } from '../scene.js';
@@ -113,12 +113,45 @@ describe('drawing edge cases', () => {
     assert.deepEqual(s.edges.map((e) => e.direction), [-1, -1, 1]);
   });
 
+  it('names a connection by its kind when it has no label of its own', () => {
+    const model = load('workspace w "W" {\n}\nsystem a "A" {\n  container c "C"\n  container d "D"\n}\nsystem b "B"\na -> b\na -> b "pays" type=depends-on\na.c -> a.d type=depends-on\n');
+    const labels = (scope: string, follow: string[]) => graphOf(model, computeView(model, { type: 'neighbourhood', scope, hops: 1, follow })).edges.map((e) => e.label).sort();
+    assert.deepEqual(labels('a.c', ['part-of', 'depends-on']), ['depends on', 'part of', 'part of']);
+    assert.deepEqual(labels('a', ['uses', 'depends-on']), ['pays', 'uses']);
+  });
+
+  it('draws what is around one element as the markup of a view, and not at all for an unknown element', () => {
+    const model = load('workspace w "W" {\n}\nsystem a "A"\nsystem b "B"\nsystem c "C"\na -> b "calls"\nb -> c\n');
+    const near = aroundDrawing(model, 'a', { hops: 1, follow: ['uses'] })!;
+    assert.deepEqual([near.title, near.count], ['Around A', 2]);
+    assert.match(near.markup, /^<svg [^>]*data-view/);
+    assert.match(near.markup, /data-path="a"/);
+    assert.doesNotMatch(near.markup, /data-path="c"/);
+    const far = aroundDrawing(model, 'a', { hops: Infinity, direction: 'uses' })!;
+    assert.equal(far.count, 3);
+    assert.match(far.markup, /id="around-t"/, 'its ids cannot clash with the diagrams in the page');
+    assert.equal(aroundDrawing(model, 'nowhere', {}), undefined);
+  });
+
+  it('draws a box at the width and height it was given, and the usual size where none was', () => {
+    const at = new Map([['n0', { x: 0, y: 0 }], ['n1', { x: 400, y: 0 }], ['n2', { x: 800, y: 0 }]]);
+    const g = graph([node('n0', 'a'), node('n1', 'b'), node('n2', 'c')], []);
+    const sizes = new Map([['n0', { w: 320, h: 120 }], ['n1', { w: 260 }], ['n2', { h: 90 }]]);
+    const box = (s: ReturnType<typeof scene>, id: string) => s.nodes.find((n) => n.node.id === id)!;
+    const plain = scene(g, at), sized = scene(g, at, new Map(), { sizes });
+    assert.deepEqual([box(sized, 'n0').w, box(sized, 'n0').h], [320, 120]);
+    assert.equal(box(sized, 'n1').w, 260);
+    assert.equal(box(sized, 'n1').h, box(plain, 'n1').h);
+    assert.equal(box(sized, 'n2').w, box(plain, 'n2').w);
+    assert.equal(box(sized, 'n2').h, 90);
+  });
+
   it('refuses a PNG that would be too large, and draws a zero-length line', () => {
     const at = (x: number) => new Map([['n0', { x: 0, y: 0 }], ['n1', { x, y: x }]]);
     const g = graph([node('n0', 'é'), node('n1', '☃')], []);
     assert.throws(() => png(scene(g, at(10_000))), /too large for PNG \(\d+×\d+ pixels, the limit is 40,000,000\)\. Export it as SVG or PDF instead \(add --format svg\), or split it into smaller views\./);
     const s = scene(g, at(0));
-    s.edges.push({ from: 'n0', to: 'n0', points: [[5, 5], [5, 5]], direction: 1, async: false, label: '☃\u0001', x: 9, y: 9, description: '' });
+    s.edges.push({ from: 'n0', to: 'n0', points: [[5, 5], [5, 5]], direction: 1, async: false, label: '☃\u0001', x: 9, y: 9, description: '', key: 'a->a' });
     assert.ok(png(s).data.length);
     assert.match(pdf([s]).toString('latin1'), /\(\?/);
   });

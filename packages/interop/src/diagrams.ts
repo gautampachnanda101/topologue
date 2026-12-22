@@ -1,13 +1,13 @@
 /** Exporters for the diagram languages in SPEC.md sections 7 and 7.1. All output is deterministic. */
-import { allViews, type Model } from '@topologue/core';
+import { allViews, computeView, type Model, type NeighbourOptions } from '@topologue/core';
 import { asciiArt } from './ascii.js';
 import { confluence, docx, markdown, notion } from './documents.js';
 import { html } from './html.js';
-import { apiCatalogue, apiReference, decisionLog, layerView, ruleCatalogue, teamTopology, clean, dataModel, entities, eventCatalogue, graphs, type Entity, type Drawable, type GNode } from './graph.js';
+import { apiCatalogue, apiReference, decisionLog, layerView, ruleCatalogue, teamTopology, clean, dataModel, entities, eventCatalogue, graphOf, graphs, type Entity, type Drawable, type GNode } from './graph.js';
 import { mermaidForView } from './c4text.js';
 import { pdf } from './pdf.js';
 import { png } from './png.js';
-import { BOX, boxHeight, crossings, nesting, scene, SPACING, type Scene } from './scene.js';
+import { BOX, boxHeight, crossings, nesting, scene, SPACING, type Scene, type Tweak } from './scene.js';
 import { svg } from './svg.js';
 import type { ExportResult, MappingNote } from './types.js';
 
@@ -200,6 +200,65 @@ function svgViews(model: Model, viewId: string | undefined, notes: MappingNote[]
   return Object.fromEntries(scenes(model, viewId, notes).map((s) => [`${s.name}.svg`, svg(s)]));
 }
 
+const extras = (model: Model): Drawable[] => [layerView(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), teamTopology(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
+
+type Spots = Map<string, { x: number; y: number }>;
+/** Where the layout puts each box by itself. This is the slow part of drawing, so it is done once for each model and diagram. */
+const automatic = new WeakMap<Model, Map<string, Spots>>();
+const autoPlaces = (model: Model, g: Drawable): Spots => {
+  const perModel = automatic.get(model) ?? new Map<string, Spots>();
+  automatic.set(model, perModel);
+  const known = perModel.get(g.name);
+  if (known) return known;
+  const made = layout(g, SPACING.x, SPACING.y, (spots) => crossings(scene(g, spots, undefined, { labels: false })));
+  perModel.set(g.name, made);
+  return made;
+};
+
+/**
+ * A diagram with what the author changed laid over the automatic layout: boxes dropped somewhere, connectors bent through
+ * points, and text put somewhere else. Anything can go above or left of where the layout starts; the picture then shifts so the
+ * furthest one sits at the edge, and everything keeps its place relative to the rest.
+ */
+function placed(model: Model, g: Drawable, auto: Spots, dropped?: Record<string, { x: number; y: number }>, routes?: Record<string, Tweak>): Scene {
+  const at: Spots = new Map(auto);
+  if (dropped) for (const n of g.nodes) if (Object.hasOwn(dropped, n.path)) at.set(n.id, dropped[n.path]!);
+  const known = new Set(g.edges.map((e) => `${g.nodes.find((n) => n.id === e.from)!.path}->${g.nodes.find((n) => n.id === e.to)!.path}`));
+  const tweaks = new Map(Object.entries(routes ?? {}).filter(([key]) => known.has(key)));
+  const spots = [...at.values(), ...[...tweaks.values()].flatMap((t) => [...(t.via ?? []), ...(t.label ? [t.label] : [])]).map(([x, y]) => ({ x, y }))];
+  const left = Math.min(0, ...spots.map((p) => p.x)), top = Math.min(0, ...spots.map((p) => p.y));
+  if (left < 0 || top < 0) {
+    for (const [id, p] of at) at.set(id, { x: p.x - left, y: p.y - top });
+    for (const [key, t] of tweaks) tweaks.set(key, { ...(t.via ? { via: t.via.map(([x, y]): [number, number] => [x - left, y - top]) } : {}), ...(t.label ? { label: [t.label[0] - left, t.label[1] - top] as [number, number] } : {}) });
+  }
+  return scene(g, at, tweaks);
+}
+
+/**
+ * The connectors of one diagram as they would be drawn with boxes and lines changed, without writing anything. The editor
+ * asks for this while a box or a bend is dragged, so the lines follow it exactly as they will be drawn when it is let go.
+ */
+export function previewConnectors(model: Model, name: string, moves: Record<string, { x: number; y: number }>, routes: Record<string, Tweak | null>): { origin: { x: number; y: number }; edges: { from: string; to: string; points: [number, number][]; x: number; y: number }[] } | undefined {
+  const g = [...graphs(model, undefined, [], () => true), ...extras(model)].find((d) => d.name === name);
+  if (!g) return undefined;
+  const merged: Record<string, Tweak> = { ...model.routes?.[name] };
+  for (const [key, t] of Object.entries(routes)) if (t === null) delete merged[key]; else merged[key] = t;
+  const s = placed(model, g, autoPlaces(model, g), { ...model.positions?.[name], ...moves }, merged);
+  return { origin: s.origin, edges: s.edges.map((e) => ({ from: e.from, to: e.to, points: e.points, x: e.x, y: e.y })) };
+}
+
+/**
+ * What is within some steps of one element, drawn as a picture of its own and returned as the markup of one view of the HTML page,
+ * so the page can show it in place of a diagram and draw it again around another box. Nothing is saved. The boxes go where the
+ * layout puts them, because a picture that was asked for a moment ago has no dragged positions.
+ */
+export function aroundDrawing(model: Model, scope: string, options: NeighbourOptions): { title: string; count: number; markup: string } | undefined {
+  if (!model.elements.has(scope)) return undefined;
+  const g = graphOf(model, computeView(model, { type: 'neighbourhood', scope, direction: options.direction, follow: options.follow ? [...options.follow] : undefined, hops: options.hops === Infinity ? 'all' : options.hops }));
+  const drawn = scene(g, layout(g, SPACING.x, SPACING.y, (spots) => crossings(scene(g, spots, undefined, { labels: false }))));
+  return { title: drawn.title, count: g.nodes.length, markup: svg(drawn, 'around-') };
+}
+
 /** Laying out a picture is most of the cost of drawing it, and svg, html, png, pdf, docx and the rest all draw the same pictures. */
 const arrangedScenes = new WeakMap<Model, Map<string, { drawn: readonly Scene[]; notes: readonly MappingNote[] }>>();
 
@@ -214,15 +273,9 @@ export const scenes = (model: Model, viewId: string | undefined, notes: MappingN
   const known = perModel.get(key);
   if (known) { notes.push(...known.notes); return known.drawn; }
   const mapped: MappingNote[] = [];
-  const arranged = (g: Drawable) => {
-    const at = layout(g, SPACING.x, SPACING.y, (spots) => crossings(scene(g, spots)));
-    // A box the author dropped somewhere is drawn there (never left of or above the page); the rest keep the places the layout gave them.
-    const dropped = model.positions?.[g.name];
-    if (dropped) for (const n of g.nodes) if (Object.hasOwn(dropped, n.path)) at.set(n.id, { x: Math.max(0, dropped[n.path]!.x), y: Math.max(0, dropped[n.path]!.y) });
-    return scene(g, at);
-  };
+  const arranged = (g: Drawable) => placed(model, g, autoPlaces(model, g), model.positions?.[g.name], model.routes?.[g.name]);
   const drawn = graphs(model, viewId, mapped, () => true).map(arranged);
-  const extra = viewId ? [] : [layerView(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), teamTopology(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
+  const extra = viewId ? [] : extras(model);
   const all = Object.freeze([...drawn, ...extra.map(arranged)]);
   perModel.set(key, { drawn: all, notes: mapped });
   notes.push(...mapped);
@@ -284,7 +337,7 @@ function plantuml(model: Model, viewId: string | undefined, notes: MappingNote[]
 
 function c4plantuml(model: Model, viewId: string | undefined, notes: MappingNote[]): Files {
   const files: Files = {};
-  const include = { landscape: 'C4_Context', context: 'C4_Context', container: 'C4_Container', component: 'C4_Component', dynamic: 'C4_Dynamic', deployment: 'C4_Deployment' };
+  const include = { landscape: 'C4_Context', neighbourhood: 'C4_Context', context: 'C4_Context', container: 'C4_Container', component: 'C4_Component', dynamic: 'C4_Dynamic', deployment: 'C4_Deployment' };
   const element = (n: GNode) => {
     const ext = n.external ? '_Ext' : '';
     const t = `"${pu(n.label)}"`;

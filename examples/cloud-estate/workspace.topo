@@ -95,7 +95,7 @@ storefront.gateway -> storefront.identity "checks tokens"
 storefront.gateway -> storefront.orders "places orders"
 storefront.gateway -> storefront.recommendations "asks for ideas"
 storefront.gateway -> storefront.assistant "chats"
-storefront.orders -> storefront.orders-db "reads and writes"
+storefront.orders -> storefront.orders-db "reads and writes" type=depends-on
 storefront.orders -> storefront.cache "keeps sessions"
 storefront.orders -> storefront.vault "fetches keys"
 storefront.orders ~> storefront.order-queue "queues orders"
@@ -220,4 +220,12 @@ system beyond "Beyond the big three" "Services from other clouds and platforms, 
   beyond.fulfil -> beyond.lake "lands"
   beyond.lake -> beyond.marts "feeds"
   beyond.renders -> beyond.assets "writes"
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-gateway "Around API gateway" {
+  type neighbourhood
+  scope storefront.gateway
+  direction both
+  hops 2
 }

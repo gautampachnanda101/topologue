@@ -52,7 +52,7 @@ Needs a local port and a connected browser. If either is missing, report this st
    - Selecting an item shows its details and a "Show on diagram" button. The button moves the diagram to the item, or to its nearest drawn parent with a note explaining why.
    - Items with no box of their own are marked and explain why.
    - Each view tab draws, including the data model view when the workspace has schemas.
-   - Edit, Preview and Save to files work. Saving a stale file is refused. Undo restores it.
+   - Edit: type a line and the picture follows; a mistake is underlined with its line and column and a fix button; a card shows "This will write:" and then writes it; Save to files writes the file, and Undo restores it. An empty workspace asks three questions.
    - The Problems tab lists the same problems that `topo export` prints as diagnostics.
    - Keyboard only: tabs, filter, tree and buttons can all be reached and used.
    - Resize to a narrow window: nothing overlaps and every control is still reachable.

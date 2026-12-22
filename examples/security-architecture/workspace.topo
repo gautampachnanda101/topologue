@@ -89,7 +89,7 @@ payments.api -> payments.keys "asks for the key" {
   protocol mtls
   data secret
 }
-payments.api -> payments.card-vault "stores and reads encrypted cards" {
+payments.api -> payments.card-vault "stores and reads encrypted cards" type=depends-on {
   protocol tls
   data pci
 }
@@ -121,4 +121,12 @@ rule card-vault-is-private "Only the payments API may reach the card vault" {
 rule people-go-through-the-edge "People reach payments only through the gateway" {
   deny relationship where target.system == payments and source.kind == person
   severity warning
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-gateway "Around API gateway" {
+  type neighbourhood
+  scope edge.gateway
+  direction both
+  hops 2
 }

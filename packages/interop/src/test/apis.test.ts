@@ -387,11 +387,11 @@ components:
     assert.deepEqual(by['Request body'], ['application/json Pet', 'name: string *', 'tags: string[]']);
     assert.deepEqual(by.Responses, ['200 Saved (application/json Pet)', '404 Gone (application/json Missing)']);
     assert.deepEqual(by['Response schema Pet'], ['name: string *', 'tags: string[]']);
-    assert.deepEqual(by['Go deeper: schemas in the data model'], ['Pet'], 'only schemas that have a box in the data model');
-    const deeper = node.sections!.find((x) => x.title.startsWith('Go deeper'))!, up = node.sections!.find((x) => x.title.startsWith('Go up'))!;
+    assert.deepEqual(by['Schemas in the data model'], ['Pet'], 'only schemas that have a box in the data model');
+    const deeper = node.sections!.find((x) => x.title.startsWith('Schemas in'))!, up = node.sections!.find((x) => x.title.startsWith('Contained in'))!;
     assert.deepEqual([deeper.targets, up.lines, up.targets], [['s.c.pets|Pet'], ['pets'], ['s.c.pets|pets']]);
     const plain = apiReference(model)!.nodes.find((n) => n.label === 'GET /pets/{id}')!;
-    assert.deepEqual(plain.sections!.map((s) => s.title), ['Parameters', 'Responses', 'Response schema Pet', 'Go deeper: schemas in the data model', 'Go up: the API']);
+    assert.deepEqual(plain.sections!.map((s) => s.title), ['Parameters', 'Responses', 'Response schema Pet', 'Schemas in the data model', 'Contained in: the API']);
   });
 
   it('is carried into the page for the panel to show, and not into plain pictures', () => {
@@ -496,11 +496,11 @@ deployment live "Live" {
   const names = (sections: ReturnType<typeof levels>) => (sections ?? []).map((x) => [x.title, x.lines, x.targets]);
 
   it('offers the things inside a box, and the thing it is part of, as targets that name the element and its box', () => {
-    assert.deepEqual(names(levels(model, model.elements.get('shop'))), [['Go down (choose one to open it)', ['Web', 'Api'], ['shop.web|Web', 'shop.api|Api']]]);
+    assert.deepEqual(names(levels(model, model.elements.get('shop'))), [['Opens into', ['Web', 'Api'], ['shop.web|Web', 'shop.api|Api']]]);
     assert.deepEqual(names(levels(model, model.elements.get('shop.web'))), [
-      ['Go up (choose it to open it)', ['Shop'], ['shop|Shop']], ['Go down (choose one to open it)', ['Page'], ['shop.web.page|Page']],
+      ['Contained in', ['Shop'], ['shop|Shop']], ['Opens into', ['Page'], ['shop.web.page|Page']],
     ]);
-    assert.deepEqual(names(levels(model, model.elements.get('shop.web.page'))), [['Go up (choose it to open it)', ['Web'], ['shop.web|Web']]]);
+    assert.deepEqual(names(levels(model, model.elements.get('shop.web.page'))), [['Contained in', ['Web'], ['shop.web|Web']]]);
   });
 
   it('offers nothing for a box with nothing above or inside it, or for something that is not a box', () => {
@@ -511,7 +511,7 @@ deployment live "Live" {
 
   it('is written into each box of the interactive page, and a choice that is drawn nowhere says so', () => {
     const html = exportModel(model, 'html').files['architecture.html']!;
-    assert.match(html, /data-sections="[^"]*Go down/);
+    assert.match(html, /data-sections="[^"]*Opens into/);
     assert.match(html, /function findBox\(target\)/);
     assert.match(html, /not drawn in any view/);
   });

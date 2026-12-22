@@ -46,6 +46,13 @@ Coverage lists only files that a test loads, so every source file needs a test t
 - Treat a wrong document, a failing build and a failing example as bugs.
 - If you cannot fix a bug you found, stop and tell the user. Do not work around it silently.
 
+## Rule 5: no half-finished features
+
+- A user-facing feature is released whole. Alpha and pre-release do not excuse a half-built one, and a caveat in the docs does not fix it.
+- Design the whole interaction first: everything a person would expect to change, live feedback while they act, a keyboard way, a way to reset, and undo.
+- Before a release is proposed, drive the real page in a browser, look at it during and after the action, and report what was and was not checked.
+- A feature that cannot be finished stays out of the release.
+
 ## Until the codebase meets these rules
 
 - New and changed code is 100% covered and has its example.

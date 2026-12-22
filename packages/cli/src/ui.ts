@@ -3,7 +3,8 @@
  * the explorer, the details of one element, the problems list and the edit forms.
  * Every piece of text from the workspace goes through `esc`, because workspace files are untrusted.
  */
-import { check, ELEMENT_KINDS, LIFECYCLES, VISIBILITIES, layerNames, layerOf, layerTitle, type Element, type Model } from '@topologue/core';
+import { EDITOR_CSS, EDITOR_JS, editorHtml } from './editor-ui.js';
+import { check, DRAWN_BY_DEFAULT, ELEMENT_KINDS, LIFECYCLES, RELATION_NAMES, RELATION_TYPES, VISIBILITIES, layerNames, layerOf, layerTitle, linksOf, neighbourhood, relationType, type NeighbourOptions, type Element, type Model } from '@topologue/core';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -11,7 +12,7 @@ const GROUPS: [string, string][] = [
   ['organisation', 'Organisation'], ['actor', 'People and outside systems'], ['software', 'Software'], ['deployment', 'Where it runs'],
   ['behaviour', 'Behaviour'], ['governance', 'Rules, decisions and views'],
 ];
-const opt = (values: readonly string[], selected?: string) => values.map((v) => `<option${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join('');
+const opt = (values: readonly string[]) => values.map((v) => `<option>${esc(v)}</option>`).join('');
 const label = (e: Element) => e.title ?? e.id;
 const badge = (e: Element) => `<span class="kind k-${esc(String(e.group))}" title="${esc(e.kind)}">${esc(e.kind)}</span>`;
 const textOf = (model: Model, file: string) => model.files.find((f) => f.file.path === file)?.file.text;
@@ -46,7 +47,7 @@ export function explorerHtml(model: Model, drawn: ReadonlySet<string> = new Set(
   const roots = [...model.elements.values()].filter((e) => !e.parent);
   const sections = GROUPS.map(([group, title]) => {
     const mine = roots.filter((e) => (group === 'software' ? e.group === 'software' || e.group === 'contract' : e.group === group));
-    return mine.length ? `<section><h3>${esc(title)} <span class="count">${mine.length}</span></h3><ul>${mine.map((e) => item(e)).join('')}</ul></section>` : '';
+    return mine.length ? `<section><h2>${esc(title)} <span class="count">${mine.length}</span></h2><ul>${mine.map((e) => item(e)).join('')}</ul></section>` : '';
   });
   return `<input id="explorer-filter" type="search" placeholder="Filter the list" aria-label="Filter the list"><p id="filter-count" class="muted" aria-live="polite"></p>` +
     `<p class="muted legend">Grey italics: no view draws this on its own. Click it anyway to see its details.</p>` +
@@ -85,6 +86,32 @@ const layerText = (model: Model, path: string): string | undefined => {
   const layer = layerOf(model, path), names = layerNames(model);
   return layer === undefined ? undefined : `${layerTitle(layer)} (${names.indexOf(layer) + 1} of ${names.length}, top is 1)`;
 };
+
+/** What is within some steps of one element, grouped by the kind of connection and which way it was followed. */
+export function neighbourhoodHtml(model: Model, path: string, options: NeighbourOptions): string | undefined {
+  const here = model.elements.get(path);
+  if (!here) return undefined;
+  const found = neighbourhood(linksOf(model), path, options).filter((n) => n.side !== 'self');
+  const hops = (options.hops ?? 2) === Infinity ? 'any distance' : count(options.hops ?? 2, 'step');
+  const groups = RELATION_TYPES.flatMap((type) => (['uses', 'used-by'] as const).map((side) => ({ type, side, rows: found.filter((n) => n.side === side && n.via!.link.type === type) })))
+    .filter((g) => g.rows.length);
+  const row = (n: (typeof found)[number]) => {
+    const e = model.elements.get(n.path)!;
+    const via = n.hops > 1 ? ` via ${label(model.elements.get(n.via!.from)!)}` : n.via!.link.label ? ` “${n.via!.link.label}”` : '';
+    return `<li class="hop${Math.min(n.hops, 4)}"><button class="link" data-select="${esc(n.path)}">${esc(label(e))}</button><span class="muted">${esc(via)}${n.via!.link.async && n.hops === 1 ? ' · asynchronous' : ''}</span></li>`;
+  };
+  return `<p class="muted" role="status">${found.length ? `${count(found.length, 'thing')} within ${hops} of ${esc(label(here))}.` : `Nothing is connected to ${esc(label(here))} in this way.`}</p>` +
+    groups.map((g) => `<h4>${esc(RELATION_NAMES[g.type][g.side === 'uses' ? 'forward' : 'backward'])}</h4><ul class="hops">${g.rows.map(row).join('')}</ul>`).join('');
+}
+
+/** The controls that follow connections from one element: which way, how far, which kinds, and a button to keep the result as a diagram. */
+const followHtml = (path: string): string =>
+  `<details class="follow" data-path="${esc(path)}"><summary>Follow the connections</summary>` +
+  '<div class="seg" role="group" aria-label="Which way to follow">' + [['both', 'Both ways'], ['used-by', 'Used by'], ['uses', 'Uses']].map(([v, t], i) => `<button type="button" data-follow-direction="${v}" aria-pressed="${i === 0}">${t}</button>`).join('') + '</div> ' +
+  '<div class="seg" role="group" aria-label="How far to follow">' + [['1', '1 step'], ['2', '2 steps'], ['3', '3 steps'], ['all', 'All']].map(([v, t]) => `<button type="button" data-follow-hops="${v}" aria-pressed="${v === '2'}">${t}</button>`).join('') + '</div>' +
+  '<fieldset class="kinds"><legend>Kinds of connection</legend>' + RELATION_TYPES.map((t) => `<label><input type="checkbox" data-follow-type="${t}"${DRAWN_BY_DEFAULT.includes(t) ? ' checked' : ''}> ${esc(RELATION_NAMES[t].forward)}</label>`).join('') + '</fieldset>' +
+  '<div class="follow-result" aria-live="polite"></div><p class="actions"><button type="button" data-follow-draw aria-pressed="false">Draw it on the picture</button> <button type="button" data-follow-keep>Add this as a diagram</button></p>' +
+  '<p class="muted keys">When it is drawn: [ and ] show fewer or more steps, c centres it on the chosen box, Esc closes it.</p></details>';
 
 /** Everything about one element: facts, who owns it, how it connects, and the lines that define it. */
 const statusClass = (status: string) => (/^[1-5]/.test(status) ? `s${status[0]}xx` : 'sother');
@@ -126,18 +153,32 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
   const e = model.elements.get(path);
   if (!e) return undefined;
   const facts: [string, string | undefined][] = [
-    ['Kind', e.kind], ['Technology', e.technology], ['Lifecycle', e.lifecycle], ['Visibility', e.visibility],
+    ['Technology', e.technology], ['Lifecycle', e.lifecycle], ['Visibility', e.visibility],
     ['Criticality', e.properties.criticality?.join(', ')], ['Workspace', e.workspace || undefined], ['Layer', layerText(model, e.path)],
   ];
   const factRows = facts.filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v!)}</dd>`).join('');
-  const owners = [['Owner', e.owner], ['Team', e.pod], ['Domain', e.domain], ['Organisation', e.org]].filter(([, v]) => v && v !== e.path)
+  const owners = [['Owner', e.owner], ['Team', e.pod === e.owner ? undefined : e.pod], ['Domain', e.domain], ['Organisation', e.org]].filter(([, v]) => v && v !== e.path)
     .map(([k, v]) => `<dt>${esc(k!)}</dt><dd>${model.elements.has(v!) ? `<button class="link" data-select="${esc(v!)}">${esc(label(model.elements.get(v!)!))}</button>` : esc(v!)}</dd>`).join('');
   const inside = (p: string) => p === e.path || p.startsWith(e.path + '.');
   const rels = model.relationships.filter((r) => !r.flow && r.source && r.target && (inside(r.source) !== inside(r.target)));
   const arrow = (r: { async: boolean; label?: string; properties: Record<string, unknown> }) =>
     `<span class="muted"> ${r.async ? 'asynchronously' : ''}${r.label ? ` “${esc(r.label)}”` : ''}${r.properties.agreement ? ` · agreement ${esc(String(r.properties.agreement))}` : ''}</span>`;
-  const outgoing = rels.filter((r) => inside(r.source)).map((r) => jump(model, r.target, arrow(r)));
-  const incoming = rels.filter((r) => inside(r.target)).map((r) => jump(model, r.source, arrow(r)));
+  // Every kind of connection gets its own pair of lists: what this element is to others, and what others are to it.
+  const implied = linksOf(model).filter((l) => l.implied && inside(l.source) !== inside(l.target));
+  const kindLists = RELATION_TYPES.flatMap((type) => {
+    const names = RELATION_NAMES[type];
+    const written = rels.filter((r) => relationType(r) === type);
+    const forward = written.filter((r) => inside(r.source)).map((r) => jump(model, r.target, arrow(r)));
+    const backward = written.filter((r) => inside(r.target)).map((r) => jump(model, r.source, arrow(r)));
+    // Nesting and owner say what the facts above and the Contains list already say, so only the other side of those is listed.
+    if (type === 'part-of') forward.push(...implied.filter((l) => l.type === type && inside(l.source)).map((l) => jump(model, l.target)));
+    if (type === 'owned-by') backward.push(...implied.filter((l) => l.type === type && inside(l.target)).map((l) => jump(model, l.source)));
+    if (type === 'runs-on') {
+      forward.push(...implied.filter((l) => l.type === type && inside(l.source)).map((l) => jump(model, l.target)));
+      backward.push(...implied.filter((l) => l.type === type && inside(l.target)).map((l) => jump(model, l.source)));
+    }
+    return [list(names.forward, [...new Set(forward)]), list(names.backward, [...new Set(backward)])];
+  });
   // Going up and down the layers: what this reaches into the layers below it, and what reaches it from the layers above.
   const depth = (p: string) => { const l = layerOf(model, p); return l === undefined ? -1 : layerNames(model).indexOf(l); };
   const here = depth(e.path);
@@ -162,8 +203,8 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
     (e.description ? `<p>${esc(e.description)}</p>` : '') +
     `<dl>${factRows}${owners}</dl>` +
     (e.tags.length ? `<p>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '') +
-    members + list('Contains', children) + list('Reaches into the layers below', below) + list('Reached from the layers above', above) + list('Connects to', outgoing) + list('Used by', incoming) + list('Appears in flows', flows) +
-    `<h3>Defined at <span class="muted">${esc(where(model, e))}</span></h3><pre class="source">${esc(source)}</pre>`;
+    members + list('Contains', children) + list('Reaches into the layers below', below) + list('Reached from the layers above', above) + kindLists.join('') + list('Appears in flows', flows) + followHtml(path) +
+    `<details class="defined"><summary>Defined at <span class="muted">${esc(where(model, e))}</span></summary><pre class="source">${esc(source)}</pre></details>`;
 }
 
 /** The list of errors and warnings, each with the line it is on. */
@@ -184,40 +225,11 @@ const PROPERTIES = ['owner', 'technology', 'lifecycle', 'visibility', 'criticali
 
 /** How to move boxes, and the button that puts the diagram being looked at back to automatic placement. */
 export function arrangeHtml(): string {
-  return '<div class="arrange"><p class="hint">To move a box, drag it on the diagram (on a touch screen choose it first), or focus it and press Shift with an arrow key. Places are kept in topo.layout.json.</p><button type="button" id="tidy" title="Put every box in the diagram you are looking at back to automatic placement">Auto-arrange this diagram</button></div>';
+  return '<div class="arrange"><p class="hint">Drag a box to move it. Click a line to bend it: drag a dot to move a bend, drag a faint dot to add one, and double-click a dot to take it away. Drag the text of a line to put it where you want. From the keyboard, focus a box or a dot and press Shift with an arrow key, or focus a line and press Enter to choose it. Everything is kept in topo.layout.json.</p>' +
+    '<p id="line-target" class="hint">Click a line to bend it, or its text to move it.</p>' +
+    '<button type="button" id="tidy-line" disabled title="Take the bends and the moved text of the chosen line away">Put this line back to automatic</button> ' +
+    '<button type="button" id="tidy" title="Put every box and line in the diagram you are looking at back to automatic placement">Auto-arrange this diagram</button></div>';
 }
-
-/** The form that adds a diagram. It needs nothing to be chosen first, so it is always shown. */
-export function diagramFormHtml(): string {
-  return form('addView', 'Add a diagram', 'Add another picture of your workspace. Choose its type, give it a short name, and say what it is about. You do not need to choose anything first.',
-      `<label>Type<select name="type">${opt(['container', 'landscape', 'context', 'component', 'dynamic', 'deployment'], 'container')}</select></label>` + IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="overview" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title shown on the tab') +
-      field('scope', 'What it is about (leave empty for everything)', 'list="all-paths" id="in-scope"') + '<p class="muted">Container and component diagrams are about a system or container; dynamic ones about a flow; deployment ones about a deployment.</p>', 'Add this diagram');
-}
-
-/** The form that adds a rule. Always shown, because a rule is about the whole workspace. */
-export function ruleFormHtml(): string {
-  return form('addRule', 'Add a rule', 'A rule is a check your workspace must keep passing. Give it a name, say what it forbids or requires, and how serious a breach is. You do not need to choose anything first.',
-      IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="no-direct-db" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'What the rule says, in a sentence', 'required placeholder="Only the order service reads the orders database"') +
-      `<label>Kind of check<select name="check">${opt(['deny relationship', 'require element'], 'deny relationship')}</select></label>` +
-      '<p class="hint">Deny relationship fails when a connection matches the condition. Require element fails when an element that matches “only when” does not meet the condition.</p>' +
-      field('when', 'Only when (require element only, optional)', 'placeholder="lifecycle == production"') +
-      field('where', 'Condition', 'required placeholder="target.kind == datastore"') +
-      '<p class="hint">Conditions compare things with ==, !=, and use exists, and, or, not, in. For example owner exists, or source.kind == person and target.kind == datastore.</p>' +
-      `<label>How serious<select name="severity">${opt(['error', 'warning', 'info'], 'error')}</select></label>`, 'Add this rule');
-}
-
-/** The form that records a decision. Always shown. */
-export function decisionFormHtml(): string {
-  return form('addDecision', 'Record a decision', 'Link a decision record (such as an ADR written in Markdown) to the parts of the workspace it affects. Create the file first; the check warns if it is missing. You do not need to choose anything first.',
-      field('path', 'Path to the decision file', 'required placeholder="./docs/adr/0001-use-queues.md"') +
-      field('affects', 'What it affects (names separated by commas, optional)', 'list="all-paths" placeholder="shop.web, shop.api"'), 'Record this decision');
-}
-
-/** The edit forms. Each one is a fold-out card that builds a single change and adds it to the list of changes. */
-const form = (id: string, title: string, help: string, body: string, button = 'Add to changes', open = false) =>
-    `<form data-form="${id}"><details class="card"${open ? ' open' : ''}><summary>${esc(title)}</summary><p class="hint">${esc(help)}</p>${body}<button type="submit">${esc(button)}</button></details></form>`;
-const field = (name: string, text: string, extra = '') => `<label>${esc(text)}<input name="${name}" autocomplete="off" ${extra}></label>`;
-const IDENTIFIER_HELP = '<p class="hint">Letters, digits, - and _, starting with a letter or underscore. It shows up in paths such as shop.web.</p>';
 
 /** What you could do with the chosen kind of thing, in a sentence. Shown above the forms. */
 const HINTS: Record<string, string> = {
@@ -234,21 +246,7 @@ const HINTS: Record<string, string> = {
   enterprise: 'The whole organisation. Add organisations, domains and teams inside it.',
   domain: 'A business domain. Add the systems and teams that belong to it.',
 };
-export const editHint = (kind: string): string => HINTS[kind] ?? 'Pick a form below to change it.';
-
-export function formsHtml(): string {
-  return form('setTitle', 'Change the title or description', 'The title is the name written on its box. The description is the sentence under it, and what readers see when they click it.', field('title', 'Title', 'id="in-title" placeholder="Checkout"') + field('description', 'Description', 'id="in-description" placeholder="Takes the order and the payment"'), 'Add to changes', true) +
-    form('rename', 'Rename (change its identifier)', 'Change its short name, the one used in paths and in connections. Every line that points at it is updated for you.', IDENTIFIER_HELP + field('newId', 'New identifier', 'required placeholder="checkout" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"')) +
-    form('addElement', 'Add something inside it', 'Put something new inside the chosen box, such as a container inside a system. The kind says what it is. The identifier is its short name, and the title is what the box says.',
-      `<label>Kind<select name="kind">${opt(KINDS, 'container')}</select></label>` + IDENTIFIER_HELP + field('id', 'Identifier', 'required placeholder="web" pattern="[A-Za-z_][A-Za-z0-9_\\-]*"') + field('title', 'Title', 'placeholder="Web app"')) +
-    form('addRelationship', 'Add a connection', 'Draw a line from the chosen box to another one. Start typing to choose the other end from the list. Say in words what the line means, as you would to a colleague.',
-      field('target', 'Connects to', 'required list="all-paths" placeholder="start typing a name"') + field('label', 'What it does, in words', 'placeholder="sends orders to"') + '<label class="check"><input type="checkbox" name="async"> Asynchronous (messages, events)</label>') +
-    form('setProperty', 'Set a property', 'Record a fact about it, such as who owns it, what technology it uses or how critical it is. Pick a property from the list, or type your own.',
-      `<label>Property<input name="key" required list="property-names" autocomplete="off" placeholder="owner"></label><datalist id="property-names">${opt(PROPERTIES)}</datalist>` +
-      field('value', 'Value', 'id="in-value" placeholder="payments-team"')) +
-    form('removeProperty', 'Remove a property', 'Take one of those facts away again.', field('key', 'Property', 'required list="property-names" placeholder="owner"')) +
-    form('removeElement', 'Delete this element', 'Take this element, and everything inside it, out of your files. You see exactly which lines go before anything is saved.', '<p class="muted">The element and everything inside it are taken out of the files. You see exactly which lines go before anything is saved.</p>', 'Add deletion to changes');
-}
+export const editHint = (kind: string): string => HINTS[kind] ?? 'Edit its text, or use the buttons above the text.';
 
 /** The explorer, the inspector and the undo button, filled in from the model. */
 export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<string> = new Set(model.elements.keys()), redoable = false): string {
@@ -259,32 +257,19 @@ export function panelHtml(model: Model, undoable: boolean, drawn: ReadonlySet<st
 <div role="tablist" id="tabs" aria-label="Inspector sections" class="tabs">
 <button role="tab" id="t-details" aria-controls="p-details" aria-selected="true" tabindex="0">Details</button>
 <button role="tab" id="t-edit" aria-controls="p-edit" aria-selected="false" tabindex="-1">Edit</button>
-<button role="tab" id="t-changes" aria-controls="p-changes" aria-selected="false" tabindex="-1">Changes <span id="staged-count" class="count">0</span></button>
 <button role="tab" id="t-problems" aria-controls="p-problems" aria-selected="false" tabindex="-1">Problems <span id="problem-count" class="count">${problems}</span></button>
 </div>
-<div id="bar" class="bar"><span id="bar-count">No changes yet</span> <button id="preview" disabled>Preview</button> <button id="save" disabled>Save to files</button> <button id="discard" disabled>Discard</button><p id="bar-hint" class="muted">Nothing to save yet. Choose something, open the Edit tab and make a change.</p></div>
-<p id="note" class="note" role="status"></p>
-<div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0">${overviewHtml(model)}</div>
-<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden><details id="edit-guide" open><summary>How to make a change</summary><ol>
-<li><strong>Choose</strong> a box on the diagram or an item in the list.</li>
-<li>Pick a <strong>form</strong> below. Each one makes a single change, such as a new title or a new connection.</li>
-<li>Press <strong>Add to changes</strong>. Nothing is written to your files yet, and you can add as many as you like.</li>
-<li>Open <strong>Changes</strong>, check the lines in green and red, then press <strong>Save to files</strong>. <strong>Undo last save</strong> takes it back.</li>
-</ol></details>
-<p id="edit-target" class="target">Nothing is chosen yet. Click a box on the diagram or an item in the list, and the forms for changing it appear here. You can add a diagram below without choosing anything.</p><p id="edit-hint" class="hint" hidden></p>${arrangeHtml()}${diagramFormHtml()}${ruleFormHtml()}${decisionFormHtml()}<div id="forms" hidden>${formsHtml()}${datalists(model)}</div></div>
-<div role="tabpanel" id="p-changes" aria-labelledby="t-changes" tabindex="0" hidden>
-<ol id="staged"></ol><p id="staged-empty" class="muted">No changes yet. Use the Edit tab to add some.</p>
-<pre id="diff" aria-label="What will change"></pre>
-<div class="row"><button id="undo"${undoable ? '' : ' disabled'}>Undo last save</button> <button id="redo"${redoable ? '' : ' disabled'}>Redo</button></div>
-<p class="muted">Undo goes back through your last 50 saves. It only works while this server runs, and only if the files have not been edited since.</p>
-</div>
+<div role="tabpanel" id="p-details" aria-labelledby="t-details" tabindex="0"><div id="p-card">${overviewHtml(model)}</div></div>
+<div role="tabpanel" id="p-edit" aria-labelledby="t-edit" tabindex="0" hidden>${editorHtml()}${arrangeHtml()}<div class="row"><button id="undo"${undoable ? '' : ' disabled'} hidden>Undo last save</button><button id="redo"${redoable ? '' : ' disabled'} hidden>Redo</button></div></div>
 <div role="tabpanel" id="p-problems" aria-labelledby="t-problems" tabindex="0" hidden>${problemsHtml(model)}</div>
 </aside>
 <div id="toast" role="status" aria-live="polite"></div>`;
 }
 
-export const CSS = `
-:root{--ok:#2e7d4f;--bad:#b3261e;--warn:#8b6915}
+export const CSS = EDITOR_CSS + `
+:root{--ok:#2a7549;--bad:#b3261e;--warn:#8b6915}
+/* The element's own heading is above; the picture's panel under it does not say the same name again. */
+#p-card ~ #details>h2:first-child,#p-card ~ #details>h2:first-child+p.path{display:none}
 :root[data-theme=dark]{--ok:#6fcf97;--bad:#ff8a80;--warn:#e6c76b}
 [hidden]{display:none!important}
 main{position:relative}
@@ -298,7 +283,7 @@ main{position:relative}
 #explorer .row button{flex:1;font-size:12px;padding:3px}
 #explorer #filter-count{margin:0 10px;min-height:1em;font-size:12px}
 #explorer section{padding:0 10px 8px}
-#explorer h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;display:flex;justify-content:space-between}
+#explorer h2{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;display:flex;justify-content:space-between}
 #explorer ul{list-style:none;margin:0;padding:0 0 0 14px}
 #explorer section>ul{padding:0}
 #explorer summary{list-style:none;display:flex;align-items:center}
@@ -310,7 +295,7 @@ main{position:relative}
 #explorer summary::marker{content:''}
 li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 .item,.link{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:0;padding:6px 4px;font-size:13px;color:inherit;background:transparent}
-.item:hover,.link:hover{background:var(--external)}
+.item:hover,.link:hover{background:var(--external)}.link:hover{color:var(--ink)}
 .item.selected{background:var(--accent);color:var(--paper)}
 .link{display:inline;width:auto;color:var(--accent);text-decoration:underline;padding:0;min-height:0}
 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -333,6 +318,14 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 #inspector .note.bad{border-left-color:var(--bad);color:var(--bad)}
 #inspector h2{font-size:17px;margin:0 0 2px;display:flex;gap:6px;align-items:center}
 #inspector h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 4px}
+#inspector table:not([class]) th{text-align:left;font-weight:600;padding-right:14px}#inspector table:not([class]) td{color:var(--muted)}#inspector details.defined{margin-top:14px}#inspector details.defined summary{cursor:pointer;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+#inspector details.follow{margin-top:14px}#inspector details.follow summary{cursor:pointer;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+#inspector .follow .seg{display:inline-flex;border:1px solid var(--ink);border-radius:6px;overflow:hidden;margin:8px 8px 0 0}
+#inspector .follow .seg button{border:0;background:transparent;padding:4px 10px;color:var(--ink)}#inspector .follow .seg button+button{border-left:1px solid var(--ink)}
+#inspector .follow .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#inspector .follow fieldset.kinds{border:0;padding:0;margin:8px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:2px 8px}#inspector .follow .kinds legend{padding:0;margin-bottom:4px;font-size:12px;color:var(--muted);grid-column:1/-1}#inspector .follow .kinds label{display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}#inspector .follow .kinds input{margin:0}
+#inspector .follow h4{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px}#inspector .follow ul.hops{list-style:none;padding:0;margin:0}
+#inspector .follow ul.hops li{padding:4px 8px;background:var(--box);border-left:3px solid var(--external);margin-bottom:3px}#inspector .follow li.hop2{margin-left:16px;border-left-color:var(--accent)}#inspector .follow li.hop3{margin-left:32px;border-left-color:var(--accent)}#inspector .follow li.hop4{margin-left:48px;border-left-color:var(--accent)}
 #inspector dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0}
 #inspector dt{color:var(--muted)}#inspector dd{margin:0}
 #inspector .path,.muted{color:var(--muted);font-size:12px}
@@ -374,11 +367,12 @@ li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 #inspector .problems{list-style:none;padding:0}#inspector .problems li{padding:6px 8px;margin-bottom:6px;background:var(--box)}
 .ok{color:var(--ok)}
 .add{color:var(--ok)}.del{color:var(--bad)}.hunk{color:var(--muted)}
-svg .node{cursor:grab}svg .node.dragging{opacity:.7;cursor:grabbing}svg .node.selected{touch-action:none}
+svg .handle{fill:#fff;stroke:#8a6a1f;stroke-width:2;cursor:grab}svg .handle.add{fill-opacity:.4;stroke-dasharray:2 2}svg .handle:focus{outline:2px solid #8a6a1f}svg .edge.selected path:not(.hit){stroke:#8a6a1f;stroke-width:2.5}svg .node{cursor:grab}svg .node.dragging{opacity:.7;cursor:grabbing}svg .node.selected{touch-action:none}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#101c24;color:#f4f1ea;padding:8px 16px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 #toast.on{opacity:1}
-#details{display:none;width:auto;border:0;padding:0;overflow:visible}
-#p-details:not([hidden])~#details:has(h3){display:block}
+#details{display:none;width:auto;border:0;padding:0;overflow:visible;margin-top:16px;border-top:1px solid var(--external);padding-top:4px}
+#details:has(h3){display:block}
+#details .levelbar button{flex:1 1 0;min-width:0}
 #list-toggle{display:none}
 @media (max-width:1100px){#explorer{display:none;position:absolute;left:0;top:0;bottom:0;z-index:10;background:var(--paper);box-shadow:4px 0 12px #0003}#explorer.open{display:flex}#list-toggle{display:inline-block}}
 @media (max-width:700px){#inspector{width:auto;max-height:50vh}}
@@ -397,22 +391,18 @@ try{const r=await fetch('/api/workspace',{method:'POST',headers:{'content-type':
 const j=await r.json();if(r.ok)location.href='/?workspace='+encodeURIComponent(j.name);else e.textContent=j.error}catch{e.textContent='Could not reach the server.'}}})();
 `;
 
-export const JS = `
+const page = (editor: string) => `
 (()=>{
 const $=(id)=>document.getElementById(id);
 const meta=(n)=>document.querySelector('meta[name="'+n+'"]').content;
-const token=meta('topologue-token'),start=meta('topologue-version');
+const token=meta('topologue-token');
 const tabs=[...document.querySelectorAll('#inspector [role=tab]')];
 const store={get(k){try{return sessionStorage.getItem(k)}catch{return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch{}},del(k){try{sessionStorage.removeItem(k)}catch{}}};
-const DESCRIBE={setTitle:(o)=>'Set title of '+o.element+(o.title?' to “'+o.title+'”':'')+(o.description?' and its description':''),rename:(o)=>'Rename '+o.element+' to '+o.newId,
-  addElement:(o)=>'Add '+o.kind+' '+o.id+(o.parent?' inside '+o.parent:''),addView:(o)=>'Add the '+o.type+' diagram '+o.id+(o.scope?' about '+o.scope:''),addRule:(o)=>'Add the rule '+o.id+' (“'+o.title+'”)',addDecision:(o)=>'Record the decision '+o.path+(o.affects?' affecting '+o.affects.join(', '):''),addRelationship:(o)=>'Connect '+o.source+' '+(o.async?'~>':'->')+' '+o.target,
-  setProperty:(o)=>'Set '+o.key+' of '+o.element+' to '+o.value,removeProperty:(o)=>'Remove '+o.key+' from '+o.element,removeElement:(o)=>'Remove '+o.element};
-const HINTS={lifecycle:'hints-lifecycle',visibility:'hints-visibility',owner:'owners'};
-let selected=null,staged=[],previewed=false,version=null,timer=0,tab='t-details',leaving=false;
+let selected=null,tab='t-details',leaving=false,start=meta('topologue-version');
 const toast=(t)=>{const el=$('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)};
-const say=(t,bad)=>{const n=$('note');n.textContent=t;n.className=bad?'note bad':'note';n.setAttribute('role',bad?'alert':'status')};
-function persist(){store.set('topologue-ui',JSON.stringify({at:location.search,selected,tab,staged,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0,boxes:window.topologue?window.topologue.saveBoxes():{}}))}
-function openTab(id){tab=id;for(const t of tabs){const on=t.id===id;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}persist()}
+const say=(t)=>{if(t)toast(t)};
+function persist(){if(window.__editorState)store.set('topologue-ed',JSON.stringify(window.__editorState()));store.set('topologue-ui',JSON.stringify({at:location.search,selected,tab,filter:$('explorer-filter').value,view:window.topologue?window.topologue.current():0,boxes:window.topologue?window.topologue.saveBoxes():{}}))}
+function openTab(id){tab=id;$('inspector').classList.toggle('wide',id==='t-edit');for(const t of tabs){const on=t.id===id;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}persist()}
 tabs.forEach((t)=>{t.onclick=()=>openTab(t.id)});
 $('tabs').addEventListener('keydown',(e)=>{const i=tabs.indexOf(e.target);if(i<0)return;
   const to={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];if(to===undefined)return;e.preventDefault();
@@ -423,19 +413,65 @@ function reload(){leaving=true;persist();location.reload()}
 async function choose(path,reveal){selected=path;
   document.querySelectorAll('.item.selected').forEach((n)=>n.classList.remove('selected'));
   document.querySelectorAll('.item').forEach((n)=>{if(n.dataset.select===path)n.classList.add('selected')});
-  $('edit-target').textContent='Changing: '+path;
   let r=null;try{r=await fetch('/api/element?path='+encodeURIComponent(path))}catch{}
-  if(!r||!r.ok){toast('Could not load '+path+'.');return}
-  const d=await r.json();$('p-details').innerHTML=d.html;
-  $('forms').hidden=d.readOnly;$('edit-target').textContent=d.readOnly?path+' is imported, so it is read only.':'Changing '+(d.title||path)+' ('+d.kind+', '+path+')';
-  $('edit-hint').textContent=d.readOnly?'':d.hint;$('edit-hint').hidden=d.readOnly;
-  $('in-title').value=d.title||'';$('in-description').value=d.description||'';
-  openTab('t-details');
+  if(!r){toast('The server is not answering. Is topo serve still running? Start it again and reload this page.');return}
+  if(!r.ok){toast('Could not load '+path+'.');return}
+  const d=await r.json();$('p-card').innerHTML=d.html;{const f=$('p-card').querySelector('.follow');if(f)syncFollow(f)}
+  if(tab!=='t-edit')openTab('t-details');else if(window.__showInText)window.__showInText(path);
   if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}
 /* The picture's own panel (operations, parameters, schemas, links to the next layer) is shown just under the element's details. */
-$('p-details').after($('details'));
+$('p-details').append($('details'));
 if(window.topologue)window.topologue.described=(p)=>{if(p!==selected)choose(p,false)};
 const setOpen=(d,open)=>{d.open=open;const c=d.querySelector('[data-toggle]');if(c)c.setAttribute('aria-expanded',String(open))};
+/* Following connections from the selected element: which way, how far and which kinds. The lists come from the server, already escaped. */
+const follow={direction:'both',hops:'2',kinds:null};
+const HOPS=['1','2','3','all'];
+let aroundPath=null;
+const kindsOf=(box)=>[...box.querySelectorAll('[data-follow-type]')].filter((c)=>c.checked).map((c)=>c.dataset.followType);
+const query=(path,kinds)=>new URLSearchParams({path,direction:follow.direction,hops:follow.hops,follow:kinds.join(',')});
+/* A card that has just been shown starts from what was chosen last, not from the defaults. */
+function syncFollow(box){
+  box.querySelectorAll('[data-follow-direction]').forEach((b)=>b.setAttribute('aria-pressed',String(b.dataset.followDirection===follow.direction)));
+  box.querySelectorAll('[data-follow-hops]').forEach((b)=>b.setAttribute('aria-pressed',String(b.dataset.followHops===follow.hops)));
+  if(follow.kinds)box.querySelectorAll('[data-follow-type]').forEach((c)=>{c.checked=follow.kinds.includes(c.dataset.followType)});
+  paintDraw(box)}
+function paintDraw(box){const b=box&&box.querySelector('[data-follow-draw]');if(!b)return;
+  const on=aroundPath!==null&&aroundPath===box.dataset.path;b.setAttribute('aria-pressed',String(on));
+  b.textContent=on?'Stop drawing it':aroundPath!==null?'Draw it around this box':'Draw it on the picture'}
+const paintAll=()=>document.querySelectorAll('.follow').forEach(paintDraw);
+async function showFollow(box,redraw=true){const kinds=kindsOf(box);follow.kinds=kinds;
+  const out=box.querySelector('.follow-result');
+  if(!kinds.length){out.textContent='Choose at least one kind of connection.';return}
+  let r=null;try{r=await fetch('/api/neighbourhood?'+query(box.dataset.path,kinds))}catch{}
+  if(!r||!r.ok){out.textContent='Could not follow the connections. Try again.';return}
+  out.innerHTML=(await r.json()).html;
+  if(redraw&&box.isConnected&&aroundPath!==null)await drawAround(box.dataset.path,kinds,true)}
+/* The same settings, drawn as a picture in place of the diagram: the server draws it, the page shows it, and nothing is saved. */
+let drawing=0;
+async function drawAround(path,kinds,keep){
+  if(!window.topologue||!window.topologue.showAround)return false;
+  const use=kinds||follow.kinds||[];if(!use.length)return false;
+  const mine=++drawing;let r=null;try{r=await fetch('/api/around?'+query(path,use))}catch{}
+  if(mine!==drawing)return false;
+  if(!r||!r.ok){toast('Could not draw what is around it. Try again.');return false}
+  const d=await r.json();if(mine!==drawing)return false;const same=aroundPath===path;aroundPath=path;window.topologue.showAround(d.title+' ('+d.count+(d.count===1?' box)':' boxes)'),d.markup,path,keep&&same);paintAll();return true}
+if(window.topologue)window.topologue.aroundKeys={
+  step:(d)=>{if(aroundPath===null)return;const i=Math.min(HOPS.length-1,Math.max(0,HOPS.indexOf(follow.hops)+d));if(HOPS[i]===follow.hops){toast(d>0?'That is as far as it goes.':'That is as close as it gets.');return}
+    follow.hops=HOPS[i];document.querySelectorAll('.follow [data-follow-hops]').forEach((b)=>b.setAttribute('aria-pressed',String(b.dataset.followHops===follow.hops)));drawAround(aroundPath,undefined,true);const f=document.querySelector('.follow[data-path="'+CSS.escape(aroundPath)+'"]');if(f&&f.open)showFollow(f,false)},
+  centre:async(path)=>{await choose(path,false);const f=$('p-card').querySelector('.follow');if(f){f.open=true;await showFollow(f,false)}await drawAround(path)},
+  refresh:()=>{if(aroundPath!==null)drawAround(aroundPath,undefined,true)},
+  closed:()=>{drawing++;aroundPath=null;paintAll()}};
+document.addEventListener('toggle',(e)=>{const d=e.target;if(d.classList&&d.classList.contains('follow')&&d.open)showFollow(d,false)},true);
+document.addEventListener('change',(e)=>{const c=e.target.closest&&e.target.closest('[data-follow-type]');if(c)showFollow(c.closest('.follow'))});
+document.addEventListener('click',(e)=>{const t=e.target.closest&&e.target.closest('[data-follow-direction],[data-follow-hops],[data-follow-keep],[data-follow-draw]');if(!t)return;
+  const box=t.closest('.follow');
+  if(t.dataset.followKeep!==undefined){
+    if(window.__openCard){openTab('t-edit');window.__openCard('view',{type:'neighbourhood',scope:box.dataset.path,direction:follow.direction,hops:follow.hops,follow:kindsOf(box).join(', ')})}return}
+  if(t.dataset.followDraw!==undefined){
+    if(aroundPath===box.dataset.path){window.topologue.closeAround();return}
+    follow.kinds=kindsOf(box);drawAround(box.dataset.path,follow.kinds).then((ok)=>{if(ok){const g=document.getElementById('around');if(g&&g.querySelector('.node.selected'))g.querySelector('.node.selected').focus()}});return}
+  const key=t.dataset.followDirection!==undefined?'direction':'hops';follow[key]=t.dataset.followDirection||t.dataset.followHops;
+  box.querySelectorAll('['+(key==='direction'?'data-follow-direction':'data-follow-hops')+']').forEach((b)=>b.setAttribute('aria-pressed',String(b===t)));showFollow(box)});
 document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.closest('[data-toggle]');
   if(c){e.preventDefault();const d=c.closest('details');setOpen(d,!d.open);return}
   if(e.target.closest&&e.target.closest('[data-edit]')){openTab('t-edit');return}
@@ -445,37 +481,99 @@ document.addEventListener('click',(e)=>{const c=e.target.closest&&e.target.close
 $('expand-all').onclick=()=>document.querySelectorAll('#explorer details').forEach((d)=>setOpen(d,true));
 $('collapse-all').onclick=()=>document.querySelectorAll('#explorer details').forEach((d)=>setOpen(d,false));
 $('list-toggle').onclick=()=>{const on=$('explorer').classList.toggle('open');$('list-toggle').setAttribute('aria-expanded',String(on))};
-/* Dropping boxes. A box can be dragged with a mouse or pen, or with a finger once it is selected, and moved with Shift and the arrow keys. */
-const SNAP=8,STEP=16,TRAVEL=5;
-let drag=null,nudge=null,nudgeTimer=0;
-const snap=(n)=>Math.max(0,Math.round(n/SNAP)*SNAP);
-const nodeOf=(t)=>t&&t.closest?t.closest('.node'):null;
+/* Moving things on the diagram: boxes, the bends of a line, and the text of a line. While one is moved the server draws the lines exactly as they will be saved, so nothing jumps when it is let go. */
+const SNAP=8,STEP=16,TRAVEL=5,NS='http://www.w3.org/2000/svg';
+let drag=null,nudge=null,nudgeTimer=0,line=null,asking=false,waiting=null;
+const snap=(n)=>Math.round(n/SNAP)*SNAP;
+const up=(t,sel)=>t&&t.closest?t.closest(sel):null;
 const inSvg=(svg,x,y)=>{const m=svg.getScreenCTM();if(!m)return null;const p=svg.createSVGPoint();p.x=x;p.y=y;return p.matrixTransform(m.inverse())};
-async function drop(g,dx,dy){const svg=g.ownerSVGElement,r=g.querySelector('rect'),o=svg.dataset.origin.split(' ').map(Number);
-  const res=await api('/api/layout',{view:svg.dataset.view,moves:{[g.dataset.path]:{x:snap(+r.getAttribute('x')+dx-o[0]),y:snap(+r.getAttribute('y')+dy-o[1])}}});
-  if(res.ok){store.set('topologue-banner','Moved. Undo puts it back.');reload()}else{g.removeAttribute('transform');toast(res.error||'That box could not be moved.')}}
-function startDrag(e){const g=nodeOf(e.target);if(!g||e.button>0||e.target.closest('.badge'))return;
-  if(e.pointerType==='touch'&&!g.classList.contains('selected'))return;
-  const svg=g.ownerSVGElement;if(!svg||!svg.dataset.view)return;const p=inSvg(svg,e.clientX,e.clientY);if(!p)return;
-  drag={g,svg,p,at:[e.clientX,e.clientY],moved:false,d:[0,0]};if(g.setPointerCapture)g.setPointerCapture(e.pointerId);e.stopPropagation()}
+const originOf=(svg)=>svg.dataset.origin.split(' ').map(Number);
+const parse=(text,fallback)=>{try{return JSON.parse(text)}catch{return fallback}};
+const pointsOf=(e)=>{const n=e.querySelector('path').getAttribute('d').replace(/[A-Za-z]/g,' ').split(' ').filter(Boolean).map(Number),p=[];for(let i=0;i+1<n.length;i+=2)p.push([n[i],n[i+1]]);return p};
+const stateOf=(e)=>e.__state||(e.__state={via:parse(e.dataset.via||'[]',[]),label:parse(e.dataset.label||'null',null)});
+function applyEdges(svg,r){const es=svg.querySelectorAll('.edge');
+  r.edges.forEach((c,i)=>{const e=es[i];if(!e)return;const t=e.querySelector('.label');
+    if(!e.__was)e.__was=[e.querySelector('path').getAttribute('d'),t.getAttribute('x'),t.getAttribute('y')];
+    const d=c.points.map((q,k)=>(k?'L ':'M ')+q[0]+' '+q[1]).join(' ');e.querySelectorAll('path').forEach((p)=>p.setAttribute('d',d));
+    if(!e.__labelled){t.setAttribute('x',c.x);t.setAttribute('y',c.y)}});
+  if(line&&line.ownerSVGElement===svg)showHandles(line)}
+function restoreEdges(svg){svg.querySelectorAll('.edge').forEach((e)=>{if(!e.__was)return;const t=e.querySelector('.label');
+  e.querySelectorAll('path').forEach((p)=>p.setAttribute('d',e.__was[0]));t.setAttribute('x',e.__was[1]);t.setAttribute('y',e.__was[2]);e.__was=null;e.__labelled=false});
+  if(line&&line.ownerSVGElement===svg)showHandles(line)}
+async function ask(svg,body){waiting={svg,body};if(asking)return;asking=true;
+  try{while(waiting){const w=waiting;waiting=null;const r=await api('/api/layout-preview',{view:w.svg.dataset.view,...w.body});if(r&&r.edges&&!waiting)applyEdges(w.svg,r)}}finally{asking=false}}
+async function save(body,message,svg){const res=await api('/api/layout',body)||{};
+  if(res.ok){store.set('topologue-banner',message);if(line)store.set('topologue-line',JSON.stringify([line.ownerSVGElement.dataset.view,line.dataset.key]));reload()}
+  else{if(svg)restoreEdges(svg);toast(res.error||'That could not be changed.')}return res}
+/* Boxes */
+const placeOf=(g,dx,dy)=>{const svg=g.ownerSVGElement,r=g.querySelector('rect'),o=originOf(svg);return{x:snap(+r.getAttribute('x')+dx-o[0]),y:snap(+r.getAttribute('y')+dy-o[1])}};
+async function drop(g,dx,dy){const svg=g.ownerSVGElement,res=await save({view:svg.dataset.view,moves:{[g.dataset.path]:placeOf(g,dx,dy)}},'Moved. Undo puts it back.',svg);
+  if(!res.ok){g.removeAttribute('transform')}}
+/* Lines: the bends */
+function showHandles(e){const svg=e.ownerSVGElement;clearHandles(svg);if(!svg.append)return;const s=stateOf(e),o=originOf(svg),pts=pointsOf(e),at=[pts[0],...s.via.map((v)=>[v[0]+o[0],v[1]+o[1]]),pts[pts.length-1]];
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','handles');
+  at.slice(0,-1).forEach((a,k)=>g.append(dot((a[0]+at[k+1][0])/2,(a[1]+at[k+1][1])/2,'add',k)));
+  s.via.forEach((v,k)=>g.append(dot(v[0]+o[0],v[1]+o[1],'bend',k)));svg.append(g)}
+function clearHandles(svg){const old=svg.querySelector('.handles');if(old)old.remove()}
+function dot(x,y,kind,k){const c=document.createElementNS(NS,'circle');c.setAttribute('class','handle '+kind);c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',kind==='bend'?7:5);
+  c.setAttribute('tabindex','0');c.setAttribute('role','button');
+  c.setAttribute('aria-label',kind==='bend'?'Bend '+(k+1)+'. Drag it, or press Shift and an arrow key, to move it. Delete takes it away.':'Add a bend here. Drag it, or press Shift and an arrow key.');c.dataset.kind=kind;c.dataset.k=String(k);return c}
+function selectLine(e){if(line&&line!==e)line.classList.remove('selected');line=e;e.classList.add('selected');showHandles(e);
+  $('line-target').textContent='Chosen line: '+(e.querySelector('title').textContent||'')+'. Drag a dot to bend it, drag its text to move it.';$('tidy-line').disabled=false}
+function clearLine(){if(!line)return;line.classList.remove('selected');clearHandles(line.ownerSVGElement);line=null;store.del('topologue-line');
+  $('line-target').textContent='Click a line to bend it, or its text to move it.';$('tidy-line').disabled=true}
+const routeBody=(e,via,label)=>({view:e.ownerSVGElement.dataset.view,routes:{[e.dataset.key]:via.length||label?{...(via.length?{via}:{}),...(label?{label}:{})}:null}});
+function bendsOf(e,h,at){const s=stateOf(e),via=s.via.map((v)=>[v[0],v[1]]),k=+h.dataset.k;if(h.dataset.kind==='add')via.splice(k,0,at);else via[k]=at;return via}
+/* Pointer */
+function startDrag(e){if(e.button>0)return;
+  const h=up(e.target,'.handle'),t=up(e.target,'.edge .label'),l=up(e.target,'.edge'),g=up(e.target,'.node');
+  const hit=h||t||l||g;if(!hit||up(e.target,'.badge'))return;
+  const root=(h||l||g).ownerSVGElement;if(!root||!root.dataset.view)return;const p=inSvg(root,e.clientX,e.clientY);if(!p)return;
+  if(e.pointerType==='touch'&&!h&&!(g&&g.classList.contains('selected'))&&!(l&&l===line))return;
+  drag={kind:h?'handle':t?'label':l?'line':'box',el:h||l||g,svg:root,p,at:[e.clientX,e.clientY],moved:false,d:[0,0]};
+  if(g&&!h&&!t&&!l&&g.setPointerCapture)g.setPointerCapture(e.pointerId);e.stopPropagation()}
 function moveDrag(e){if(!drag)return;
   if(!drag.moved&&Math.abs(e.clientX-drag.at[0])+Math.abs(e.clientY-drag.at[1])<=TRAVEL)return;
-  const p=inSvg(drag.svg,e.clientX,e.clientY);if(!p)return;drag.moved=true;drag.d=[p.x-drag.p.x,p.y-drag.p.y];
-  drag.g.classList.add('dragging');drag.g.setAttribute('transform','translate('+drag.d[0]+' '+drag.d[1]+')')}
-function endDrag(){const d=drag;drag=null;if(!d)return;d.g.classList.remove('dragging');if(d.moved)drop(d.g,d.d[0],d.d[1])}
-function commitNudge(){const n=nudge;nudge=null;clearTimeout(nudgeTimer);if(n)drop(n.g,n.d[0],n.d[1])}
-function nudgeBox(g,e){const by={ArrowLeft:[-STEP,0],ArrowRight:[STEP,0],ArrowUp:[0,-STEP],ArrowDown:[0,STEP]}[e.key];if(!by)return false;
-  if(nudge&&nudge.g!==g)commitNudge();nudge=nudge||{g,d:[0,0]};nudge.d=[nudge.d[0]+by[0],nudge.d[1]+by[1]];
-  g.setAttribute('transform','translate('+nudge.d[0]+' '+nudge.d[1]+')');clearTimeout(nudgeTimer);nudgeTimer=setTimeout(commitNudge,700);return true}
+  const p=inSvg(drag.svg,e.clientX,e.clientY);if(!p)return;drag.moved=true;drag.d=[p.x-drag.p.x,p.y-drag.p.y];const o=originOf(drag.svg),el=drag.el;
+  if(drag.kind==='box'){el.classList.add('dragging');el.setAttribute('transform','translate('+drag.d[0]+' '+drag.d[1]+')');ask(drag.svg,{moves:{[el.dataset.path]:placeOf(el,drag.d[0],drag.d[1])}})}
+  else if(drag.kind==='handle'){const edge=line,at=[snap(p.x-o[0]),snap(p.y-o[1])];el.setAttribute('cx',p.x);el.setAttribute('cy',p.y);drag.via=bendsOf(edge,el,at);ask(drag.svg,routeBody(edge,drag.via,stateOf(edge).label))}
+  else if(drag.kind==='label'){const t=el.querySelector('.label');if(drag.from===undefined)drag.from=[+t.getAttribute('x'),+t.getAttribute('y')];el.__labelled=true;t.setAttribute('x',drag.from[0]+drag.d[0]);t.setAttribute('y',drag.from[1]+drag.d[1])}}
+function endDrag(){const d=drag;drag=null;if(!d)return;
+  if(d.kind==='box'){d.el.classList.remove('dragging');if(d.moved)drop(d.el,d.d[0],d.d[1]);return}
+  if(d.kind==='line'||(d.kind==='label'&&!d.moved)){selectLine(d.el);return}
+  const e=d.kind==='label'?d.el:line;
+  if(!d.moved)return;
+  if(d.kind==='handle'){save(routeBody(e,d.via,stateOf(e).label),'Bent the line. Undo puts it back.',d.svg);return}
+  const t=e.querySelector('.label'),o=originOf(d.svg);selectLine(e);
+  save(routeBody(e,stateOf(e).via,[snap(+t.getAttribute('x')-o[0]),snap(+t.getAttribute('y')-o[1])]),'Moved the text. Undo puts it back.',d.svg)}
+/* Keyboard: Shift and an arrow moves what has the focus, 16 at a time; a pause keeps it. */
+function commitNudge(){const n=nudge;nudge=null;clearTimeout(nudgeTimer);if(!n)return;
+  if(n.kind==='box')drop(n.el,n.d[0],n.d[1]);
+  else{const o=originOf(n.svg),e=n.edge,h=n.el,at=[snap(+h.getAttribute('cx')+n.d[0]-o[0]),snap(+h.getAttribute('cy')+n.d[1]-o[1])];save(routeBody(e,bendsOf(e,h,at),stateOf(e).label),'Bent the line. Undo puts it back.',n.svg)}}
+function nudgeBy(kind,el,e){const by={ArrowLeft:[-STEP,0],ArrowRight:[STEP,0],ArrowUp:[0,-STEP],ArrowDown:[0,STEP]}[e.key];if(!by)return false;
+  if(nudge&&nudge.el!==el)commitNudge();const svg=el.ownerSVGElement;nudge=nudge||{kind,el,svg,edge:line,d:[0,0]};nudge.d=[nudge.d[0]+by[0],nudge.d[1]+by[1]];
+  if(kind==='box'){el.setAttribute('transform','translate('+nudge.d[0]+' '+nudge.d[1]+')');ask(svg,{moves:{[el.dataset.path]:placeOf(el,nudge.d[0],nudge.d[1])}})}
+  else{const o=originOf(svg);ask(svg,routeBody(line,bendsOf(line,el,[snap(+el.getAttribute('cx')+nudge.d[0]-o[0]),snap(+el.getAttribute('cy')+nudge.d[1]-o[1])]),stateOf(line).label))}
+  clearTimeout(nudgeTimer);nudgeTimer=setTimeout(commitNudge,700);return true}
+function removeBend(h){if(!line)return;const s=stateOf(line),via=s.via.filter((v,i)=>i!==+h.dataset.k);save(routeBody(line,via,s.label),'Took the bend away. Undo puts it back.',line.ownerSVGElement)}
 document.addEventListener('pointerdown',(e)=>{window.__down=[e.clientX,e.clientY];startDrag(e)},true);
 document.addEventListener('pointermove',moveDrag,true);
-document.addEventListener('pointerup',(e)=>{endDrag();const d=window.__down;if(!d||Math.abs(e.clientX-d[0])+Math.abs(e.clientY-d[1])>4)return;
+document.addEventListener('pointerup',(e)=>{endDrag();const d=window.__down;if(!d||Math.abs(e.clientX-d[0])+Math.abs(e.clientY-d[1])>TRAVEL)return;
   const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');if(n)choose(n.dataset.path,false)},true);
-document.addEventListener('keydown',(e)=>{const n=nodeOf(e.target);if(n&&e.shiftKey&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&n.ownerSVGElement&&n.ownerSVGElement.dataset.view&&nudgeBox(n,e)){e.preventDefault();e.stopPropagation();return}
+document.addEventListener('dblclick',(e)=>{const h=up(e.target,'.handle.bend');if(h){e.preventDefault();removeBend(h)}},true);
+document.addEventListener('keydown',(e)=>{const plain=!e.altKey&&!e.ctrlKey&&!e.metaKey,n=up(e.target,'.node'),h=up(e.target,'.handle'),l=up(e.target,'.edge');
+  if(e.key==='Escape'&&line){clearLine();return}
+  if(h&&plain&&(e.key==='Delete'||e.key==='Backspace')&&h.dataset.kind==='bend'){e.preventDefault();e.stopPropagation();removeBend(h);return}
+  if(h&&plain&&e.shiftKey&&nudgeBy('handle',h,e)){e.preventDefault();e.stopPropagation();return}
+  if(n&&plain&&e.shiftKey&&n.ownerSVGElement&&n.ownerSVGElement.dataset.view&&nudgeBy('box',n,e)){e.preventDefault();e.stopPropagation();return}
+  if(l&&!h&&(e.key==='Enter'||e.key===' ')&&l.ownerSVGElement&&l.ownerSVGElement.dataset.view){e.preventDefault();e.stopPropagation();selectLine(l);return}
   if(n&&(e.key==='Enter'||e.key===' '))choose(n.dataset.path,false)},true);
 $('tidy').onclick=async()=>{const svg=document.querySelector('.view:not([hidden]) svg[data-view]');if(!svg){toast('There is no diagram to arrange here.');return}
   const res=await api('/api/layout',{view:svg.dataset.view,reset:true});
-  if(res.ok){store.set('topologue-banner','Arranged automatically. Undo puts the boxes back.');reload()}else toast(res.error||'Nothing to arrange.')};
+  if(res.ok){store.set('topologue-banner','Arranged automatically. Undo puts everything back.');reload()}else toast(res.error||'Nothing to arrange.')};
+$('tidy-line').onclick=()=>{if(line)save(routeBody(line,[],null),'Put the line back to automatic. Undo puts it back.',line.ownerSVGElement)};
+const wanted=parse(store.get('topologue-line')||'null',null);
+if(wanted)for(const e of document.querySelectorAll('.edge'))if(e.dataset.key===wanted[1]&&e.ownerSVGElement&&e.ownerSVGElement.dataset.view===wanted[0]){selectLine(e);break}
 function applyFilter(){const q=$('explorer-filter').value.trim().toLowerCase();const items=[...document.querySelectorAll('#explorer li')];
   if(!q){items.forEach((li)=>{li.hidden=false});document.querySelectorAll('#explorer section').forEach((s)=>{s.hidden=false});$('filter-count').textContent='';return}
   items.forEach((li)=>{li.hidden=true});let n=0;
@@ -486,58 +584,24 @@ function applyFilter(){const q=$('explorer-filter').value.trim().toLowerCase();c
   document.querySelectorAll('#explorer section').forEach((s)=>{s.hidden=!s.querySelector('li:not([hidden])')});
   $('filter-count').textContent=n?n+' found':'Nothing matches.'}
 $('explorer').addEventListener('input',(e)=>{if(e.target.id!=='explorer-filter')return;applyFilter();persist()});
-document.addEventListener('input',(e)=>{const t=e.target;if(t&&t.name==='key'&&t.closest&&t.closest('[data-form=setProperty]'))$('in-value').setAttribute('list',HINTS[t.value.trim()]||'')});
-function renderStaged(){const ol=$('staged');ol.replaceChildren();
-  staged.forEach((o,i)=>{const li=document.createElement('li');li.textContent=DESCRIBE[o.op](o)+' ';const x=document.createElement('button');x.textContent='Remove';
-    x.setAttribute('aria-label','Remove this change');x.onclick=()=>{staged.splice(i,1);changed()};li.append(x);ol.append(li)});
-  const n=staged.length;$('staged-count').textContent=String(n);$('staged-empty').hidden=n>0;
-  $('bar-count').textContent=n?n+' change'+(n===1?'':'s')+' waiting':'No changes yet';
-  $('preview').disabled=!n;$('discard').disabled=!n;$('save').disabled=true;
-  $('bar-hint').textContent=n?'Checking your changes. Save turns on when the check passes.':'Nothing to save yet. Choose something, open the Edit tab and make a change.'}
-function changed(){previewed=false;$('diff').replaceChildren();say('');renderStaged();persist();clearTimeout(timer);if(staged.length)timer=setTimeout(runPreview,400)}
-const NO_SELECTION=['addElement','addView','addRule','addDecision'];
-function build(form){const f=Object.fromEntries(new FormData(form).entries());const g=(k)=>(f[k]||'').trim()||undefined;const el=selected||undefined;
-  switch(form.dataset.form){
-    case 'setTitle':return{op:'setTitle',element:el,title:g('title'),description:g('description')};
-    case 'rename':return{op:'rename',element:el,newId:g('newId')};
-    case 'addElement':return{op:'addElement',parent:el,kind:g('kind'),id:g('id'),title:g('title')};
-    case 'addView':return{op:'addView',id:g('id'),type:g('type'),scope:g('scope'),title:g('title')};
-    case 'addRule':return{op:'addRule',id:g('id'),title:g('title'),check:g('check'),when:g('when'),where:g('where'),severity:g('severity')};
-    case 'addDecision':return{op:'addDecision',path:g('path'),affects:g('affects')?g('affects').split(',').map((a)=>a.trim()).filter(Boolean):undefined};
-    case 'addRelationship':return{op:'addRelationship',source:el,target:g('target'),label:g('label'),async:form.elements.async.checked||undefined};
-    case 'setProperty':return{op:'setProperty',element:el,key:g('key'),value:g('value')};
-    case 'removeProperty':return{op:'removeProperty',element:el,key:g('key')};
-    default:return{op:'removeElement',element:el}}}
-document.addEventListener('submit',(e)=>{const form=e.target.closest&&e.target.closest('[data-form]');if(!form)return;e.preventDefault();
-  if(!selected&&!NO_SELECTION.includes(form.dataset.form)){toast('Click a box or a list item first.');return}
-  staged.push(build(form));if(form.dataset.form!=='setTitle')form.reset();changed();toast('Added. '+staged.length+' waiting to be saved.')});
-function showDiff(text){const pre=$('diff');pre.replaceChildren();
-  for(const line of text.split('\\n')){const s=document.createElement('span');s.textContent=line+'\\n';
-    s.className=line.startsWith('+')&&!line.startsWith('+++')?'add':line.startsWith('-')&&!line.startsWith('---')?'del':line.startsWith('@@')?'hunk':'';pre.append(s)}}
-async function runPreview(){if(!staged.length)return;const snapshot=JSON.stringify(staged);say('Checking…');
-  const r=await api('/api/preview',{ops:staged});if(JSON.stringify(staged)!==snapshot)return;
-  if(r.error){say(r.error,true);return}
-  version=r.version;showDiff(r.diff||'');const problems=[...r.errors,...r.introduced,...r.warnings];
-  previewed=r.ok;$('save').disabled=!r.ok;$('bar-hint').textContent=r.ok?'Ready. Press Save to files to write these changes.':'Save is off because of the problems above. Change or remove the change that causes them.';
-  say(r.ok?'Preview OK: '+r.files+' file'+(r.files===1?'':'s')+' will change.'+(problems.length?' '+problems.join('; '):''):'Not saved yet: '+problems.join('; '),!r.ok)}
-$('preview').onclick=runPreview;
-$('save').onclick=async()=>{if(!previewed)return;const n=staged.length;const r=await api('/api/save',{ops:staged,version});
-  if(r.ok){staged=[];store.set('topologue-banner','Saved '+n+' change'+(n===1?'':'s')+' to '+r.files+' file'+(r.files===1?'':'s')+'.');reload()}
-  else say(r.error||'Not saved: '+[...(r.errors||[]),...(r.introduced||[])].join('; '),true)};
-$('discard').onclick=()=>{staged=[];changed()};
 async function undo(){const r=await api('/api/undo',{});if(r.ok){store.set('topologue-banner','Undone. Your files are back as they were.');reload()}else{toast(r.error);say(r.error,true)}}
 async function redo(){const r=await api('/api/redo',{});if(r.ok){store.set('topologue-banner','Redone. The save is back.');reload()}else{toast(r.error);say(r.error,true)}}
 $('undo').onclick=undo;$('redo').onclick=redo;$('banner-undo').onclick=undo;$('banner-close').onclick=()=>{$('banner').hidden=true};
-window.addEventListener('beforeunload',(e)=>{if(staged.length&&!leaving){e.preventDefault();e.returnValue=''}});
-setInterval(async()=>{if(document.hidden)return;try{const r=await fetch('/api/version');if((await r.json()).version!==start&&!staged.length)reload()}catch{}},2000);
+setInterval(async()=>{if(document.hidden)return;try{const r=await fetch('/api/version');if((await r.json()).version!==start&&!(window.__editing&&window.__editing()))reload()}catch{}},2000);
 const banner=store.get('topologue-banner');
 if(banner){store.del('topologue-banner');$('banner-text').textContent=banner;$('banner-undo').hidden=banner.startsWith('Undone');$('banner').hidden=false}
 const saved=(()=>{try{const s=JSON.parse(store.get('topologue-ui')||'null');return s&&(s.at||'')===location.search?s:null}catch{return null}})();
-if(saved){staged=Array.isArray(saved.staged)?saved.staged.filter((o)=>o&&typeof o.op==='string'&&Object.hasOwn(DESCRIBE,o.op)):[];
+if(saved){
   $('explorer-filter').value=typeof saved.filter==='string'?saved.filter:'';applyFilter();
   if(saved.view&&window.topologue&&!location.hash&&saved.view<window.topologue.views())window.topologue.show(saved.view);
   if(saved.boxes&&window.topologue)window.topologue.restoreBoxes(saved.boxes);
   if(saved.selected)choose(saved.selected,false).then(()=>{if(saved.tab)openTab(saved.tab)});else if(saved.tab)openTab(saved.tab)}
-renderStaged();if(staged.length)timer=setTimeout(runPreview,400);
+${editor}
 })();
 `;
+
+/** The page script without the text editor: the part that chooses, moves and filters. */
+export const PAGE_JS = page('');
+
+/** The page script the server sends. */
+export const JS = page(EDITOR_JS);

@@ -79,7 +79,7 @@ developer -> platform.portal "reads the docs"
 platform.gateway -> idp "checks tokens"
 platform.gateway -> platform.pets.pets-api."GET /pets" "routes pet requests"
 platform.gateway -> platform.orders.orders-api."POST /orders" "routes order requests"
-platform.pets -> platform.pets-db "reads and writes"
+platform.pets -> platform.pets-db "reads and writes" type=depends-on
 platform.orders -> platform.orders-db "reads and writes"
 platform.orders -> platform.pets.pets-api."GET /pets/{id}" "looks up the pet being bought"
 
@@ -101,4 +101,12 @@ view platform-inside "Platform: inside" {
 view buy-steps "Buying a pet" {
   type dynamic
   scope buy-a-pet
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-gateway "Around API gateway" {
+  type neighbourhood
+  scope platform.gateway
+  direction both
+  hops 2
 }

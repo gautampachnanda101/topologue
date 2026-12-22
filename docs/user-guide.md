@@ -187,6 +187,14 @@ shop.orders ~> shop.events "announces the order"
 
 Each end of an arrow must be something you have named.
 
+To say what kind of connection it is, add `type=` after the text:
+
+```topo
+shop.orders -> shop.database "needs" type=depends-on
+```
+
+The kinds are `uses` (the default), `depends-on`, `part-of`, `owned-by` and `runs-on`. You get `part-of`, `owned-by` and `runs-on` without writing them: putting a box inside another makes it part of it, `owner` makes it owned, and `run` in a deployment makes it run on a node. The side panel lists each kind under its own name, such as **Depends on**, **Needed by**, **Part of**, **Has parts**, **Owns** and **Runs on**.
+
 ### Say who owns it
 
 Describe your teams, then give each system an `owner`.
@@ -372,9 +380,9 @@ view shop-inside "Inside the shop" {
 }
 ```
 
-The `type` can be `landscape`, `context`, `container`, `component`, `dynamic` (a flow) or `deployment`. The `scope` is the thing you want to look at. A `context`, `container`, `component` or `dynamic` view needs a `scope`; without one it is empty, and you get a warning.
+The `type` can be `landscape`, `context`, `container`, `component`, `dynamic` (a flow), `deployment` or `neighbourhood`. The `scope` is the thing you want to look at. A `context`, `container`, `component` or `dynamic` view needs a `scope`; without one it is empty, and you get a warning.
 
-**Once you define a view, your views replace the automatic landscape and system views.** Add every one you want to keep. Flows and deployments are still drawn, whether or not you define a view for them. So is the inside of your software: a system with containers or datastores gets a container view, and a container with components gets a component view, unless one of your views already covers it. That way every box in your workspace appears on some diagram.
+**Once you define a view, your views replace the automatic landscape and system views.** (A `neighbourhood` view is the exception: it is added to the automatic ones.) Add every one you want to keep. Flows and deployments are still drawn, whether or not you define a view for them. So is the inside of your software: a system with containers or datastores gets a container view, and a container with components gets a component view, unless one of your views already covers it. That way every box in your workspace appears on some diagram.
 
 To export one view, use its name:
 
@@ -383,6 +391,20 @@ topo export my-shop --view checkout-flow --format svg --out my-shop/output
 ```
 
 Automatic views are named `landscape`, `context-shop`, `container-shop`, and after each flow, such as `checkout-flow`.
+
+A `neighbourhood` view follows connections outwards from one box:
+
+```topo
+view around-orders "Around the orders service" {
+  type neighbourhood
+  scope shop.orders
+  direction both
+  hops 2
+  follow [uses, depends-on]
+}
+```
+
+`direction` is `uses`, `used-by` or `both`. `hops` is a number from 1, or `all`. `follow` lists the kinds of connection to follow; left out, it follows `uses` and `depends-on`. It needs a `scope`. What is inside a box counts as the box's own, so a system reaches whatever its containers reach.
 
 Lines run at right angles, in the gaps between columns. A line that has to pass several columns takes its own lane between rows, so it never goes through a box and never runs along another line. Where two lines have to meet, they can still cross.
 
@@ -584,16 +606,17 @@ Export the `html` format and open `architecture.html`. It is a single file, so y
 | Go up out of a box | **Go up** in the side panel, or a name in the trail above the diagram | Alt+Up or Backspace |
 | Go back to where you were | **Back** in the trail above the diagram | Alt+Left, or the browser Back button |
 | Go to the next box | Click it | With a box focused, the arrow keys move to the nearest box in that direction |
+| Draw what is around a box | **Draw it on the picture** under **Follow the connections** | Tab to the button and press Enter; then `[` and `]` for fewer or more steps, `c` to centre on the chosen box, Esc to close it |
 | Fit everything on screen | The **Fit** button | `0` |
 | Search | The search box | `/` |
 
-**Go down and up.** A small ▾ badge with a number sits on every box that has something inside it. Click the box and the side panel shows **Go down** and **Go up** buttons. **Go down** opens what is inside: if there is one thing it opens it, and if there are several it shows an "Open which one?" menu right under the buttons so you can choose. The badge counts only the parts that some view draws. **Go up** opens the box this one is part of. A button is greyed out, with a note on hover, when there is nowhere to go. After each move the page says where you are ("Inside Orders service. Went down from Shop."), moves the keyboard focus onto the box you opened and marks the box you came from with "you came from here". A trail above the diagram shows the way up (for example Shop › Orders service). Choose any name in it to go up to that level, or **Back** to return to where you were. The address bar follows you, so the browser Back and Forward buttons work, you can bookmark a place and a reload brings you back to it. A name that no view draws is shown in plain text, marked "not drawn in any view".
+**Go down and up.** A small ▾ badge with a number sits on every box that has something inside it. Click the box and the side panel shows **Go down** and **Go up** buttons. **Go down** opens what is inside: if there is one thing it opens it, and if there are several it shows an "Open which one?" menu right under the buttons so you can choose. The badge counts only the parts that some view draws. **Go up** opens the box this one is part of. A button is greyed out when there is nowhere to go, and a line under the buttons says why ("This is the top: nothing is above it." or "Nothing is drawn inside this box."); the greyed button can still be focused and pressed, and it says the same thing aloud. After each move the page says where you are ("Inside Orders service. Went down from Shop."), moves the keyboard focus onto the box you opened and marks the box you came from with "you came from here". A trail above the diagram shows the way up (for example Shop › Orders service). Choose any name in it to go up to that level, or **Back** to return to where you were. The address bar follows you, so the browser Back and Forward buttons work, you can bookmark a place and a reload brings you back to it. A name that no view draws is shown in plain text, marked "not drawn in any view".
 
 **Architecture layers.** Say which layer a thing is in with `layer`, for example `layer experience`, `layer "API"`, `layer logic` and `layer data`. Everything inside it is in that layer too, unless something nearer says otherwise. When two or more layers are named, an **Architecture layers** view appears under Catalogues. It draws one band for each layer, top to bottom in the order the files first name them, with a box for each thing that says `layer`. A connector between two things inside different boxes is drawn between those boxes. Click a box and everything above and below it, all the way along the connectors, stays lit. The details panel shows the layer and lists what the box reaches into the layers below and what reaches it from the layers above. See [reference-architectures](../examples/reference-architectures/workspace.topo) for the serverless shop drawn in five layers.
 
 The panel on the side lists every connection in words. The number between the zoom buttons shows how far you are zoomed in. The small overview at the bottom right of the diagram shows the whole drawing with the part you can see outlined. The **Overview** button hides it, and the page remembers your choice. It is always hidden on narrow screens. The **Light / dark** button changes the colours.
 
-In the browser editor, saving a change reloads the page. It keeps your selection, tab, filter, view and your pan and zoom, so you stay where you were.
+In the browser editor, a change to the text redraws the picture and the list in place. Your selection, tab, filter, view, your pan and zoom, and the place of your cursor in the text, all stay where they were. Only when a change adds or removes a whole diagram does the page reload, and it keeps all of those then too.
 
 ## Edit in your browser
 
@@ -613,17 +636,42 @@ The page has three parts:
 
 - **On the left, a list of everything in the workspace**, grouped as organisation, people and outside systems, software, and so on. Type in the box at the top to find something. Imported things are marked *imported*.
 - **In the middle, the diagram.** Use the tabs at the top to change view, or press **Views** and type part of a name to find one in a long list (the arrow keys move, **Enter** opens it, **Escape** closes the list). Diagrams come first and the catalogues, with dashed tabs, come after them. Use the mouse wheel to zoom and drag to move around.
-- **On the right, the inspector.** It has four tabs: **Details**, **Edit**, **Changes** and **Problems**.
+- **On the right, the inspector.** It has three tabs: **Details**, **Edit** and **Problems**.
 
 Some things are not drawn in any view, such as organisations and contracts. They appear in the list in grey italics, and **Show on diagram** is switched off for them. You can still look at them and edit them.
 
 To look at something, click a box or an item in the list. A bar at the top of the diagram says what you chose; press **Zoom to it** there to fill the view with it, and **Clear** to go back. **Details** shows its title, what it is, who owns it, what it connects to, what uses it, the flows it appears in, and the lines of the file that define it. Click any name in those lists to jump to it.
 
-To add a diagram, open **Edit** and use **Add a diagram**. It is there even when nothing is chosen. Pick a type, give it an identifier and a title, and say what it is about (for a container view, the system; for a flow, the flow). It joins the **Changes** list like any other change, and writes a `view` to your files when you save.
+**Follow the connections.** At the bottom of the details is **Follow the connections**. Choose which way to follow (**Both ways**, **Used by** or **Uses**), how many steps (**1 step**, **2 steps**, **3 steps** or **All**) and which kinds of connection. The list under it shows what is reached, grouped by kind and nearest first, and a name in it opens that box. It starts with **Connects to** and **Depends on** ticked, the same as a saved neighbourhood diagram; tick the others to follow them as well. **Draw it on the picture** replaces the diagram on screen with one called **Around** the box, drawn on the spot and not saved. While it is on screen, changing the direction, the steps or the kinds redraws it, `[` and `]` show fewer or more steps, `c` centres it on the box you have chosen (the details follow), and Esc closes it and puts back the diagram you came from; opening any other diagram closes it too. A trail above the picture lists the boxes you have centred on, with the current one in bold: a name in the trail centres the picture on that box again, **Back** (or Alt+Left) goes to the one before, and **Show the whole diagram** closes the picture. Connections that have no label of their own are drawn with the name of their kind: "part of", "owned by", "runs on" or "depends on". **Add this as a diagram** opens the card for a `neighbourhood` view with your choices filled in. The side panel also names the boxes a layer up and down: **Contained in** and **Opens into**.
 
-To add a rule, open **Edit** and use **Add a rule**. Give it an identifier and a sentence saying what it checks. Choose **deny relationship** to fail when a connection matches your condition, or **require element** to fail when an element does not meet it (the optional **Only when** narrows which elements are checked). Write the condition the way the [Topo language reference](./dsl.md) describes, for example `target.kind == datastore`, and choose how serious a breach is. To link a decision record, use **Record a decision**: give the path of the Markdown file and, if you like, the names it affects, separated by commas. Both forms are there even when nothing is chosen, and both join the **Changes** list like any other change.
+### Change the workspace by editing its text
 
-To move a box, drag it where you want it. The box follows the pointer, and when you let go the page keeps the place and redraws the connectors. On a touch screen, tap a box to choose it first, then drag it. From the keyboard, focus a box and press **Shift** with an arrow key: each press moves it 16 units, and a short pause keeps the move. Places are kept to an 8-unit grid, never above or left of the page, and are stored in a file called `topo.layout.json` beside your `workspace.topo`. The same file is used by every export that draws the diagram, so a picture you exported looks like the page. **Auto-arrange this diagram**, at the top of the **Edit** tab, puts every box of the diagram you are looking at back to automatic placement. **Undo last save** takes a move back, like any other save. The file looks like this, and you can edit it by hand:
+The **Edit** tab shows the text of your workspace, in colour, and the picture follows what you type. The text is the real thing: boxes, connections and facts are lines in it. Boxes can only be moved, not redrawn, so the picture and the text never disagree.
+
+- **Type.** Start a line with what you are adding, such as `system` or `person`. A line under the text says what comes next. Suggestions appear as you type: press **Tab** to take one, **Escape** to dismiss it, or **Ctrl+Space** to ask for them. **Enter** is never taken over.
+- **Problems show where they are.** A line with a mistake is marked with an exclamation mark in the margin and the words are underlined. The **Problems** list under the text says which line and column, and what is wrong. A misspelt name offers a button, such as **Use courier**, that fixes it. While the text has a mistake the picture keeps showing the last text that worked, and the status line says so. **Show the first problem** jumps to it. Notes, such as a system with no owner, are marked with a small **i** in the margin, not an exclamation mark, and are kept in a folded **Suggestions** list so they do not get in the way. They never stop you saving. Put the caret on a marked line and the line under the text says what the mark is, for example "Note: system 'shop' has no owner (add 'owner <pod>')", ahead of the help for what to type next.
+- **Use the buttons when you would rather not type.** The buttons above the text change with the diagram you are looking at. The landscape offers **Person**, **System**, **External system** and **Connection**. A container diagram offers a container, a datastore and a queue inside its system. Choose a box in the picture and its buttons appear too, such as **Container in Online shop** or **Connection from Customer**, with its path in the tooltip. **More** holds the rest.
+- **Each button opens a card.** A card asks for what that change needs, and shows **This will write:** with the exact text, before anything is written. It says in plain words why it cannot go ahead, for example when a box would connect to itself or the same connection already exists. **Add and add another** keeps the card open. The cards are:
+  - **Add a box**: a person, system, container, datastore, queue or anything else, inside another box or at the top. The short name is made from the title and made unique for you.
+  - **Add a connection**: from one box to another, with the words that say what it means. Tick **Asynchronous** for messages and events. Connections between two things inside the same box are written inside that box with short names, such as `api-gateway -> order-service`.
+  - **Add a step**: the next step of a flow, on a dynamic diagram.
+  - **Add a fact about a box**: its owner, technology, lifecycle and so on.
+  - **Add a diagram**: choose its type and what it is about. The first diagram you add also writes the landscape, so the automatic diagrams do not disappear. A diagram with nothing in it is not drawn; the editor says so and offers to add the first box.
+  - **Add a rule**: give it a name and a sentence saying what it checks. Choose **deny relationship** to fail when a connection matches your condition, or **require element** to fail when an element does not meet it (the optional **Only when** narrows which elements are checked). Write the condition the way the [Topo language reference](./dsl.md) describes, for example `target.kind == datastore`, and choose how serious a breach is.
+  - **Record a decision**: give the path of the Markdown file and, if you like, the names it affects, separated by commas.
+  - **Rename a box**: every line that points at it is updated.
+  - **Remove a box**: the box and everything inside it leave the text. The card shows which lines go.
+- **A new box goes next to its own kind.** New people are written after the other people, new connections after the other connections, and a container inside the block of its system.
+- **Choose a box and see its text.** Click a box while **Edit** is open and the line that declares it is marked and scrolled into view.
+- **Undo** and **Redo** are one list. They cover typing, cards and fixes, and the buttons say what they would undo, such as **Undo Add a connection**. **Ctrl+Z** and **Ctrl+Shift+Z** work in the text. When there is nothing left to undo in the text, **Undo last save** takes back the last save in your files.
+- **Nothing is written until you save.** Press **Save to files** or **Ctrl+S**. **Discard** throws your unsaved text away. The status line counts your unsaved edits. Closing the page with unsaved text asks first, and if the server restarts, the page offers to bring your text back.
+- **Autosave** writes your changes a moment after you stop typing, as long as the text has no problems. It is off until you turn it on, and after your first save the page offers it. If someone else changes the file on disk while you have unsaved text, saving asks whether to replace their version.
+- **Full screen** gives the text the whole window. On a narrow window the editor opens full screen for you.
+- **Cheat sheet** under the text shows the shape of the language.
+
+An empty workspace asks three questions (what the system is called, who uses it, and what they do with it) and writes the first diagram for you.
+
+To move a box, drag it where you want it. The box follows the pointer, and when you let go the page keeps the place and redraws the connectors. On a touch screen, tap a box to choose it first, then drag it. From the keyboard, focus a box and press **Shift** with an arrow key: each press moves it 16 units, and a short pause keeps the move. While you drag, the lines joined to the box follow it as simple right-angle lines, and when you let go the page redraws them with the full routing. A box can go in any direction, even above or left of where it started; the picture shifts to make room. Places are kept to an 8-unit grid and are stored in a file called `topo.layout.json` beside your `workspace.topo`. The same file is used by every export that draws the diagram, so a picture you exported looks like the page. **Auto-arrange this diagram**, at the top of the **Edit** tab, puts every box of the diagram you are looking at back to automatic placement. **Undo last save** takes a move back, like any other save. The file looks like this, and you can edit it by hand:
 
 ```json
 {
@@ -639,19 +687,9 @@ To move a box, drag it where you want it. The box follows the pointer, and when 
 
 The [Topo language reference](./dsl.md#35-where-boxes-sit) lists what each part means.
 
-To change something:
-
-1. Click a box or an item in the list.
-2. Open **Edit**. The tab starts with a short guide to these steps, and each form has a sentence saying what it does. Once you have chosen something, the tab names it and suggests what to do with that kind of thing. Choose a form: change the title or description, rename it, add something inside it, connect it to something else, set or remove a property, or remove it. The boxes for owners and targets suggest names as you type.
-3. Press the form's button. The change goes onto the **Changes** list. Make as many changes as you like, on as many things as you like.
-4. Topologue checks your changes a moment after you add them. Press **Preview** to check again. In **Changes** you see exactly which lines change, with additions in green and removals in red, and any problem the change would cause.
-5. Press **Save to files**. Topologue writes your `.topo` files and the page reloads.
-
-Saved the wrong thing? Press **Undo last save** in **Changes**. Topologue puts the files back, as long as nobody has edited them since. Press it again to go back another save, up to the last 50. **Redo** brings an undone save back, until you save something new.
-
 The **Problems** tab lists every error and warning in the workspace with its file and line. The number on the tab tells you how many there are.
 
-Your comments and layout stay as they were. Topologue changes only the lines it has to. If you edit the files in another program, the page reloads on its own, unless you have changes waiting in the list.
+Your comments and layout stay as they were. Topologue changes only the lines it has to. If you edit the files in another program, the page reloads on its own, unless you have unsaved text in the editor.
 
 Good to know:
 

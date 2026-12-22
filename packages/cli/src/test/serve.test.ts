@@ -227,6 +227,54 @@ describe('previewing and saving', () => {
   }));
 });
 
+describe('following connections from one element', () => {
+  it('answers with the lists for the direction, steps and kinds asked for', withExamples((retail) => {
+    const { call } = server(retail);
+    const ask = (q: string) => call('GET', '/api/neighbourhood?' + q);
+    const ok = ask('path=shop&direction=both&hops=1&follow=uses,part-of');
+    assert.equal(ok.status, 200);
+    assert.match((JSON.parse(ok.body) as { html: string }).html, /within 1 step of/);
+    assert.match((JSON.parse(ask('path=shop&hops=all').body) as { html: string }).html, /within any distance of/);
+    assert.match((JSON.parse(ask('path=shop').body) as { html: string }).html, /within 2 steps of/, 'the same defaults as the diagram');
+  }));
+
+  it('refuses what it cannot follow, and says what is wrong', withExamples((retail) => {
+    const { call } = server(retail);
+    const refused = (q: string) => JSON.parse(call('GET', '/api/neighbourhood?' + q).body) as { error: string };
+    assert.equal(call('GET', '/api/neighbourhood?path=shop&direction=up').status, 400);
+    assert.match(refused('path=shop&direction=up').error, /uses, used-by or both/);
+    assert.match(refused('path=shop&hops=0').error, /number from 1/);
+    assert.match(refused('path=shop&follow=uses,friends').error, /follow lists some of/);
+    assert.equal(call('GET', '/api/neighbourhood?path=nowhere').status, 404);
+    assert.equal(call('GET', '/api/neighbourhood').status, 404);
+  }));
+});
+
+describe('drawing what is around one element', () => {
+  it('answers with the markup of a picture for the direction, steps and kinds asked for, and saves nothing', withExamples((retail) => {
+    const { call } = server(retail);
+    const before = readFileSync(join(retail, 'workspace.topo'), 'utf8');
+    const ok = call('GET', '/api/around?path=shop&direction=both&hops=1&follow=uses,part-of');
+    assert.equal(ok.status, 200);
+    const drawn = JSON.parse(ok.body) as { title: string; count: number; markup: string };
+    assert.match(drawn.title, /^Around /);
+    assert.ok(drawn.count >= 1);
+    assert.match(drawn.markup, /^<svg [^>]*data-view="neighbourhood-shop"/);
+    assert.match(drawn.markup, /data-path="shop"/);
+    assert.ok((JSON.parse(call('GET', '/api/around?path=shop&hops=all').body) as { count: number }).count >= drawn.count);
+    assert.equal(readFileSync(join(retail, 'workspace.topo'), 'utf8'), before);
+  }));
+
+  it('refuses what it cannot draw, and says what is wrong', withExamples((retail) => {
+    const { call } = server(retail);
+    assert.match((JSON.parse(call('GET', '/api/around?path=shop&direction=up').body) as { error: string }).error, /uses, used-by or both/);
+    assert.equal(call('GET', '/api/around?path=shop&hops=0').status, 400);
+    assert.equal(call('GET', '/api/around?path=shop&follow=friends').status, 400);
+    assert.equal(call('GET', '/api/around?path=nowhere').status, 404);
+    assert.equal(call('GET', '/api/around').status, 404);
+  }));
+});
+
 describe('looking at one element', () => {
   it('returns the details as escaped HTML', withExamples((retail) => {
     const { call } = server(retail);
@@ -235,6 +283,10 @@ describe('looking at one element', () => {
     const { html } = JSON.parse(res.body) as { html: string };
     assert.match(html, /data-select=/);
     assert.match(html, /Defined at/);
+    assert.match(html, /<details class="defined"><summary>Defined at/, 'the source is folded away until asked for');
+    assert.doesNotMatch(html, /<dt>Kind<\/dt>/, 'the badge already says the kind');
+    const owned = (JSON.parse(call('GET', '/api/element?path=shop').body) as { html: string }).html;
+    assert.equal(/<dt>Team<\/dt>/.test(owned) && /<dt>Owner<\/dt>/.test(owned) && owned.match(/<dt>Team<\/dt><dd>(.*?)<\/dd>/)![1] === owned.match(/<dt>Owner<\/dt><dd>(.*?)<\/dd>/)![1], false, 'a team that is the owner is said once');
     const details = JSON.parse(res.body) as { readOnly: boolean; title: string; description: string };
     assert.equal(details.readOnly, false);
     assert.equal(typeof details.title, 'string');
@@ -401,6 +453,8 @@ describe('adding a rule and a decision through the server', () => {
   it('accepts the shapes of both, and only lists where a list belongs', () => {
     assert.deepEqual(parseOps([{ op: 'addRule', id: 'r', title: 'T', check: 'deny relationship', where: 'owner exists', severity: 'error' }]), [{ op: 'addRule', id: 'r', title: 'T', check: 'deny relationship', where: 'owner exists', severity: 'error' }]);
     assert.deepEqual(parseOps([{ op: 'addDecision', path: './d.md', affects: ['s', 's.web'] }]), [{ op: 'addDecision', path: './d.md', affects: ['s', 's.web'] }]);
+    assert.deepEqual(parseOps([{ op: 'addView', id: 'n', type: 'neighbourhood', scope: 's', hops: '3', follow: ['uses'] }, { op: 'addView', id: 'm', type: 'neighbourhood', scope: 's', hops: 'all' }]), [{ op: 'addView', id: 'n', type: 'neighbourhood', scope: 's', hops: 3, follow: ['uses'] }, { op: 'addView', id: 'm', type: 'neighbourhood', scope: 's', hops: 'all' }], 'a number written as text becomes a number');
+    assert.deepEqual(parseOps([{ op: 'addRelationship', source: 'a', target: 'b', type: 'part-of' }]), [{ op: 'addRelationship', source: 'a', target: 'b', type: 'part-of' }]);
     assert.match(String(parseOps([{ op: 'addDecision', path: './d.md', affects: 's' }])), /addDecision: only/);
     assert.match(String(parseOps([{ op: 'addDecision', path: './d.md', affects: [1] }])), /addDecision: only/);
     assert.match(String(parseOps([{ op: 'addRule', id: 'r', title: ['x'], check: 'deny relationship', where: 'x', severity: 'error' }])), /addRule: only/);
@@ -578,7 +632,7 @@ describe('creating a workspace from the page', () => {
   it('puts a New workspace button beside the workspace selector', inFolder(['alpha'], (dir) => {
     const page = server(dir).call('GET', '/').body;
     assert.match(page, /<button type="button" id="newws" aria-label="New workspace" title="New workspace">\+ New<\/button>/);
-    assert.match(page, /<form id="newws-form" hidden>/);
+    assert.match(page, /<form id="newws-form" class="pop" hidden>/);
     assert.match(page, /name="name"[^>]*pattern=/);
   }));
 
@@ -868,9 +922,57 @@ describe('dropping boxes where you want them', () => {
     assert.equal(existsSync(file(dir)), false, 'a refused request writes nothing');
   }));
 
-  it('is a drop that is clamped, not trusted, when it is off the page', withWorkspace(source, (dir) => {
+  it('keeps a box dropped above or left of where the layout starts', withWorkspace(source, (dir) => {
     const { call } = server(dir);
-    layout(call, { view: 'main', moves: { shop: { x: -50, y: -2 } } });
-    assert.deepEqual(read(dir).views.main, { shop: { x: 0, y: 0 } });
+    layout(call, { view: 'main', moves: { shop: { x: -48, y: -150 } } });
+    assert.deepEqual(read(dir).views.main, { shop: { x: -48, y: -150 } });
+  }));
+
+  it('keeps how a line was bent and where its text was put, merges later changes, and can take one line back', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    const routes = () => JSON.parse(readFileSync(file(dir), 'utf8')).routes as Record<string, Record<string, unknown>>;
+    assert.equal(layout(call, { view: 'main', routes: { 'p->shop': { via: [[300.04, 250]], label: [10, 20] } } }).status, 200);
+    assert.deepEqual(routes(), { main: { 'p->shop': { via: [[300, 250]], label: [10, 20] } } });
+    layout(call, { view: 'main', routes: { 'shop->db': { label: [1, 2] } }, moves: { db: { x: 8, y: 8 } } });
+    assert.deepEqual(Object.keys(routes().main!), ['p->shop', 'shop->db']);
+    assert.deepEqual(read(dir).views.main, { db: { x: 8, y: 8 } });
+    layout(call, { view: 'main', routes: { 'p->shop': null } });
+    assert.deepEqual(Object.keys(routes().main!), ['shop->db']);
+    layout(call, { view: 'main', routes: { 'shop->db': null } });
+    assert.equal(JSON.parse(readFileSync(file(dir), 'utf8')).routes, undefined, 'no lines left, no routes section');
+    assert.equal(call('POST', '/api/undo', {}).status, 200);
+    assert.deepEqual(Object.keys(routes().main!), ['shop->db']);
+    layout(call, { view: 'main', reset: true });
+    assert.deepEqual(read(dir).views, {}, 'resetting a diagram puts back its lines as well as its boxes');
+    assert.equal(layout(call, { view: 'main', reset: true }).status, 409);
+  }));
+
+  it('refuses a bend or a line it does not understand', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    for (const routes of [[], 5, { 'p-shop': { label: [1, 1] } }, { 'p->nope': { label: [1, 1] } }, { 'p->shop->db': { label: [1, 1] } }, { 'p->shop': 5 }, { 'p->shop': [] }, { 'p->shop': {} },
+      { 'p->shop': { via: 'x' } }, { 'p->shop': { via: [[1]] } }, { 'p->shop': { via: [[1, 'a']] } }, { 'p->shop': { via: Array.from({ length: 13 }, () => [1, 1]) } }, { 'p->shop': { label: [1, 1e9] } }, { 'p->shop': { label: 5 } }]) {
+      assert.equal(layout(call, { view: 'main', routes }).status, 400, JSON.stringify(routes));
+    }
+    assert.equal(layout(call, { view: 'main', reset: true, routes: {} }).status, 400);
+    assert.equal(layout(call, { view: 'main', routes: {} }).status, 400);
+    assert.equal(existsSync(file(dir)), false);
+  }));
+
+  it('shows where the lines would go for a drag or a bend without saving anything, the same way they are drawn when saved', withWorkspace(source, (dir) => {
+    const { call } = server(dir);
+    const ask = (body: unknown, headers?: Record<string, string>) => call('POST', '/api/layout-preview', body, headers);
+    const first = ask({ view: 'main', moves: { shop: { x: 300, y: 200 } }, routes: { 'shop->db': { via: [[700, 500]] } } });
+    assert.equal(first.status, 200);
+    const shown = JSON.parse(first.body) as { origin: { x: number; y: number }; edges: { points: [number, number][] }[] };
+    assert.deepEqual(shown.origin, { x: 32, y: 80 });
+    assert.equal(shown.edges.length, 2);
+    assert.equal(existsSync(file(dir)), false, 'nothing was written');
+    layout(call, { view: 'main', moves: { shop: { x: 300, y: 200 } }, routes: { 'shop->db': { via: [[700, 500]] } } });
+    const saved = JSON.parse(ask({ view: 'main' }).body) as typeof shown;
+    assert.deepEqual(saved.edges.map((e) => e.points), shown.edges.map((e) => e.points), 'the preview of a change is the picture after it is saved');
+    assert.equal(ask({ view: 'main', routes: { 'shop->db': null } }).status, 200);
+    assert.equal(ask({ view: 'nope' }).status, 404);
+    assert.equal(ask({ view: 'main', moves: { nope: { x: 1, y: 1 } } }).status, 400);
+    assert.equal(ask({ view: 'main' }, { 'x-topologue-token': 'wrong' }).status, 403);
   }));
 });

@@ -86,7 +86,7 @@ system delivery "Delivery platform" "Builds, tests and deploys everything" {
 shopper -> checkout.web "pays"
 checkout.web -> checkout.orders "places orders"
 checkout.orders -> catalogue.api "checks prices"
-catalogue.api -> catalogue.products "reads"
+catalogue.api -> catalogue.products "reads" type=depends-on
 catalogue.api -> search.ranker "asks for ranked results" {
   protocol grpc
 }
@@ -105,4 +105,12 @@ rule production-needs-owner "Production software must have an owner" {
 rule no-shared-databases "A database is used by one system only" {
   deny relationship where target.kind == datastore and source.system != target.system
   severity error
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-api "Around Catalogue API" {
+  type neighbourhood
+  scope catalogue.api
+  direction both
+  hops 2
 }

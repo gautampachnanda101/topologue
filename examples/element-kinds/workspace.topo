@@ -32,7 +32,7 @@ system portal "Customer portal" {
 
 customer -> portal "uses"
 portal.api -> bank "settles payments"
-portal.api -> portal.ui-kit "uses"
+portal.api -> portal.ui-kit "uses" type=depends-on
 
 // A state machine. The language knows `state`, but no view or export draws it yet.
 state order-lifecycle "Order lifecycle"
@@ -48,4 +48,12 @@ deployment production "Production" {
       }
     }
   }
+}
+
+// A neighbourhood diagram: what is within two steps of one box.
+view around-portal-api "Around the portal API" {
+  type neighbourhood
+  scope portal.api
+  direction both
+  hops 2
 }

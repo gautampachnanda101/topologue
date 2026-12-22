@@ -84,7 +84,7 @@ payments-feed -> ingestion.feed-loader "is read by"
 ingestion.crm-sync ~> ingestion.landing "publishes records"
 ingestion.feed-loader ~> ingestion.landing "publishes records"
 ingestion.landing ~> lake.raw "lands as files"
-lake.cleaner -> lake.raw "reads"
+lake.cleaner -> lake.raw "reads" type=depends-on
 lake.cleaner -> lake.clean "writes"
 warehouse.modeller -> lake.clean "reads"
 warehouse.modeller -> warehouse.tables "builds"
@@ -144,4 +144,12 @@ view nightly-steps "Nightly refresh" {
 view cloud-map "Where it runs" {
   type deployment
   scope cloud
+}
+
+// Everything within two steps of one box, following the kinds of connection written or implied in this workspace.
+view around-landing "Around Landing queue" {
+  type neighbourhood
+  scope ingestion.landing
+  direction both
+  hops 2
 }

@@ -4,6 +4,7 @@ import { unifiedDiff } from './diff.js';
 import { ORG_KINDS, joinPath, type Element, type Model } from './model.js';
 import { parse } from './parser.js';
 import { quote } from './printer.js';
+import { isRelationType, RELATION_TYPES } from './relations.js';
 import { parseCondition } from './rules.js';
 
 /**
@@ -13,10 +14,10 @@ import { parseCondition } from './rules.js';
  */
 export type EditOp =
   | { op: 'addElement'; parent?: string; file?: string; kind: string; id: string; title?: string; description?: string; properties?: Record<string, string> }
-  | { op: 'addView'; id: string; type: string; scope?: string; title?: string; file?: string }
+  | { op: 'addView'; id: string; type: string; scope?: string; title?: string; file?: string; direction?: string; hops?: number | 'all'; follow?: string[] }
   | { op: 'addRule'; id: string; title: string; check: 'deny relationship' | 'require element'; when?: string; where: string; severity: 'error' | 'warning' | 'info'; file?: string }
   | { op: 'addDecision'; path: string; affects?: string[]; file?: string }
-  | { op: 'addRelationship'; source: string; target: string; label?: string; async?: boolean; properties?: Record<string, string>; file?: string; flow?: string }
+  | { op: 'addRelationship'; source: string; target: string; label?: string; async?: boolean; type?: string; properties?: Record<string, string>; file?: string; flow?: string }
   | { op: 'setProperty'; element: string; key: string; value: string }
   | { op: 'removeProperty'; element: string; key: string }
   | { op: 'removeElement'; element: string }
@@ -66,7 +67,7 @@ const REFERENCE_KEYS = new Set(['owner', 'scope', 'run']);
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 /** The kinds of diagram a `view` can be. */
-const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment'];
+const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment', 'neighbourhood'];
 const RULE_CHECKS = ['deny relationship', 'require element'];
 const SEVERITIES = ['error', 'warning', 'info'];
 const PROPERTY_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
@@ -130,6 +131,15 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
     for (const [path, file] of files) visit(path, file.statements, '');
     return found;
   };
+  /** The innermost box that holds both ends of a connection, when it is a box written in a file here that can be changed. */
+  const sharedParent = (source: Element, from: string, to: string) => {
+    const a = from.split('.'), b = to.split('.');
+    let n = 0;
+    while (n < a.length - 1 && n < b.length - 1 && a[n] === b[n]) n++;
+    const prefix = a.slice(0, n).join('.');
+    const parent = n ? model.elements.get(source.path.split('.').slice(0, n).join('.')) : undefined;
+    return parent && !ORG_KINDS.has(parent.kind) && !readOnly.has(parent.location.file) ? { parent, prefix } : undefined;
+  };
   const appendToBody = (element: Element, lines: string[], key = `#${additions.get(element.path)?.lines.size ?? 0}`) => {
     const entry = additions.get(element.path) ?? { element, lines: new Map<string, string[]>() };
     additions.set(element.path, entry);
@@ -145,6 +155,18 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
     const t = textOf(file);
     const sep = t.endsWith('\n\n') || t.length === 0 ? '' : t.endsWith('\n') ? '\n' : '\n\n';
     patches.push({ file, start: t.length, end: t.length, text: sep + lines.join('\n') + '\n' });
+  };
+  /** Puts new text after the last top-level statement of the same sort (people with people, connections with connections), or at the end when there is none. */
+  const appendAfterLast = (file: string, lines: string[], same: (st: Statement) => boolean) => {
+    const peers = files.get(file)!.statements.filter(same);
+    const last = peers.at(-1);
+    if (!last) return appendToFile(file, lines);
+    const t = textOf(file);
+    /* Keep the author's spacing: a blank line between blocks, or between the last two of this sort, or none when they are packed together. */
+    const all = files.get(file)!.statements;
+    const before = peers.at(-2) ?? all[all.indexOf(last) - 1];
+    const spaced = t.slice(last.span.start, last.span.end).includes('\n') || !before || /\n[ \t]*\n/.test(t.slice(before.span.end, last.span.start));
+    patches.push({ file, start: last.span.end, end: last.span.end, text: (spaced ? '\n\n' : '\n') + lines.join('\n') });
   };
   /** Removes a statement: whole lines when it has them to itself, otherwise only its own text. */
   const cut = (file: string, start: number, end: number) => {
@@ -178,7 +200,7 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
         else {
           const file = op.file ?? defaultFile();
           if (!writableFile(file)) break;
-          appendToFile(file, lines);
+          appendAfterLast(file, lines, (st) => st.type === 'element' && st.kind === op.kind);
         }
         added.add(path);
         break;
@@ -190,7 +212,11 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
         if (model.elements.has(op.id) || added.has(op.id)) { errors.push(`'${op.id}' already exists`); break; }
         const file = op.file ?? defaultFile();
         if (!writableFile(file)) break;
-        appendToFile(file, [header('view', op.id, op.title), '  type ' + op.type, ...(op.scope ? ['  scope ' + written(op.scope)] : [])].map((l, i) => (i === 0 ? l + ' {' : l)).concat('}'));
+        if (op.direction !== undefined && !['uses', 'used-by', 'both'].includes(op.direction)) { errors.push("The direction is uses, used-by or both"); break; }
+        if (op.hops !== undefined && op.hops !== 'all' && !(Number.isInteger(op.hops) && op.hops >= 1)) { errors.push("The number of steps is a whole number from 1, or 'all'"); break; }
+        if (op.follow !== undefined && (!op.follow.length || !op.follow.every(isRelationType))) { errors.push(`Follow lists some of ${RELATION_TYPES.join(', ')}`); break; }
+        const more = [...(op.direction ? ['  direction ' + op.direction] : []), ...(op.hops !== undefined ? ['  hops ' + op.hops] : []), ...(op.follow ? ['  follow [' + op.follow.join(', ') + ']'] : [])];
+        appendToFile(file, [header('view', op.id, op.title), '  type ' + op.type, ...(op.scope ? ['  scope ' + written(op.scope)] : []), ...more].map((l, i) => (i === 0 ? l + ' {' : l)).concat('}'));
         added.add(op.id);
         break;
       }
@@ -230,8 +256,15 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
         const props = Object.entries(op.properties ?? {});
         if (!props.every(([k]) => valid(PROPERTY_KEY, k, 'property name'))) break;
         const element = op.target.replace(/\."[^"\r\n]*"$/, '');
-        let line = `${written(op.source)} ${op.async ? '~>' : '->'} ${written(element)}${op.target.slice(element.length)}`;
+        /* Two things inside the same box are connected inside that box, with short names, the way people write them. */
+        const shared = op.flow || op.file ? undefined : sharedParent(s, written(op.source), written(element));
+        const near = (path: string) => (shared ? path.slice(shared.prefix.length + 1) : path);
+        let line = `${near(written(op.source))} ${op.async ? '~>' : '->'} ${near(written(element))}${op.target.slice(element.length)}`;
         if (op.label) line += ' ' + quote(op.label);
+        if (op.type !== undefined && op.type !== 'uses') {
+          if (!isRelationType(op.type)) { errors.push(`A connection is ${RELATION_TYPES.join(', ')}`); break; }
+          line += ' type=' + op.type;
+        }
         const lines = props.length ? [line + ' {', ...props.map(([k, v]) => `  ${k} ${valueFor(k, v)}`), '}'] : [line];
         if (op.flow) {
           const f = el(op.flow);
@@ -239,10 +272,11 @@ export function applyEdits(model: Model, ops: EditOp[]): EditResult {
           if (!writable(f)) break;
           appendToBody(f, lines);
         } else {
+          if (shared && writable(shared.parent)) { appendToBody(shared.parent, lines); break; }
           if (!writable(s)) break;
           const file = op.file ?? s.location.file;
           if (!writableFile(file)) break;
-          appendToFile(file, lines);
+          appendAfterLast(file, lines, (st) => st.type === 'relationship');
         }
         break;
       }

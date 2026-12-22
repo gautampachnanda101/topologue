@@ -12,6 +12,7 @@ import { LAYOUT_FILE, loadPositions } from './positions.js';
 import { SHAPES, SHAPE_GLYPHS, inferShape } from './icons.js';
 import { NOTATION_SHAPES } from './notation.js';
 import { loadIconPack } from './iconpack.js';
+import { isRelationType, RELATION_TYPES } from './relations.js';
 import { KNOWN_PROPERTIES, VISIBILITIES, Vocabulary, type ElementGroup, type ElementKindInfo, type Visibility } from './vocabulary.js';
 
 export interface LoadOptions {
@@ -41,8 +42,8 @@ export function loadWorkspace(path: string, options: LoadOptions = {}): Model {
   loadInto(fs, rootFile, '', false, files, diagnostics, info, vocabulary, new Set());
   const model = buildModel(files, info, diagnostics, vocabulary, fs, options.readContracts ?? true);
   if (info.icons !== undefined) model.iconPack = loadIconPack(fs, info.icons, rootFile, model.diagnostics);
-  const positions = loadPositions(fs, fs.resolve(fs.dirname(rootFile), LAYOUT_FILE), model.diagnostics);
-  if (positions !== undefined) model.positions = positions;
+  const layout = loadPositions(fs, fs.resolve(fs.dirname(rootFile), LAYOUT_FILE), model.diagnostics);
+  if (layout !== undefined) Object.assign(model, { positions: layout.views, routes: layout.routes, sizes: layout.sizes });
   return model;
 }
 
@@ -145,6 +146,8 @@ function loadInto(
 // Model building
 // ---------------------------------------------------------------------------------------------
 
+/** Words in a value that is one word or a list of words. */
+const words = (v: Value | undefined): string[] => (v?.type === 'list' ? v.items.flatMap(words) : v?.type === 'ref' ? [v.ref.text] : v?.type === 'string' ? [v.value] : []);
 const valueText = (v: Value | undefined): string | undefined => {
   if (!v) return undefined;
   if (v.type === 'string') return v.value;
@@ -173,8 +176,9 @@ interface PendingRef {
   apply: (resolved: string | undefined, member?: string) => void;
 }
 
-const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment'];
-const SCOPED_VIEWS = new Set(['context', 'container', 'component', 'dynamic']);
+const VIEW_TYPES = ['landscape', 'context', 'container', 'component', 'dynamic', 'deployment', 'neighbourhood'];
+const SCOPED_VIEWS = new Set(['context', 'container', 'component', 'dynamic', 'neighbourhood']);
+const DIRECTIONS = ['uses', 'used-by', 'both'];
 
 class Builder {
   readonly elements = new Map<string, Element>();
@@ -191,6 +195,24 @@ class Builder {
     private readonly fs: FileSystem,
     private readonly readContracts: boolean,
   ) {}
+
+  /** `direction`, `hops` and `follow` of a neighbourhood view. */
+  viewTraversal(view: NonNullable<Element['view']>, key: 'direction' | 'hops' | 'follow', first: Value | undefined, file: string, span: Span): void {
+    if (key === 'direction') {
+      const word = valueText(first) ?? '';
+      if (DIRECTIONS.includes(word)) view.direction = word;
+      else this.diag('error', 'invalid-view-direction', `direction must be one of ${DIRECTIONS.join(', ')}`, file, span);
+    } else if (key === 'hops') {
+      const word = valueText(first) ?? '', count = Number(word);
+      if (word === 'all') view.hops = 'all';
+      else if (first?.type === 'number' && Number.isInteger(count) && count >= 1) view.hops = count;
+      else this.diag('error', 'invalid-view-hops', "hops must be a whole number from 1, or 'all'", file, span);
+    } else {
+      const list = words(first), bad = list.filter((w) => !isRelationType(w));
+      if (bad.length || !list.length) this.diag('error', 'invalid-view-follow', `follow must list some of ${RELATION_TYPES.join(', ')}`, file, span);
+      else view.follow = list;
+    }
+  }
 
   diag(severity: Severity, code: string, message: string, file: string, span: Span, related?: Diagnostic['related']) {
     this.diagnostics.push({ severity, code, message, file, span, related });
@@ -396,6 +418,14 @@ class Builder {
           return;
         }
         break;
+      case 'direction':
+      case 'hops':
+      case 'follow':
+        if (el.view) {
+          this.viewTraversal(el.view, key, first, lf.file.path, st.span);
+          return;
+        }
+        break;
       case 'type':
       case 'preset':
         if (el.view) {
@@ -581,6 +611,10 @@ function builtInChecks(model: Model): void {
     const s = elements.get(r.source);
     const t = elements.get(r.target);
     if (!s || !t || r.flow) continue;
+    const written = r.properties.type;
+    if (written !== undefined && !isRelationType(Array.isArray(written) ? written[0] : written)) {
+      diagnostics.push({ severity: 'error', code: 'invalid-relation-type', message: `'${r.source}' to '${r.target}': type must be one of ${RELATION_TYPES.join(', ')}`, file: r.location.file, span: r.location.span });
+    }
     if (r.member && t.contract?.loaded && !t.contract.members.includes(r.member)) {
       diagnostics.push({ severity: 'warning', code: 'unknown-contract-member', message: `'${r.member}' is not in ${t.contract.path}`, file: r.location.file, span: r.location.span });
     }

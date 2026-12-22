@@ -1,5 +1,5 @@
 /** Format-neutral pictures of the model that the diagram exporters draw from. */
-import { allViews, computeView, iconKey, layerNames, layerOwner, layerTitle, ruleHits, type ComputedView, type ContractInfo, type Element, type ContractOperation, type Model } from '@topologue/core';
+import { allViews, computeView, iconKey, layerNames, layerOwner, layerTitle, RELATION_NAMES, ruleHits, type ComputedView, type ContractInfo, type Element, type ContractOperation, type Model } from '@topologue/core';
 import type { MappingNote } from './types.js';
 
 export interface GNode {
@@ -98,8 +98,8 @@ export function levels(model: Model, e: Element | undefined): GNode['sections'] 
   const target = (x: Element) => clean(`${x.path}|${x.title ?? x.id}`);
   const up = [shown(e.parent)].filter(drawn), down = e.children.map((c) => shown(c)).filter(drawn).slice(0, 40);
   const out: NonNullable<GNode['sections']> = [];
-  if (up.length) out.push({ title: 'Go up (choose it to open it)', lines: up.map((x) => clean(x.title ?? x.id)), targets: up.map(target) });
-  if (down.length) out.push({ title: 'Go down (choose one to open it)', lines: down.map((x) => clean(x.title ?? x.id)), targets: down.map(target) });
+  if (up.length) out.push({ title: 'Contained in', lines: up.map((x) => clean(x.title ?? x.id)), targets: up.map(target) });
+  if (down.length) out.push({ title: 'Opens into', lines: down.map((x) => clean(x.title ?? x.id)), targets: down.map(target) });
   return out.length ? out : undefined;
 }
 
@@ -156,7 +156,7 @@ export function graphOf(model: Model, view: ComputedView): Graph {
     const scope = view.scope ? els.get(view.scope) : undefined;
     for (const e of view.elements) add(e.path, scope && e.path.startsWith(scope.path + '.') ? [{ label: name(scope.path), path: scope.path, shape: scope.shape, icon: scope.icon }] : undefined);
     for (const e of view.edges) {
-      edges.push({ from: add(e.source), to: add(e.target), label: clean(e.label ?? (e.async ? 'publishes/subscribes' : 'uses')), async: e.async, step: e.step });
+      edges.push({ from: add(e.source), to: add(e.target), label: clean(e.label ?? (e.async ? 'publishes/subscribes' : e.type && e.type !== 'uses' ? RELATION_NAMES[e.type].forward.toLowerCase() : 'uses')), async: e.async, step: e.step });
     }
   }
   return { name: fileName(view.id), title: clean(view.title), view, nodes, edges };
@@ -436,8 +436,8 @@ function operationSections(owner: { path: string; title?: string; id: string }, 
   for (const name of new Set(o.responses.map((r) => r.schema).filter((s): s is string => s !== undefined))) add(`Response schema ${name}`, fields(name));
   // The layers below: the schemas this operation uses, and above: the API it belongs to.
   const used = [...new Set([o.request, ...o.responses.map((r) => r.schema)].filter((s): s is string => s !== undefined && contract.schemas.some((x) => x.name === s && x.fields.length)))];
-  if (used.length) out.push({ title: 'Go deeper: schemas in the data model', lines: used.map(clean), targets: used.map((s) => clean(`${owner.path}|${s}`)) });
-  out.push({ title: 'Go up: the API', lines: [clean(owner.title ?? contract.title ?? owner.id)], targets: [clean(`${owner.path}|${owner.title ?? contract.title ?? owner.id}`)] });
+  if (used.length) out.push({ title: 'Schemas in the data model', lines: used.map(clean), targets: used.map((s) => clean(`${owner.path}|${s}`)) });
+  out.push({ title: 'Contained in: the API', lines: [clean(owner.title ?? contract.title ?? owner.id)], targets: [clean(`${owner.path}|${owner.title ?? contract.title ?? owner.id}`)] });
   return out;
 }
 

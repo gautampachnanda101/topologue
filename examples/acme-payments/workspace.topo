@@ -13,3 +13,11 @@ enterprise acme "Acme Group" {
     }
   }
 }
+
+// Who relies on one box, up to two steps away, following the kinds of connection written or implied in this workspace.
+view around-payments-service "Who relies on Payments service" {
+  type neighbourhood
+  scope ledger.payments-service
+  direction used-by
+  hops 2
+}

@@ -236,7 +236,17 @@ describe('format-preserving edits', () => {
       { op: 'addRelationship', source: 'shop.notifications', target: 'customer', label: 'emails', async: true, flow: 'order-placed' },
     ]);
     assert.deepEqual(r.errors, []);
-    assert.ok(r.files[shopFile]!.includes('shop.notifications -> shop.orders.orders-api "looks up orders"\n'));
+    assert.ok(r.files[shopFile]!.includes('  notifications -> orders.orders-api "looks up orders"\n'), 'inside the box that holds both, with short names');
     assert.ok(r.files[shopFile]!.includes('  shop.notifications ~> customer "emails"\n}'));
+  });
+
+  it('writes a connection at the top level when nothing holds both ends, or a file is named', () => {
+    const top = applyEdits(m, [{ op: 'addRelationship', source: 'customer', target: 'shop.notifications', label: 'reads' }]);
+    assert.deepEqual(top.errors, []);
+    assert.ok(top.files[shopFile]!.includes('\ncustomer -> shop.notifications "reads"\n'));
+    const named = applyEdits(m, [{ op: 'addRelationship', source: 'shop.notifications', target: 'shop.orders.orders-api', file: shopFile }]);
+    assert.ok(named.files[shopFile]!.includes('\nshop.notifications -> shop.orders.orders-api\n'));
+    const wide = applyEdits(m, [{ op: 'addRelationship', source: 'shop.notifications', target: 'payments.ledger' }]);
+    assert.ok(wide.files[shopFile]!.includes('\nshop.notifications -> payments.ledger\n'), 'nothing holds both, so it is written in full at the top');
   });
 });

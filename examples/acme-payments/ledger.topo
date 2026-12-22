@@ -13,4 +13,4 @@ system ledger "Ledger" {
   }
 }
 
-ledger.payments-service -> ledger.ledger-db "posts entries"
+ledger.payments-service -> ledger.ledger-db "posts entries" type=depends-on
