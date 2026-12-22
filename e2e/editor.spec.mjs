@@ -137,6 +137,21 @@ test.describe('editing the text of a workspace', () => {
     await expect(page.locator('#src')).toBeFocused();
     await page.keyboard.type(text, { delay: 8 });
   };
+  test('a mark in the margin says what the note is when the caret is on that line, in words next to the text', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    await typeAtEnd(page, '\nsystem lonely "Lonely"\n');
+    await expect(page.locator('#ed-hl .ln.warn')).toHaveCount(1, { timeout: 10_000 });
+    await page.evaluate(() => {
+      const t = document.getElementById('src'), at = t.value.indexOf('system lonely') + 3;
+      t.focus(); t.setSelectionRange(at, at); t.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await expect(page.locator('#ed-guide')).toContainText("Note: system 'lonely' has no owner");
+    await page.evaluate(() => { const t = document.getElementById('src'); t.setSelectionRange(2, 2); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    await expect(page.locator('#ed-guide')).not.toContainText('Note:');
+    expect(problems).toEqual([]);
+  });
+
   const card = async (page, button, fields) => {
     await openAdd(page);
     await page.locator('#ed-buttons button', { hasText: button }).first().click();

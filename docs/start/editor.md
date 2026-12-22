@@ -53,7 +53,7 @@ Each button opens a card. It asks for what the change needs and shows **This wil
 - **Rename a box**
 - **Remove a box**
 
-A mistake in the text is marked in the margin and underlined, with its line and column in the **Problems** list under the text. A misspelt name offers a button that fixes it. While there is a mistake, the picture keeps showing the last text that worked.
+A mistake in the text is marked in the margin and underlined, with its line and column in the **Problems** list under the text. A misspelt name offers a button that fixes it. While there is a mistake, the picture keeps showing the last text that worked. A small **i** in the margin is only a note, such as a system with no owner; it never stops you saving. Put the caret on a marked line and the line under the text says what the mark is.
 
 Nothing reaches your files until you press **Save to files** (or **Ctrl+S**). **Discard** throws your unsaved text away, and **Undo** and **Redo** step through your typing, cards and fixes. **Autosave** saves for you, once the text has no problems, if you turn it on.
 

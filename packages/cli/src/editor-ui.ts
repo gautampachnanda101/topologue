@@ -130,12 +130,15 @@ function paint(){const m={...E.marks};for(const p of E.problems)if(p.file===E.fi
   if(E.sel)m[E.sel]=m[E.sel]||'sel';for(const l of E.fresh)m[l]='new';
   const sq={},ls=ta.value.split(NL);
   for(const p of E.problems)if(p.file===E.file&&p.severity==='error'){const to=p.endLine&&p.endLine!==p.line?(ls[p.line-1]||'').length:p.endColumn-1;(sq[p.line]=sq[p.line]||[]).push([p.column-1,Math.max(to,p.column)])}
-  hl.innerHTML=highlight(ta.value,DATA.kinds,m,sq,isData());hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft}
+  hl.innerHTML=highlight(ta.value,DATA.kinds,m,sq,isData());hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft;guide()}
 const lineAt=(pos)=>ta.value.slice(0,pos).split(NL).length;
 const offsetOf=(line,col)=>{const ls=ta.value.split(NL);let o=0;for(let i=0;i<line-1&&i<ls.length;i++)o+=ls[i].length+1;return o+col};
 function goto(line,col,focus){const o=offsetOf(line,col||0);if(focus!==false)ta.focus();ta.setSelectionRange(o,o);ta.scrollTop=Math.max(0,(line-4)*20);hl.scrollTop=ta.scrollTop;guide()}
 const isData=()=>!!E.file&&E.file.endsWith('.json');
-function guide(){if(isData()){$('ed-guide').textContent='This file keeps where boxes sit (x, y), how big they are (w, h) and how lines bend. Change a number and the picture follows. Delete an entry to put that box back where the layout would put it.';return}const s=ta.selectionStart,line=ta.value.slice(ta.value.lastIndexOf(NL,s-1)+1,s);$('ed-guide').textContent=guideFor(line,DATA.kinds)}
+function guide(){if(isData()){$('ed-guide').textContent='This file keeps where boxes sit (x, y), how big they are (w, h) and how lines bend. Change a number and the picture follows. Delete an entry to put that box back where the layout would put it.';return}const s=ta.selectionStart,line=ta.value.slice(ta.value.lastIndexOf(NL,s-1)+1,s);
+  /* A line with a mark in the margin says what the mark is, ahead of the help for what to type next. */
+  const row=ta.value.slice(0,s).split(NL).length,note=E.problems.find((p)=>p.file===E.file&&p.line===row&&p.severity!=='info');
+  $('ed-guide').textContent=(note?(note.severity==='error'?'Problem: ':'Note: ')+note.message.replace(/\.$/,'')+'. ':'')+guideFor(line,DATA.kinds)}
 function status(){const errs=E.problems.filter((p)=>p.severity==='error').length,notes=E.problems.length-errs;
   const save=$('ed-save'),discard=$('ed-discard');save.disabled=!E.dirty||errs>0;discard.disabled=!E.dirty;$('ed-first').hidden=!errs;
   if(E.sending||E.typing)sayState('Checking…',E.dirty?'dirty':'');
