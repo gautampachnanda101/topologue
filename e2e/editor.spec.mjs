@@ -177,6 +177,26 @@ test.describe('editing the text of a workspace', () => {
     expect(problems).toEqual([]);
   });
 
+  test('pasted text keeps the text and its colours level, with a gutter for the marks that does not touch the words', async ({ page }) => {
+    const problems = watch(page);
+    await edit(page, EDIT);
+    await page.locator('#src').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('workspace demo "Demo"\nperson user "User"\nsystem shop "Shop"\nfoo -> bar\n');
+    await expect(page.locator('#ed-hl .ln.err')).toHaveCount(1, { timeout: 10_000 });
+    const gutter = await page.evaluate(() => {
+      const t = getComputedStyle(document.getElementById('src')), h = getComputedStyle(document.getElementById('ed-hl'));
+      const mark = document.querySelector('#ed-hl .ln.err'), text = mark.querySelector('span');
+      return { same: t.paddingLeft === h.paddingLeft && t.paddingTop === h.paddingTop && t.lineHeight === h.lineHeight && t.fontSize === h.fontSize, left: parseFloat(h.paddingLeft), gap: text.getBoundingClientRect().left - mark.getBoundingClientRect().left };
+    });
+    expect(gutter.same).toBe(true);
+    expect(gutter.left).toBeGreaterThanOrEqual(24);
+    expect(gutter.gap).toBeGreaterThanOrEqual(24); // the mark sits left of the words, with room
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(page.locator('#banner-text')).toContainText('thrown away', { timeout: 20_000 });
+    expect(problems).toEqual([]);
+  });
+
   test('a shaky click still chooses a box, and the Edit tab stays open', async ({ page }) => {
     const problems = watch(page);
     await edit(page, EDIT);
