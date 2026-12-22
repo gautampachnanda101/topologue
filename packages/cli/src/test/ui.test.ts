@@ -1150,3 +1150,49 @@ loose -> api "also calls"
     assert.doesNotMatch(elementHtml(model, 'web')!, /Reached from the layers/, 'the top layer has nothing above it');
   });
 });
+
+describe('every kind of connection has its own lists in the details', () => {
+  const model = loadSources({
+    '/w/workspace.topo': `workspace w "W" {
+}
+team ops "Operations"
+system shop "Shop" {
+  owner ops
+  container api "Api"
+  container cache "Cache"
+  container job "Job"
+}
+shop.api -> shop.cache "needs" type=depends-on
+shop.api -> shop.job "kicks off"
+shop.job -> shop.api "belongs to" type=part-of
+deployment live "Live" {
+  node host "Host" {
+    run shop.api
+  }
+}
+`,
+  }, '/w/workspace.topo');
+  const heading = (html: string, title: string) => new RegExp(`<h3>${title}</h3><ul class="links">([\\s\\S]*?)</ul>`).exec(html)?.[1];
+
+  it('names depends-on both ways, and keeps the plain arrows under their old names', () => {
+    const api = elementHtml(model, 'shop.api')!;
+    assert.match(heading(api, 'Depends on')!, /data-select="shop.cache"/);
+    assert.match(heading(elementHtml(model, 'shop.cache')!, 'Needed by')!, /data-select="shop.api"/);
+    assert.match(heading(api, 'Connects to')!, /data-select="shop.job".*“kicks off”/);
+    assert.match(heading(elementHtml(model, 'shop.job')!, 'Used by')!, /data-select="shop.api"/);
+  });
+
+  it('lists what a written part-of arrow joins, and what nesting says about the whole', () => {
+    assert.match(heading(elementHtml(model, 'shop.job')!, 'Part of')!, /data-select="shop.api"/);
+    assert.match(heading(elementHtml(model, 'shop.api')!, 'Has parts')!, /data-select="shop.job"/);
+    assert.match(heading(elementHtml(model, 'shop.api')!, 'Part of')!, /data-select="shop"/);
+    assert.doesNotMatch(elementHtml(model, 'shop')!, /<h3>Has parts<\/h3>/, 'its parts are under Contains');
+  });
+
+  it('lists what a team owns and what runs on a node, and where an element runs', () => {
+    assert.match(heading(elementHtml(model, 'ops')!, 'Owns')!, /data-select="shop"/);
+    assert.match(heading(elementHtml(model, 'shop.api')!, 'Runs on')!, /data-select="live.host"/);
+    assert.match(heading(elementHtml(model, 'live.host')!, 'Runs')!, /data-select="shop.api"/);
+    assert.doesNotMatch(elementHtml(model, 'shop.api')!, /<h3>Owned by<\/h3>/, 'the owner is in the facts above');
+  });
+});

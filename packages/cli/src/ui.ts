@@ -4,7 +4,7 @@
  * Every piece of text from the workspace goes through `esc`, because workspace files are untrusted.
  */
 import { EDITOR_CSS, EDITOR_JS, editorHtml } from './editor-ui.js';
-import { check, ELEMENT_KINDS, LIFECYCLES, VISIBILITIES, layerNames, layerOf, layerTitle, type Element, type Model } from '@topologue/core';
+import { check, ELEMENT_KINDS, LIFECYCLES, RELATION_NAMES, RELATION_TYPES, VISIBILITIES, layerNames, layerOf, layerTitle, linksOf, relationType, type Element, type Model } from '@topologue/core';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -137,8 +137,22 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
   const rels = model.relationships.filter((r) => !r.flow && r.source && r.target && (inside(r.source) !== inside(r.target)));
   const arrow = (r: { async: boolean; label?: string; properties: Record<string, unknown> }) =>
     `<span class="muted"> ${r.async ? 'asynchronously' : ''}${r.label ? ` “${esc(r.label)}”` : ''}${r.properties.agreement ? ` · agreement ${esc(String(r.properties.agreement))}` : ''}</span>`;
-  const outgoing = rels.filter((r) => inside(r.source)).map((r) => jump(model, r.target, arrow(r)));
-  const incoming = rels.filter((r) => inside(r.target)).map((r) => jump(model, r.source, arrow(r)));
+  // Every kind of connection gets its own pair of lists: what this element is to others, and what others are to it.
+  const implied = linksOf(model).filter((l) => l.implied && inside(l.source) !== inside(l.target));
+  const kindLists = RELATION_TYPES.flatMap((type) => {
+    const names = RELATION_NAMES[type];
+    const written = rels.filter((r) => relationType(r) === type);
+    const forward = written.filter((r) => inside(r.source)).map((r) => jump(model, r.target, arrow(r)));
+    const backward = written.filter((r) => inside(r.target)).map((r) => jump(model, r.source, arrow(r)));
+    // Nesting and owner say what the facts above and the Contains list already say, so only the other side of those is listed.
+    if (type === 'part-of') forward.push(...implied.filter((l) => l.type === type && inside(l.source)).map((l) => jump(model, l.target)));
+    if (type === 'owned-by') backward.push(...implied.filter((l) => l.type === type && inside(l.target)).map((l) => jump(model, l.source)));
+    if (type === 'runs-on') {
+      forward.push(...implied.filter((l) => l.type === type && inside(l.source)).map((l) => jump(model, l.target)));
+      backward.push(...implied.filter((l) => l.type === type && inside(l.target)).map((l) => jump(model, l.source)));
+    }
+    return [list(names.forward, [...new Set(forward)]), list(names.backward, [...new Set(backward)])];
+  });
   // Going up and down the layers: what this reaches into the layers below it, and what reaches it from the layers above.
   const depth = (p: string) => { const l = layerOf(model, p); return l === undefined ? -1 : layerNames(model).indexOf(l); };
   const here = depth(e.path);
@@ -163,7 +177,7 @@ export function elementHtml(model: Model, path: string, drawn: ReadonlySet<strin
     (e.description ? `<p>${esc(e.description)}</p>` : '') +
     `<dl>${factRows}${owners}</dl>` +
     (e.tags.length ? `<p>${e.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '') +
-    members + list('Contains', children) + list('Reaches into the layers below', below) + list('Reached from the layers above', above) + list('Connects to', outgoing) + list('Used by', incoming) + list('Appears in flows', flows) +
+    members + list('Contains', children) + list('Reaches into the layers below', below) + list('Reached from the layers above', above) + kindLists.join('') + list('Appears in flows', flows) +
     `<details class="defined"><summary>Defined at <span class="muted">${esc(where(model, e))}</span></summary><pre class="source">${esc(source)}</pre></details>`;
 }
 

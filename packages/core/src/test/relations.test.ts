@@ -37,7 +37,7 @@ describe('connection types', () => {
   it('name the five types, each both ways', () => {
     assert.deepEqual([...RELATION_TYPES], ['uses', 'depends-on', 'part-of', 'owned-by', 'runs-on']);
     assert.equal(RELATION_NAMES['part-of'].backward, 'Has parts');
-    assert.equal(RELATION_NAMES.uses.forward, 'Uses');
+    assert.equal(RELATION_NAMES.uses.forward, 'Connects to');
   });
 
   it('read the type written on an arrow, and call everything else uses', () => {

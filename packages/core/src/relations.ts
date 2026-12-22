@@ -7,7 +7,7 @@ export type RelationType = (typeof RELATION_TYPES)[number];
 
 /** What each type is called going from the source to the target, and from the target back to the source. */
 export const RELATION_NAMES: Record<RelationType, { forward: string; backward: string }> = {
-  uses: { forward: 'Uses', backward: 'Used by' },
+  uses: { forward: 'Connects to', backward: 'Used by' },
   'depends-on': { forward: 'Depends on', backward: 'Needed by' },
   'part-of': { forward: 'Part of', backward: 'Has parts' },
   'owned-by': { forward: 'Owned by', backward: 'Owns' },
