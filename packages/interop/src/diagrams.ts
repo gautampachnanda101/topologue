@@ -210,7 +210,7 @@ const autoPlaces = (model: Model, g: Drawable): Spots => {
   automatic.set(model, perModel);
   const known = perModel.get(g.name);
   if (known) return known;
-  const made = layout(g, SPACING.x, SPACING.y, (spots) => crossings(scene(g, spots)));
+  const made = layout(g, SPACING.x, SPACING.y, (spots) => crossings(scene(g, spots, undefined, { labels: false })));
   perModel.set(g.name, made);
   return made;
 };

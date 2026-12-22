@@ -228,7 +228,28 @@ export function bent(from: { x: number; y: number; h: number }, to: { x: number;
   });
 }
 
-export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tweaks: ReadonlyMap<string, Tweak> = new Map()): Scene {
+/** Where one label may go so that it crosses as few other connectors as it can: beside, above or below where it would sit. */
+function clearOfLines(spot: { x: number; y: number }, half: number, own: number, lines: [number, number][][], free: (x: number, y: number) => boolean): void {
+  const crossed = (x: number, y: number) => lines.reduce((sum, pts, i) => {
+    if (i === own) return sum;
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, ay] = pts[k - 1]!, [bx, by] = pts[k]!;
+      if (x - half < Math.max(ax, bx) + 1 && x + half > Math.min(ax, bx) - 1 && y - 11 < Math.max(ay, by) + 1 && y + 4 > Math.min(ay, by) - 1) return sum + 1;
+    }
+    return sum;
+  }, 0);
+  let best = { x: spot.x, y: spot.y, n: crossed(spot.x, spot.y) };
+  for (const dy of [0, 12, -12, 24, -24]) {
+    for (const dx of [0, -12, 12, -24, 24, -36, 36, -48, 48, -72, 72, -96, 96, -120, 120, -150, 150]) {
+      if (best.n === 0) break;
+      const x = spot.x + dx, y = spot.y + dy, n = crossed(x, y);
+      if (n < best.n && free(x, y)) best = { x, y, n };
+    }
+  }
+  Object.assign(spot, { x: best.x, y: best.y });
+}
+
+export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tweaks: ReadonlyMap<string, Tweak> = new Map(), options: { labels?: boolean } = {}): Scene {
   // Boundaries inside one another need room around the boxes, so the layout and the picture both leave it.
   const depth = nesting(g);
   const pos = new Map(g.nodes.map((n) => [n.id, { x: at.get(n.id)!.x + PAD + 14 * depth, y: at.get(n.id)!.y + PAD + HEAD + 20 * depth }]));
@@ -237,22 +258,30 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tw
   const routes = route(g, pos, height);
   const paths = new Map(g.nodes.map((n) => [n.id, n.path]));
   const labelled: { x: number; y: number; half: number }[] = [];
+  const origin = { x: PAD + 14 * depth, y: PAD + HEAD + 20 * depth };
+  const tweakOf = (i: number) => tweaks.get(`${paths.get(g.edges[i]!.from)}->${paths.get(g.edges[i]!.to)}`);
+  const lines = g.edges.map((e, i) => {
+    const tweak = tweakOf(i);
+    return tweak?.via?.length ? bent({ ...pos.get(e.from)!, h: height.get(e.from)! }, { ...pos.get(e.to)!, h: height.get(e.to)! }, tweak.via.map((v): [number, number] => [v[0] + origin.x, v[1] + origin.y])) : routes[i]!.points;
+  });
   const edges: Scene['edges'] = g.edges.map((e, i) => {
-    const tweak = tweaks.get(`${paths.get(e.from)}->${paths.get(e.to)}`), step = e.step ? `${e.step}. ` : '';
-    const origin = { x: PAD + 14 * depth, y: PAD + HEAD + 20 * depth };
-    const points = tweak?.via?.length ? bent({ ...pos.get(e.from)!, h: height.get(e.from)! }, { ...pos.get(e.to)!, h: height.get(e.to)! }, tweak.via.map((v): [number, number] => [v[0] + origin.x, v[1] + origin.y])) : routes[i].points;
+    const tweak = tweakOf(i), step = e.step ? `${e.step}. ` : '';
+    const points = lines[i]!;
     const px = points[points.length - 2][0], qx = points.at(-1)![0];
     const label = fit(step + e.label, LABEL_MAX), half = ([...label].length * LETTER) / 2, spot = middle(points);
     // A label never sits over a box or over another label. It moves sideways off a box, and down a line off another label. One the author placed stays where it is put.
     if (tweak?.label) Object.assign(spot, { x: tweak.label[0] + origin.x, y: tweak.label[1] + origin.y });
+    const onBox = (x: number, y: number) => [...pos].some(([id, b]) => y - 12 < b.y + height.get(id)! && y + 4 > b.y && x - half < b.x + BOX.w + 4 && x + half > b.x - 4);
+    const onLabel = (x: number, y: number) => labelled.some((o) => Math.abs(o.y - y) < 12 && Math.abs(o.x - x) < o.half + half);
     for (let moved = !tweak?.label; moved;) {
       moved = false;
       for (const [id, b] of pos) {
         const h = height.get(id)!;
         if (spot.y - 12 < b.y + h && spot.y + 4 > b.y && spot.x - half < b.x + BOX.w + 4 && spot.x + half > b.x - 4) { spot.x = spot.x < b.x + BOX.w / 2 ? b.x - 4 - half : b.x + BOX.w + 4 + half; moved = true; }
       }
-      if (labelled.some((o) => Math.abs(o.y - spot.y) < 12 && Math.abs(o.x - spot.x) < o.half + half)) { spot.y += 12; moved = true; }
+      if (onLabel(spot.x, spot.y)) { spot.y += 12; moved = true; }
     }
+    if (!tweak?.label && options.labels !== false) clearOfLines(spot, half, i, lines, (x, y) => !onBox(x, y) && !onLabel(x, y));
     labelled.push({ x: spot.x, y: spot.y, half });
     return {
       from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async, ...(e.style ? { style: e.style } : {}),
