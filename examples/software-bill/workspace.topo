@@ -1,0 +1,106 @@
+// Imported from a CycloneDX 1.6 software bill of materials by topo import. Parts: 11.
+workspace orders-service-bom "orders-service bill of materials" {
+  version 1
+}
+
+system orders-service "orders-service 3.2.0" "Parts and dependencies from a CycloneDX 1.6 software bill of materials" {
+  owner supply-chain
+  tags [bill-of-materials]
+
+  library express-4-19-2 "express 4.19.2" {
+    tags [library, licence-mit, direct]
+    x-licence "MIT"
+    x-purl "pkg:npm/express@4.19.2"
+    x-version "4.19.2"
+  }
+  library body-parser-1-20-2 "body-parser 1.20.2" {
+    tags [library, licence-mit]
+    x-licence "MIT"
+    x-purl "pkg:npm/body-parser@1.20.2"
+    x-version "1.20.2"
+  }
+  library cookie-0-6-0 "cookie 0.6.0" {
+    tags [library, licence-mit, vulnerable, severity-low, cve-2024-47764]
+    x-licence "MIT"
+    x-purl "pkg:npm/cookie@0.6.0"
+    x-version "0.6.0"
+    x-vulnerabilities "CVE-2024-47764 (low)"
+  }
+  library pg-8-11-5 "pg 8.11.5" {
+    tags [library, licence-mit, direct]
+    x-licence "MIT"
+    x-purl "pkg:npm/pg@8.11.5"
+    x-version "8.11.5"
+  }
+  library pg-pool-3-6-2 "pg-pool 3.6.2" {
+    tags [library, licence-mit]
+    x-licence "MIT"
+    x-purl "pkg:npm/pg-pool@3.6.2"
+    x-version "3.6.2"
+  }
+  library pino-9-1-0 "pino 9.1.0" {
+    tags [library, licence-mit, direct]
+    x-licence "MIT"
+    x-purl "pkg:npm/pino@9.1.0"
+    x-version "9.1.0"
+  }
+  library zod-3-23-8 "zod 3.23.8" {
+    tags [library, licence-mit, direct]
+    x-licence "MIT"
+    x-purl "pkg:npm/zod@3.23.8"
+    x-version "3.23.8"
+  }
+  library jose-5-2-4 "jose 5.2.4" {
+    tags [library, licence-mit, direct]
+    x-licence "MIT"
+    x-purl "pkg:npm/jose@5.2.4"
+    x-version "5.2.4"
+  }
+  library path-to-regexp-0-1-7 "path-to-regexp 0.1.7" {
+    tags [library, licence-mit, vulnerable, severity-high, cve-2024-45296]
+    x-licence "MIT"
+    x-purl "pkg:npm/path-to-regexp@0.1.7"
+    x-version "0.1.7"
+    x-vulnerabilities "CVE-2024-45296 (high)"
+  }
+  library semver-7-6-0 "semver 7.6.0" {
+    tags [library, licence-isc]
+    x-licence "ISC"
+    x-purl "pkg:npm/semver@7.6.0"
+    x-version "7.6.0"
+  }
+  library libphonenumber-1-0-0 "libphonenumber 1.0.0" {
+    tags [library, licence-apache-2-0, direct]
+    x-licence "Apache-2.0"
+    x-purl "pkg:npm/libphonenumber@1.0.0"
+    x-version "1.0.0"
+  }
+}
+
+orders-service.express-4-19-2 -> orders-service.body-parser-1-20-2 "depends on" type=depends-on
+orders-service.express-4-19-2 -> orders-service.cookie-0-6-0 "depends on" type=depends-on
+orders-service.express-4-19-2 -> orders-service.path-to-regexp-0-1-7 "depends on" type=depends-on
+orders-service.pg-8-11-5 -> orders-service.pg-pool-3-6-2 "depends on" type=depends-on
+orders-service.jose-5-2-4 -> orders-service.semver-7-6-0 "depends on" type=depends-on
+
+team supply-chain "Supply chain team" {
+  lead "@ines"
+}
+
+// Rules over the tags the import wrote. Both hold today; change a tag to see the check fail.
+rule no-strong-copyleft "No part may use a strong copyleft licence" {
+  deny element where tags contains licence-gpl-3-0-only
+  severity error
+}
+rule no-critical-vulnerabilities "No part may have a critical vulnerability" {
+  deny element where tags contains severity-critical
+  severity error
+}
+
+// Everything the web framework brings in, to any depth.
+view around-express "What express brings in" {
+  type neighbourhood
+  scope orders-service.express-4-19-2
+  direction uses
+  hops all
+}

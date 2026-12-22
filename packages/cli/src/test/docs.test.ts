@@ -22,7 +22,7 @@ const blocks = (file: string, language: string) => [...read(file).matchAll(new R
 const CATALOGUE_LIMIT = 21; // measured when the catalogues were added; the banking API catalogue joins many callers to many APIs
 
 describe('documentation examples', () => {
-  for (const file of ['docs/user-guide.md', 'docs/dsl.md']) {
+  for (const file of ['docs/user-guide.md', 'docs/dsl.md', 'docs/guides/security-and-supply-chain.md']) {
     it(`every topo snippet in ${file} parses`, () => {
       const snippets = blocks(file, 'topo');
       assert.ok(snippets.length > 0);

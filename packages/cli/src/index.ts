@@ -4,7 +4,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import type { Server } from 'node:http';
 import { parseArgs } from 'node:util';
 import { QUIET_SHAPES, SHAPES, check, formatDiagnostic, loadWorkspace, placeGlyph, tileColour, type Model } from '@topologue/core';
-import { EXPORT_FORMATS, exportModel, type ExportFormat } from '@topologue/interop';
+import { EXPORT_FORMATS, exportModel, importBom, type ExportFormat } from '@topologue/interop';
 import { startServer, workspacesIn } from './serve.js';
 import { EXAMPLES, KIT, VERSION } from './kit.js';
 import { GUIDE, NEXT_STEP } from './steps.js';
@@ -17,6 +17,7 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo check [workspace] [--strict] [--against <dir> --format <format>[,<format>…]]
        topo formats [format]
        topo examples [name] [--out <dir>]
+       topo import <bill.json> [--out <dir>] [--system <id>] [--depth <n>] [--owner <pod>] [--force]
        topo home [--init]
        topo language
        topo agent [name] [--out <dir>]
@@ -40,6 +41,7 @@ Commands
   check      list what is wrong in a workspace; exits 1, so a build can stop on it
 
   examples   the example workspaces that come with this program
+  import     turn a software or cryptographic bill of materials (CycloneDX, SPDX) into a workspace
   formats    what to do with the files each export format writes
   language   the Topo language reference for this version
   icons      the shapes (shape, icon) you can give a box in a .topo file
@@ -77,7 +79,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   try {
     args = parseArgs({
       args: argv, allowPositionals: true,
-      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, version: { type: 'boolean', short: 'v' }, init: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
+      options: { strict: { type: 'boolean' }, against: { type: 'string' }, format: { type: 'string', short: 'f' }, view: { type: 'string' }, out: { type: 'string', short: 'o' }, port: { type: 'string', short: 'p' }, version: { type: 'boolean', short: 'v' }, init: { type: 'boolean' }, system: { type: 'string' }, depth: { type: 'string' }, owner: { type: 'string' }, force: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } },
     });
   } catch (error) {
     return fail((error as Error).message);
@@ -99,6 +101,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   if (command === 'language') return positionals[1] === undefined ? (io.out(KIT['language.md']!), 0) : fail(`unexpected argument '${positionals[1]}'`);
   if (command === 'home') return home(positionals[1], values.init === true, io, fail);
   if (command === 'examples') return examples(positionals[1], positionals[2], values.out, io, fail);
+  if (command === 'import') return importBill(positionals[1], positionals[2], values, io, fail);
   if (command === 'agent') return agent(positionals[1], positionals[2], values.out, io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
   if (command === 'check') return checkWorkspace(resolve(workspace), values, io, fail);
@@ -277,6 +280,30 @@ function agent(name: string | undefined, stray: string | undefined, out: string 
   if (name !== undefined) { io.out(KIT[AGENT_ITEMS[name]![0]]!); return 0; }
   for (const [item, [, what]] of Object.entries(AGENT_ITEMS)) io.out(`${item.padEnd(20)} ${what}\n`);
   io.out('\nname one to print it, or add --out <dir> to write them all.\n');
+  return 0;
+}
+
+/** `topo import`: a bill of materials as a workspace. Without --out it prints the text, so it can be piped. */
+function importBill(file: string | undefined, stray: string | undefined, values: { out?: string; system?: string; depth?: string; owner?: string; force?: boolean }, io: Io, fail: (message: string) => number): number {
+  if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
+  if (file === undefined) return fail('import needs a file: topo import <bill.json>; see topo help import');
+  let source: string;
+  try { source = readFileSync(resolve(file), 'utf8'); } catch { return fail(`cannot read ${file}`); }
+  const depth = values.depth === undefined ? undefined : Number(values.depth);
+  let done;
+  try { done = importBom(source, { system: values.system, depth, owner: values.owner }); } catch (error) { return fail(`${file}: ${(error as Error).message}`); }
+  for (const n of done.notes) io.err(`${n.level}: ${n.item}: ${n.message}\n`);
+  if (values.out === undefined) {
+    io.out(done.topo);
+    io.err(`Next: save this as workspace.topo in a folder, or use --out <dir>, then run topo check <dir>.\n`);
+    return 0;
+  }
+  const path = inside(resolve(values.out), 'workspace.topo');
+  if (existsSync(path) && values.force !== true) return fail(`${join(values.out, 'workspace.topo')} already exists; choose another folder, or add --force to replace it`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, done.topo);
+  io.out(join(values.out, 'workspace.topo') + '\n');
+  io.err(`Imported ${done.imported} of ${done.components} parts from ${done.format}. Next: topo check ${values.out}, then topo serve ${values.out}\n`);
   return 0;
 }
 

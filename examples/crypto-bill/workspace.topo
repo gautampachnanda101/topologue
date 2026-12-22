@@ -1,0 +1,75 @@
+// Imported from a CycloneDX 1.6 cryptographic bill of materials by topo import. Parts: 8.
+workspace payments-gateway-bom "payments-gateway bill of materials" {
+  version 1
+}
+
+system payments-gateway "payments-gateway 5.0.1" "Parts and dependencies from a CycloneDX 1.6 cryptographic bill of materials" {
+  owner security
+  tags [bill-of-materials]
+
+  container aes-256-gcm "AES-256-GCM" {
+    shape lock
+    technology "primitive ae, 256 bit security, mode gcm, quantum level 1"
+    tags [algorithm, quantum-safe]
+  }
+  container sha-256 "SHA-256" {
+    shape lock
+    technology "primitive hash, 128 bit security, quantum level 2"
+    tags [algorithm, quantum-safe]
+  }
+  container rsa-3072 "RSA-3072" {
+    shape lock
+    technology "primitive pke, 128 bit security, not quantum safe"
+    tags [algorithm, quantum-vulnerable, direct]
+  }
+  container ecdsa-p256 "ECDSA-P256" {
+    shape lock
+    technology "primitive signature, 128 bit security, not quantum safe"
+    tags [algorithm, quantum-vulnerable]
+  }
+  container ml-kem-768 "ML-KEM-768" {
+    shape lock
+    technology "primitive kem, 192 bit security, quantum level 3"
+    tags [algorithm, quantum-safe]
+  }
+  container card-data-key "Card data key" {
+    shape key
+    technology "secret-key, 256 bit"
+    tags [related-crypto-material, direct]
+  }
+  container pay-example-com "pay.example.com" {
+    shape certificate
+    technology "certificate, expires 2027-06-30"
+    tags [certificate, direct]
+  }
+  container tls-1-3 "TLS 1.3" {
+    shape lock
+    technology "protocol tls 1.3"
+    tags [protocol, tls-1-3, direct]
+  }
+}
+
+payments-gateway.tls-1-3 -> payments-gateway.pay-example-com "depends on" type=depends-on
+payments-gateway.card-data-key -> payments-gateway.aes-256-gcm "uses" type=uses
+payments-gateway.pay-example-com -> payments-gateway.ecdsa-p256 "uses" type=uses
+payments-gateway.tls-1-3 -> payments-gateway.aes-256-gcm "uses" type=uses
+payments-gateway.tls-1-3 -> payments-gateway.sha-256 "uses" type=uses
+payments-gateway.tls-1-3 -> payments-gateway.ml-kem-768 "uses" type=uses
+
+team security "Security team" {
+  lead "@priya"
+}
+
+// Rules over the tags the import wrote. This one holds today; add MD5 or TLS 1.0 to the bill and the check fails.
+rule no-weak-crypto "No weak algorithm or protocol may be in use" {
+  deny element where tags contains weak-crypto
+  severity error
+}
+
+// What TLS 1.3 rests on: its certificate, the algorithms it negotiates and the one that signs the certificate.
+view around-tls "What TLS 1.3 rests on" {
+  type neighbourhood
+  scope payments-gateway.tls-1-3
+  direction uses
+  hops all
+}

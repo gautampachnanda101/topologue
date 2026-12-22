@@ -207,6 +207,8 @@ type        = IDENT [ "[]" ] | ref ;
 
 **Relationship properties:** `protocol`, `criticality` (`low`, `medium`, `high`), `agreement`, `async` (implied by `~>`), `data` (data classification), `x-*`.
 
+The **Security** picture reads three of them. Write the protocol with its version when it has one (`protocol="tls 1.3"`), and `data` as the kind of data it carries (`pci`, `restricted`, `secret`). It also reads these tags on an element: `pci`, `pii` and `secret` mark what is sensitive, and `quantum-safe` or `quantum-vulnerable` say how an algorithm stands against a quantum computer. `topo import` writes tags of its own from a bill of materials (`licence-<id>`, `vulnerable`, `severity-<level>`, `weak-crypto`, `direct`) and the properties `x-version`, `x-purl`, `x-licence` and `x-vulnerabilities`.
+
 Unknown element kinds are errors. Unknown properties are warnings, except `x-*`. Vocabularies can be extended in the workspace:
 
 ```topo

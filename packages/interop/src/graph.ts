@@ -1,5 +1,5 @@
 /** Format-neutral pictures of the model that the diagram exporters draw from. */
-import { allViews, computeView, iconKey, layerNames, layerOwner, layerTitle, RELATION_NAMES, ruleHits, type ComputedView, type ContractInfo, type Element, type ContractOperation, type Model } from '@topologue/core';
+import { allViews, computeView, iconKey, infrastructurePosture, layerNames, layerOwner, layerTitle, OUTSIDE, QUANTUM_TAGS, RELATION_NAMES, ruleHits, SENSITIVE_TAGS, securityPosture, zoneOf, type ComputedView, type ContractInfo, type Element, type ContractOperation, type Model } from '@topologue/core';
 import type { MappingNote } from './types.js';
 
 export interface GNode {
@@ -43,6 +43,8 @@ export interface GEdge {
   step?: number;
   /** How the line is drawn when it is neither plain nor asynchronous: heavy for a close partnership, dotted for help. */
   style?: 'heavy' | 'dotted';
+  /** A finding on this connector: `warn` for something to look at, `bad` for something wrong. It is also said in words in the label. */
+  tone?: 'warn' | 'bad';
 }
 
 export interface Graph {
@@ -488,4 +490,80 @@ export function decisionLog(model: Model): Drawable | undefined {
     for (const path of d.affects) edges.push({ from: id, to: element(path), label: 'affects', async: false });
   }
   return { name: 'decision-log', title: 'Decisions', nodes, edges, lineage: true };
+}
+
+/** Up to this many connections, the security picture draws every one; beyond it, only those that say something about security. */
+export const MAX_PLAIN_LINES = 10;
+
+/**
+ * Who can reach what, as a drawing: one boundary for each system, the outside apart, each connector saying its protocol and what it
+ * carries, and a box for the findings joined to the boxes they are about. It is undefined when the workspace says nothing about security.
+ */
+export function securityMap(model: Model): Drawable | undefined {
+  const posture = securityPosture(model);
+  if (!posture) return undefined;
+  const nodes: GNode[] = [], edges: GEdge[] = [], index = new Map<string, string>();
+  const topOf = (path: string) => { let at = model.elements.get(path)!; while (at.parent && model.elements.has(at.parent)) at = model.elements.get(at.parent)!; return at; };
+  const box = (path: string) => {
+    if (!index.has(path)) {
+      const e = model.elements.get(path)!, zone = zoneOf(model, path), top = topOf(path);
+      const sensitive = e.tags.filter((t) => SENSITIVE_TAGS.includes(t));
+      const rows = [...(e.technology && e.technology.length > 28 ? wrap(clean(e.technology), 26) : []), ...(sensitive.length ? [`Holds: ${sensitive.join(', ')}`] : []), ...(e.tags.includes('quantum-safe') ? ['Quantum safe'] : []), ...(e.tags.includes('quantum-vulnerable') ? ['Not quantum safe'] : [])];
+      const notes = posture.findings.filter((f) => f.paths.includes(path)).map((f) => f.message);
+      index.set(path, `n${nodes.length}`);
+      nodes.push({
+        id: index.get(path)!, path, label: clean(e.title ?? e.id), kind: e.kind, technology: clean(e.technology), description: clean(e.description),
+        external: e.readOnly || e.kind === 'external', lane: '', shape: e.shape, icon: e.icon,
+        ...(zone === OUTSIDE || top.path === path ? {} : { group: clean(zone), chain: [{ label: clean(zone), path: top.path, shape: top.shape, icon: top.icon }] }),
+        ...(rows.length ? { rows } : {}),
+        ...(notes.length ? { sections: [{ title: 'Security findings', lines: notes.map(clean) }] } : {}),
+      });
+    }
+    return index.get(path)!;
+  };
+  const seen = new Set<string>();
+  const crowded = posture.links.length > MAX_PLAIN_LINES;
+  const flagged = new Set(posture.findings.filter((f) => f.paths.length === 2).map((f) => f.paths.join('|')));
+  for (const l of posture.links) {
+    const key = `${l.source}|${l.target}|${l.protocol ?? ''}|${l.data.join(' ')}`;
+    // In a large workspace a line that says nothing about security would only crowd the picture.
+    if (seen.has(key) || (crowded && l.protocol === undefined && l.data.length === 0 && !flagged.has(`${l.source}|${l.target}`))) continue;
+    seen.add(key);
+    const plain = l.crosses && l.encrypted === false, maybe = l.crosses && l.mayBeClear, unsaid = l.protocol === undefined && flagged.has(`${l.source}|${l.target}`);
+    const bad = plain || maybe || unsaid, gap = plain || (unsaid && l.data.length > 0);
+    const words = [l.protocol ?? (unsaid ? 'no protocol' : ''), ...l.data].filter(Boolean).join(' \u00b7 ');
+    edges.push({
+      from: box(l.source), to: box(l.target), label: clean(`${bad ? '\u26a0 ' : ''}${words}`), async: l.async,
+      ...(l.criticality === 'high' ? { style: 'heavy' as const } : {}), ...(bad ? { tone: gap ? 'bad' as const : 'warn' as const } : {}),
+    });
+  }
+  // A part that is marked sensitive or says how it stands against a quantum computer is drawn even if nothing connects to it.
+  for (const e of [...model.elements.values()].sort((a, b) => a.path.localeCompare(b.path))) if (e.tags.some((t) => SENSITIVE_TAGS.includes(t) || QUANTUM_TAGS.includes(t)) && !['system', 'external', 'person'].includes(e.kind) && !e.children.length) box(e.path);
+  if (posture.findings.length) {
+    const id = `n${nodes.length}`;
+    nodes.push({
+      id, path: '#security-findings', label: `Findings (${posture.findings.length})`, kind: 'rule', technology: 'security', description: posture.findings.map((f) => f.message).join(' '),
+      external: false, lane: '', shape: 'certificate', rows: posture.findings.slice(0, 8).flatMap((f) => [...wrap(f.message, 26), '']).slice(0, -1),
+    });
+  }
+  return { name: 'security-map', title: 'Security: who can reach what', nodes, edges, lineage: true };
+}
+
+/**
+ * Where everything runs, all deployments in one picture, with what has no spare marked "runs once" and the software that no deployment
+ * places gathered in a boundary of its own. It is undefined when the workspace has no placements.
+ */
+export function infrastructureMap(model: Model): Drawable | undefined {
+  const posture = infrastructurePosture(model);
+  if (!posture) return undefined;
+  const g = graphOf(model, computeView(model, { type: 'deployment', id: 'infrastructure-map', title: 'Infrastructure: what runs where' }));
+  const nodes = g.nodes.map((n) => (posture.once.includes(n.path) ? { ...n, rows: [...(n.rows ?? []), 'Runs once: no spare'] } : n));
+  if (posture.unplaced.length) {
+    const names = posture.unplaced.map((p) => clean(model.elements.get(p)!.title ?? model.elements.get(p)!.id));
+    nodes.push({
+      id: `n${nodes.length}`, path: '#unplaced', label: `Not placed anywhere (${names.length})`, kind: 'rule', technology: 'no deployment runs these', description: names.join(', '),
+      external: false, lane: '', shape: 'certificate', rows: [...names.slice(0, 12), ...(names.length > 12 ? [`\u2026 and ${names.length - 12} more`] : [])],
+    });
+  }
+  return { name: 'infrastructure-map', title: g.title, nodes, edges: [] };
 }

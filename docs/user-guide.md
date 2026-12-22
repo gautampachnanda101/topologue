@@ -408,6 +408,29 @@ view around-orders "Around the orders service" {
 
 Lines run at right angles, in the gaps between columns. A line that has to pass several columns takes its own lane between rows, so it never goes through a box and never runs along another line. Where two lines have to meet, they can still cross.
 
+### Check security, runtime and supply chain
+
+Three more pictures answer questions about risk. They are drawn from what you already write, and they appear only when there is something to say.
+
+- **Security: who can reach what** has a boundary for each system, with people and outside systems apart. Each line says its protocol and what it carries, such as `tls 1.3 · pci`. A connection that crosses a boundary without encryption gets a ⚠ and a red or amber line, and a **Findings** box lists what is wrong: a crossing over `http`, a crossing that states no protocol but carries data, SSL or TLS before 1.2, a sensitive part (`pci`, `pii` or `secret` tag) the outside can reach, and anything tagged `quantum-vulnerable`. It appears when a connection carries `data`, a part is tagged sensitive or quantum safe or not, or a finding exists.
+- **Infrastructure: what runs where** draws every deployment in one picture, and writes **Runs once: no spare** in any box placed only once. One box, **Not placed anywhere**, lists the software that no deployment places. It appears when a workspace has `run` lines.
+- **Bills of materials** are read by `topo import`. The next section says how.
+
+```sh
+topo serve examples/platform-runtime
+```
+
+The findings are in the pictures. They are not in `topo check`: to stop a build, write a `rule`. [Check security, runtime and supply chain](guides/security-and-supply-chain.md) says what each finding means and how to write the facts that produce it.
+
+### Import a bill of materials
+
+```sh
+topo import examples/software-bill/sbom.cdx.json --out supply-chain --owner platform-team
+topo check supply-chain
+```
+
+`topo import` reads a CycloneDX or SPDX file in JSON and writes a `workspace.topo`: one system, a box for each part, and a `depends-on` connection for each dependency. Licences, known vulnerabilities, weak cryptography, TLS versions and quantum safety become tags that your `rule` blocks can check. Without `--out` it prints the text. It will not replace a workspace unless you add `--force`. `--depth 1` keeps direct dependencies only. See [the guide](guides/security-and-supply-chain.md) for the tags, and `topo help import` for every option.
+
 ### Look at your data and your events
 
 When your workspace has data, APIs, events or rules, more views are drawn for the whole workspace. They are not tied to a `scope`, and `--view` does not select them.
@@ -745,7 +768,7 @@ It holds a `workspaces` folder for your own workspaces, a copy of the examples, 
 
 ## Learn from the examples
 
-The `examples` folder has twenty-one workspaces. If you are not sure where to start, find your role in the first table. Open any of them in the browser editor, or export them:
+The `examples` folder has twenty-four workspaces. If you are not sure where to start, find your role in the first table. Open any of them in the browser editor, or export them:
 
 ```sh
 topo serve examples/banking --port 5000
@@ -759,7 +782,9 @@ topo export examples/event-driven --format html --out output
 | A software architect | [acme-retail](../examples/acme-retail/workspace.topo) | Systems, containers, components, contracts and views |
 | An API or integration developer | [api-platform](../examples/api-platform/workspace.topo), [event-driven](../examples/event-driven/workspace.topo) | OpenAPI and AsyncAPI files drawn and browsed |
 | A platform, cloud or SRE engineer | [cloud-estate](../examples/cloud-estate/workspace.topo), [reference-architectures](../examples/reference-architectures/workspace.topo) | Deployments, scale, cloud service icons, layers |
-| A security architect | [security-architecture](../examples/security-architecture/workspace.topo) | Trust boundaries, PCI scope, keys and rules that check access |
+| A security architect | [security-architecture](../examples/security-architecture/workspace.topo), [crypto-bill](../examples/crypto-bill/workspace.topo) | Trust boundaries, PCI scope, keys, rules that check access, TLS versions and quantum safety |
+| A supply-chain or compliance engineer | [software-bill](../examples/software-bill/workspace.topo) | A software bill of materials imported and checked: licences, vulnerabilities, dependencies |
+| An SRE who wants to know what has no spare | [platform-runtime](../examples/platform-runtime/workspace.topo) | What runs once, what is not placed, and which connections cross a boundary unprotected |
 | A data architect or engineer | [data-platform](../examples/data-platform/workspace.topo) | Sources, a lake, a warehouse and where each runs |
 | An ML or AI engineer | [ai-platform](../examples/ai-platform/workspace.topo) | Agents, retrieval, vector stores, training and monitoring |
 | A transformation or migration lead | [migration-roadmap](../examples/migration-roadmap/workspace.topo) | Lifecycle, and rules that keep new software off the old |
@@ -784,6 +809,9 @@ topo export examples/event-driven --format html --out output
 | [cloud-estate](../examples/cloud-estate/workspace.topo) | A storefront on a cloud, with an icon for every kind of building block, two deployments on two clouds (with provider, size and scaling), and services from AWS, Azure and Google Cloud picked by name. | 58 things |
 | [icon-catalogue](../examples/icon-catalogue/workspace.topo) | **Every cloud and platform service icon, one box each:** 1,661 icons from 21 providers, 24 to a system so that each picture stays readable. Open it in the browser editor to see them all. | 1,745 things |
 | [reference-architectures](../examples/reference-architectures/workspace.topo) | **Five real-looking architectures drawn with service icons:** a serverless shop on AWS, an enterprise app on Azure, an analytics pipeline on Google Cloud, a platform on Kubernetes, and one product spread over many providers. Open it in the browser editor to try the icons in context. | 86 things |
+| [software-bill](../examples/software-bill/workspace.topo) | **For a supply-chain or compliance engineer.** A software bill of materials for a Node.js service, imported with `topo import` (the CycloneDX file and an SPDX file are in the folder), with rules over its licences and vulnerabilities and a view of what its web framework brings in. | 15 things |
+| [crypto-bill](../examples/crypto-bill/workspace.topo) | **For a security architect.** A cryptographic bill of materials for a payment gateway, imported with `topo import`: algorithms, a key, a certificate and TLS 1.3, tagged for quantum safety, with a rule against weak cryptography. Its Security tab marks what is not quantum safe. | 11 things |
+| [platform-runtime](../examples/platform-runtime/workspace.topo) | **For a platform or security engineer.** A storefront and a shop backend on one cluster, with protocol and data on every connection. Its Infrastructure tab marks what runs once and what is not placed; its Security tab flags a card payment over `http` and a session store on TLS 1.0. | 20 things |
 | [security-architecture](../examples/security-architecture/workspace.topo) | **For a security architect.** A network edge, a payments system with a key service and a card vault, an identity provider and security monitoring. It tags what is in PCI scope and has three rules that check who may reach the card vault. | 20 things |
 | [ai-platform](../examples/ai-platform/workspace.topo) | **For an ML or AI engineer.** A support assistant with an agent, a retriever, an embedding service, a vector index and an output checker, and the training side: pipeline, feature store, model registry and monitoring. | 19 things |
 | [migration-roadmap](../examples/migration-roadmap/workspace.topo) | **For a transformation lead.** A mainframe being replaced one product at a time. Each box has a lifecycle (production, deprecated, experimental) and two rules stop new software depending on the old. | 19 things |
@@ -884,7 +912,7 @@ We would rather you know now.
 - **Long names and labels are fitted.** A box name next to an icon goes on two lines, breaking at a space, dot, dash or underscore, and is shortened with `…` only if two lines are not enough. A connector label is shortened after 24 letters so that it fits the gap between boxes. In PNG the `…` is drawn as three dots. The interactive page and SVG keep the full text in their descriptions.
 - **PNG and Word pictures use a simple block font.** PNG shows other alphabets as `?`, and so does PDF for alphabets beyond Western European. Use SVG or HTML for those.
 - **You cannot edit diagrams** and save the changes back to your description.
-- **You cannot import** diagrams from other tools.
+- **You cannot import diagrams from other tools.** `topo import` reads bills of materials (CycloneDX and SPDX JSON) and nothing else, and does not read XML.
 - **There is no `.drawio` or Visio export.**
 - **`state` and a view's `preset` are read but not used.** They do not change any picture yet.
 - **`topo check` reads your workspace, not your diagrams by eye.** It compares exported files byte for byte with a fresh export. It does not look inside OpenAPI or AsyncAPI files for mistakes beyond what loading them reports.

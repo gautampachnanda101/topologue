@@ -1138,13 +1138,15 @@ test.describe('a clear way down and up', () => {
     await expect(selected(page)).toContainText('Orders service');
   });
 
-  test('the badge on Ledger counts only the parts a view draws, and opens the one that is', async ({ page }) => {
+  test('the badge on Ledger counts the parts a view draws, and offers them to choose from', async ({ page }) => {
     const problems = watch(page);
     await page.goto(RETAIL);
     await tab(page, /landscape/).first().click();
     const ledger = shown(page).locator('.node', { hasText: /^Ledger\b/ }).first();
-    await expect(ledger.locator('.badge')).toContainText('1'); // Ledger has two parts, but only Payments service is drawn
+    await expect(ledger.locator('.badge')).toContainText('2'); // Ledger has two parts, and the security picture draws Ledger DB as well as Payments service
     await ledger.locator('.badge').click();
+    await expect(page.locator('#status')).toContainText('Ledger has 2 boxes inside. Choose one.');
+    await page.locator('.levelmenu button.drill', { hasText: 'Payments service' }).click();
     await expect(page.locator('#status')).toContainText('Went down from Ledger');
     await expect(selected(page)).toContainText('Payments service');
     expect(problems).toEqual([]);
@@ -1342,6 +1344,28 @@ test.describe('the first workspace of a collection looks right on a laptop scree
     await page.locator('#fit').click();
     const fitted = await shown(page).locator('.node').first().boundingBox();
     expect(fitted.width, 'Fit does not magnify it either').toBeLessThan(canvas.width * 0.5);
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('the security and infrastructure pictures', () => {
+  test('platform-runtime shows who can reach what and what runs where, and crypto-bill shows quantum safety', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(COLLECTION);
+    await page.locator('#workspace-select').selectOption('platform-runtime');
+    const security = tab(page, 'Security: who can reach what');
+    await security.click();
+    await expect(security).toHaveAttribute('aria-selected', 'true');
+    await expect(shown(page).locator('svg')).toBeVisible();
+    await expect(shown(page)).toContainText('Findings');
+    await expect(shown(page)).toContainText('tls 1.3');
+    await tab(page, 'Infrastructure: what runs where').click();
+    await expect(shown(page)).toContainText('Runs once: no spare');
+    await expect(shown(page)).toContainText('Not placed anywhere');
+    await page.locator('#workspace-select').selectOption('crypto-bill');
+    await tab(page, 'Security: who can reach what').click();
+    await expect(shown(page)).toContainText('Not quantum safe');
+    await expect(shown(page)).toContainText('Quantum safe');
     expect(problems).toEqual([]);
   });
 });

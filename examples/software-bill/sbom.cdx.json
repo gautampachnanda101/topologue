@@ -1,0 +1,30 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "metadata": {
+    "component": { "bom-ref": "orders-service", "type": "application", "name": "orders-service", "version": "3.2.0" }
+  },
+  "components": [
+    { "bom-ref": "pkg:npm/express@4.19.2", "type": "library", "name": "express", "version": "4.19.2", "purl": "pkg:npm/express@4.19.2", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/body-parser@1.20.2", "type": "library", "name": "body-parser", "version": "1.20.2", "purl": "pkg:npm/body-parser@1.20.2", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/cookie@0.6.0", "type": "library", "name": "cookie", "version": "0.6.0", "purl": "pkg:npm/cookie@0.6.0", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/pg@8.11.5", "type": "library", "name": "pg", "version": "8.11.5", "purl": "pkg:npm/pg@8.11.5", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/pg-pool@3.6.2", "type": "library", "name": "pg-pool", "version": "3.6.2", "purl": "pkg:npm/pg-pool@3.6.2", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/pino@9.1.0", "type": "library", "name": "pino", "version": "9.1.0", "purl": "pkg:npm/pino@9.1.0", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/zod@3.23.8", "type": "library", "name": "zod", "version": "3.23.8", "purl": "pkg:npm/zod@3.23.8", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/jose@5.2.4", "type": "library", "name": "jose", "version": "5.2.4", "purl": "pkg:npm/jose@5.2.4", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/path-to-regexp@0.1.7", "type": "library", "name": "path-to-regexp", "version": "0.1.7", "purl": "pkg:npm/path-to-regexp@0.1.7", "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "pkg:npm/semver@7.6.0", "type": "library", "name": "semver", "version": "7.6.0", "purl": "pkg:npm/semver@7.6.0", "licenses": [{ "license": { "id": "ISC" } }] },
+    { "bom-ref": "pkg:npm/libphonenumber@1.0.0", "type": "library", "name": "libphonenumber", "version": "1.0.0", "purl": "pkg:npm/libphonenumber@1.0.0", "licenses": [{ "license": { "id": "Apache-2.0" } }] }
+  ],
+  "dependencies": [
+    { "ref": "orders-service", "dependsOn": ["pkg:npm/express@4.19.2", "pkg:npm/pg@8.11.5", "pkg:npm/pino@9.1.0", "pkg:npm/zod@3.23.8", "pkg:npm/jose@5.2.4", "pkg:npm/libphonenumber@1.0.0"] },
+    { "ref": "pkg:npm/express@4.19.2", "dependsOn": ["pkg:npm/body-parser@1.20.2", "pkg:npm/cookie@0.6.0", "pkg:npm/path-to-regexp@0.1.7"] },
+    { "ref": "pkg:npm/pg@8.11.5", "dependsOn": ["pkg:npm/pg-pool@3.6.2"] },
+    { "ref": "pkg:npm/jose@5.2.4", "dependsOn": ["pkg:npm/semver@7.6.0"] }
+  ],
+  "vulnerabilities": [
+    { "id": "CVE-2024-45296", "ratings": [{ "severity": "high" }], "affects": [{ "ref": "pkg:npm/path-to-regexp@0.1.7" }] },
+    { "id": "CVE-2024-47764", "ratings": [{ "severity": "low" }], "affects": [{ "ref": "pkg:npm/cookie@0.6.0" }] }
+  ]
+}

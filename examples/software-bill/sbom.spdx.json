@@ -1,0 +1,21 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "orders-service",
+  "documentDescribes": ["SPDXRef-orders-service"],
+  "packages": [
+    { "SPDXID": "SPDXRef-orders-service", "name": "orders-service", "versionInfo": "3.2.0", "licenseConcluded": "NOASSERTION" },
+    { "SPDXID": "SPDXRef-express", "name": "express", "versionInfo": "4.19.2", "licenseConcluded": "MIT", "externalRefs": [{ "referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:npm/express@4.19.2" }] },
+    { "SPDXID": "SPDXRef-body-parser", "name": "body-parser", "versionInfo": "1.20.2", "licenseConcluded": "MIT" },
+    { "SPDXID": "SPDXRef-pg", "name": "pg", "versionInfo": "8.11.5", "licenseConcluded": "MIT" },
+    { "SPDXID": "SPDXRef-libphonenumber", "name": "libphonenumber", "versionInfo": "1.0.0", "licenseConcluded": "Apache-2.0" }
+  ],
+  "relationships": [
+    { "spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-orders-service" },
+    { "spdxElementId": "SPDXRef-orders-service", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-express" },
+    { "spdxElementId": "SPDXRef-orders-service", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-pg" },
+    { "spdxElementId": "SPDXRef-libphonenumber", "relationshipType": "DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-orders-service" },
+    { "spdxElementId": "SPDXRef-body-parser", "relationshipType": "DEPENDENCY_OF", "relatedSpdxElement": "SPDXRef-express" },
+    { "spdxElementId": "SPDXRef-orders-service", "relationshipType": "GENERATED_FROM", "relatedSpdxElement": "SPDXRef-pg" }
+  ]
+}

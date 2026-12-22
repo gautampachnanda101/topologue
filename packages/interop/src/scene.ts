@@ -36,6 +36,8 @@ export interface Scene {
     async: boolean;
     /** Heavy for a close partnership, dotted for help; unset for a plain line. */
     style?: 'heavy' | 'dotted';
+    /** A finding on this line, drawn in a colour. */
+    tone?: 'warn' | 'bad';
     label: string;
     x: number;
     y: number;
@@ -294,7 +296,7 @@ export function scene(g: Drawable, at: Map<string, { x: number; y: number }>, tw
     if (!tweak?.label && options.labels !== false) clearOfLines(spot, half, i, lines, (x, y) => !onBox(x, y) && !onLabel(x, y));
     labelled.push({ x: spot.x, y: spot.y, half });
     return {
-      from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async, ...(e.style ? { style: e.style } : {}),
+      from: e.from, to: e.to, points, direction: qx >= px ? 1 : -1, async: e.async, ...(e.style ? { style: e.style } : {}), ...(e.tone ? { tone: e.tone } : {}),
       label, ...spot, key: `${paths.get(e.from)}->${paths.get(e.to)}`, ...(tweak ? { tweak } : {}),
       description: `${step}${name.get(e.from)} to ${name.get(e.to)}: ${e.label}${e.async ? ' (asynchronous)' : ''}`,
     };

@@ -44,6 +44,13 @@ export const PAGES: Record<string, Page> = {
     examples: [['topo examples', 'list them'], ['topo examples starter', 'print the starter'], ['topo examples --out playground', 'write all of them'], ['topo examples acme-retail --out playground', 'write one, with what it imports']],
     next: 'Open what you wrote with topo serve <folder>.',
   },
+  import: {
+    usage: 'topo import <bill.json> [--out <dir>] [--system <id>] [--depth <n>] [--owner <pod>] [--force]',
+    about: 'Reads a bill of materials and writes it as a workspace: a system with one box for each part, a connection for each dependency, and tags for licences, known vulnerabilities and weak cryptography that your rule blocks can check. It reads CycloneDX JSON (software and cryptographic bills) and SPDX JSON. It does not read XML. Without --out it prints the text, so you can pipe it.',
+    options: [['<bill.json>', 'the bill of materials to read'], ['--out, -o', 'a folder to write workspace.topo into (it refuses to replace one unless you add --force)'], ['--system', 'the id of the system that holds the parts (default: the name of the thing the bill describes)'], ['--depth', 'follow dependencies this many steps from the thing the bill describes (default: all)'], ['--owner', 'the path of a pod or team that owns the system, such as platform-team'], ['--force', 'replace an existing workspace.topo']],
+    examples: [['topo import sbom.json --out supply-chain', 'a workspace of the parts and their dependencies'], ['topo import cbom.json --out crypto --owner security', 'a cryptographic bill, owned by a team'], ['topo import sbom.json --depth 1 > direct.topo', 'direct dependencies only, printed']],
+    next: 'Run topo check on the folder, then topo serve to look at it. Add rule blocks to deny a licence, a vulnerable part or weak cryptography.',
+  },
   home: {
     usage: 'topo home [--init]',
     about: 'Where topo keeps its own files: ~/.topo, or the folder in the TOPO_HOME environment variable. It holds config.json (the settings port and format), a copy of the examples and a folder for your own workspaces. It never holds secrets. Without --init it only looks. With --init it creates the folder and never overwrites a file already there.',
