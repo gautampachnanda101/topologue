@@ -30,5 +30,5 @@ system orders "Orders" "Takes and tracks orders" {
 }
 
 shopper -> orders.orders-api "places orders"
-orders.orders-api -> orders.orders-store "saves orders"
+orders.orders-api -> orders.orders-store "saves orders" type=depends-on
 orders.orders-api ~> platform.messaging.broker "publishes order events"

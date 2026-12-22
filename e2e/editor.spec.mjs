@@ -604,6 +604,21 @@ test.describe('following connections from a box', () => {
   });
 });
 
+test.describe('when the server stops answering', () => {
+  test('choosing a box says the server is not answering, and what to do, instead of only that the box could not be loaded', async ({ page }) => {
+    await page.goto(RETAIL);
+    await tab(page, /landscape/).first().click();
+    await page.route('**/api/element*', (route) => route.abort());
+    await shown(page).locator('.node', { hasText: /^Shop\b/ }).first().click();
+    await expect(page.locator('#toast')).toContainText('topo serve');
+    await expect(page.locator('#toast')).toContainText('not answering');
+    await page.unroute('**/api/element*');
+    await page.route('**/api/element*', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"No such element."}' }));
+    await shown(page).locator('.node', { hasText: /^Customer\b/ }).first().click();
+    await expect(page.locator('#toast')).toContainText('Could not load customer.');
+  });
+});
+
 test.describe('drawing what is around a box', () => {
   const choose = async (page, name) => {
     await tab(page, /landscape/).first().click();
@@ -658,6 +673,46 @@ test.describe('drawing what is around a box', () => {
     await expect(aroundTab).toBeHidden();
     await expect(tab(page, /landscape/).first()).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#p-card .follow').getByRole('button', { name: 'Draw it on the picture' })).toHaveAttribute('aria-pressed', 'false');
+    expect(problems).toEqual([]);
+  });
+
+  test('a trail above the picture shows the boxes it has been centred on, and takes you back along it', async ({ page }) => {
+    const problems = watch(page);
+    await page.goto(RETAIL);
+    const follow = await choose(page, 'Shop');
+    await follow.getByRole('button', { name: 'Draw it on the picture' }).click();
+    const crumbs = page.locator('#crumbs');
+    await expect(crumbs).toBeVisible();
+    await expect(crumbs).toHaveAttribute('aria-label', 'Where you are');
+    await expect(crumbs.locator('li')).toHaveText(['Shop']);
+    await expect(crumbs.locator('li[aria-current=page]')).toHaveText('Shop');
+    await expect(page.locator('#back')).toBeDisabled();
+    // Centre on another box: the trail grows, and the box before it becomes a link.
+    await around(page).locator('.node:not([data-path="shop"])').first().click();
+    await page.keyboard.press('c');
+    await expect(crumbs.locator('li')).toHaveCount(2);
+    await expect(crumbs.locator('li').first().getByRole('button', { name: 'Shop' })).toBeVisible();
+    await expect(crumbs.locator('li[aria-current=page]')).not.toHaveText('Shop');
+    await expect(page.locator('#back')).toBeEnabled();
+    // Back, and the name in the trail, both go back to Shop, and the trail is cut to it.
+    await page.locator('#back').click();
+    await expect(page.locator('#tabaround')).toContainText('Around Shop');
+    await expect(crumbs.locator('li')).toHaveText(['Shop']);
+    await around(page).locator('.node:not([data-path="shop"])').first().click();
+    await page.keyboard.press('c');
+    await expect(crumbs.locator('li')).toHaveCount(2);
+    await crumbs.getByRole('button', { name: 'Shop' }).click();
+    await expect(page.locator('#tabaround')).toContainText('Around Shop');
+    await expect(crumbs.locator('li')).toHaveCount(1);
+    // Alt+Left is Back, and Show the whole diagram closes the picture and hides the trail.
+    await around(page).locator('.node:not([data-path="shop"])').first().click();
+    await page.keyboard.press('c');
+    await expect(crumbs.locator('li')).toHaveCount(2);
+    await page.keyboard.press('Alt+ArrowLeft');
+    await expect(crumbs.locator('li')).toHaveCount(1);
+    await page.locator('#leave').click();
+    await expect(around(page)).toBeHidden();
+    await expect(crumbs).toBeHidden();
     expect(problems).toEqual([]);
   });
 

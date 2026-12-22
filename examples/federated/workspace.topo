@@ -10,3 +10,11 @@ workspace federated "Three teams, one picture" {
 view overview "All three teams" {
   type landscape
 }
+
+// Follow connections across the three workspaces: who calls the orders API, and what it needs.
+view around-orders-api "Around the orders API" {
+  type neighbourhood
+  scope orders.orders.orders-api
+  direction both
+  hops 2
+}

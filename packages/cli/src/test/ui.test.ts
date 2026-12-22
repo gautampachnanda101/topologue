@@ -932,7 +932,7 @@ describe('the page script', () => {
     assert.equal(refused.byId('toast').textContent, 'Could not load a.');
     const offline = browser({}, { fail: true });
     await offline.select('a');
-    assert.equal(offline.byId('toast').textContent, 'Could not load a.');
+    assert.equal(offline.byId('toast').textContent, 'The server is not answering. Is topo serve still running? Start it again and reload this page.');
   });
 
   it('opens the Edit tab from the details, and shows the element on the diagram again', async () => {

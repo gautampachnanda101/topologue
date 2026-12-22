@@ -62,7 +62,7 @@ buyer -> store.site "shops"
 clerk -> warehouse.picker "packs orders"
 store.site -> store.catalogue "searches"
 store.site -> store.checkout.checkout-api "pays"
-store.catalogue -> store.products "reads"
+store.catalogue -> store.products "reads" type=depends-on
 store.catalogue.search -> store.products "queries"
 store.catalogue.pricing -> store.products "reads prices"
 store.checkout ~> store.orders-queue "queues the order"
@@ -140,4 +140,12 @@ view customer-facing "9. Only what customers touch" {
   type container
   scope store
   include tags contains customer-facing or kind == website
+}
+
+// 10. Neighbourhood: what is within two steps of one box, following uses and depends-on in both directions.
+view around-checkout "10. What is around Checkout" {
+  type neighbourhood
+  scope store.checkout
+  direction both
+  hops 2
 }

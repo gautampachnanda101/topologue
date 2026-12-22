@@ -295,7 +295,7 @@ main{position:relative}
 #explorer summary::marker{content:''}
 li:not(:has(details))>.item{margin-left:22px;width:calc(100% - 22px)}
 .item,.link{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:0;padding:6px 4px;font-size:13px;color:inherit;background:transparent}
-.item:hover,.link:hover{background:var(--external)}
+.item:hover,.link:hover{background:var(--external)}.link:hover{color:var(--ink)}
 .item.selected{background:var(--accent);color:var(--paper)}
 .link{display:inline;width:auto;color:var(--accent);text-decoration:underline;padding:0;min-height:0}
 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -414,7 +414,8 @@ async function choose(path,reveal){selected=path;
   document.querySelectorAll('.item.selected').forEach((n)=>n.classList.remove('selected'));
   document.querySelectorAll('.item').forEach((n)=>{if(n.dataset.select===path)n.classList.add('selected')});
   let r=null;try{r=await fetch('/api/element?path='+encodeURIComponent(path))}catch{}
-  if(!r||!r.ok){toast('Could not load '+path+'.');return}
+  if(!r){toast('The server is not answering. Is topo serve still running? Start it again and reload this page.');return}
+  if(!r.ok){toast('Could not load '+path+'.');return}
   const d=await r.json();$('p-card').innerHTML=d.html;{const f=$('p-card').querySelector('.follow');if(f)syncFollow(f)}
   if(tab!=='t-edit')openTab('t-details');else if(window.__showInText)window.__showInText(path);
   if(reveal&&d.anchor&&window.topologue)window.topologue.reveal(d.anchor)}

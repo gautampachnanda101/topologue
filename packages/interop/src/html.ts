@@ -86,7 +86,7 @@ const views=[...document.querySelectorAll('.view')],tabs=[...document.querySelec
 const search=document.getElementById('search'),details=document.getElementById('details'),status=document.getElementById('status');
 let current=0;
 /* The last view and the last tab are a slot for a picture drawn on request (what is around one box). It has no place in the Views menu. */
-const around=views.length-1,aroundTab=tabs[around];
+const around=views.length-1,aroundTab=tabs[around],aroundTrail=[];
 const boxes=new Map();
 const svgOf=()=>views[current].querySelector('svg');
 const full=(s)=>[0,0,+s.getAttribute('width'),+s.getAttribute('height')];
@@ -128,7 +128,7 @@ function zoomToSelection(){const g=views[current].querySelector('.node.selected,
   const b=g.getBBox(),f=full(svgOf()),ratio=f[2]/f[3],pad=40;let w=b.width+2*pad,h=b.height+2*pad;
   if(w/h<ratio)w=h*ratio;else h=w/ratio;setBox([b.x+b.width/2-w/2,b.y+b.height/2-h/2,w,h])}
 document.getElementById('focuszoom').onclick=zoomToSelection;
-function overview(){crumbsNav.hidden=true;const v=views[current];v.querySelectorAll('.dim,.selected,.pulse').forEach(n=>n.classList.remove('dim','selected','pulse'));focused('');
+function overview(){crumbsNav.hidden=!(current===around&&aroundTrail.length);const v=views[current];v.querySelectorAll('.dim,.selected,.pulse').forEach(n=>n.classList.remove('dim','selected','pulse'));focused('');
   list('All connections',[...v.querySelectorAll('.edge')].map(titleOf))}
 function chainOf(v,id){const edges=[...v.querySelectorAll('.edge')],on=new Set(),near=new Set([id]),back=[],ahead=[];
   const walk=(key,other,sink)=>{const seen=new Set([id]),todo=[id];while(todo.length){const at=todo.shift();edges.forEach(e=>{if(e.dataset[key]===at){on.add(e);sink.push(e);const o=e.dataset[other];near.add(o);if(!seen.has(o)){seen.add(o);todo.push(o)}}})}};
@@ -139,7 +139,7 @@ function selectBoundary(g){overview();const v=views[current],r=g.querySelector('
   v.querySelectorAll('.edge').forEach(e=>e.classList.toggle('dim',!(ids.has(e.dataset.from)&&ids.has(e.dataset.to))));
   g.classList.add('selected','pulse');focused('Showing '+titleOf(g));list(titleOf(g),held.length?held.map(n=>'Holds: '+titleOf(n)):['Nothing is drawn inside it'])}
 /* Going down and up the levels: buttons, keys, a trail of links, a back list, a marker for where you came from, and the address bar. */
-const trail=[],crumbsNav=document.getElementById('crumbs'),crumbList=crumbsNav.querySelector('ol'),backButton=document.getElementById('back');document.getElementById('leave').onclick=()=>overview();
+const trail=[],crumbsNav=document.getElementById('crumbs'),crumbList=crumbsNav.querySelector('ol'),backButton=document.getElementById('back');document.getElementById('leave').onclick=()=>{if(current===around)closeAround();else overview()};
 let restoring=false;
 const sectionsOf=(n)=>{try{return JSON.parse(n.dataset.sections||'[]')}catch{return[]}};
 const levelOf=(n)=>{const s=sectionsOf(n),pick=(re)=>s.find((x)=>x.targets&&re.test(x.title));const u=pick(/^Contained in/),d=pick(/^Opens into/);return{up:(u?u.targets:[]).filter(findBox),down:(d?d.targets:[]).filter(findBox)}};
@@ -153,7 +153,11 @@ function stamp(replace){if(restoring)return;try{if(window.location.hash!==here()
 function restore(){const m=/^#v=(\\d+)(?:&p=(.*))?$/.exec(window.location.hash);if(!m)return false;restoring=true;
   try{const i=+m[1];if(i<around)show(i);if(m[2])reveal(decodeURIComponent(m[2]))}finally{restoring=false}return true}
 window.addEventListener('hashchange',restore);
-function crumbs(n){const chain=[];let at=n;for(let k=0;k<12;k++){const up=levelOf(at).up[0],f=up&&findBox(up);if(!f)break;chain.unshift({target:up,label:up.split('|')[1]});at=f[1]}
+/* In the picture drawn around a box, the trail is the boxes it has been centred on, so you can see where you have been and go back. */
+function renderTrail(){const last=aroundTrail.length-1,items=aroundTrail.map((c,i)=>{const li=document.createElement('li');
+  if(i===last){li.setAttribute('aria-current','page');li.textContent=c.label}else{const b=document.createElement('button');b.type='button';b.textContent=c.label;b.title='Centre the picture on '+c.label+' again';b.onclick=()=>{if(window.topologue.aroundKeys)window.topologue.aroundKeys.centre(c.path)};li.append(b)}return li});
+  crumbList.replaceChildren(...items);backButton.disabled=aroundTrail.length<2;crumbsNav.hidden=!aroundTrail.length}
+function crumbs(n){if(current===around){renderTrail();return}const chain=[];let at=n;for(let k=0;k<12;k++){const up=levelOf(at).up[0],f=up&&findBox(up);if(!f)break;chain.unshift({target:up,label:up.split('|')[1]});at=f[1]}
   const items=chain.map((c)=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=c.label;b.onclick=()=>go(c.target,selectedNode(),'up');li.append(b);return li});
   const now=document.createElement('li');now.setAttribute('aria-current','page');now.textContent=nameOf(n);crumbList.replaceChildren(...items,now);
   backButton.disabled=!trail.length;crumbsNav.hidden=!chain.length&&!trail.length}
@@ -171,7 +175,7 @@ function goDown(){const n=selectedNode();if(!n)return false;const d=levelOf(n).d
 function goUp(){const n=selectedNode();if(!n)return false;const u=levelOf(n).up;
   if(!u.length){announce(nameOf(n)+' is the top: nothing is above it.');return false}
   return go(u[0],n,'up')}
-function back(){const p=trail.pop();if(!p){announce('Nothing to go back to.');return false}
+function back(){if(current===around){if(aroundTrail.length<2){announce('Nothing to go back to.');return false}const prev=aroundTrail[aroundTrail.length-2];if(window.topologue.aroundKeys)window.topologue.aroundKeys.centre(prev.path);return true}const p=trail.pop();if(!p){announce('Nothing to go back to.');return false}
   const n=[...views[p.view].querySelectorAll('.node')].find((m)=>m.dataset.path===p.path);if(!n){backButton.disabled=!trail.length;return false}
   const from=selectedNode(),where=from&&from.getBBox();leave();if(p.view!==current)show(p.view);select(n);if(from&&from!==n)markCame(from,where);n.focus();announce('Back at '+nameOf(n)+'.');stamp();return true}
 backButton.onclick=back;
@@ -280,8 +284,9 @@ const restoreBoxes=(saved)=>{for(const k in saved){const b=saved[k];if(+k<around
 /* Drawing what is around one box, in the slot: the page asks the server for the picture and hands it over here. */
 let cameFrom=0;
 function showAround(title,markup,scope,keep){const v=views[around],was=keep&&current===around&&selectedNode()?selectedNode().dataset.path:null;if(current!==around)cameFrom=current;v.innerHTML=markup;delete v.dataset.badged;boxes.delete(around);
-  aroundTab.textContent=title;aroundTab.hidden=false;show(around);const at=(p)=>[...v.querySelectorAll('.node')].find((m)=>m.dataset.path===p),n=(was&&at(was))||at(scope);if(n){select(n);n.focus()}announce(title+'.')}
-function dropAround(){aroundTab.hidden=true;views[around].replaceChildren();const k=window.topologue.aroundKeys;if(k)k.closed()}
+  aroundTab.textContent=title;aroundTab.hidden=false;show(around);const at=(p)=>[...v.querySelectorAll('.node')].find((m)=>m.dataset.path===p),n=(was&&at(was))||at(scope),k=aroundTrail.findIndex((c)=>c.path===scope);
+  if(k>=0)aroundTrail.length=k+1;else aroundTrail.push({path:scope,label:at(scope)?nameOf(at(scope)):scope});renderTrail();if(n){select(n);n.focus()}announce(title+'.')}
+function dropAround(){aroundTrail.length=0;aroundTab.hidden=true;views[around].replaceChildren();const k=window.topologue.aroundKeys;if(k)k.closed()}
 function closeAround(){if(current!==around)return false;dropAround();show(cameFrom);announce('Back to '+tabs[cameFrom].textContent+'.');return true}
 window.topologue={show,reveal,saveBoxes,restoreBoxes,showAround,closeAround,aroundKeys:null,views:()=>around,current:()=>current};
 show(0);
