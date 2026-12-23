@@ -177,3 +177,19 @@ description: Topologue's own architecture, written in Topo and drawn by Topologu
 **In this view**
 
 - **Maintainers** (team, team).
+
+## Compliance
+
+![Compliance](images/compliance.svg)
+
+**In this view**
+
+- **Maintainers** (team, NOT CHECKED): No rule applies and nothing was read.
+- **Workflows** (system, NOT CHECKED): No rule applies and nothing was read. Owner: Maintainers.
+- **topo** (system, NOT CHECKED): No rule applies and nothing was read. Owner: Maintainers.
+
+| Name | Kind | Status | Why |
+|---|---|---|---|
+| Maintainers | team | NOT CHECKED | No rule applies and nothing was read |
+| Workflows | system | NOT CHECKED | No rule applies and nothing was read |
+| topo | system | NOT CHECKED | No rule applies and nothing was read |

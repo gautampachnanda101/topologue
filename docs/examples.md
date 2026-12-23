@@ -5,7 +5,7 @@ description: Twenty-four complete workspaces to open, read and copy, for every r
 
 # Examples
 
-The repository has twenty-six workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
+The repository has twenty-seven workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
 
 ```sh
 topo serve examples/banking --port 5000
@@ -19,6 +19,7 @@ topo serve examples/banking --port 5000
 | An API or integration developer | `api-platform`, `event-driven` |
 | A platform, cloud or SRE engineer | `cloud-estate`, `reference-architectures` |
 | A security architect | `security-architecture`, `crypto-bill` |
+| A compliance or risk lead | `compliance-status` |
 | A supply-chain or compliance engineer | `software-bill`, `hardware-bill`, `bills-together` |
 | An SRE who wants to know what has no spare | `platform-runtime` |
 | A data architect or engineer | `data-platform` |
@@ -90,7 +91,7 @@ A whole bank: five organisations and twenty-one teams.
 
 ## The rest
 
-The full table of all twenty-six, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
+The full table of all twenty-seven, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
 
 ## Examples by role
 
@@ -110,9 +111,15 @@ For a firmware or hardware supply-chain engineer. A hardware bill of materials f
 
 ### bills-together
 
-For a release manager. One product with both bills: the software bill of the orders service and the cryptographic bill of the payments gateway, each read from its own example with `import`, and a checkout system that ships both. One **Bill of materials** picture shows the licences and the cryptography side by side, each in its own colours, and one rule gates the release.
+For a release manager. Both bills in one workspace: the software bill of the orders service and the cryptographic bill of the payments gateway, each read from its own example with `import`, and a payments release that installs the gateway. One **Bill of materials** picture shows the licences and the cryptography side by side, each in its own colours, and one rule stops a release that has weak cryptography.
 
 [Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/bills-together){ .md-button }
+
+### compliance-status
+
+For a compliance or risk lead. Three systems with a pod and an organisation above them: one red because a part has a high vulnerability, one amber because a part has a medium one, one green. The **Compliance** picture is a board with the worst at the top, and every red and amber says why. [The guide](guides/compliance.md) shows rules, owners and the exports.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/compliance-status){ .md-button }
 
 ### crypto-bill
 

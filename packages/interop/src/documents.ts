@@ -21,9 +21,13 @@ const things = (s: Scene) => s.nodes.map(({ node: n }) => ({
 }));
 const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 const thing = (t: ReturnType<typeof things>[number], escape: (s: string) => string) => ` (${escape(t.what)})${t.description ? `: ${escape(sentence(t.description))}` : '.'}${t.owner ? ` Owner: ${escape(t.owner)}.` : ''}`;
+/** The Compliance view is also a table: what is red, amber or green, and why. */
+const statusTable = (s: Scene): string[] => (s.name === 'compliance'
+  ? ['| Name | Kind | Status | Why |\n|---|---|---|---|\n' + s.nodes.map(({ node: n }) => `| ${md(n.label)} | ${md(n.kind)} | ${md(n.technology)} | ${md(n.description || (n.technology === 'GREEN' ? 'Nothing is wrong' : ''))} |`).join('\n')]
+  : []);
 /** The part of a view's section that says in words what the picture shows. */
 const words = (s: Scene) => [
-  '**In this view**', things(s).map((t) => `- **${md(t.name)}**${thing(t, md)}`).join('\n'),
+  '**In this view**', things(s).map((t) => `- **${md(t.name)}**${thing(t, md)}`).join('\n'), ...statusTable(s),
   ...(s.edges.length ? ['**How they connect**', s.edges.map((e) => e.description).map(item).join('\n')] : []),
 ];
 

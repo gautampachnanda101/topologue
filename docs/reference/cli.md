@@ -56,7 +56,7 @@ Help, errors, the `Next:` hints and the result of `topo check` are coloured when
 topo examples [name] [--out <dir>]
 ```
 
-Lists the twenty-six example workspaces that are inside the program, with their titles. Name one to print its `workspace.topo`. With `--out`, it writes that example, and any example it imports, into a folder. Without a name, `--out` writes all of them. Then `topo serve <dir>` opens them.
+Lists the twenty-seven example workspaces that are inside the program, with their titles. Name one to print its `workspace.topo`. With `--out`, it writes that example, and any example it imports, into a folder. Without a name, `--out` writes all of them. Then `topo serve <dir>` opens them.
 
 ## `import`
 

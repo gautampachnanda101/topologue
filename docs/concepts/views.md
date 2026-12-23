@@ -21,6 +21,8 @@ There are also catalogues and reference views for APIs, events, data, decisions 
 
 Two more pictures are drawn for the whole workspace when it has something to say: **Security** (who can reach what, over what, and what is wrong) and **Infrastructure** (what runs where, what runs once, what is not placed). You do not write a `view` for them. See [Check security, runtime and supply chain](../guides/security-and-supply-chain.md).
 
+A third, **Compliance**, says for every system, team and organisation whether it is red, amber or green, and why, from your rules and the data in the workspace. See [See what is red, amber and green](../guides/compliance.md).
+
 ## Follow the connections around one box
 
 A `neighbourhood` view starts at one box and follows its connections outwards, a few steps in each direction. Use it to answer "what breaks if this goes down?" or "what does this depend on?".

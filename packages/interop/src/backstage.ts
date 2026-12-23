@@ -1,5 +1,6 @@
 import { CONTRACT_KINDS, ORG_KINDS, SOFTWARE_KINDS, quote, type Element, type Model } from '@topologue/core';
 import { parseAllDocuments, stringify } from 'yaml';
+import { compliance } from './compliance.js';
 import type { ExportResult, MappingNote } from './types.js';
 
 /** Backstage entity names: [a-zA-Z0-9] separated by [-_.], max 63 chars. */
@@ -24,6 +25,8 @@ export function toBackstage(model: Model, options: { namespace?: string; include
   const notes: MappingNote[] = [];
   const entities: Entity[] = [];
   const els = model.elements;
+  // Red, amber or green for each system, team and organisation, so that the catalog can show it (see the Compliance picture).
+  const standing = compliance(model);
   /**
    * The Backstage name of an element by path. A thing imported from another workspace is named by its path in that workspace,
    * so the name is the one that workspace's own export gives it, and registering both catalogs makes the references meet.
@@ -36,6 +39,11 @@ export function toBackstage(model: Model, options: { namespace?: string; include
   const meta = (e: Element, extra: Record<string, unknown> = {}) => {
     const annotations: Record<string, string> = { 'topologue.dev/path': e.path, 'topologue.dev/source': `${e.location.file}` };
     if (e.icon) annotations['topologue.dev/icon'] = e.icon;
+    const stand = standing.get(e.path);
+    if (stand) {
+      annotations['topologue.dev/compliance'] = stand.status === 'grey' ? 'not-checked' : stand.status;
+      if (stand.findings.length) annotations['topologue.dev/compliance-why'] = stand.findings.map((f) => `${f.status}: ${f.text}`).join('; ');
+    }
     const m: Record<string, unknown> = { name: nm(e.path), ...(options.namespace ? { namespace: options.namespace } : {}) };
     if (e.title) m.title = e.title;
     if (e.description) m.description = e.description;
