@@ -83,6 +83,16 @@ orders-service.express-4-19-2 -> orders-service.path-to-regexp-0-1-7 "depends on
 orders-service.pg-8-11-5 -> orders-service.pg-pool-3-6-2 "depends on" type=depends-on
 orders-service.jose-5-2-4 -> orders-service.semver-7-6-0 "depends on" type=depends-on
 
+// The service that ships these parts. An arrow from outside the bill to the bill draws it as the thing that ships it.
+system checkout-platform "Checkout platform" "Runs the orders service in production" {
+  owner supply-chain
+
+  container checkout-web "Checkout web app" {
+    technology "Node.js"
+  }
+}
+checkout-platform -> orders-service "ships" type=depends-on
+
 team supply-chain "Supply chain team" {
   lead "@ines"
 }

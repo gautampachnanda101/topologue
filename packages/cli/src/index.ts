@@ -18,7 +18,7 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo check [workspace] [--strict] [--against <dir> --format <format>[,<format>…]]
        topo formats [format]
        topo examples [name] [--out <dir>]
-       topo import <bill.json> [--out <dir>] [--system <id>] [--depth <n>] [--owner <pod>] [--force]
+       topo import <bill> [--out <dir>] [--system <id>] [--depth <n>] [--owner <pod>] [--force]
        topo home [--init]
        topo language
        topo agent [name] [--out <dir>]
@@ -311,7 +311,7 @@ function assistants(action: string, stray: string | undefined, values: { for?: s
 /** `topo import`: a bill of materials as a workspace. Without --out it prints the text, so it can be piped. */
 function importBill(file: string | undefined, stray: string | undefined, values: { out?: string; system?: string; depth?: string; owner?: string; force?: boolean }, io: Io, fail: (message: string) => number): number {
   if (stray !== undefined) return fail(`unexpected argument '${stray}'`);
-  if (file === undefined) return fail('import needs a file: topo import <bill.json>; see topo help import');
+  if (file === undefined) return fail('import needs a file: topo import <bill.json or bill.xml>; see topo help import');
   let source: string;
   try { source = readFileSync(resolve(file), 'utf8'); } catch { return fail(`cannot read ${file}`); }
   const depth = values.depth === undefined ? undefined : Number(values.depth);

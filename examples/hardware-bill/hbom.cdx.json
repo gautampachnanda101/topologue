@@ -1,0 +1,24 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "metadata": {
+    "component": { "bom-ref": "cold-chain-sensor", "type": "device", "name": "cold-chain-sensor", "version": "rev-C" }
+  },
+  "components": [
+    { "bom-ref": "mcu", "type": "device", "name": "Microcontroller", "version": "STM32L4", "manufacturer": { "name": "Example Silicon" } },
+    { "bom-ref": "radio", "type": "device", "name": "LoRa radio module", "version": "2.1", "manufacturer": { "name": "Example Radio" } },
+    { "bom-ref": "probe", "type": "device", "name": "Temperature probe", "version": "A1", "manufacturer": { "name": "Example Sensors" } },
+    { "bom-ref": "boot", "type": "firmware", "name": "Bootloader", "version": "1.4.0", "hashes": [{ "alg": "SHA-256", "content": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }], "licenses": [{ "license": { "id": "Apache-2.0" } }] },
+    { "bom-ref": "app", "type": "firmware", "name": "Sensor firmware", "version": "3.7.2", "hashes": [{ "alg": "SHA-256", "content": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752" }], "licenses": [{ "license": { "id": "MIT" } }] },
+    { "bom-ref": "lwip", "type": "library", "name": "lwIP", "version": "2.1.3", "purl": "pkg:generic/lwip@2.1.3", "licenses": [{ "license": { "id": "BSD-3-Clause" } }] }
+  ],
+  "dependencies": [
+    { "ref": "cold-chain-sensor", "dependsOn": ["mcu", "radio", "probe", "boot", "app"] },
+    { "ref": "app", "dependsOn": ["lwip", "boot"] },
+    { "ref": "boot", "dependsOn": ["mcu"] },
+    { "ref": "radio", "dependsOn": ["mcu"] }
+  ],
+  "vulnerabilities": [
+    { "id": "CVE-2020-22284", "ratings": [{ "severity": "medium" }], "affects": [{ "ref": "lwip" }] }
+  ]
+}

@@ -61,10 +61,10 @@ describe('topo import', () => {
       assert.match(none.err, /import needs a file/);
       assert.match(topo('import', join(dir, 'missing.json')).err, /cannot read .*missing\.json/);
       assert.match(topo('import', bill, 'extra').err, /unexpected argument 'extra'/);
-      writeFileSync(join(dir, 'x.xml'), '<bom/>');
+      writeFileSync(join(dir, 'x.xml'), '<project/>');
       const xml = topo('import', join(dir, 'x.xml'), '--out', join(dir, 'o'));
       assert.equal(xml.code, 1);
-      assert.match(xml.err, /x\.xml: the file is not JSON.*XML is not supported/);
+      assert.match(xml.err, /x\.xml: the XML is not a CycloneDX bill: its first element is <project>/);
       assert.equal(existsSync(join(dir, 'o')), false);
       assert.match(topo('import', bill, '--depth', 'many').err, /depth must be a whole number/);
       assert.match(topo('import', bill, '--owner', 'a b').err, /owner must be the path/);
@@ -75,9 +75,34 @@ describe('topo import', () => {
     assert.match(topo('--help').out, /^ {2}import {5}turn a software or cryptographic bill/m);
     const page = topo('help', 'import');
     assert.equal(page.code, 0);
-    assert.match(page.out, /CycloneDX JSON/);
+    assert.match(page.out, /CycloneDX as JSON or XML/);
     assert.match(page.out, /--depth/);
-    assert.match(topo('import', '--help').out, /topo import <bill\.json>/);
+    assert.match(topo('import', '--help').out, /topo import <bill>/);
+  });
+});
+
+describe('topo import and export of bills, from the command line', () => {
+  it('imports a CycloneDX file in XML form', () => inTemp((dir) => {
+    const r = topo('import', join(examples, 'software-bill/sbom.cdx.xml'), '--out', join(dir, 'w'));
+    assert.equal(r.code, 0, r.err);
+    assert.match(readFileSync(join(dir, 'w/workspace.topo'), 'utf8'), /^system orders-service "orders-service 3\.2\.0"/m);
+    assert.equal(topo('check', join(dir, 'w')).code, 0);
+  }));
+
+  it('writes a bill with topo export, in each form, and says what to do with it', () => inTemp((dir) => {
+    const r = topo('export', join(examples, 'software-bill'), '--format', 'cyclonedx,spdx,cyclonedx-xml', '--out', dir);
+    assert.equal(r.code, 0, r.err);
+    for (const f of ['cyclonedx/orders-service.cdx.json', 'spdx/orders-service.spdx.json', 'cyclonedx-xml/orders-service.cdx.xml']) assert.ok(existsSync(join(dir, f)), f);
+    const written = readFileSync(join(dir, 'cyclonedx-xml/orders-service.cdx.xml'), 'utf8');
+    assert.equal(written, readFileSync(join(examples, 'software-bill/sbom.cdx.xml'), 'utf8'), 'the example file is what topo export writes');
+    const one = topo('export', join(examples, 'software-bill'), '--format', 'cyclonedx', '--out', join(dir, 'one'));
+    assert.match(one.err, /Give the \.cdx\.json files to a scanner/);
+  }));
+
+  it('says there is no bill to write when no system holds parts', () => {
+    const r = topo('export', join(examples, 'starter'), '--format', 'cyclonedx');
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /nothing to export|no system holds parts/);
   });
 });
 
@@ -93,6 +118,15 @@ describe('the bill-of-materials examples', () => {
 
   it('crypto-bill starts with exactly what topo import writes for its bill, and the rest is a rule and a view', () => {
     same('crypto-bill', 'cbom.cdx.json', 'security');
+  });
+
+  it('hardware-bill starts with exactly what topo import writes for its bill, and the rest is rules and a view', () => {
+    same('hardware-bill', 'hbom.cdx.json', 'firmware-team');
+  });
+
+  it('the XML form of the software bill reads as the same workspace as the JSON form', () => {
+    const xml = importBom(readFileSync(join(examples, 'software-bill/sbom.cdx.xml'), 'utf8'), { owner: 'supply-chain' });
+    assert.equal(xml.topo, importBom(readFileSync(bill, 'utf8'), { owner: 'supply-chain' }).topo);
   });
 
   it('the SPDX form of the software bill imports, and reads the same parts as the CycloneDX form where they overlap', () => {

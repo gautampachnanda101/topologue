@@ -56,19 +56,19 @@ Help, errors, the `Next:` hints and the result of `topo check` are coloured when
 topo examples [name] [--out <dir>]
 ```
 
-Lists the twenty-four example workspaces that are inside the program, with their titles. Name one to print its `workspace.topo`. With `--out`, it writes that example, and any example it imports, into a folder. Without a name, `--out` writes all of them. Then `topo serve <dir>` opens them.
+Lists the twenty-five example workspaces that are inside the program, with their titles. Name one to print its `workspace.topo`. With `--out`, it writes that example, and any example it imports, into a folder. Without a name, `--out` writes all of them. Then `topo serve <dir>` opens them.
 
 ## `import`
 
 ```sh
-topo import <bill.json> [--out <dir>] [--system <id>] [--depth <n>] [--owner <pod>] [--force]
+topo import <bill> [--out <dir>] [--system <id>] [--depth <n>] [--owner <pod>] [--force]
 ```
 
-Reads a bill of materials and writes it as a workspace: a system with a box for each part, a connection for each dependency, and tags for licences, known vulnerabilities, weak cryptography, TLS versions and quantum safety that your `rule` blocks can check. It reads CycloneDX JSON (software and cryptographic bills) and SPDX JSON. It does not read XML.
+Reads a bill of materials and writes it as a workspace: a system with a box for each part, a connection for each dependency, and tags for licences, known vulnerabilities, weak cryptography, TLS versions and quantum safety that your `rule` blocks can check. It reads CycloneDX as JSON or XML (software, hardware and cryptographic bills) and SPDX as JSON.
 
 Without `--out` it prints the workspace, so you can pipe it. With `--out` it writes `workspace.topo` into that folder, and refuses to replace one that is there unless you add `--force`. `--system` names the system that holds the parts. `--depth` follows dependencies that many steps from the thing the bill describes, where the default keeps every part. `--owner` names a pod or team, so that `topo check` does not warn that the system has no owner.
 
-Exit code 1 if the file cannot be read, is not CycloneDX or SPDX JSON, or an option is wrong. The [guide](../guides/security-and-supply-chain.md) says what the tags mean.
+Exit code 1 if the file cannot be read, is not CycloneDX (JSON or XML) or SPDX JSON, or an option is wrong. The [guide](../guides/security-and-supply-chain.md) says what the tags mean.
 
 ## `home`
 

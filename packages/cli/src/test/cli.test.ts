@@ -26,7 +26,7 @@ const inTemp = (test: (dir: string) => void) => {
 };
 
 describe('telling people what to do with an export', () => {
-  const FORMATS = ['json', 'jsonschema', 'backstage', 'structurizr', 'likec4', 'mermaid', 'html', 'svg', 'png', 'pdf', 'docx', 'markdown', 'confluence', 'notion', 'plantuml', 'c4plantuml', 'd2', 'graphviz', 'excalidraw', 'tikz', 'nomnoml', 'pikchr', 'ditaa', 'svgbob', 'goat', 'umlet', 'dbml', 'erd', 'bpmn', 'actdiag', 'seqdiag', 'blockdiag', 'nwdiag', 'vega', 'vegalite'];
+  const FORMATS = ['json', 'jsonschema', 'backstage', 'structurizr', 'likec4', 'mermaid', 'html', 'svg', 'png', 'pdf', 'docx', 'markdown', 'confluence', 'notion', 'plantuml', 'c4plantuml', 'd2', 'graphviz', 'excalidraw', 'tikz', 'nomnoml', 'pikchr', 'ditaa', 'svgbob', 'goat', 'umlet', 'dbml', 'erd', 'bpmn', 'actdiag', 'seqdiag', 'blockdiag', 'nwdiag', 'vega', 'vegalite', 'cyclonedx', 'spdx', 'cyclonedx-xml'];
 
   it('topo formats says what to do next with every format', () => {
     const result = topo('formats');

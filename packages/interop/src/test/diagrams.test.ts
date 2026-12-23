@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadSources, loadWorkspace, type Model } from '@topologue/core';
-import { DIAGRAM_FORMATS, EXPORT_FORMATS, exportModel } from '../index.js';
+import { BOM_FORMATS, DIAGRAM_FORMATS, EXPORT_FORMATS, exportModel } from '../index.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const retail = (): Model => loadWorkspace(join(repo, 'examples/acme-retail'));
@@ -12,6 +12,8 @@ describe('diagram exports', () => {
   it('writes files for every format from the example workspace', () => {
     const model = retail();
     for (const format of EXPORT_FORMATS) {
+      // A bill of materials is written from a system that holds parts, which this workspace has none of; bomwrite.test.ts covers those formats.
+      if ((BOM_FORMATS as readonly string[]).includes(format)) continue;
       const { files, binary } = exportModel(model, format);
       assert.ok(Object.keys(files).length + Object.keys(binary ?? {}).length, `${format} wrote nothing`);
       for (const [name, data] of Object.entries(binary ?? {})) assert.ok(data.length, `${format}: ${name} is empty`);

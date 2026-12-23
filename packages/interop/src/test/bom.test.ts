@@ -248,7 +248,7 @@ describe('reading an SPDX software bill of materials', () => {
 
 describe('refusing what it cannot read', () => {
   it('says what is wrong with the file', () => {
-    assert.throws(() => importBom('<bom/>'), /not JSON.*XML is not supported/);
+    assert.throws(() => importBom('not a bill'), /neither JSON nor XML/);
     assert.throws(() => importBom('[1]'), /neither CycloneDX JSON.*nor SPDX JSON/);
     assert.throws(() => importBom('{"bomFormat":"Other"}'), /neither CycloneDX/);
     assert.throws(() => importBom(bom(), { depth: 0 }), /depth must be a whole number of 1 or more/);

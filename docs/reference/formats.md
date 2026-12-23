@@ -51,8 +51,9 @@ The steps for every format are in [Use your exports](../guides/use-your-exports.
 | `backstage` | A catalog file for Backstage |
 | `json` | Your whole model |
 | `jsonschema` | Your schemas |
+| `cyclonedx`, `spdx`, `cyclonedx-xml` | A software, hardware or cryptographic bill of materials, written from the parts of a system |
 
-Data formats need at least one `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`.
+Bill formats need a system that holds parts (a `library` element, or the tag `bill-of-materials`). Data formats need at least one `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`.
 
 > **Verified, and awaiting user feedback**
 >

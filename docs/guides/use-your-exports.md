@@ -101,6 +101,13 @@ Which formats can draw what depends on your model. Data formats need a `schema` 
 
 **`json` and `jsonschema`: for programs.** `topo.model.json` holds your whole model. `schemas.json` holds your schemas. Read them from your own script, or give `schemas.json` to any JSON Schema validator.
 
+**`cyclonedx`, `spdx` and `cyclonedx-xml`: a bill of materials.** Each system that holds parts gives one file: `<system>.cdx.json`, `<system>.spdx.json` or `<system>.cdx.xml`.
+
+1. Give the file to a tool that reads bills, such as Grype, Trivy or Dependency-Track, or keep it with the release it describes.
+2. Use `cyclonedx` first: most tools read it. Use `cyclonedx-xml` only for a tool that reads XML alone, and `spdx` where SPDX is asked for.
+3. Remember what it is. It says what your model says. It is not a scan of what was built, so it records the design, not what shipped. It has no date in it, so the same model gives the same file every time.
+4. SPDX has no place for algorithms, keys or certificates. `topo export` says so when a cryptographic bill goes to `spdx`; use `cyclonedx` for those.
+
 ## When something does not open
 
 - **The file is empty or missing.** The model has nothing for that format to draw. Run `topo formats <name>` and check its needs above.

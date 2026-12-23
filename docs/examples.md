@@ -5,7 +5,7 @@ description: Twenty-four complete workspaces to open, read and copy, for every r
 
 # Examples
 
-The repository has twenty-four workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
+The repository has twenty-five workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
 
 ```sh
 topo serve examples/banking --port 5000
@@ -19,7 +19,7 @@ topo serve examples/banking --port 5000
 | An API or integration developer | `api-platform`, `event-driven` |
 | A platform, cloud or SRE engineer | `cloud-estate`, `reference-architectures` |
 | A security architect | `security-architecture`, `crypto-bill` |
-| A supply-chain or compliance engineer | `software-bill` |
+| A supply-chain or compliance engineer | `software-bill`, `hardware-bill` |
 | An SRE who wants to know what has no spare | `platform-runtime` |
 | A data architect or engineer | `data-platform` |
 | An ML or AI engineer | `ai-platform` |
@@ -90,7 +90,7 @@ A whole bank: five organisations and twenty-one teams.
 
 ## The rest
 
-The full table of all twenty-four, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
+The full table of all twenty-five, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
 
 ## Examples by role
 
@@ -98,9 +98,15 @@ Each of these is a small, complete workspace for one kind of reader. They load w
 
 ### software-bill
 
-For a supply-chain or compliance engineer. A software bill of materials for a Node.js service, written by `topo import` from the CycloneDX file in the folder (an SPDX file of part of it is there too). Two rules check the licences and vulnerabilities, and a view follows everything the web framework brings in.
+For a supply-chain or compliance engineer. A software bill of materials for a Node.js service, written by `topo import` from the CycloneDX file in the folder (an SPDX file of part of it, and the same bill in XML, are there too). Two rules check the licences and vulnerabilities, a view follows everything the web framework brings in, and a second system ships it. Its **Bill of materials** picture groups the parts by licence.
 
 [Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/software-bill){ .md-button }
+
+### hardware-bill
+
+For a firmware or hardware supply-chain engineer. A hardware bill of materials for a cold-chain sensor board: a microcontroller, a radio, a probe, two firmware images with their hashes, and a library with a known vulnerability. Written by `topo import` from the CycloneDX file in the folder, with two rules and a view of what the firmware needs.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/hardware-bill){ .md-button }
 
 ### crypto-bill
 
