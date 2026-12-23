@@ -19,6 +19,7 @@ In the editor it is under **Views**, with the other catalogues. In the picture, 
 In the editor, choose a tile to open its panel:
 
 - **Why it is red or amber:** each reason is a link that opens the part it is on.
+- **Data that counts toward this rating:** every part that a bill of materials or a cryptographic bill described, with what it said (a licence, a vulnerability, a quantum-safe or weak algorithm), including the parts that are fine. Each one opens the part, and says which imported bill it came from, for example `(from crypto)`. An organisation, pod or team has the same list for all the systems it owns, up to a hundred lines and then "… and N more".
 - **Rules it breaks:** each one opens the rule.
 - **Owner**, and **what was checked**: how many rules, and how many elements in the system.
 - On an organisation, pod or team: **the systems it owns, worst first**. Each one opens its own tile.
@@ -47,7 +48,7 @@ A system with a part tagged `end-of-life` is now amber, and says `breaks rule no
 
 ## Where else it appears
 
-- **Markdown, Confluence, Notion and Word:** a table of name, kind, status and reason, under the picture.
+- **Markdown, Confluence, Notion and Word:** a table of name, kind, status and reason under the picture, and a second table of the linked data behind each rating.
 - **Backstage:** each System and Group gets the annotations `topologue.dev/compliance` (`red`, `amber`, `green` or `not-checked`) and, when it is not green, `topologue.dev/compliance-why`.
 - **SVG, PNG, PDF and HTML:** the board, drawn like the other catalogues.
 

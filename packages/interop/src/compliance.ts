@@ -41,11 +41,11 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 const tally = (statuses: Status[]): string => STATUSES.filter((k) => statuses.includes(k))
   .map((k) => `${statuses.filter((x) => x === k).length} ${k === 'grey' ? 'not checked' : k}`).join(' · ');
 
-interface Evidence { byPath: Map<string, Finding[]>; checked: Set<string>; anyRule: boolean; rules: Element[]; }
+interface Evidence { byPath: Map<string, Finding[]>; checked: Map<string, string[]>; anyRule: boolean; rules: Element[]; }
 
 /** What is wrong with each element, by path: the rules it breaks and the data that says so. */
 function evidence(model: Model): Evidence {
-  const byPath = new Map<string, Finding[]>(), checked = new Set<string>();
+  const byPath = new Map<string, Finding[]>(), checked = new Map<string, string[]>();
   const add = (path: string, f: Finding) => byPath.set(path, [...(byPath.get(path) ?? []), f]);
   const rules = [...model.elements.values()].filter((e) => e.kind === 'rule' && e.rule);
   const hits = ruleHits(model);
@@ -55,7 +55,8 @@ function evidence(model: Model): Evidence {
     for (const path of new Set(hits.get(rule.path) ?? [])) add(path, { status: severity === 'error' ? 'red' : 'amber', text: `breaks rule ${rule.id}`, on: path, rule: rule.path });
   }
   for (const e of model.elements.values()) {
-    if (e.tags.some((t) => CHECKED_TAGS.test(t))) checked.add(e.path);
+    const read = e.tags.filter((t) => CHECKED_TAGS.test(t));
+    if (read.length) checked.set(e.path, read);
     if (e.tags.includes('weak-crypto')) add(e.path, { status: 'red', text: 'weak or out of date cryptography', on: e.path });
     const level = SEVERITIES.find((s) => e.tags.includes(`severity-${s}`));
     if (level) add(e.path, { status: level === 'critical' || level === 'high' ? 'red' : 'amber', text: `${level} vulnerability`, on: e.path });
@@ -106,6 +107,24 @@ const reasonRows = (list: Finding[], max: number): string[] => {
 const target = (e: Element): string => clean(`${e.path}|${e.title ?? e.id}`);
 type Sections = NonNullable<GNode['sections']>;
 
+/** The data that counts toward a rating, as one line a part: a library with its licence and vulnerability, a cipher with its quantum level. */
+const said = (tags: string[]): string => tags.filter((t) => t !== 'bill-of-materials').map((t) => t.replace(/^severity-(.+)$/, '$1 vulnerability').replaceAll('-', ' ')).join(', ');
+
+const SHOWN = 100;
+/**
+ * The linked data that counts toward a rating: every part of the given systems that a bill of materials or a cryptographic bill
+ * described, with what it said and which imported bill it came from, including the parts that are fine. Each line opens the part.
+ */
+function counted(model: Model, ev: Evidence, systems: Element[], named: boolean): Sections[number] | undefined {
+  const owner = new Map(systems.map((x) => [x.path, x]));
+  const read = [...model.elements.values()].filter((e) => owner.has(systemOf(e) ?? '') && ev.checked.has(e.path)).sort((a, b) => byPath(a.path, b.path));
+  if (!read.length) return undefined;
+  const shown = read.slice(0, SHOWN);
+  const lines = shown.map((e) => clean(`${named ? `${label(owner.get(systemOf(e)!)!)} · ` : ''}${label(e)}: ${said(ev.checked.get(e.path)!) || 'listed in a bill of materials'}${e.workspace ? ` (from ${e.workspace})` : ''}`));
+  const more = read.length - shown.length;
+  return { title: 'Data that counts toward this rating (choose one to open the part)', lines: more ? [...lines, `… and ${more} more`] : lines, targets: more ? [...shown.map(target), ''] : shown.map(target) };
+}
+
 /** The panel for a system: why it has its status, and where to go next: the part at fault, the rule, the owner, what is inside. */
 function systemSections(model: Model, sys: Element, standing: Standing, ev: Evidence): Sections {
   const out: Sections = [];
@@ -114,21 +133,24 @@ function systemSections(model: Model, sys: Element, standing: Standing, ev: Evid
   const rules = [...new Set(standing.findings.flatMap((f) => (f.rule ? [f.rule] : [])))].map((r) => model.elements.get(r)!);
   if (rules.length) out.push({ title: 'Rules it breaks (choose one to open it)', lines: rules.map((r) => clean(r.title ?? r.id)), targets: rules.map((r) => clean(`${r.path}|${r.id}`)) });
   const owner = sys.owner ? model.elements.get(sys.owner) : undefined;
+  const data = counted(model, ev, [sys], false);
+  if (data) out.push(data);
   out.push({ title: 'Owner', lines: [owner ? label(owner) : 'No owner'], ...(owner ? { targets: [target(owner)] } : {}) });
   out.push({ title: 'What was checked', lines: [ev.anyRule ? `${plural(ev.rules.length, 'rule')} in the workspace` : 'No rule in the workspace', `${plural([...model.elements.values()].filter((e) => systemOf(e) === sys.path).length, 'element')} in this system`] });
   return [...out, ...(levels(model, sys) ?? [])];
 }
 
 /** The panel for an organisation, pod or team: its systems, worst first, each one to open. */
-function groupSections(model: Model, members: Element[], standings: Map<string, Standing>): Sections {
+function groupSections(model: Model, members: Element[], standings: Map<string, Standing>, ev: Evidence): Sections {
   const order = [...members].sort((a, b) => RANK[standings.get(b.path)!.status] - RANK[standings.get(a.path)!.status] || byPath(a.path, b.path));
-  return [{ title: 'Systems, worst first (choose one to open it)', lines: order.map((m) => `${label(m)}: ${STATUS_WORDS[standings.get(m.path)!.status]}`), targets: order.map(target) }];
+  const data = counted(model, ev, order, true);
+  return [{ title: 'Systems, worst first (choose one to open it)', lines: order.map((m) => `${label(m)}: ${STATUS_WORDS[standings.get(m.path)!.status]}`), targets: order.map(target) }, ...(data ? [data] : [])];
 }
 
 const GROUP_BAND = 'By organisation and team';
 
 /** The tiles of the roll-up band: an organisation, then each pod or team that owns a system. */
-function rollupTiles(model: Model, systems: Element[], standings: Map<string, Standing>): GNode[] {
+function rollupTiles(model: Model, systems: Element[], standings: Map<string, Standing>, ev: Evidence): GNode[] {
   const membersBy = (key: 'org' | 'owner') => {
     const out = new Map<string, Element[]>();
     for (const sys of systems) { const k = sys[key]; if (k && model.elements.get(k)) out.set(k, [...(out.get(k) ?? []), sys]); }
@@ -141,7 +163,7 @@ function rollupTiles(model: Model, systems: Element[], standings: Map<string, St
       id: `n${i}`, path, label: label(e), kind: e.kind, technology: STATUS_WORDS[s.status], description: s.status === 'grey' ? NOT_CHECKED : clean(s.findings.map((f) => f.text).join('; ')),
       external: false, lane: '', shape: OWNER_ICONS[e.kind], icon: e.icon, tint: STATUS_TINTS[s.status],
       rows: [plural(members.length, 'system'), tally(members.map((m) => standings.get(m.path)!.status)), ...reasonRows(s.findings, 2)],
-      sections: groupSections(model, members, standings), group: GROUP_BAND, chain: [{ label: GROUP_BAND, path: 'compliance#0-rollup' }],
+      sections: groupSections(model, members, standings, ev), group: GROUP_BAND, chain: [{ label: GROUP_BAND, path: 'compliance#0-rollup' }],
     };
   });
 }
@@ -178,7 +200,7 @@ export function compliancePicture(model: Model): Drawable | undefined {
   const systems = sorted([...model.elements.values()].filter((e) => e.kind === 'system').map((e) => e.path)).map((p) => model.elements.get(p)!);
   if (!systems.length) return undefined;
   const standings = compliance(model), ev = evidence(model);
-  const roll = rollupTiles(model, systems, standings);
+  const roll = rollupTiles(model, systems, standings, ev);
   const nodes = [...roll, ...systemTiles(model, systems, standings, ev, roll.length)];
   return { name: 'compliance', title: 'Compliance', nodes, edges: [], lineage: true, layered: true };
 }

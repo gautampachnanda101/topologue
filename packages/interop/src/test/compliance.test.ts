@@ -152,6 +152,32 @@ describe('compliance: icons, details and drill-down', () => {
     assert.equal(tile('Search').sections!.some((s) => /^Why/.test(s.title)), false, 'a green system has nothing to explain');
   });
 
+  it('lists the linked data that counts toward a rating, including data that is fine, and opens each part', () => {
+    const data = section('Payments', /^Data that counts/);
+    assert.ok(data.lines.some((l) => /^Card library 2.1.0: .*high vulnerability/.test(l)), data.lines.join('|'));
+    assert.equal(data.targets!.length, data.lines.length);
+    const crypto = compliancePicture(load('system s "S" {\n  container a "A" { tags [quantum-safe, bill-of-materials] }\n  container b "B" { tags [bill-of-materials] }\n}\n'))!.nodes.find((n) => n.label === 'S')!;
+    assert.deepEqual(crypto.sections!.find((x) => /^Data that counts/.test(x.title))!.lines, ['A: quantum safe', 'B: listed in a bill of materials']);
+  });
+
+  it('says which imported bill a part came from, and shows the data behind a team or organisation too', () => {
+    const both = loadWorkspace(join(repo, 'examples/bills-together'));
+    const nodes = compliancePicture(both)!.nodes;
+    const gateway = nodes.find((n) => n.label === 'payments-gateway 5.0.1')!.sections!.find((x) => /^Data that counts/.test(x.title))!;
+    assert.ok(gateway.lines.every((l) => /\(from crypto\)$/.test(l)), gateway.lines.join('|'));
+    const team = nodes.find((n) => n.label === 'Supply chain team')!.sections!.find((x) => /^Data that counts/.test(x.title))!;
+    assert.ok(team.lines.some((l) => /^orders-service 3\.2\.0 · path-to-regexp 0\.1\.7: .*high vulnerability.*\(from software\)$/.test(l)), team.lines.join('|'));
+    assert.equal(team.targets!.length, team.lines.length);
+  });
+
+  it('stops a long list at a hundred and says how many more there are', () => {
+    const parts = Array.from({ length: 103 }, (_, i) => `  container c${String(i).padStart(3, '0')} "C${i}" { tags [bill-of-materials] }`).join('\n');
+    const data = compliancePicture(load(`system s "S" {\n${parts}\n}\n`))!.nodes.find((n) => n.label === 'S')!.sections!.find((x) => /^Data that counts/.test(x.title))!;
+    assert.equal(data.lines.length, 101);
+    assert.equal(data.lines.at(-1), '… and 3 more');
+    assert.equal(data.targets!.at(-1), '');
+  });
+
   it('names the rules a system breaks, and opens each in the Rules picture', () => {
     const broken = load(`system s "S" {\n  container c "C" { tags [bad] }\n}\nrule no-bad "Nothing bad" {\n  deny element where tags contains bad\n  severity error\n}\n`);
     const t = compliancePicture(broken)!.nodes.find((n) => n.label === 'S')!;
@@ -262,6 +288,9 @@ describe('compliance: the picture and the exports', () => {
     assert.match(files, /\| Name \| Kind \| Status \| Why \|/);
     assert.match(files, /\| Payments \| system \| RED \| Card library 2\.1\.0: high vulnerability \|/);
     assert.match(files, /\| Search \| system \| GREEN \| Nothing is wrong \|/);
+    assert.match(files, /\\*\\*Data that counts toward each rating\\*\\*/);
+    assert.match(files, /\\| Payments \\| Card library 2\\.1\\.0: high vulnerability \\|/);
+    assert.ok(!exportModel(load('system s "S" {\n  owner o\n  container c "C"\n}\n'), 'markdown').files['architecture.md']!.includes('Data that counts'), 'no data, no table');
     const hostile = load(`system s "S <b>|x|" {\n  owner o\n  container c "C" { tags [severity-high] }\n}\n`);
     const text = exportModel(hostile, 'markdown').files['architecture.md']!;
     assert.ok(!text.includes('<b>'), 'a title is escaped');
