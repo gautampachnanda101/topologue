@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bom xmlns="http://cyclonedx.org/schema/bom/1.6" serialNumber="urn:uuid:450f1f83-50f3-4b6a-ace5-b06507c4c385" version="1">
+<metadata><component type="application" bom-ref="orders-service"><name>orders-service</name><version>3.2.0</version></component>
+</metadata>
+<components><component type="library" bom-ref="express-4-19-2"><name>express</name><version>4.19.2</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/express@4.19.2</purl></component>
+<component type="library" bom-ref="body-parser-1-20-2"><name>body-parser</name><version>1.20.2</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/body-parser@1.20.2</purl></component>
+<component type="library" bom-ref="cookie-0-6-0"><name>cookie</name><version>0.6.0</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/cookie@0.6.0</purl></component>
+<component type="library" bom-ref="pg-8-11-5"><name>pg</name><version>8.11.5</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/pg@8.11.5</purl></component>
+<component type="library" bom-ref="pg-pool-3-6-2"><name>pg-pool</name><version>3.6.2</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/pg-pool@3.6.2</purl></component>
+<component type="library" bom-ref="pino-9-1-0"><name>pino</name><version>9.1.0</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/pino@9.1.0</purl></component>
+<component type="library" bom-ref="zod-3-23-8"><name>zod</name><version>3.23.8</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/zod@3.23.8</purl></component>
+<component type="library" bom-ref="jose-5-2-4"><name>jose</name><version>5.2.4</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/jose@5.2.4</purl></component>
+<component type="library" bom-ref="path-to-regexp-0-1-7"><name>path-to-regexp</name><version>0.1.7</version><licenses><license><id>MIT</id></license></licenses><purl>pkg:npm/path-to-regexp@0.1.7</purl></component>
+<component type="library" bom-ref="semver-7-6-0"><name>semver</name><version>7.6.0</version><licenses><license><id>ISC</id></license></licenses><purl>pkg:npm/semver@7.6.0</purl></component>
+<component type="library" bom-ref="libphonenumber-1-0-0"><name>libphonenumber</name><version>1.0.0</version><licenses><license><id>Apache-2.0</id></license></licenses><purl>pkg:npm/libphonenumber@1.0.0</purl></component>
+</components>
+<dependencies><dependency ref="orders-service"><dependency ref="express-4-19-2"/>
+<dependency ref="pg-8-11-5"/>
+<dependency ref="pino-9-1-0"/>
+<dependency ref="zod-3-23-8"/>
+<dependency ref="jose-5-2-4"/>
+<dependency ref="libphonenumber-1-0-0"/>
+</dependency>
+<dependency ref="express-4-19-2"><dependency ref="body-parser-1-20-2"/>
+<dependency ref="cookie-0-6-0"/>
+<dependency ref="path-to-regexp-0-1-7"/>
+</dependency>
+<dependency ref="body-parser-1-20-2"></dependency>
+<dependency ref="cookie-0-6-0"></dependency>
+<dependency ref="pg-8-11-5"><dependency ref="pg-pool-3-6-2"/>
+</dependency>
+<dependency ref="pg-pool-3-6-2"></dependency>
+<dependency ref="pino-9-1-0"></dependency>
+<dependency ref="zod-3-23-8"></dependency>
+<dependency ref="jose-5-2-4"><dependency ref="semver-7-6-0"/>
+</dependency>
+<dependency ref="path-to-regexp-0-1-7"></dependency>
+<dependency ref="semver-7-6-0"></dependency>
+<dependency ref="libphonenumber-1-0-0"></dependency>
+</dependencies>
+<vulnerabilities><vulnerability><id>CVE-2024-47764</id><ratings><rating><severity>low</severity></rating></ratings><affects><target><ref>cookie-0-6-0</ref></target></affects></vulnerability>
+<vulnerability><id>CVE-2024-45296</id><ratings><rating><severity>high</severity></rating></ratings><affects><target><ref>path-to-regexp-0-1-7</ref></target></affects></vulnerability>
+</vulnerabilities>
+</bom>

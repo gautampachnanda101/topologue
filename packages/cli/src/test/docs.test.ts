@@ -113,7 +113,7 @@ describe('every example is easy to find', () => {
   });
 
   it('is counted the same everywhere', () => {
-    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five'];
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six'];
     const word = words[dirs.length]!;
     assert.match(read('docs/user-guide.md'), new RegExp(`The \`examples\` folder has ${word} workspaces`));
     assert.match(read('docs/examples.md'), new RegExp(`has ${word} workspaces`));
@@ -787,8 +787,8 @@ describe('the front page does not claim more than has been checked', () => {
   it('says how many formats a real tool has accepted next to the count of formats', () => {
     const index = read('docs/index.md');
     const status = read('docs/reference/status.md');
-    assert.match(index, /<strong>35<\/strong><span>formats supported[^<]*24 are verified in real tools; 11 are awaiting user feedback/);
-    assert.match(status, /24 of the 35 formats are verified in a real tool/);
+    assert.match(index, /<strong>38<\/strong><span>formats supported[^<]*24 are verified in real tools; 14 are awaiting user feedback/);
+    assert.match(status, /24 of the 38 formats are verified in a real tool/);
   });
 });
 

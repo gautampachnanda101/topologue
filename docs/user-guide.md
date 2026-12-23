@@ -429,7 +429,15 @@ topo import examples/software-bill/sbom.cdx.json --out supply-chain --owner plat
 topo check supply-chain
 ```
 
-`topo import` reads a CycloneDX or SPDX file in JSON and writes a `workspace.topo`: one system, a box for each part, and a `depends-on` connection for each dependency. Licences, known vulnerabilities, weak cryptography, TLS versions and quantum safety become tags that your `rule` blocks can check. Without `--out` it prints the text. It will not replace a workspace unless you add `--force`. `--depth 1` keeps direct dependencies only. See [the guide](guides/security-and-supply-chain.md) for the tags, and `topo help import` for every option.
+`topo import` reads a CycloneDX file (JSON or XML) or an SPDX file (JSON) and writes a `workspace.topo`: one system, a box for each part, and a `depends-on` connection for each dependency. Licences, known vulnerabilities, weak cryptography, TLS versions and quantum safety become tags that your `rule` blocks can check. Without `--out` it prints the text. It will not replace a workspace unless you add `--force`. `--depth 1` keeps direct dependencies only. See [the guide](guides/security-and-supply-chain.md) for the tags, and `topo help import` for every option.
+
+The workspace is the source of truth and the pictures come from it. Every workspace that holds a bill also draws a **Bill of materials** picture, grouped by licence and coloured by what the licence asks. To write a bill out of a workspace, export it:
+
+```sh
+topo export examples/software-bill --format cyclonedx --out bills
+```
+
+`cyclonedx` writes JSON, `cyclonedx-xml` the XML form, and `spdx` SPDX JSON. A bill written this way records the design, not what was built; use a scanner for that.
 
 ### Look at your data and your events
 
@@ -559,7 +567,7 @@ These formats are text. Each is read by a free tool, which draws it for you. Top
 | `actdiag`, `seqdiag`, `blockdiag`, `nwdiag` | one file each | Draw with the tool of the same name. |
 | `vega`, `vegalite` | `.json` files | Open in the Vega editor, or draw with Vega or Vega-Lite. |
 
-Which formats can draw what depends on your model. Data formats need a `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`. If a format has nothing to draw, Topologue says so.
+Which formats can draw what depends on your model. Bill formats need a system that holds parts (a `library` element, or the tag `bill-of-materials`). Data formats need a `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`. If a format has nothing to draw, Topologue says so.
 
 #### Move your data to another system
 
@@ -784,7 +792,7 @@ It holds a `workspaces` folder for your own workspaces, a copy of the examples, 
 
 ## Learn from the examples
 
-The `examples` folder has twenty-four workspaces. If you are not sure where to start, find your role in the first table. Open any of them in the browser editor, or export them:
+The `examples` folder has twenty-six workspaces. If you are not sure where to start, find your role in the first table. Open any of them in the browser editor, or export them:
 
 ```sh
 topo serve examples/banking --port 5000
@@ -799,7 +807,7 @@ topo export examples/event-driven --format html --out output
 | An API or integration developer | [api-platform](../examples/api-platform/workspace.topo), [event-driven](../examples/event-driven/workspace.topo) | OpenAPI and AsyncAPI files drawn and browsed |
 | A platform, cloud or SRE engineer | [cloud-estate](../examples/cloud-estate/workspace.topo), [reference-architectures](../examples/reference-architectures/workspace.topo) | Deployments, scale, cloud service icons, layers |
 | A security architect | [security-architecture](../examples/security-architecture/workspace.topo), [crypto-bill](../examples/crypto-bill/workspace.topo) | Trust boundaries, PCI scope, keys, rules that check access, TLS versions and quantum safety |
-| A supply-chain or compliance engineer | [software-bill](../examples/software-bill/workspace.topo) | A software bill of materials imported and checked: licences, vulnerabilities, dependencies |
+| A supply-chain or compliance engineer | [software-bill](../examples/software-bill/workspace.topo), [hardware-bill](../examples/hardware-bill/workspace.topo), [bills-together](../examples/bills-together/workspace.topo) | A software or hardware bill of materials imported and checked: licences, vulnerabilities, dependencies, what ships it |
 | An SRE who wants to know what has no spare | [platform-runtime](../examples/platform-runtime/workspace.topo) | What runs once, what is not placed, and which connections cross a boundary unprotected |
 | A data architect or engineer | [data-platform](../examples/data-platform/workspace.topo) | Sources, a lake, a warehouse and where each runs |
 | An ML or AI engineer | [ai-platform](../examples/ai-platform/workspace.topo) | Agents, retrieval, vector stores, training and monitoring |
@@ -825,7 +833,9 @@ topo export examples/event-driven --format html --out output
 | [cloud-estate](../examples/cloud-estate/workspace.topo) | A storefront on a cloud, with an icon for every kind of building block, two deployments on two clouds (with provider, size and scaling), and services from AWS, Azure and Google Cloud picked by name. | 58 things |
 | [icon-catalogue](../examples/icon-catalogue/workspace.topo) | **Every cloud and platform service icon, one box each:** 1,661 icons from 21 providers, 24 to a system so that each picture stays readable. Open it in the browser editor to see them all. | 1,745 things |
 | [reference-architectures](../examples/reference-architectures/workspace.topo) | **Five real-looking architectures drawn with service icons:** a serverless shop on AWS, an enterprise app on Azure, an analytics pipeline on Google Cloud, a platform on Kubernetes, and one product spread over many providers. Open it in the browser editor to try the icons in context. | 86 things |
-| [software-bill](../examples/software-bill/workspace.topo) | **For a supply-chain or compliance engineer.** A software bill of materials for a Node.js service, imported with `topo import` (the CycloneDX file and an SPDX file are in the folder), with rules over its licences and vulnerabilities and a view of what its web framework brings in. | 15 things |
+| [software-bill](../examples/software-bill/workspace.topo) | **For a supply-chain or compliance engineer.** A software bill of materials for a Node.js service, imported with `topo import` (the CycloneDX file in JSON and XML and an SPDX file are in the folder), with rules over its licences and vulnerabilities, a view of what its web framework brings in, and the system that ships it. | 17 things |
+| [hardware-bill](../examples/hardware-bill/workspace.topo) | **For a firmware or hardware supply-chain engineer.** A hardware bill of materials for a cold-chain sensor board, imported with `topo import`: devices, firmware images with their hashes, and a library with a known vulnerability, with rules and a view of what the firmware needs. | 10 things |
+| [bills-together](../examples/bills-together/workspace.topo) | **For a release manager.** One product with both bills: the software bill of the orders service and the cryptographic bill of the payments gateway, each imported from its own example, and a checkout system that ships both. One Bill of materials picture shows both, in their own colours, and one rule gates the release. |
 | [crypto-bill](../examples/crypto-bill/workspace.topo) | **For a security architect.** A cryptographic bill of materials for a payment gateway, imported with `topo import`: algorithms, a key, a certificate and TLS 1.3, tagged for quantum safety, with a rule against weak cryptography. Its Security tab marks what is not quantum safe. | 11 things |
 | [platform-runtime](../examples/platform-runtime/workspace.topo) | **For a platform or security engineer.** A storefront and a shop backend on one cluster, with protocol and data on every connection. Its Infrastructure tab marks what runs once and what is not placed; its Security tab flags a card payment over `http` and a session store on TLS 1.0. | 20 things |
 | [security-architecture](../examples/security-architecture/workspace.topo) | **For a security architect.** A network edge, a payments system with a key service and a card vault, an identity provider and security monitoring. It tags what is in PCI scope and has three rules that check who may reach the card vault. | 20 things |
@@ -886,8 +896,9 @@ Use the name in the first column after `--format`.
 | `backstage` | A catalog file for Backstage |
 | `json` | Your whole model |
 | `jsonschema` | Your schemas |
+| `cyclonedx`, `spdx`, `cyclonedx-xml` | A software, hardware or cryptographic bill of materials, written from the parts of a system |
 
-Data formats need at least one `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`.
+Bill formats need a system that holds parts (a `library` element, or the tag `bill-of-materials`). Data formats need at least one `schema` with fields. Flow formats need a `flow`. `nwdiag` needs a `deployment`.
 
 ## When something goes wrong
 

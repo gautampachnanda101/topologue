@@ -1,0 +1,76 @@
+// Imported from a CycloneDX 1.6 hardware bill of materials by topo import. Parts: 6.
+workspace cold-chain-sensor-bom "cold-chain-sensor bill of materials" {
+  version 1
+}
+
+system cold-chain-sensor "cold-chain-sensor rev-C" "Parts and dependencies from a CycloneDX 1.6 hardware bill of materials" {
+  owner firmware-team
+  tags [bill-of-materials]
+
+  container microcontroller-stm32l4 "Microcontroller STM32L4" {
+    shape iot
+    technology "Example Silicon"
+    tags [device, hardware, direct]
+    x-version "STM32L4"
+  }
+  container lora-radio-module-2-1 "LoRa radio module 2.1" {
+    shape iot
+    technology "Example Radio"
+    tags [device, hardware, direct]
+    x-version "2.1"
+  }
+  container temperature-probe-a1 "Temperature probe A1" {
+    shape iot
+    technology "Example Sensors"
+    tags [device, hardware, direct]
+    x-version "A1"
+  }
+  container bootloader-1-4-0 "Bootloader 1.4.0" {
+    shape iot
+    tags [firmware, licence-apache-2-0, hardware, direct]
+    x-licence "Apache-2.0"
+    x-version "1.4.0"
+    x-hash "SHA-256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+  }
+  container sensor-firmware-3-7-2 "Sensor firmware 3.7.2" {
+    shape iot
+    tags [firmware, licence-mit, hardware, direct]
+    x-licence "MIT"
+    x-version "3.7.2"
+    x-hash "SHA-256:60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
+  }
+  library lwip-2-1-3 "lwIP 2.1.3" {
+    tags [library, licence-bsd-3-clause, vulnerable, severity-medium, cve-2020-22284]
+    x-licence "BSD-3-Clause"
+    x-purl "pkg:generic/lwip@2.1.3"
+    x-version "2.1.3"
+    x-vulnerabilities "CVE-2020-22284 (medium)"
+  }
+}
+
+cold-chain-sensor.lora-radio-module-2-1 -> cold-chain-sensor.microcontroller-stm32l4 "depends on" type=depends-on
+cold-chain-sensor.bootloader-1-4-0 -> cold-chain-sensor.microcontroller-stm32l4 "depends on" type=depends-on
+cold-chain-sensor.sensor-firmware-3-7-2 -> cold-chain-sensor.lwip-2-1-3 "depends on" type=depends-on
+cold-chain-sensor.sensor-firmware-3-7-2 -> cold-chain-sensor.bootloader-1-4-0 "depends on" type=depends-on
+
+team firmware-team "Firmware team" {
+  lead "@ines"
+}
+
+// Rules over the tags the import wrote. A hardware bill is checked the same way as a software one.
+rule no-strong-copyleft "No part may use a strong copyleft licence" {
+  deny element where tags contains licence-gpl-3-0-only
+  severity error
+}
+rule no-high-vulnerabilities "No part may have a high or critical vulnerability" {
+  deny element where tags contains severity-high
+  severity error
+}
+
+// What the board is made of: each device and firmware image, and what each needs.
+view board "What the sensor board needs" {
+  type neighbourhood
+  scope cold-chain-sensor.sensor-firmware-3-7-2
+  direction uses
+  hops all
+}

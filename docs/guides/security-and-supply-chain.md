@@ -66,7 +66,7 @@ Software that a managed service runs for you, such as a CDN, shows up under **No
 
 ## Turn a bill of materials into a workspace
 
-`topo import` reads a bill of materials and writes it as Topo text. It reads **CycloneDX JSON** (software bills and cryptographic bills) and **SPDX JSON**. It does not read XML.
+`topo import` reads a bill of materials and writes it as Topo text. It reads **CycloneDX** as JSON or XML (software, hardware and cryptographic bills) and **SPDX** as JSON. SPDX in its RDF/XML and tag-value forms is not read. The `.topo` file is the source: a bill goes in, the pictures and any bill you write out come from the file.
 
 ```sh
 topo import examples/software-bill/sbom.cdx.json --out supply-chain --owner platform-team
@@ -81,7 +81,8 @@ What you get:
 - One system, named for what the bill describes, with a box for each part. A library or framework is a `library`, and anything else is a `container`.
 - A typed connection for each dependency: `type=depends-on` for dependencies, and `type=uses` for what a certificate, key or protocol is built on.
 - Tags a rule can check: `licence-mit`, `vulnerable`, `severity-high`, the vulnerability id, `direct` for what the described thing uses itself, and `weak-crypto`.
-- Properties that keep the facts: `x-version`, `x-purl`, `x-licence` and `x-vulnerabilities`.
+- Properties that keep the facts: `x-version`, `x-purl`, `x-licence`, `x-vulnerabilities` and, for hardware and firmware, `x-hash`.
+- For a hardware bill, a device, firmware image or platform is a `container` with `shape iot` and the tags `hardware` and its type. Its manufacturer is the technology.
 
 The first lines of the example workspaces are exactly what `topo import` writes, and a test checks that. What follows is written by hand: a team, rules and a view.
 
@@ -119,11 +120,53 @@ rule no-weak-crypto "No weak algorithm or protocol may be in use" {
 }
 ```
 
-### What import does not do
+### A hardware bill
 
-- It does not read XML bills, or hardware bills beyond what CycloneDX puts in `components`.
-- It does not draw licences grouped or coloured, or link a part to the system that ships it. Write that link yourself.
+```sh
+topo serve examples/hardware-bill
+```
+
+A CycloneDX bill of a device lists the parts as `device`, `firmware`, `device-driver` or `platform` components. Each becomes a box with the iot icon and the tags `hardware` and `device` or `firmware`, the manufacturer as its technology, and its hash as `x-hash`. Licences and vulnerabilities work as they do for software, so one rule can check a board and its firmware.
+
+## See licences and what ships a bill
+
+Every workspace that holds a bill gets a **Bill of materials** picture, in the browser and in every picture format.
+
+- Each kind of bill has its own colours and its own icon, so that you can tell them apart at a glance. Software parts have a package icon and the traffic lights below; devices and firmware have a chip icon and blue and violet; cryptographic assets have a lock, key or certificate icon and teal, violet and rose. The words in each box say the same thing, so colour is never the only signal.
+- Software parts are grouped by licence, one boundary for each, and coloured by what the licence asks: green for permissive (MIT, Apache, BSD, ISC), amber for weak copyleft (LGPL, MPL, EPL), red for strong copyleft (GPL, AGPL, SSPL) and grey when no licence is stated or it is not one Topologue recognises. It is a first sort, not legal advice: a grey box needs a person to read the licence.
+- A part with a known vulnerability says so in its box (`Vulnerable CVE-2024-45296 (high)`), and the connector that leads to it is red for high or critical and amber for the rest.
+- A cryptographic bill is grouped by kind of asset and coloured by how it stands: teal for quantum safe, violet for not quantum safe, rose for weak or out of date, grey for the rest.
+- To see a software bill and a cryptographic bill in one picture, open `examples/bills-together`: it reads both examples with `import` and draws them side by side.
+- **What ships it.** An arrow from outside the bill to the system, or to a part, is drawn outside the boundaries as the thing that ships it:
+
+```topo
+checkout-platform -> orders-service "ships" type=depends-on
+```
+
+`examples/software-bill` has exactly that line. Without a label the connector says `ships`.
+
+## Write a bill of materials
+
+The other direction: `topo export` writes a bill from the parts in a workspace.
+
+```sh
+topo export examples/software-bill --format cyclonedx --out bills
+topo export examples/software-bill --format spdx,cyclonedx-xml --out bills
+```
+
+Each system that holds parts (a `library` element inside it, or the tag `bill-of-materials`) gives one file: `orders-service.cdx.json`, `orders-service.spdx.json` or `orders-service.cdx.xml`.
+
+- A workspace that came from `topo import` writes back the same parts, licences, vulnerabilities, hardware details and cryptographic assets. A test reads each written file back and gets the same workspace.
+- A workspace written by hand writes what it says: names and versions (from `x-version`, or a version at the end of the title), `x-licence`, `x-purl`, `x-hash`, `x-vulnerabilities`, and an arrow between two parts as a dependency. It writes nothing it does not say.
+- The files have no date, and the serial number comes from a hash of the content, so the same workspace gives the same bytes. SPDX 2.3 needs a creation date, so it has a fixed one, `1970-01-01T00:00:00Z`.
+- SPDX has no place for algorithms, keys, certificates or protocols. A cryptographic bill written as `spdx` loses them, and `topo export` says so. Use `cyclonedx`.
+- **It is a record of the design, not of what was built.** A scanner such as Syft or Trivy reads the real artefacts. Use a scanner for what shipped, and this for what you meant to ship, or to give an auditor the bill of a design.
+
+### What import and export do not do
+
+- It does not read SPDX in RDF/XML or tag-value form, or CycloneDX nested components (a component inside a component).
+- It reads hardware bills as CycloneDX `components` with hardware types. It does not read the CycloneDX `manufacturer` details beyond the name, or SPDX hardware.
 - It keeps every part unless you give `--depth`. A large bill makes a large workspace.
-- It reads a bill. It does not write one yet.
+- It has been tried on the bills in `examples`, and on small bills written to follow the CycloneDX and SPDX schemas. It has not been tried on bills from Syft, Trivy or cdxgen, and the written files have not been checked in those tools.
 
 See also: [The command line](../reference/cli.md#import) · [Where it runs](../concepts/deployment.md) · [Rules and decisions](../concepts/governance.md)

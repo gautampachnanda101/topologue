@@ -1,9 +1,10 @@
 /**
  * Reads a bill of materials and writes it as Topo text: the parts become elements, the dependencies become typed connections,
- * and licences, known vulnerabilities and weak cryptography become tags a rule can check. It reads CycloneDX JSON (software,
- * hardware and cryptographic bills) and SPDX JSON. The file is untrusted: every name goes through `quote`, every id is rebuilt.
+ * and licences, known vulnerabilities and weak cryptography become tags a rule can check. It reads CycloneDX in JSON or XML
+ * (software, hardware and cryptographic bills) and SPDX JSON. The file is untrusted: every name goes through `quote`, every id is rebuilt.
  */
 import { outOfDate, quote } from '@topologue/core';
+import { cyclonedxFromXml } from './bomxml.js';
 import type { MappingNote } from './types.js';
 
 export interface BomOptions {
@@ -57,6 +58,9 @@ export const slug = (s: string): string => {
   return /^[a-z]/.test(out) ? out : `c-${out || 'part'}`;
 };
 
+/** CycloneDX component types that are physical or firmware parts, for a hardware bill of materials. */
+const HARDWARE = new Set(['device', 'device-driver', 'firmware', 'platform']);
+
 const WEAK = /^(md2|md4|md5|sha-?1|des|3des|tdes|rc2|rc4|blowfish|ripemd-?128)\b/i;
 
 const push = (m: Map<string, string[]>, k: string, v: string) => { const a = m.get(k) ?? []; if (!a.includes(v)) a.push(v); m.set(k, a); };
@@ -89,7 +93,13 @@ function cyclonedx(doc: Record<string, unknown>): Bom {
       tags.push('vulnerable', ...found.map((f) => `severity-${slug(f.level)}`), ...found.map((f) => slug(f.id)));
       props.push(['x-vulnerabilities', found.map((f) => `${f.id} (${f.level})`).join(', ')]);
     }
-    let technology = text(c.group) ?? text(obj(c.supplier).name), shape: string | undefined;
+    let technology = text(c.group) ?? text(obj(c.supplier).name) ?? text(obj(c.manufacturer).name), shape: string | undefined;
+    if (HARDWARE.has(type)) {
+      shape = 'iot';
+      tags.push('hardware');
+      const hash = obj(list(c.hashes)[0]);
+      if (text(hash.alg) && text(hash.content)) props.push(['x-hash', `${text(hash.alg)}:${text(hash.content)}`]);
+    }
     if (asset) {
       const alg = obj(crypto.algorithmProperties), cert = obj(crypto.certificateProperties), mat = obj(crypto.relatedCryptoMaterialProperties), proto = obj(crypto.protocolProperties);
       shape = asset === 'certificate' ? 'certificate' : asset === 'related-crypto-material' ? 'key' : 'lock';
@@ -153,7 +163,8 @@ function spdx(doc: Record<string, unknown>, notes: MappingNote[]): Bom {
 /** Reads a bill of materials from JSON text and writes the workspace.topo that describes it. Throws an Error that says what is wrong with the file. */
 export function importBom(source: string, options: BomOptions = {}): BomImport {
   let doc: Record<string, unknown>;
-  try { doc = obj(JSON.parse(source)); } catch { throw new Error('the file is not JSON. topo import reads CycloneDX and SPDX in JSON form; XML is not supported'); }
+  if (source.trimStart().startsWith('<')) doc = cyclonedxFromXml(source);
+  else try { doc = obj(JSON.parse(source)); } catch { throw new Error('the file is neither JSON nor XML. topo import reads CycloneDX as JSON or XML and SPDX as JSON'); }
   const notes: MappingNote[] = [];
   const bom = doc.bomFormat === 'CycloneDX' ? cyclonedx(doc) : typeof doc.spdxVersion === 'string' ? spdx(doc, notes) : undefined;
   if (!bom) throw new Error('the file is neither CycloneDX JSON (it needs "bomFormat": "CycloneDX") nor SPDX JSON (it needs "spdxVersion")');
@@ -194,7 +205,7 @@ export function importBom(source: string, options: BomOptions = {}): BomImport {
   const system = options.system ?? slug(bom.root.name);
   const direct = new Set(bom.needs.get(bom.root.ref) ?? []);
   const crypto = bom.uses.size > 0 || parts.some((p) => p.tags.includes('algorithm') || p.tags.includes('certificate') || p.tags.includes('protocol'));
-  const what = crypto ? 'cryptographic' : 'software';
+  const what = crypto ? 'cryptographic' : parts.some((p) => p.tags.includes('hardware')) ? 'hardware' : 'software';
   const out = [
     `// Imported from a ${bom.format} ${what} bill of materials by topo import. Parts: ${parts.length}.`,
     `workspace ${system}-bom ${quote(`${bom.root.name} bill of materials`)} {`, '  version 1', '}', '',

@@ -13,4 +13,4 @@ export interface ExportResult {
   notes: MappingNote[];
 }
 
-export type ExportFormat = 'json' | 'jsonschema' | 'backstage' | 'structurizr' | 'likec4' | 'mermaid' | import('./diagrams.js').DiagramFormat;
+export type ExportFormat = 'json' | 'jsonschema' | 'backstage' | 'structurizr' | 'likec4' | 'mermaid' | import('./bomwrite.js').BomFormat | import('./diagrams.js').DiagramFormat;
