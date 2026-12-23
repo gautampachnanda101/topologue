@@ -7,12 +7,23 @@
  */
 import { relationType, type Element, type Model } from '@topologue/core';
 import { slug } from './bom.js';
-import { clean, type Drawable, type GEdge, type GNode } from './graph.js';
+import { clean, wrap, type Drawable, type GEdge, type GNode } from './graph.js';
 
 type Family = 'permissive' | 'weak copyleft' | 'strong copyleft' | 'not stated';
 
 /** The colour of each family, light enough for dark text. The same colours are written in the docs. */
 export const FAMILY_TINTS: Record<Family, string> = { permissive: '#d6efd8', 'weak copyleft': '#fff0b8', 'strong copyleft': '#f8d2d2', 'not stated': '#e4e4e4' };
+
+/**
+ * Each kind of bill has its own colours, so that a software bill, a hardware bill and a cryptographic bill do not look alike:
+ * software keeps the traffic lights (green, amber, red, grey), hardware is blue and violet, and cryptography is teal, violet and rose.
+ * The meaning is the same in all three, from least to most to look at, and the words in each box always say it too.
+ */
+export const HARDWARE_TINTS: Record<Family, string> = { permissive: '#d3e3f6', 'weak copyleft': '#e2d8f3', 'strong copyleft': '#f3d3e6', 'not stated': '#e4e8ee' };
+export const CRYPTO_TINTS = { safe: '#c9ece6', 'quantum vulnerable': '#e3d7f6', weak: '#f6cfdc', unknown: '#e4e8ee' } as const;
+
+/** The icon each kind of part is drawn with when the bill did not give it one (a plain `component` is the default, and is not drawn). A device already has `iot`, and a cryptographic asset `lock`, `key` or `certificate`. */
+const DEFAULT_SHAPE = { software: 'sdk', hardware: 'iot', crypto: 'lock' } as const;
 
 /** Which family a licence belongs to, from its SPDX id or name. Licences that are not recognised are `not stated`: they need a person to read them. */
 export function licenceFamily(licence: string): Family {
@@ -41,18 +52,22 @@ export function billOfMaterials(model: Model): Drawable | undefined {
     const licence = prop(p, 'x-licence'), asset = ASSETS.find((a) => p.tags.includes(a)), vulns = prop(p, 'x-vulnerabilities');
     const level = SEVERITY.findIndex((s) => p.tags.includes(`severity-${s}`));
     if (vulns) worst.set(p.path, level < 0 ? SEVERITY.length : level);
-    // A cryptographic part is coloured by how it stands against weak algorithms and quantum computers, not by licence.
-    const tint = asset ? (p.tags.includes('weak-crypto') ? FAMILY_TINTS['strong copyleft'] : p.tags.includes('quantum-vulnerable') ? FAMILY_TINTS['weak copyleft'] : p.tags.includes('quantum-safe') ? FAMILY_TINTS.permissive : FAMILY_TINTS['not stated'])
-      : FAMILY_TINTS[licence ? licenceFamily(licence) : 'not stated'];
+    // Each kind of bill has its own colours. A cryptographic part is coloured by how it stands against weak algorithms and quantum
+    // computers, not by licence; software and hardware are coloured by what the licence asks.
+    const kind = asset ? 'crypto' : p.tags.includes('hardware') ? 'hardware' : 'software';
+    const family = licence ? licenceFamily(licence) : 'not stated';
+    const tint = kind === 'crypto' ? (p.tags.includes('weak-crypto') ? CRYPTO_TINTS.weak : p.tags.includes('quantum-vulnerable') ? CRYPTO_TINTS['quantum vulnerable'] : p.tags.includes('quantum-safe') ? CRYPTO_TINTS.safe : CRYPTO_TINTS.unknown)
+      : kind === 'hardware' ? HARDWARE_TINTS[family] : FAMILY_TINTS[family];
     const group = asset ? asset.replace(/-/g, ' ') : licence ?? 'No licence stated';
+    // A row is as wide as the box allows: a longer one is wrapped, not cut off at the edge.
     const rows = [
       ...(licence ? [`Licence: ${licence}`] : []), ...(asset && p.technology ? [clean(p.technology)] : []), ...(vulns ? vulns.split(', ').map((v) => `Vulnerable ${v}`) : []),
       ...(p.tags.includes('weak-crypto') ? ['Weak or out of date'] : []),
-    ];
+    ].flatMap((row) => wrap(row, 28));
     index.set(p.path, `n${nodes.length}`);
     nodes.push({
       id: index.get(p.path)!, path: p.path, label: clean(p.title ?? p.id), kind: p.kind, technology: clean(licence ?? p.technology), description: clean(p.description),
-      external: false, lane: '', shape: p.shape, icon: p.icon, tint,
+      external: false, lane: '', shape: p.shape && p.shape !== 'component' ? p.shape : DEFAULT_SHAPE[kind], icon: p.icon, tint,
       group: clean(group), chain: [{ label: clean(group), path: `${root.path}#${slug(group)}`, shape: root.shape, icon: root.icon }],
       ...(rows.length ? { rows } : {}),
     });

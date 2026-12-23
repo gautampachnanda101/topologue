@@ -132,9 +132,11 @@ A CycloneDX bill of a device lists the parts as `device`, `firmware`, `device-dr
 
 Every workspace that holds a bill gets a **Bill of materials** picture, in the browser and in every picture format.
 
-- Parts are grouped by licence, one boundary for each, and coloured by what the licence asks: green for permissive (MIT, Apache, BSD, ISC), amber for weak copyleft (LGPL, MPL, EPL), red for strong copyleft (GPL, AGPL, SSPL) and grey when no licence is stated or it is not one Topologue recognises. It is a first sort, not legal advice: a grey box needs a person to read the licence.
+- Each kind of bill has its own colours and its own icon, so that you can tell them apart at a glance. Software parts have a package icon and the traffic lights below; devices and firmware have a chip icon and blue and violet; cryptographic assets have a lock, key or certificate icon and teal, violet and rose. The words in each box say the same thing, so colour is never the only signal.
+- Software parts are grouped by licence, one boundary for each, and coloured by what the licence asks: green for permissive (MIT, Apache, BSD, ISC), amber for weak copyleft (LGPL, MPL, EPL), red for strong copyleft (GPL, AGPL, SSPL) and grey when no licence is stated or it is not one Topologue recognises. It is a first sort, not legal advice: a grey box needs a person to read the licence.
 - A part with a known vulnerability says so in its box (`Vulnerable CVE-2024-45296 (high)`), and the connector that leads to it is red for high or critical and amber for the rest.
-- A cryptographic bill is grouped by kind of asset and coloured by how it stands: green for quantum safe, amber for not quantum safe, red for weak or out of date, grey for the rest.
+- A cryptographic bill is grouped by kind of asset and coloured by how it stands: teal for quantum safe, violet for not quantum safe, rose for weak or out of date, grey for the rest.
+- To see a software bill and a cryptographic bill in one picture, open `examples/bills-together`: it reads both examples with `import` and draws them side by side.
 - **What ships it.** An arrow from outside the bill to the system, or to a part, is drawn outside the boundaries as the thing that ships it:
 
 ```topo

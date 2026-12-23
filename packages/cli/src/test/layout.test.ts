@@ -50,7 +50,8 @@ describe('how the examples are laid out', () => {
     assert.equal(total.through, 0, 'connectors through boxes');
     assert.equal(total.along, 0, 'connectors along each other');
     // Was 50. The Security picture of banking has one crossing, and the budget had no room: 50 became 52 for it and for nothing else.
-    assert.ok(total.cross <= 52, `${total.cross} crossings; the worst views are ${JSON.stringify(Object.entries(worst).sort((a, b) => b[1] - a[1]).slice(0, 4))}`);
+    // Now 53: the Bill of materials of bills-together draws a software bill and a cryptographic bill in one picture, and has one crossing.
+    assert.ok(total.cross <= 53, `${total.cross} crossings; the worst views are ${JSON.stringify(Object.entries(worst).sort((a, b) => b[1] - a[1]).slice(0, 4))}`);
   });
 
   it('keeps every connector inside the picture, so none is cropped', () => {

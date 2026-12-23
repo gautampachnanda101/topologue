@@ -4,13 +4,34 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadSources, loadWorkspace } from '@topologue/core';
 import { exportModel } from '../index.js';
-import { FAMILY_TINTS, billOfMaterials, licenceFamily } from '../billview.js';
+import { CRYPTO_TINTS, FAMILY_TINTS, HARDWARE_TINTS, billOfMaterials, licenceFamily } from '../billview.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const draw = (name: string) => billOfMaterials(loadWorkspace(join(repo, 'examples', name)))!;
 const node = (d: NonNullable<ReturnType<typeof billOfMaterials>>, label: string) => d.nodes.find((n) => n.label === label)!;
 
 describe('the bill of materials picture', () => {
+  it('gives each kind of bill its own colours and its own icon, so that they do not look alike', () => {
+    const software = draw('software-bill'), crypto = draw('crypto-bill'), hardware = draw('hardware-bill');
+    assert.equal(node(software, 'express 4.19.2').tint, FAMILY_TINTS.permissive);
+    assert.equal(node(software, 'express 4.19.2').shape, 'sdk');
+    // A library inside a hardware bill is software, and is drawn as software.
+    const devices = hardware.nodes.filter((n) => n.group && n.label !== 'lwIP 2.1.3');
+    assert.ok(devices.every((n) => Object.values(HARDWARE_TINTS).includes(n.tint!)), 'a device is blue or violet');
+    assert.ok(devices.every((n) => n.shape === 'iot'));
+    assert.equal(node(hardware, 'lwIP 2.1.3').shape, 'sdk');
+    assert.equal(node(crypto, 'RSA-3072').shape, 'lock');
+    assert.equal(node(crypto, 'pay.example.com').shape, 'certificate');
+    const tints = (d: typeof software) => new Set(d.nodes.filter((n) => n.group && n.label !== 'lwIP 2.1.3').map((n) => n.tint));
+    for (const [a, b] of [[software, hardware], [software, crypto], [hardware, crypto]] as const) assert.deepEqual([...tints(a)].filter((t) => tints(b).has(t) && t !== '#e4e8ee' && t !== '#e4e4e4'), [], 'no colour is shared between two kinds of bill');
+  });
+
+  it('wraps a row that is wider than the box, so that it is not cut off', () => {
+    for (const name of ['software-bill', 'crypto-bill', 'hardware-bill']) {
+      for (const n of draw(name).nodes) for (const row of n.rows ?? []) assert.ok(row.length <= 28 || !row.includes(' '), `${n.label}: ${row}`);
+    }
+  });
+
   it('sorts licences into the families that decide the colour', () => {
     const family = (l: string) => licenceFamily(l);
     assert.deepEqual(['MIT', 'Apache-2.0', 'BSD-3-Clause', 'ISC'].map(family), Array(4).fill('permissive'));
@@ -29,7 +50,7 @@ describe('the bill of materials picture', () => {
 
   it('says which parts are vulnerable and marks the connectors that lead to them by how bad it is', () => {
     const d = draw('software-bill');
-    assert.deepEqual(node(d, 'path-to-regexp 0.1.7').rows, ['Licence: MIT', 'Vulnerable CVE-2024-45296 (high)']);
+    assert.deepEqual(node(d, 'path-to-regexp 0.1.7').rows, ['Licence: MIT', 'Vulnerable CVE-2024-45296', '(high)']);
     const tone = (label: string) => d.edges.find((e) => e.to === node(d, label).id)!.tone;
     assert.equal(tone('path-to-regexp 0.1.7'), 'bad');
     assert.equal(tone('cookie 0.6.0'), 'warn');
@@ -47,9 +68,9 @@ describe('the bill of materials picture', () => {
 
   it('colours a cryptographic bill by how it stands against weak algorithms and quantum computers', () => {
     const d = draw('crypto-bill');
-    assert.equal(node(d, 'AES-256-GCM').tint, FAMILY_TINTS.permissive);
-    assert.equal(node(d, 'RSA-3072').tint, FAMILY_TINTS['weak copyleft']);
-    assert.equal(node(d, 'TLS 1.3').tint, FAMILY_TINTS['not stated']);
+    assert.equal(node(d, 'AES-256-GCM').tint, CRYPTO_TINTS.safe);
+    assert.equal(node(d, 'RSA-3072').tint, CRYPTO_TINTS['quantum vulnerable']);
+    assert.equal(node(d, 'TLS 1.3').tint, CRYPTO_TINTS.unknown);
     assert.deepEqual([...new Set(d.nodes.map((n) => n.group))].sort(), ['algorithm', 'certificate', 'protocol', 'related crypto material']);
   });
 
@@ -106,10 +127,10 @@ s.a -> vendor
   });
 
   it('flags weak cryptography and draws other assets without a verdict', () => {
-    assert.equal(node(d, 'weak').tint, FAMILY_TINTS['strong copyleft']);
+    assert.equal(node(d, 'weak').tint, CRYPTO_TINTS.weak);
     assert.deepEqual(node(d, 'weak').rows, ['primitive hash', 'Weak or out of date']);
-    assert.equal(node(d, 'bare').tint, FAMILY_TINTS['not stated']);
-    assert.equal(node(d, 'safe').tint, FAMILY_TINTS.permissive);
+    assert.equal(node(d, 'bare').tint, CRYPTO_TINTS.unknown);
+    assert.equal(node(d, 'safe').tint, CRYPTO_TINTS.safe);
   });
 
   it('draws what supplies a part and what reviews the system, each once', () => {

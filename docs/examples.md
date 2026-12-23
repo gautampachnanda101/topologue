@@ -5,7 +5,7 @@ description: Twenty-four complete workspaces to open, read and copy, for every r
 
 # Examples
 
-The repository has twenty-five workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
+The repository has twenty-six workspaces in `examples/`. Find your role in the table, then open that workspace in the editor:
 
 ```sh
 topo serve examples/banking --port 5000
@@ -19,7 +19,7 @@ topo serve examples/banking --port 5000
 | An API or integration developer | `api-platform`, `event-driven` |
 | A platform, cloud or SRE engineer | `cloud-estate`, `reference-architectures` |
 | A security architect | `security-architecture`, `crypto-bill` |
-| A supply-chain or compliance engineer | `software-bill`, `hardware-bill` |
+| A supply-chain or compliance engineer | `software-bill`, `hardware-bill`, `bills-together` |
 | An SRE who wants to know what has no spare | `platform-runtime` |
 | A data architect or engineer | `data-platform` |
 | An ML or AI engineer | `ai-platform` |
@@ -90,7 +90,7 @@ A whole bank: five organisations and twenty-one teams.
 
 ## The rest
 
-The full table of all twenty-five, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
+The full table of all twenty-six, with sizes, is in the [user guide](user-guide.md#learn-from-the-examples). `element-kinds`, `views-gallery` and `icon-gallery` show every element, view and shape the language has. `icon-catalogue` draws every cloud and platform service icon, one box each. `acme-payments` and `banking-platform` are the workspaces that `acme-retail` and `banking` import, so read them to see how one workspace uses another.
 
 ## Examples by role
 
@@ -107,6 +107,12 @@ For a supply-chain or compliance engineer. A software bill of materials for a No
 For a firmware or hardware supply-chain engineer. A hardware bill of materials for a cold-chain sensor board: a microcontroller, a radio, a probe, two firmware images with their hashes, and a library with a known vulnerability. Written by `topo import` from the CycloneDX file in the folder, with two rules and a view of what the firmware needs.
 
 [Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/hardware-bill){ .md-button }
+
+### bills-together
+
+For a release manager. One product with both bills: the software bill of the orders service and the cryptographic bill of the payments gateway, each read from its own example with `import`, and a checkout system that ships both. One **Bill of materials** picture shows the licences and the cryptography side by side, each in its own colours, and one rule gates the release.
+
+[Read the files](https://github.com/gautampachnanda101/topologue/tree/main/examples/bills-together){ .md-button }
 
 ### crypto-bill
 

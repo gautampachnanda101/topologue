@@ -44,7 +44,7 @@ The page only runs on your own computer. Nothing leaves it. Run `topo --help` to
 - [Documentation site](https://gautampachnanda101.github.io/topologue/): the same help as a searchable site, written for architects, engineers and developers.
 - [User guide](./docs/user-guide.md): a friendly walk-through, from the first diagram to every format.
 - [Topo language reference](./docs/dsl.md): the complete syntax.
-- [Examples](./examples): twenty-five workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
+- [Examples](./examples): twenty-six workspaces, from a [starter](./examples/starter/workspace.topo) of eight things to a [whole bank](./examples/banking/workspace.topo) with five organisations. The [user guide](./docs/user-guide.md#learn-from-the-examples) lists them all.
 - [Product specification](./SPEC.md): what we are building and how far along it is.
 
 ## What is in the repository

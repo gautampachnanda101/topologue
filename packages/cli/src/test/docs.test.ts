@@ -113,7 +113,7 @@ describe('every example is easy to find', () => {
   });
 
   it('is counted the same everywhere', () => {
-    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five'];
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six'];
     const word = words[dirs.length]!;
     assert.match(read('docs/user-guide.md'), new RegExp(`The \`examples\` folder has ${word} workspaces`));
     assert.match(read('docs/examples.md'), new RegExp(`has ${word} workspaces`));
