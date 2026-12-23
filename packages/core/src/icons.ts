@@ -91,6 +91,11 @@ export const SHAPE_GLYPHS: Record<string, Glyph> = {
   monitoring: [box(3, 4, 18, 12), [[6, 12], [9, 8], [12, 11], [18, 6]], [[12, 16], [12, 20]], [[8, 20], [16, 20]]],
   logging: [[[6, 3], [18, 3], [18, 21], [6, 21], [6, 3]], [[9, 8], [15, 8]], [[9, 12], [15, 12]], [[9, 16], [13, 16]]],
   alert: [[[6, 17], [7, 10], [9, 6.5], [12, 5.5], [15, 6.5], [17, 10], [18, 17], [6, 17]], [[12, 3], [12, 5.5]], [[10, 19.5], [14, 19.5]]],
+  // Red, amber and green status (RAG), for the Compliance picture: a cross, a warning triangle, a tick and a dash, each in a ring or a triangle.
+  'rag-red': [[[8,3],[16,3],[21,8],[21,16],[16,21],[8,21],[3,16],[3,8],[8,3]], [[8.5, 8.5], [15.5, 15.5]], [[15.5, 8.5], [8.5, 15.5]], [[8.5, 9.5], [14.5, 15.5]], [[14.5, 9.5], [8.5, 15.5]]],
+  'rag-amber': [[[12, 2.5], [22, 20.5], [2, 20.5], [12, 2.5]], [[12, 9], [12, 15]], [[11.4, 9], [11.4, 15]], [[12.6, 9], [12.6, 15]], ellipse(12, 17.8, 0.7, 0.7, 6)],
+  'rag-green': [ellipse(12, 12, 9.5), ellipse(12, 12, 8), [[7.5, 12.5], [10.5, 15.5], [16.5, 8.5]], [[7.5, 13.1], [10.5, 16.1], [16.5, 9.1]]],
+  'rag-grey': [ellipse(12, 12, 9.5), ellipse(12, 12, 8), [[8, 12], [16, 12]], [[8, 12.7], [16, 12.7]]],
   dashboard: [box(3, 4, 18, 16), [[3, 9], [21, 9]], [[7, 17], [7, 13]], [[12, 17], [12, 11.5]], [[17, 17], [17, 14]]],
   report: [[[6, 3], [14, 3], [18, 7], [18, 21], [6, 21], [6, 3]], [[14, 3], [14, 7], [18, 7]], [[9, 18], [9, 14]], [[12, 18], [12, 11]], [[15, 18], [15, 13]]],
   // Security and messaging
@@ -151,8 +156,12 @@ Object.assign(SHAPE_GLYPHS, {
 const FAMILIES: Record<string, readonly string[]> = {
   '#c4590f': ['container', 'vm', 'function', 'server', 'k8s-cluster', 'mainframe', 'microservice', 'monolith', 'worker', 'batch-job', 'edge-function', 'bff', 'sidecar', 'service-mesh'],
   '#3949ab': ['database', 'document-db', 'graph-db', 'time-series', 'data-warehouse', 'data-lake', 'lakehouse', 'vector-db', 'feature-store', 'data-catalog', 'search-index', 'cache', 'ledger'],
+  '#d97706': ['rag-amber'],
+  '#15803d': ['rag-green'],
+  '#5f6b76': ['rag-grey'],
   '#2e7d32': ['bucket', 'disk', 'file-system', 'backup', 'archive', 'registry'],
   '#7b4fd1': ['cdn', 'load-balancer', 'api-gateway', 'network', 'router', 'switch', 'vpn', 'proxy', 'region', 'az', 'cloud', 'dns', 'nat-gateway', 'subnet', 'peering', 'circuit-breaker', 'rate-limiter', 'satellite', 'datacenter'],
+  '#c62828': ['rag-red'],
   '#b3261e': ['firewall', 'identity', 'vault', 'certificate', 'lock', 'key', 'mfa', 'siem', 'ddos'],
   '#c2185b': ['queue', 'topic', 'event-bus', 'stream', 'webhook', 'email', 'chat', 'sms', 'notification', 'dlq'],
   '#00796b': ['monitoring', 'logging', 'alert', 'dashboard', 'report', 'training'],

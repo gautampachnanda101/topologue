@@ -194,7 +194,8 @@ const IMPLIED: Record<string, string> = { datastore: 'database', queue: 'queue',
 /** Names that read better than the shape's, and the word that makes saying it again pointless. */
 const TYPE_NAMES: Record<string, [string, string]> = { az: ['availability zone', 'zone'], 'k8s-cluster': ['Kubernetes cluster', 'cluster'], vm: ['virtual machine', 'node'] };
 export function typeOf(shape: string | undefined, kind: string, label = ''): string {
-  if (shape === undefined || QUIET_SHAPES.has(shape) || IMPLIED[kind] === shape || shape === kind) return '';
+  // The status icons of the Compliance board say their meaning in the status word beside them, so the subtitle does not repeat it.
+  if (shape === undefined || QUIET_SHAPES.has(shape) || shape.startsWith('rag-') || IMPLIED[kind] === shape || shape === kind) return '';
   const plain = shape.replaceAll('-', ' '), [name, said] = TYPE_NAMES[shape] ?? [plain, plain];
   return label.toLowerCase().includes(said) ? '' : name;
 }

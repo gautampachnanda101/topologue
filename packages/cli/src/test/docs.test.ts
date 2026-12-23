@@ -169,7 +169,8 @@ describe('shapes, the data model and the event catalogue', () => {
 
   it('every shape that has an icon is used by an example, and is named in the DSL reference', () => {
     const used = new Set(models.flatMap((m) => [...m.elements.values()].map((e) => e.shape)));
-    assert.deepEqual(SHAPES.filter((s) => !QUIET_SHAPES.has(s) && !used.has(s)), []);
+    assert.deepEqual(SHAPES.filter((s) => !QUIET_SHAPES.has(s) && !s.startsWith('rag-') && !used.has(s)), []);
+    // The four status shapes are drawn by the Compliance board, not chosen by an author, so no example needs to name them.
     const dsl = read('docs/dsl.md');
     assert.deepEqual(SHAPES.filter((s) => !dsl.includes(`\`${s}\``)), []);
   });

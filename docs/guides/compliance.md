@@ -12,7 +12,16 @@ topo export examples/compliance-status --format svg --out pictures
 topo serve examples/compliance-status
 ```
 
-In the editor it is under **Views**, with the other catalogues. In the picture, the top band is the roll-up for each organisation and each pod or team. Under it is a band for each status that is there, worst first: red, amber, green, not checked. A tile for each system says who owns it and, for every red and amber, why. Every tile says RED, AMBER, GREEN or NOT CHECKED in words, so colour is never the only signal.
+In the editor it is under **Views**, with the other catalogues. In the picture, the top band is the roll-up for each organisation and each pod or team. Under it is a band for each status that is there, worst first: red, amber, green, not checked. A tile for each system says who owns it and, for every red and amber, why. Every tile says RED, AMBER, GREEN or NOT CHECKED in words, so colour is never the only signal. Each status also has an icon of its own shape: an octagon with a cross for red, a triangle for amber, a ring with a tick for green and a ring with a dash for not checked. A bank marks an organisation and a group of people marks a pod or team.
+
+## Drill down
+
+In the editor, choose a tile to open its panel:
+
+- **Why it is red or amber:** each reason is a link that opens the part it is on.
+- **Rules it breaks:** each one opens the rule.
+- **Owner**, and **what was checked**: how many rules, and how many elements in the system.
+- On an organisation, pod or team: **the systems it owns, worst first**. Each one opens its own tile.
 
 ## What each colour means
 

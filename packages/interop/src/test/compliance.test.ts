@@ -7,7 +7,9 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadSources, loadWorkspace, type Model } from '@topologue/core';
+import { SHAPES } from '@topologue/core';
 import { STATUS_TINTS, STATUS_WORDS, compliance, compliancePicture, exportModel } from '../index.js';
+import { typeOf } from '../scene.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const load = (text: string): Model => loadSources({ '/w/workspace.topo': `workspace w "W" {\n  version 1\n}\n${text}` }, '/w/workspace.topo');
@@ -118,6 +120,81 @@ rule holds "Holds" {
     const none = load(`${ORG}system s "S" {\n  owner e.o.d.red-pod\n  container c "C"\n}\nrule r "R" {\n  deny element where tags contains x\n  severity error\n}\n`);
     assert.equal(status(none, 'e.o.d.mixed-pod'), 'grey');
     assert.equal(compliancePicture(none)!.nodes.some((n) => n.path === 'e.o.d.mixed-pod'), false);
+  });
+});
+
+describe('compliance: icons, details and drill-down', () => {
+  const m = loadWorkspace(join(repo, 'examples/compliance-status'));
+  const tile = (label: string) => compliancePicture(m)!.nodes.find((n) => n.label === label)!;
+  const section = (label: string, title: RegExp) => tile(label).sections!.find((s) => title.test(s.title))!;
+
+  it('does not repeat the status icon name in the subtitle', () => {
+    assert.equal(typeOf('rag-red', 'system'), '');
+    assert.equal(typeOf('bank', 'org'), 'bank');
+  });
+
+  it('gives each status its own icon on a system, and each kind of owner its own on a roll-up tile', () => {
+    assert.equal(tile('Payments').shape, 'rag-red');
+    assert.equal(tile('Storefront').shape, 'rag-amber');
+    assert.equal(tile('Search').shape, 'rag-green');
+    assert.equal(tile('Acme Commerce').shape, 'bank');
+    assert.equal(tile('Payments pod').shape, 'user-group');
+    const grey = compliancePicture(load(`${ORG}system s "S" {\n  owner e.o.d.red-pod\n  container c "C"\n}\n`))!.nodes.find((n) => n.label === 'S')!;
+    assert.equal(grey.shape, 'rag-grey');
+    for (const shape of ['rag-red', 'rag-amber', 'rag-green', 'rag-grey']) assert.ok(SHAPES.includes(shape), shape);
+  });
+
+  it('says why in the panel, and each reason opens the part that causes it', () => {
+    const why = section('Payments', /^Why it is RED/);
+    assert.deepEqual(why.lines, ['Red: Card library 2.1.0: high vulnerability']);
+    assert.deepEqual(why.targets, ['payments.card-lib|Card library 2.1.0']);
+    assert.equal(section('Search', /Owner/).lines[0], 'Web pod');
+    assert.equal(tile('Search').sections!.some((s) => /^Why/.test(s.title)), false, 'a green system has nothing to explain');
+  });
+
+  it('names the rules a system breaks, and opens each in the Rules picture', () => {
+    const broken = load(`system s "S" {\n  container c "C" { tags [bad] }\n}\nrule no-bad "Nothing bad" {\n  deny element where tags contains bad\n  severity error\n}\n`);
+    const t = compliancePicture(broken)!.nodes.find((n) => n.label === 'S')!;
+    const rules = t.sections!.find((s) => /^Rules it breaks/.test(s.title))!;
+    assert.deepEqual(rules.lines, ['Nothing bad']);
+    assert.deepEqual(rules.targets, ['no-bad|no-bad']);
+    const plain = load('system s "S" {\n  container c "C" { tags [bad] }\n}\nrule no-bad {\n  deny element where tags contains bad\n  severity error\n}\n');
+    assert.deepEqual(compliancePicture(plain)!.nodes.find((n) => n.label === 'S')!.sections!.find((x) => /^Rules it breaks/.test(x.title))!.lines, ['no-bad']);
+    assert.ok(t.sections!.find((s) => s.title === 'Owner')!.lines[0] === 'No owner' && !t.sections!.find((s) => s.title === 'Owner')!.targets);
+  });
+
+  it('says how much was checked, and lists what a system opens into', () => {
+    assert.deepEqual(section('Payments', /^What was checked/).lines, ['1 rule in the workspace', '3 elements in this system']);
+    assert.ok(tile('Payments').sections!.some((s) => s.title === 'Opens into'));
+  });
+
+  it('breaks a tie between systems of the same status by their paths, and a system with nothing inside has no Opens into panel', () => {
+    const m = load(`${ORG}system b "B" {
+  owner e.o.d.red-pod
+}
+system a "A" {
+  owner e.o.d.red-pod
+}
+`);
+    const nodes = compliancePicture(m)!.nodes;
+    assert.deepEqual(nodes.find((n) => n.label === 'Red pod')!.sections![0]!.lines, ['A: NOT CHECKED', 'B: NOT CHECKED']);
+    assert.equal(nodes.find((n) => n.label === 'A')!.sections!.some((x) => x.title === 'Opens into'), false);
+  });
+
+  it('lists the systems of an organisation or a pod, worst first, each one to open', () => {
+    const org = section('Acme Commerce', /^Systems/);
+    assert.deepEqual(org.lines, ['Payments: RED', 'Storefront: AMBER', 'Search: GREEN']);
+    assert.deepEqual(org.targets, ['payments|Payments', 'storefront|Storefront', 'search|Search']);
+    assert.deepEqual(section('Web pod', /^Systems/).lines, ['Storefront: AMBER', 'Search: GREEN']);
+  });
+
+  it('is carried into the page for the panel, and every line it can open is drawn in some view', () => {
+    const page = exportModel(m, 'html').files['architecture.html']!;
+    assert.match(page, /data-sections="[^"]*Why it is RED/);
+    for (const target of [...tile('Payments').sections!, ...section('Acme Commerce', /^Systems/) ? [section('Acme Commerce', /^Systems/)] : []].flatMap((s) => s.targets ?? [])) {
+      const [path] = target.split('|');
+      assert.ok(page.includes(`data-path="${path}"`), `${path} is drawn`);
+    }
   });
 });
 

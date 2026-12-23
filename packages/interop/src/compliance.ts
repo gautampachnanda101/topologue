@@ -11,25 +11,40 @@
  * The worst status of the parts is the status of the whole. The date is never read, so the same workspace always gives the same answer.
  */
 import { ruleHits, type Element, type Model } from '@topologue/core';
-import { clean, wrap, type Drawable, type GNode } from './graph.js';
+import { clean, levels, wrap, type Drawable, type GNode } from './graph.js';
 
 export type Status = 'red' | 'amber' | 'green' | 'grey';
-export interface Finding { status: 'red' | 'amber'; text: string; }
+/** One reason for a status: what is wrong, on which element, and the rule that says so when there is one. */
+export interface Finding { status: 'red' | 'amber'; text: string; on: string; rule?: string; }
 export interface Standing { status: Status; findings: Finding[]; }
 
 /** The colours of the statuses, light enough for dark text. The words in each box say the same, so colour is never the only signal. */
-export const STATUS_TINTS: Record<Status, string> = { red: '#f6c9c9', amber: '#ffe3a3', green: '#cdeacb', grey: '#e4e4e4' };
+export const STATUS_TINTS: Record<Status, string> = { red: '#f7b9b4', amber: '#ffd980', green: '#a9dca4', grey: '#d6dbe0' };
 export const STATUS_WORDS: Record<Status, string> = { red: 'RED', amber: 'AMBER', green: 'GREEN', grey: 'NOT CHECKED' };
+/** The icon of each status, and of each kind of owner, so that a tile can be told apart from its neighbours by shape as well as colour. */
+const STATUS_ICONS: Record<Status, string> = { red: 'rag-red', amber: 'rag-amber', green: 'rag-green', grey: 'rag-grey' };
+const OWNER_ICONS: Record<string, string> = { org: 'bank', pod: 'user-group', team: 'user-group' };
+const NOT_CHECKED = 'No rule applies and nothing was read';
 const RANK: Record<Status, number> = { grey: 0, green: 1, amber: 2, red: 3 };
-const worst = (a: Status, b: Status): Status => (RANK[b] > RANK[a] ? b : a);
+const STATUSES = ['red', 'amber', 'green', 'grey'] as const;
 /** Tags that say a part has been looked at, so that a system with nothing wrong is green and not "not checked". */
 const CHECKED_TAGS = /^(bill-of-materials|weak-crypto|quantum-safe|quantum-vulnerable|severity-.+|licence-.+)$/;
+const SEVERITIES = ['critical', 'high', 'medium', 'low'];
 
+const worst = (a: Status, b: Status): Status => (RANK[b] > RANK[a] ? b : a);
 const label = (e: Element): string => clean(e.title ?? e.id);
 const systemOf = (e: Element): string | undefined => (e.kind === 'system' ? e.path : e.system);
+const byPath = (a: string, b: string): number => (a < b ? -1 : 1);
+const sorted = (paths: Iterable<string>): string[] => [...paths].sort(byPath);
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** "1 red · 2 green" for a set of statuses, worst first, leaving out the ones that are not there. */
+const tally = (statuses: Status[]): string => STATUSES.filter((k) => statuses.includes(k))
+  .map((k) => `${statuses.filter((x) => x === k).length} ${k === 'grey' ? 'not checked' : k}`).join(' · ');
+
+interface Evidence { byPath: Map<string, Finding[]>; checked: Set<string>; anyRule: boolean; rules: Element[]; }
 
 /** What is wrong with each element, by path: the rules it breaks and the data that says so. */
-function findings(model: Model): { byPath: Map<string, Finding[]>; checked: Set<string>; anyRule: boolean } {
+function evidence(model: Model): Evidence {
   const byPath = new Map<string, Finding[]>(), checked = new Set<string>();
   const add = (path: string, f: Finding) => byPath.set(path, [...(byPath.get(path) ?? []), f]);
   const rules = [...model.elements.values()].filter((e) => e.kind === 'rule' && e.rule);
@@ -37,104 +52,133 @@ function findings(model: Model): { byPath: Map<string, Finding[]>; checked: Set<
   for (const rule of rules) {
     const severity = rule.rule!.severity;
     if (severity === 'info') continue;
-    for (const path of new Set(hits.get(rule.path) ?? [])) add(path, { status: severity === 'error' ? 'red' : 'amber', text: `breaks rule ${rule.id}` });
+    for (const path of new Set(hits.get(rule.path) ?? [])) add(path, { status: severity === 'error' ? 'red' : 'amber', text: `breaks rule ${rule.id}`, on: path, rule: rule.path });
   }
   for (const e of model.elements.values()) {
     if (e.tags.some((t) => CHECKED_TAGS.test(t))) checked.add(e.path);
-    if (e.tags.includes('weak-crypto')) add(e.path, { status: 'red', text: 'weak or out of date cryptography' });
-    const level = ['critical', 'high', 'medium', 'low'].find((s) => e.tags.includes(`severity-${s}`));
-    if (level) add(e.path, { status: level === 'critical' || level === 'high' ? 'red' : 'amber', text: `${level} vulnerability` });
+    if (e.tags.includes('weak-crypto')) add(e.path, { status: 'red', text: 'weak or out of date cryptography', on: e.path });
+    const level = SEVERITIES.find((s) => e.tags.includes(`severity-${s}`));
+    if (level) add(e.path, { status: level === 'critical' || level === 'high' ? 'red' : 'amber', text: `${level} vulnerability`, on: e.path });
   }
-  return { byPath, checked, anyRule: rules.length > 0 };
+  return { byPath, checked, anyRule: rules.length > 0, rules };
+}
+
+const unique = (list: Finding[]): Finding[] => [...new Map(list.map((f) => [`${f.status}|${f.on}|${f.text}`, f])).values()];
+const statusOf = (list: Finding[], seen: boolean): Status => list.reduce<Status>((s, f) => worst(s, f.status), seen ? 'green' : 'grey');
+
+/** The standing of one system: what is wrong with it and with each part inside it. */
+function standingOfSystem(model: Model, sys: Element, ev: Evidence): Standing {
+  const parts = [...model.elements.values()].filter((e) => systemOf(e) === sys.path);
+  const list = parts.flatMap((e) => (ev.byPath.get(e.path) ?? []).map((f) => (e === sys ? f : { ...f, text: `${label(e)}: ${f.text}` })));
+  if (!sys.owner && !sys.readOnly) list.push({ status: 'amber', text: 'has no owner', on: sys.path });
+  const findings = unique(list);
+  return { status: statusOf(findings, ev.anyRule || parts.some((e) => ev.checked.has(e.path))), findings };
+}
+
+/** A team, pod or organisation is as bad as the worst system it owns or holds, and says which. */
+function standingOfGroup(path: string, members: Element[], ev: Evidence, systems: Map<string, Standing>): Standing {
+  const own = ev.byPath.get(path) ?? [];
+  const inherited = members.flatMap((m) => systems.get(m.path)!.findings.map((f) => ({ ...f, text: `${label(m)}: ${f.text}` })));
+  const findings = unique([...own, ...inherited]);
+  const seen = own.length > 0 || members.some((m) => systems.get(m.path)!.status !== 'grey');
+  return { status: statusOf(findings, seen), findings };
 }
 
 /** The standing of every system, team, pod and organisation, by path. */
 export function compliance(model: Model): Map<string, Standing> {
-  const { byPath, checked, anyRule } = findings(model);
+  const ev = evidence(model);
   const out = new Map<string, Standing>();
-  const systems = [...model.elements.values()].filter((e) => e.kind === 'system').sort((a, b) => (a.path < b.path ? -1 : 1));
-  const standing = (list: Finding[], wasChecked: boolean): Standing => {
-    const status = list.reduce<Status>((s, f) => worst(s, f.status), wasChecked ? 'green' : 'grey');
-    return { status, findings: list };
-  };
-  const unique = (list: Finding[]): Finding[] => [...new Map(list.map((f) => [`${f.status}|${f.text}`, f])).values()];
-  for (const sys of systems) {
-    const parts = [...model.elements.values()].filter((e) => systemOf(e) === sys.path);
-    const list = parts.flatMap((e) => (byPath.get(e.path) ?? []).map((f) => (e === sys ? f : { ...f, text: `${label(e)}: ${f.text}` })));
-    if (!sys.owner && !sys.readOnly) list.push({ status: 'amber', text: 'has no owner' });
-    out.set(sys.path, standing(unique(list), anyRule || parts.some((e) => checked.has(e.path))));
-  }
-  // A team, pod or organisation is as bad as the worst system it owns or holds, and says which.
-  const roll = (path: string, members: Element[]) => {
-    const own = byPath.get(path) ?? [];
-    const list = [...own, ...members.flatMap((m) => out.get(m.path)!.findings.map((f) => ({ ...f, text: `${label(m)}: ${f.text}` })))];
-    const known = members.map((m) => out.get(m.path)!.status);
-    const status = list.reduce<Status>((s, f) => worst(s, f.status), known.some((k) => k !== 'grey') || own.length ? 'green' : 'grey');
-    out.set(path, { status, findings: unique(list) });
-  };
-  const pathsOf = (...kinds: string[]) => [...model.elements.values()].filter((e) => kinds.includes(e.kind)).map((e) => e.path).sort();
-  for (const owner of pathsOf('team', 'pod')) roll(owner, systems.filter((s) => s.owner === owner));
-  for (const org of pathsOf('org')) roll(org, systems.filter((s) => s.org === org));
+  const systems = sorted([...model.elements.values()].filter((e) => e.kind === 'system').map((e) => e.path)).map((p) => model.elements.get(p)!);
+  for (const sys of systems) out.set(sys.path, standingOfSystem(model, sys, ev));
+  const pathsOf = (...kinds: string[]) => sorted([...model.elements.values()].filter((e) => kinds.includes(e.kind)).map((e) => e.path));
+  for (const owner of pathsOf('team', 'pod')) out.set(owner, standingOfGroup(owner, systems.filter((s) => s.owner === owner), ev, out));
+  for (const org of pathsOf('org')) out.set(org, standingOfGroup(org, systems.filter((s) => s.org === org), ev, out));
   return out;
 }
 
-/** What a box says when nothing was checked, in the picture and in the table. */
-const NOT_CHECKED = 'No rule applies and nothing was read';
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-/** "1 red · 2 green" for a set of statuses, worst first, leaving out the ones that are not there. */
-const tally = (statuses: Status[]): string => (['red', 'amber', 'green', 'grey'] as const).filter((k) => statuses.includes(k))
-  .map((k) => `${statuses.filter((x) => x === k).length} ${k === 'grey' ? 'not checked' : k}`).join(' · ');
+const reasonRows = (list: Finding[], max: number): string[] => {
+  const lines = list.map((f) => `${f.status === 'red' ? 'Red' : 'Amber'}: ${f.text}`);
+  const shown = lines.slice(0, max);
+  if (lines.length > shown.length) shown.push(`… and ${lines.length - shown.length} more`);
+  return shown.flatMap((line) => wrap(line, 30));
+};
+/** A line in the panel that opens an element in the view that draws it. */
+const target = (e: Element): string => clean(`${e.path}|${e.title ?? e.id}`);
+type Sections = NonNullable<GNode['sections']>;
 
-/**
- * The Compliance picture, as a board. The top band is the roll-up: one tile for each organisation and each pod or team that owns a
- * system, coloured by its status. Under it is a band for each status that is there, worst first: red, amber, green, not checked,
- * and in each band a tile for each system with the reasons it is there. What needs attention is therefore always at the top.
- */
-export function compliancePicture(model: Model): Drawable | undefined {
-  const systems = [...model.elements.values()].filter((e) => e.kind === 'system').sort((a, b) => (a.path < b.path ? -1 : 1));
-  if (!systems.length) return undefined;
-  const standings = compliance(model);
-  const nodes: GNode[] = [];
-  const reasonRows = (list: Finding[]): string[] => {
-    const lines = list.map((f) => `${f.status === 'red' ? 'Red' : 'Amber'}: ${f.text}`);
-    const shown = lines.slice(0, 4);
-    if (lines.length > shown.length) shown.push(`… and ${lines.length - shown.length} more`);
-    return shown.flatMap((line) => wrap(line, 30));
+/** The panel for a system: why it has its status, and where to go next: the part at fault, the rule, the owner, what is inside. */
+function systemSections(model: Model, sys: Element, standing: Standing, ev: Evidence): Sections {
+  const out: Sections = [];
+  const at = standing.findings.map((f) => ({ f, el: model.elements.get(f.on)! }));
+  if (at.length) out.push({ title: `Why it is ${STATUS_WORDS[standing.status]} (choose one to open the part)`, lines: at.map(({ f }) => clean(`${f.status === 'red' ? 'Red' : 'Amber'}: ${f.text}`)), targets: at.map(({ el }) => target(el)) });
+  const rules = [...new Set(standing.findings.flatMap((f) => (f.rule ? [f.rule] : [])))].map((r) => model.elements.get(r)!);
+  if (rules.length) out.push({ title: 'Rules it breaks (choose one to open it)', lines: rules.map((r) => clean(r.title ?? r.id)), targets: rules.map((r) => clean(`${r.path}|${r.id}`)) });
+  const owner = sys.owner ? model.elements.get(sys.owner) : undefined;
+  out.push({ title: 'Owner', lines: [owner ? label(owner) : 'No owner'], ...(owner ? { targets: [target(owner)] } : {}) });
+  out.push({ title: 'What was checked', lines: [ev.anyRule ? `${plural(ev.rules.length, 'rule')} in the workspace` : 'No rule in the workspace', `${plural([...model.elements.values()].filter((e) => systemOf(e) === sys.path).length, 'element')} in this system`] });
+  return [...out, ...(levels(model, sys) ?? [])];
+}
+
+/** The panel for an organisation, pod or team: its systems, worst first, each one to open. */
+function groupSections(model: Model, members: Element[], standings: Map<string, Standing>): Sections {
+  const order = [...members].sort((a, b) => RANK[standings.get(b.path)!.status] - RANK[standings.get(a.path)!.status] || byPath(a.path, b.path));
+  return [{ title: 'Systems, worst first (choose one to open it)', lines: order.map((m) => `${label(m)}: ${STATUS_WORDS[standings.get(m.path)!.status]}`), targets: order.map(target) }];
+}
+
+const GROUP_BAND = 'By organisation and team';
+
+/** The tiles of the roll-up band: an organisation, then each pod or team that owns a system. */
+function rollupTiles(model: Model, systems: Element[], standings: Map<string, Standing>): GNode[] {
+  const membersBy = (key: 'org' | 'owner') => {
+    const out = new Map<string, Element[]>();
+    for (const sys of systems) { const k = sys[key]; if (k && model.elements.get(k)) out.set(k, [...(out.get(k) ?? []), sys]); }
+    return out;
   };
-
-  // The roll-up: an organisation, then each pod or team that owns a system.
-  const owners = new Map<string, Element[]>();
-  for (const sys of systems) if (sys.owner && model.elements.get(sys.owner)) owners.set(sys.owner, [...(owners.get(sys.owner) ?? []), sys]);
-  const orgs = new Map<string, Element[]>();
-  for (const sys of systems) if (sys.org && model.elements.get(sys.org)) orgs.set(sys.org, [...(orgs.get(sys.org) ?? []), sys]);
-  const rollup = [...[...orgs.keys()].sort().map((k): [string, Element[]] => [k, orgs.get(k)!]), ...[...owners.keys()].sort().map((k): [string, Element[]] => [k, owners.get(k)!])];
-  for (const [path, members] of rollup) {
+  const orgs = membersBy('org'), owners = membersBy('owner');
+  return [...sorted(orgs.keys()).map((k): [string, Element[]] => [k, orgs.get(k)!]), ...sorted(owners.keys()).map((k): [string, Element[]] => [k, owners.get(k)!])].map(([path, members], i) => {
     const e = model.elements.get(path)!, s = standings.get(path)!;
-    nodes.push({
-      id: `n${nodes.length}`, path, label: label(e), kind: e.kind, technology: STATUS_WORDS[s.status], description: s.status === 'grey' ? NOT_CHECKED : clean(s.findings.map((f) => f.text).join('; ')),
-      external: false, lane: '', shape: e.shape, icon: e.icon, tint: STATUS_TINTS[s.status],
-      rows: [plural(members.length, 'system'), tally(members.map((m) => standings.get(m.path)!.status)), ...reasonRows(s.findings.slice(0, 2))],
-      group: 'By organisation and team', chain: [{ label: 'By organisation and team', path: 'compliance#0-rollup' }],
-    });
-  }
+    return {
+      id: `n${i}`, path, label: label(e), kind: e.kind, technology: STATUS_WORDS[s.status], description: s.status === 'grey' ? NOT_CHECKED : clean(s.findings.map((f) => f.text).join('; ')),
+      external: false, lane: '', shape: OWNER_ICONS[e.kind], icon: e.icon, tint: STATUS_TINTS[s.status],
+      rows: [plural(members.length, 'system'), tally(members.map((m) => standings.get(m.path)!.status)), ...reasonRows(s.findings, 2)],
+      sections: groupSections(model, members, standings), group: GROUP_BAND, chain: [{ label: GROUP_BAND, path: 'compliance#0-rollup' }],
+    };
+  });
+}
 
-  // The systems, worst first, in a band for each status.
-  // The bands are drawn in the order of their paths, so the numbers keep them as roll-up, red, amber, green, not checked.
-  const order = (['red', 'amber', 'green', 'grey'] as const);
-  for (const status of order) {
+/** The tiles of one status band: a system with its owner, its reasons, and the panel to drill into. */
+function systemTiles(model: Model, systems: Element[], standings: Map<string, Standing>, ev: Evidence, first: number): GNode[] {
+  const tiles: GNode[] = [];
+  for (const status of STATUSES) {
     const here = systems.filter((sys) => standings.get(sys.path)!.status === status);
-    if (!here.length) continue;
     const band = `${STATUS_WORDS[status]}: ${plural(here.length, 'system')}`;
+    // The bands are drawn in the order of their paths, so the numbers keep them as roll-up, red, amber, green, not checked.
+    const chain = [{ label: band, path: `compliance#${STATUSES.indexOf(status) + 1}-${status}` }];
     for (const sys of here) {
       const s = standings.get(sys.path)!, owner = sys.owner ? model.elements.get(sys.owner) : undefined, org = sys.org ? model.elements.get(sys.org) : undefined;
       const who = owner ? [label(owner), ...(org ? [label(org)] : [])].join(' · ') : 'No owner';
-      nodes.push({
-        id: `n${nodes.length}`, path: sys.path, label: label(sys), kind: 'system', technology: STATUS_WORDS[status], description: status === 'grey' ? NOT_CHECKED : clean(s.findings.map((f) => f.text).join('; ')),
-        external: false, lane: owner ? label(owner) : '', shape: sys.shape, icon: sys.icon, tint: STATUS_TINTS[status],
-        rows: [...wrap(who, 30), ...(s.findings.length ? reasonRows(s.findings) : [status === 'grey' ? NOT_CHECKED : 'Nothing is wrong'])],
-        group: band, chain: [{ label: band, path: `compliance#${order.indexOf(status) + 1}-${status}` }],
+      tiles.push({
+        id: `n${first + tiles.length}`, path: sys.path, label: label(sys), kind: 'system', technology: STATUS_WORDS[status], description: status === 'grey' ? NOT_CHECKED : clean(s.findings.map((f) => f.text).join('; ')),
+        external: false, lane: owner ? label(owner) : '', shape: STATUS_ICONS[status], icon: sys.icon, tint: STATUS_TINTS[status],
+        rows: [...wrap(who, 30), ...(s.findings.length ? reasonRows(s.findings, 4) : [status === 'grey' ? NOT_CHECKED : 'Nothing is wrong'])],
+        sections: systemSections(model, sys, s, ev), group: band, chain,
       });
     }
   }
+  return tiles;
+}
+
+/**
+ * The Compliance picture, as a board. The top band is the roll-up: one tile for each organisation and each pod or team that owns a
+ * system, coloured by its status. Under it is a band for each status that is there, worst first: red, amber, green, not checked, and in
+ * each band a tile for each system. What needs attention is therefore always at the top. Choosing a tile opens a panel that says why,
+ * and each line in it opens the part, the rule, the owner or the system in the picture that draws it.
+ */
+export function compliancePicture(model: Model): Drawable | undefined {
+  const systems = sorted([...model.elements.values()].filter((e) => e.kind === 'system').map((e) => e.path)).map((p) => model.elements.get(p)!);
+  if (!systems.length) return undefined;
+  const standings = compliance(model), ev = evidence(model);
+  const roll = rollupTiles(model, systems, standings);
+  const nodes = [...roll, ...systemTiles(model, systems, standings, ev, roll.length)];
   return { name: 'compliance', title: 'Compliance', nodes, edges: [], lineage: true, layered: true };
 }
