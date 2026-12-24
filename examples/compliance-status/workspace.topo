@@ -1,0 +1,64 @@
+// One company, three systems, and what the data says about each. Run `topo export` and open the Compliance picture:
+//   payments    RED    a part has a high vulnerability (the tag a bill of materials writes)
+//   storefront  AMBER  a part has a medium vulnerability
+//   search      GREEN  checked, and nothing is wrong
+// A pod and the organisation are as bad as the worst system they hold, and the picture says which one it is. A rule that is broken
+// makes a system red (severity error) or amber (severity warning); a system with no owner is amber. The guide shows those too.
+workspace compliance-status "Compliance: red, amber and green" {
+  version 1
+}
+
+enterprise acme "Acme Group" {
+  org commerce "Acme Commerce" {
+    domain trading "Trading" {
+      pod payments-pod "Payments pod" {
+        lead "@rosa"
+      }
+      pod web-pod "Web pod" {
+        lead "@omar"
+      }
+    }
+  }
+}
+
+system payments "Payments" "Takes card payments" {
+  owner acme.commerce.trading.payments-pod
+
+  container api "Payments API" {
+    technology "Go"
+  }
+  container card-lib "Card library 2.1.0" {
+    technology "Go module"
+    tags [library, severity-high]
+    x-vulnerabilities "CVE-2024-0001 (high)"
+  }
+}
+
+system storefront "Storefront" "The shop customers see" {
+  owner acme.commerce.trading.web-pod
+
+  website web "Web app" {
+    technology "Next.js"
+    tags [severity-medium]
+    x-vulnerabilities "CVE-2024-0002 (medium)"
+  }
+}
+
+system search "Search" "Finds products" {
+  owner acme.commerce.trading.web-pod
+
+  container index "Search service" {
+    technology "Go"
+  }
+}
+
+
+payments.api -> payments.card-lib "tokenises cards with"
+storefront.web -> payments.api "takes payment"
+storefront.web -> search.index "searches"
+
+// A rule that holds today. Having a rule at all is what makes a system with nothing wrong green and not "not checked".
+rule no-strong-copyleft "No part may use a strong copyleft licence" {
+  deny element where tags contains licence-gpl-3-0-only
+  severity error
+}

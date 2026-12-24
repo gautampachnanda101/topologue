@@ -4,6 +4,7 @@ import { asciiArt } from './ascii.js';
 import { confluence, docx, markdown, notion } from './documents.js';
 import { html } from './html.js';
 import { billOfMaterials } from './billview.js';
+import { compliancePicture } from './compliance.js';
 import { apiCatalogue, apiReference, decisionLog, infrastructureMap, layerView, ruleCatalogue, securityMap, teamTopology, clean, dataModel, entities, eventCatalogue, graphOf, graphs, type Entity, type Drawable, type GNode } from './graph.js';
 import { mermaidForView } from './c4text.js';
 import { pdf } from './pdf.js';
@@ -201,7 +202,7 @@ function svgViews(model: Model, viewId: string | undefined, notes: MappingNote[]
   return Object.fromEntries(scenes(model, viewId, notes).map((s) => [`${s.name}.svg`, svg(s)]));
 }
 
-const extras = (model: Model): Drawable[] => [layerView(model), securityMap(model), infrastructureMap(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), teamTopology(model), billOfMaterials(model), decisionLog(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
+const extras = (model: Model): Drawable[] => [layerView(model), securityMap(model), infrastructureMap(model), dataModel(model), apiCatalogue(model), apiReference(model), eventCatalogue(model), ruleCatalogue(model), teamTopology(model), decisionLog(model), billOfMaterials(model), compliancePicture(model)].filter((x): x is NonNullable<typeof x> => x !== undefined);
 
 type Spots = Map<string, { x: number; y: number }>;
 /** Where the layout puts each box by itself. This is the slow part of drawing, so it is done once for each model and diagram. */

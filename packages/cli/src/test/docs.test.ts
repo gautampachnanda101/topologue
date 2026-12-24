@@ -113,7 +113,7 @@ describe('every example is easy to find', () => {
   });
 
   it('is counted the same everywhere', () => {
-    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six'];
+    const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven'];
     const word = words[dirs.length]!;
     assert.match(read('docs/user-guide.md'), new RegExp(`The \`examples\` folder has ${word} workspaces`));
     assert.match(read('docs/examples.md'), new RegExp(`has ${word} workspaces`));
@@ -169,7 +169,8 @@ describe('shapes, the data model and the event catalogue', () => {
 
   it('every shape that has an icon is used by an example, and is named in the DSL reference', () => {
     const used = new Set(models.flatMap((m) => [...m.elements.values()].map((e) => e.shape)));
-    assert.deepEqual(SHAPES.filter((s) => !QUIET_SHAPES.has(s) && !used.has(s)), []);
+    assert.deepEqual(SHAPES.filter((s) => !QUIET_SHAPES.has(s) && !s.startsWith('rag-') && !used.has(s)), []);
+    // The four status shapes are drawn by the Compliance board, not chosen by an author, so no example needs to name them.
     const dsl = read('docs/dsl.md');
     assert.deepEqual(SHAPES.filter((s) => !dsl.includes(`\`${s}\``)), []);
   });
