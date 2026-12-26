@@ -25,6 +25,20 @@ Use `topo`. If it is not on the PATH, say so and stop: do not install it and do 
 - **Stay in the repository.** Do not follow links to other repositories. Draw what they are as `external`, and say so.
 - **Keep a list of evidence.** For each element and connection, note the file that shows it. You will report it at the end.
 
+## How deep to go
+
+Ask the person, or take what they said. If they said nothing, use **standard**.
+
+| Depth | Reads | Draws | Use when |
+| --- | --- | --- | --- |
+| quick | The top-level folders, the README and the package or build files | The systems and the people who use them, and nothing inside a system | They want a first picture in minutes |
+| standard | Everything quick reads, plus the entry points, the settings names, the deployment files and the data stores | Systems, their containers, data stores, external systems and the main connections | Most requests |
+| thorough | Everything standard reads, plus the code that makes each connection | Standard, plus every connection with its protocol and each team's ownership | They will publish or review the result |
+
+Say which depth you used in the report, and what the next depth would add. A
+quicker depth never invents what a deeper one would have found: leave it out
+and say it is not scanned.
+
 ## 1. Map the repository
 
 ```sh

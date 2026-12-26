@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { KIT } from './kit.js';
 
 /** The skills, by name, with the description each carries at the top of its file. */
-export const SKILLS = ['scan-repository', 'draw-architecture', 'check-architecture', 'write-architecture-docs'] as const;
+export const SKILLS = ['scan-repository', 'draw-architecture', 'check-architecture', 'write-architecture-docs', 'import-bills', 'review-compliance'] as const;
 
 /**
  * Every assistant that can be set up. The skills are real Agent Skills (a folder with a SKILL.md, https://agentskills.io): one shared

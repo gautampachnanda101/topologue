@@ -18,6 +18,18 @@ topo language
 
 Use `topo`. If it is not on the PATH, say so and stop: do not install it and do not try another way to run it. Tell the person how to install it themselves: `brew install gautampachnanda101/tap/topo` (macOS and Linux), `scoop install topo` on Windows (after `scoop bucket add gautampachnanda101 https://github.com/gautampachnanda101/scoop-bucket`), or `npm install --global @gpachnanda/topologue`. However it was installed, the command is the same. If this skill is older or newer than the program, `topo agent check` says so, and `topo agent install` brings the skills up to date.
 
+## How deep to go
+
+Ask the person, or take what they said. If they said nothing, use **standard**.
+
+| Depth | Writes | Exports | Use when |
+| --- | --- | --- | --- |
+| quick | The people, the systems and the connections between them | One landscape picture | They want to see the idea |
+| standard | Quick, plus containers, data stores, external systems, owners and the views the question needs | The views for the question, as SVG | Most requests |
+| thorough | Standard, plus rules, protocols, the data and compliance sections where the evidence is there | Every view, in each format they use, with `topo check --against` | They will publish or review the result |
+
+Say which depth you used in the report, and what the next depth would add.
+
 ## 1. Gather the facts
 
 Collect, from the code, specs and the user, in this order:

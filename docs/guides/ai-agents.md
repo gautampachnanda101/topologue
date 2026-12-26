@@ -25,9 +25,9 @@ The files come from the program you run, so the steering, the skills and the lan
 
 ### What each assistant gets
 
-The four skills are written as [Agent Skills](https://agentskills.io/specification.md): one folder for each, with a `SKILL.md` inside, exactly as `topo agent <name>` prints it. An assistant reads only the name and description until a task matches, then loads the whole skill. One folder, `.agents/skills/`, is read by several assistants, and three have a folder of their own. The always-on rules go in the file each assistant reads first.
+The six skills are written as [Agent Skills](https://agentskills.io/specification.md): one folder for each, with a `SKILL.md` inside, exactly as `topo agent <name>` prints it. An assistant reads only the name and description until a task matches, then loads the whole skill. One folder, `.agents/skills/`, is read by several assistants, and three have a folder of their own. The always-on rules go in the file each assistant reads first.
 
-| Assistant | Always-on rules | The four skills |
+| Assistant | Always-on rules | The six skills |
 | --- | --- | --- |
 | GitHub Copilot (VS Code, Visual Studio, JetBrains) | a block in `.github/copilot-instructions.md` | `.agents/skills/` |
 | Claude Code | a block in `CLAUDE.md` | `.claude/skills/` |
@@ -38,7 +38,7 @@ The four skills are written as [Agent Skills](https://agentskills.io/specificati
 | Gemini CLI and Code Assist | a block in `GEMINI.md` | `.agents/skills/` |
 | Anything that reads `AGENTS.md` (Codex, OpenCode, the Copilot coding agent and others) | a block in `AGENTS.md` | `.agents/skills/` |
 
-The four skills are **scan-repository**, which reads a codebase and drafts a workspace, **draw-architecture**, which writes and exports one, **check-architecture**, which checks it, and **write-architecture-docs**, which writes the words that go with the pictures. It builds on the `markdown` export, uses only names found in the model or the code, and marks anything it inferred.
+The six skills are **scan-repository**, which reads a codebase and drafts a workspace, **draw-architecture**, which writes and exports one, **check-architecture**, which checks it, **import-bills**, which reads a software, hardware or cryptographic bill of materials and writes the rules that check it, **review-compliance**, which reads the Compliance picture and explains each red and amber with its evidence, and **write-architecture-docs**, which writes the words that go with the pictures. It builds on the `markdown` export, uses only names found in the model or the code, and marks anything it inferred.
 
 Your own text is safe. In a file you also write in, such as `AGENTS.md`, Topologue adds one marked block and changes only that block when you run it again. A file of yours with the same name as one of ours is left alone unless you add `--force`.
 
