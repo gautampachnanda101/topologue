@@ -70,13 +70,13 @@ function layout(g: Drawable, dx: number, dy: number, crossings?: (at: Map<string
     const rows = Math.ceil(Math.sqrt(g.nodes.length));
     g.nodes.forEach((n, i) => depth.set(n.id, Math.floor(i / rows)));
   }
-  // Architecture layers: each layer is a band, and its boxes go side by side in it, five to a row.
+  // Architecture layers: each layer is a band, and its boxes go side by side in it, five to a row, or in the column they ask for.
   if (g.layered) {
     const seen = new Map<string | undefined, number>();
     for (const n of g.nodes) {
       const key = n.chain?.at(-1)?.path, at = seen.get(key) ?? 0;
       seen.set(key, at + 1);
-      depth.set(n.id, at % 5);
+      depth.set(n.id, n.column ?? at % 5);
     }
   }
   const columns = [...new Set(depth.values())].sort((a, b) => a - b);

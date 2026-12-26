@@ -13,6 +13,8 @@ export interface GNode {
   external: boolean;
   /** Label of the enclosing boundary (C4 scope or deployment node). */
   group?: string;
+  /** In a layered picture: the column of the box inside its band. Boxes without one are dealt out five to a row. */
+  column?: number;
   /** Owning pod or team, used for swimlanes. */
   lane: string;
   /** Shape name (database, queue, region, …) that decides which icon is drawn. */

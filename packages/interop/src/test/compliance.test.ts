@@ -158,6 +158,8 @@ describe('compliance: icons, details and drill-down', () => {
     assert.equal(data.targets!.length, data.lines.length);
     const crypto = compliancePicture(load('system s "S" {\n  container a "A" { tags [quantum-safe, bill-of-materials] }\n  container b "B" { tags [bill-of-materials] }\n}\n'))!.nodes.find((n) => n.label === 'S')!;
     assert.deepEqual(crypto.sections!.find((x) => /^Data that counts/.test(x.title))!.lines, ['A: quantum safe', 'B: listed in a bill of materials']);
+    const licence = compliancePicture(load('system s "S" {\n  container a "A" { tags [licence-apache-2-0, licence-gpl-3-0-only, licence-mit] }\n}\n'))!.nodes.find((n) => n.label === 'S')!;
+    assert.deepEqual(licence.sections!.find((x) => /^Data that counts/.test(x.title))!.lines, ["A: licence apache-2.0, licence gpl-3.0-only, licence mit"]);
   });
 
   it('says which imported bill a part came from, and shows the data behind a team or organisation too', () => {
@@ -237,10 +239,11 @@ describe('compliance: names and order', () => {
 describe('compliance: the picture and the exports', () => {
   const m = loadWorkspace(join(repo, 'examples/compliance-status'));
 
-  it('puts the roll-up first, then red, amber, green, in that order, and each tile says its status in words', () => {
+  it('puts the roll-up first, then one band of systems with a column for red, amber and green, in that order, and each tile says its status in words', () => {
     const d = compliancePicture(m)!;
     const bands = [...new Set(d.nodes.map((n) => n.chain![0]!.label))];
-    assert.deepEqual(bands, ['By organisation and team', 'RED: 1 system', 'AMBER: 1 system', 'GREEN: 1 system']);
+    assert.deepEqual(bands, ['By organisation and team', 'Systems: 1 red · 1 amber · 1 green']);
+    assert.deepEqual(['Payments', 'Storefront', 'Search'].map((l) => d.nodes.find((n) => n.label === l)!.column), [0, 1, 2]);
     const word = (label: string) => d.nodes.find((n) => n.label === label)!;
     assert.equal(word('Payments').technology, 'RED');
     assert.equal(word('Storefront').technology, 'AMBER');
@@ -250,6 +253,13 @@ describe('compliance: the picture and the exports', () => {
     assert.equal(word('Web pod').technology, 'AMBER');
     assert.deepEqual(d.nodes.filter((n) => n.chain![0]!.label === 'By organisation and team').map((n) => n.label), ['Acme Commerce', 'Payments pod', 'Web pod']);
     assert.ok(Object.values(STATUS_WORDS).every((w) => w === w.toUpperCase()));
+  });
+
+  it('spreads a status with many systems over several columns, so the board does not grow into one tall strip', () => {
+    const many = Array.from({ length: 20 }, (_, i) => `system s${String(i).padStart(2, '0')} "S${i}" {\n  container c "C"\n}`).join('\n');
+    const columns = compliancePicture(load(many))!.nodes.map((n) => n.column);
+    assert.deepEqual([...new Set(columns)].sort(), [0, 1, 2, 3]);
+    assert.equal(columns.filter((c) => c === 0).length, 5);
   });
 
   it('names a reason on every red and amber tile, and none on a green one', () => {
@@ -263,7 +273,8 @@ describe('compliance: the picture and the exports', () => {
     const d = compliancePicture(load(`${ORG}system s "S" {\n  owner e.o.d.red-pod\n  container c "C"\n}\n`))!;
     const s = d.nodes.find((n) => n.label === 'S')!;
     assert.equal(s.technology, 'NOT CHECKED');
-    assert.equal(s.chain![0]!.label, 'NOT CHECKED: 1 system');
+    assert.equal(s.chain![0]!.label, 'Systems: 1 not checked');
+    assert.equal(s.column, 0);
     assert.ok(s.rows!.includes('No rule applies and nothing was read'));
     assert.equal(s.description, 'No rule applies and nothing was read');
     const table = exportModel(load(`${ORG}system s "S" {\n  owner e.o.d.red-pod\n  container c "C"\n}\n`), 'markdown').files['architecture.md']!;
