@@ -12,7 +12,7 @@ topo export examples/compliance-status --format svg --out pictures
 topo serve examples/compliance-status
 ```
 
-In the editor it is under **Views**, with the other catalogues. In the picture, the top band is the roll-up for each organisation and each pod or team. Under it is a band for each status that is there, worst first: red, amber, green, not checked. A tile for each system says who owns it and, for every red and amber, why. Every tile says RED, AMBER, GREEN or NOT CHECKED in words, so colour is never the only signal. Each status also has an icon of its own shape: an octagon with a cross for red, a triangle for amber, a ring with a tick for green and a ring with a dash for not checked. A bank marks an organisation and a group of people marks a pod or team.
+In the editor it is under **Views**, with the other catalogues. In the picture, the top band is the roll-up for each organisation and each pod or team. Under it is one band of systems, headed by the count (for example "Systems: 1 red · 1 amber · 1 green"), with a column for each status, worst on the left: red, amber, green, not checked. A tile for each system says who owns it and, for every red and amber, why. Every tile says RED, AMBER, GREEN or NOT CHECKED in words, so colour is never the only signal. Each status also has an icon of its own shape: an octagon with a cross for red, a triangle for amber, a ring with a tick for green and a ring with a dash for not checked. A bank marks an organisation and a group of people marks a pod or team.
 
 ## Drill down
 

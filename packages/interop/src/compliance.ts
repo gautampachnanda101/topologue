@@ -101,15 +101,17 @@ const reasonRows = (list: Finding[], max: number): string[] => {
   const lines = list.map((f) => `${f.status === 'red' ? 'Red' : 'Amber'}: ${f.text}`);
   const shown = lines.slice(0, max);
   if (lines.length > shown.length) shown.push(`… and ${lines.length - shown.length} more`);
-  return shown.flatMap((line) => wrap(line, 30));
+  return shown.flatMap((line) => wrap(line, WIDTH));
 };
 /** A line in the panel that opens an element in the view that draws it. */
 const target = (e: Element): string => clean(`${e.path}|${e.title ?? e.id}`);
 type Sections = NonNullable<GNode['sections']>;
 
 /** The data that counts toward a rating, as one line a part: a library with its licence and vulnerability, a cipher with its quantum level. */
-const said = (tags: string[]): string => tags.filter((t) => t !== 'bill-of-materials').map((t) => t.replace(/^severity-(.+)$/, '$1 vulnerability').replaceAll('-', ' ')).join(', ');
+const said = (tags: string[]): string => tags.filter((t) => t !== 'bill-of-materials').map((t) => /^licence-/.test(t) ? t.replace('licence-', 'licence ').replace(/(\d)-(?=\d)/g, '$1.') : t.replace(/^severity-(.+)$/, '$1 vulnerability').replaceAll('-', ' ')).join(', ');
 
+/** How many characters of a line fit inside a tile. */
+const WIDTH = 26;
 const SHOWN = 100;
 /**
  * The linked data that counts toward a rating: every part of the given systems that a bill of materials or a cryptographic bill
@@ -117,7 +119,7 @@ const SHOWN = 100;
  */
 function counted(model: Model, ev: Evidence, systems: Element[], named: boolean): Sections[number] | undefined {
   const owner = new Map(systems.map((x) => [x.path, x]));
-  const read = [...model.elements.values()].filter((e) => owner.has(systemOf(e) ?? '') && ev.checked.has(e.path)).sort((a, b) => byPath(a.path, b.path));
+  const read = [...model.elements.values()].filter((e) => owner.has(systemOf(e) ?? '') && ev.checked.has(e.path) && !(e.kind === 'system' && !said(ev.checked.get(e.path)!))).sort((a, b) => byPath(a.path, b.path));
   if (!read.length) return undefined;
   const shown = read.slice(0, SHOWN);
   const lines = shown.map((e) => clean(`${named ? `${label(owner.get(systemOf(e)!)!)} · ` : ''}${label(e)}: ${said(ev.checked.get(e.path)!) || 'listed in a bill of materials'}${e.workspace ? ` (from ${e.workspace})` : ''}`));
@@ -171,21 +173,25 @@ function rollupTiles(model: Model, systems: Element[], standings: Map<string, St
 /** The tiles of one status band: a system with its owner, its reasons, and the panel to drill into. */
 function systemTiles(model: Model, systems: Element[], standings: Map<string, Standing>, ev: Evidence, first: number): GNode[] {
   const tiles: GNode[] = [];
+  // One band for every system, with a column for each status, worst on the left, so that the counts read straight across.
+  const band = `Systems: ${tally(systems.map((sys) => standings.get(sys.path)!.status))}`;
+  const chain = [{ label: band, path: 'compliance#1-systems' }];
+  // A status with many systems takes more than one column, so the board grows wide as well as tall and stays a sensible shape.
+  const rows = Math.max(4, Math.ceil(Math.sqrt(systems.length)));
+  let base = 0;
   for (const status of STATUSES) {
-    const here = systems.filter((sys) => standings.get(sys.path)!.status === status);
-    const band = `${STATUS_WORDS[status]}: ${plural(here.length, 'system')}`;
-    // The bands are drawn in the order of their paths, so the numbers keep them as roll-up, red, amber, green, not checked.
-    const chain = [{ label: band, path: `compliance#${STATUSES.indexOf(status) + 1}-${status}` }];
-    for (const sys of here) {
+    const here = systems.filter((x) => standings.get(x.path)!.status === status);
+    for (const [i, sys] of here.entries()) {
       const s = standings.get(sys.path)!, owner = sys.owner ? model.elements.get(sys.owner) : undefined, org = sys.org ? model.elements.get(sys.org) : undefined;
       const who = owner ? [label(owner), ...(org ? [label(org)] : [])].join(' · ') : 'No owner';
       tiles.push({
         id: `n${first + tiles.length}`, path: sys.path, label: label(sys), kind: 'system', technology: STATUS_WORDS[status], description: status === 'grey' ? NOT_CHECKED : clean(s.findings.map((f) => f.text).join('; ')),
-        external: false, lane: owner ? label(owner) : '', shape: STATUS_ICONS[status], icon: sys.icon, tint: STATUS_TINTS[status],
-        rows: [...wrap(who, 30), ...(s.findings.length ? reasonRows(s.findings, 4) : [status === 'grey' ? NOT_CHECKED : 'Nothing is wrong'])],
+        external: false, lane: owner ? label(owner) : '', shape: STATUS_ICONS[status], icon: sys.icon, tint: STATUS_TINTS[status], column: base + Math.floor(i / rows),
+        rows: [...wrap(who, WIDTH), ...(s.findings.length ? reasonRows(s.findings, 4) : [status === 'grey' ? NOT_CHECKED : 'Nothing is wrong'])],
         sections: systemSections(model, sys, s, ev), group: band, chain,
       });
     }
+    base += Math.ceil(here.length / rows);
   }
   return tiles;
 }
