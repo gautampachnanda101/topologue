@@ -14,6 +14,8 @@ const FILES = {
   'skills/draw-architecture/SKILL.md': 'agent-kit/skills/draw-architecture/SKILL.md',
   'skills/check-architecture/SKILL.md': 'agent-kit/skills/check-architecture/SKILL.md',
   'skills/write-architecture-docs/SKILL.md': 'agent-kit/skills/write-architecture-docs/SKILL.md',
+  'skills/import-bills/SKILL.md': 'agent-kit/skills/import-bills/SKILL.md',
+  'skills/review-compliance/SKILL.md': 'agent-kit/skills/review-compliance/SKILL.md',
 };
 
 /** Examples that are not embedded: the icon catalogue is 130 KB of generated boxes, and `topo icons` draws every icon anyway. */

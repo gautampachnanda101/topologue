@@ -56,4 +56,4 @@ Architecture docs in prose follow the same rule as the diagrams: nothing that yo
 - The language, for the program you have: `topo language` (the repository copy is `docs/dsl.md`)
 - Every command and option: `docs/reference/cli.md`
 - Working examples for every kind of reader: `examples/`
-- The four skills in this kit: `skills/scan-repository` (read a codebase), `skills/draw-architecture` (write and export), `skills/check-architecture` (check and report) and `skills/write-architecture-docs` (write the words that go with the pictures)
+- The six skills in this kit: `skills/scan-repository` (read a codebase), `skills/draw-architecture` (write and export), `skills/check-architecture` (check and report), `skills/import-bills` (read a bill of materials), `skills/review-compliance` (explain red, amber and green) and `skills/write-architecture-docs` (write the words that go with the pictures)

@@ -262,6 +262,8 @@ const AGENT_ITEMS: Record<string, [string, string]> = {
   'draw-architecture': ['skills/draw-architecture/SKILL.md', 'write a workspace and export the pictures'],
   'check-architecture': ['skills/check-architecture/SKILL.md', 'check a workspace and committed diagrams'],
   'write-architecture-docs': ['skills/write-architecture-docs/SKILL.md', 'write plain, grounded architecture docs from a workspace and the code'],
+  'import-bills': ['skills/import-bills/SKILL.md', 'read a software or cryptographic bill and write the rules that check it'],
+  'review-compliance': ['skills/review-compliance/SKILL.md', 'read the Compliance picture, explain each red and amber with its evidence, and propose the fix'],
 };
 
 /** `topo agent`: the steering and skills for an AI agent, as they belong to this version of the program. */

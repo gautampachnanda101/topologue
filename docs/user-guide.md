@@ -618,7 +618,7 @@ It lists each file as `missing` or `out of date` and exits 1 if any differ. Use 
 
 ### Let an AI assistant draw for you
 
-`topo agent install` puts the standing rules and the four skills where your AI assistant reads them, so you do not copy files by hand. Run it in your repository:
+`topo agent install` puts the standing rules and the six skills where your AI assistant reads them, so you do not copy files by hand. Run it in your repository:
 
 ```sh
 topo agent install
@@ -626,7 +626,7 @@ topo agent install
 
 It looks for the assistants the folder already uses (a `.cursor` folder, a `CLAUDE.md`, a `.github/copilot-instructions.md` and so on) and sets those up. If it finds none, it writes `AGENTS.md`, which most assistants read. To choose, name them: `topo agent install --for copilot,cursor`, or `--for all`. `topo agent assistants` lists them: GitHub Copilot, Claude Code, Cursor, Kiro, Windsurf, Cline, Gemini, and any tool that reads `AGENTS.md`.
 
-The four skills are written as Agent Skills, one folder each with a `SKILL.md`: in `.agents/skills/` for Copilot, Cursor, Windsurf, Gemini and anything that reads `AGENTS.md`, and in `.claude/skills/`, `.kiro/skills/` and `.cline/skills/` for Claude Code, Kiro and Cline. The always-on rules go in the file each one reads first, such as `AGENTS.md` or `.cursor/rules/topologue.mdc`. In files you also write in, Topologue keeps to one marked block and never changes your text around it.
+The six skills are written as Agent Skills, one folder each with a `SKILL.md`: in `.agents/skills/` for Copilot, Cursor, Windsurf, Gemini and anything that reads `AGENTS.md`, and in `.claude/skills/`, `.kiro/skills/` and `.cline/skills/` for Claude Code, Kiro and Cline. The always-on rules go in the file each one reads first, such as `AGENTS.md` or `.cursor/rules/topologue.mdc`. In files you also write in, Topologue keeps to one marked block and never changes your text around it.
 
 ```sh
 topo agent install --for all --dry-run   # see every file, write nothing
