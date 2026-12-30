@@ -63,6 +63,8 @@ Commands
 What to do with each export format is in the guide: ${GUIDE}
 `;
 
+export { render, type RenderResult } from './render.js';
+
 export interface Io {
   out: (text: string) => void;
   err: (text: string) => void;

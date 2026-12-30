@@ -108,6 +108,7 @@ nav:
   - Reference:
       - The command line: reference/cli.md
       - Export formats: reference/formats.md
+      - Draw from code: reference/library.md
       - The Topo language: dsl.md
       - Complete user guide: user-guide.md
       - What is built and what is planned: reference/status.md
