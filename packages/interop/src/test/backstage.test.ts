@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { backstageName, fromBackstage, toBackstage } from '../index.js';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadWorkspace } from '@topologue/core';
@@ -196,5 +198,25 @@ describe('the references in an exported catalog', () => {
     const known = new Set([...own, ...retail.map(ref)]);
     const dangling = retail.flatMap((e) => refsOf(e).filter((r) => !known.has(r)).map((r) => `${ref(e)} -> ${r}`));
     assert.deepEqual(dangling, []);
+  });
+});
+
+describe('the workspace uuid in the Backstage export', () => {
+  const withWorkspace = (header: string) => {
+    const dir = mkdtempSync(join(tmpdir(), 'topo-uuid-'));
+    try {
+      writeFileSync(join(dir, 'workspace.topo'), `${header}\nteam core "Core"\nsystem shop "Shop" { owner core }\n`);
+      return parseAllDocuments(toBackstage(loadWorkspace(dir)).files['catalog-info.yaml']!).map((d) => d.toJS() as { metadata: { annotations: Record<string, string> } });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+
+  it('puts topologue.dev/workspace on every entity when the workspace has a uuid, so a plugin finds the export however the folder moves', () => {
+    const entities = withWorkspace('workspace shop "Shop" {\n  uuid "3F2B8C1E-5D4A-4E6B-9C7D-1A2B3C4D5E6F"\n}');
+    assert.ok(entities.length > 0);
+    for (const e of entities) assert.equal(e.metadata.annotations['topologue.dev/workspace'], '3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f');
+  });
+
+  it('leaves it out when the workspace has none', () => {
+    for (const e of withWorkspace('workspace shop "Shop"')) assert.equal('topologue.dev/workspace' in e.metadata.annotations, false);
   });
 });

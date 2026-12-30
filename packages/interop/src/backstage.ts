@@ -38,6 +38,7 @@ export function toBackstage(model: Model, options: { namespace?: string; include
   const include = (e: Element) => options.includeImported || !e.readOnly;
   const meta = (e: Element, extra: Record<string, unknown> = {}) => {
     const annotations: Record<string, string> = { 'topologue.dev/path': e.path, 'topologue.dev/source': `${e.location.file}` };
+    if (model.workspace.uuid) annotations['topologue.dev/workspace'] = model.workspace.uuid;
     if (e.icon) annotations['topologue.dev/icon'] = e.icon;
     const stand = standing.get(e.path);
     if (stand) {
