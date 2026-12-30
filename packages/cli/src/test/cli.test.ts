@@ -3,10 +3,11 @@ import { spawnSync } from 'node:child_process';
 import type { Server } from 'node:http';
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { EXAMPLES, KIT } from '../kit.js';
+import { createHash } from 'node:crypto';
+import { EXAMPLES, KIT, VERSION } from '../kit.js';
 import { topoHome } from '../home.js';
 import { inside, run } from '../index.js';
 
@@ -242,6 +243,83 @@ describe('topo check', () => {
     assert.equal(topo('export', security, '--format', 'all', '--out', dir).code, 0);
     const result = topo('check', security, '--against', dir, '--format', 'all');
     assert.equal(result.code, 0, result.err);
+  }));
+
+  it('writes manifest.json beside an export: the workspace, the source with its hashes, and every file written', () => inTemp((dir) => {
+    const sha = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
+    assert.equal(topo('export', security, '--format', 'svg,mermaid', '--out', dir).code, 0);
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+    assert.equal(manifest.schema, 'topologue-manifest/1');
+    assert.deepEqual(manifest.workspace, { id: 'security-architecture', uuid: null, title: 'Payments security architecture' });
+    // Where the source is, from the folder that holds the manifest, so a reader can find it from there.
+    assert.equal(manifest.source.root, relative(dir, security).split(sep).join('/'));
+    assert.deepEqual(manifest.tool, { name: 'topo', version: VERSION });
+    assert.deepEqual(manifest.formats, ['svg', 'mermaid']);
+    // The source: each file with the hash of its text (line endings as LF), and one hash over them all.
+    const source = readFileSync(join(security, 'workspace.topo'), 'utf8').replace(/\r\n/g, '\n');
+    assert.deepEqual(manifest.source.files, [{ path: 'workspace.topo', sha256: sha(source) }]);
+    assert.equal(manifest.source.sha256, sha(`workspace.topo\n${sha(source)}\n`));
+    // Every file written is listed once, by the path under the folder, with the hash of its bytes. The manifest does not list itself.
+    assert.ok(manifest.files.length > 0);
+    for (const f of manifest.files) {
+      assert.ok(['svg', 'mermaid'].includes(f.format), f.format);
+      assert.ok(f.path.startsWith(`${f.format}/`), f.path);
+      assert.equal(f.sha256, sha(readFileSync(join(dir, f.path))));
+    }
+    assert.equal(manifest.files.some((f: { path: string }) => f.path === 'manifest.json'), false);
+    assert.equal(new Set(manifest.files.map((f: { path: string }) => f.path)).size, manifest.files.length);
+    // Nothing in it depends on the time or the machine, so the same workspace gives the same manifest.
+    const again = join(dir, '..', `${dir.split('/').pop()}-again`);
+    try {
+      assert.equal(topo('export', security, '--format', 'svg,mermaid', '--out', again).code, 0);
+      assert.equal(readFileSync(join(again, 'manifest.json'), 'utf8'), readFileSync(join(dir, 'manifest.json'), 'utf8'));
+    } finally { rmSync(again, { recursive: true, force: true }); }
+  }));
+
+  it('lists every source file of a workspace that imports others, sorted by path, and hashes them together', () => inTemp((dir) => {
+    const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+    assert.equal(topo('export', retail, '--format', 'mermaid', '--out', dir).code, 0);
+    const { source } = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+    const paths: string[] = source.files.map((f: { path: string }) => f.path);
+    assert.ok(paths.length > 1 && paths.includes('workspace.topo') && paths.includes('systems/shop.topo'), paths.join());
+    assert.deepEqual(paths, [...paths].sort());
+    assert.equal(source.sha256, sha(source.files.map((f: { path: string; sha256: string }) => `${f.path}\n${f.sha256}\n`).join('')));
+  }));
+
+  it('names a workspace that has no workspace block after its folder, and hashes the same text whatever the line endings', () => inTemp((dir) => {
+    const lines = 'system shop "Shop"\n';
+    const lf = join(dir, 'lf-shop'), crlf = join(dir, 'crlf-shop'), titled = join(dir, 'titled');
+    for (const [folder, text] of [[lf, lines], [crlf, lines.replace(/\n/g, '\r\n')], [titled, 'workspace only-id\nsystem shop "Shop"\n']] as const) {
+      mkdirSync(folder);
+      writeFileSync(join(folder, 'workspace.topo'), text);
+    }
+    const read = (folder: string) => {
+      const out = join(dir, `out-${folder.split('/').pop()}`);
+      assert.equal(topo('export', folder, '--format', 'mermaid', '--out', out).code, 0);
+      return JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+    };
+    assert.deepEqual(read(lf).workspace, { id: 'lf-shop', uuid: null, title: 'lf-shop' });
+    assert.equal(read(lf).source.files[0].sha256, read(crlf).source.files[0].sha256);
+    assert.deepEqual(read(titled).workspace, { id: 'only-id', uuid: null, title: 'only-id' });
+    // The workspace's own uuid is recorded, in lower case, and the source folder is the one that holds it.
+    const named = join(dir, 'named');
+    mkdirSync(named);
+    writeFileSync(join(named, 'workspace.topo'), 'workspace n "N" {\n  uuid "3F2B8C1E-5D4A-4E6B-9C7D-1A2B3C4D5E6F"\n}\n');
+    assert.equal(read(named).workspace.uuid, '3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f');
+    assert.equal(read(named).source.root, '../named');
+    // Exported into the workspace's own folder, the source is right there.
+    assert.equal(topo('export', named, '--format', 'mermaid', '--out', named).code, 0);
+    assert.equal(JSON.parse(readFileSync(join(named, 'manifest.json'), 'utf8')).source.root, '.');
+  }));
+
+  it('lists a single format straight under the folder in the manifest, and writes none when nothing goes to a folder', () => inTemp((dir) => {
+    assert.equal(topo('export', security, '--format', 'png', '--out', dir).code, 0);
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
+    assert.deepEqual(manifest.formats, ['png']);
+    for (const f of manifest.files) assert.ok(!f.path.includes('/'), f.path);
+    const printed = topo('export', security, '--format', 'mermaid', '--view', 'landscape');
+    assert.equal(existsSync(join(dir, '..', 'manifest.json')), false);
+    assert.ok(printed.code === 0 || printed.code === 1);
   }));
 
   it('needs --format with --against, refuses --against with a bad format, and refuses stray arguments', () => {
