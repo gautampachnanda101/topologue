@@ -8,6 +8,7 @@ import { EXPORT_FORMATS, exportModel, importBom, type ExportFormat } from '@topo
 import { startServer, workspacesIn } from './serve.js';
 import { EXAMPLES, KIT, VERSION } from './kit.js';
 import { GUIDE, NEXT_STEP } from './steps.js';
+import { MANIFEST_NAME, hashOf, manifestFor, type ListedFile } from './manifest.js';
 import { PAGES, START, render, suggest } from './help.js';
 import { styler, wantsColour, type Style } from './style.js';
 import { initHome, readConfig, topoHome } from './home.js';
@@ -130,6 +131,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
 
   let failed = 0;
   const written: ExportFormat[] = [];
+  const listed: ListedFile[] = [];
   for (const format of formats) {
     try {
       const result = exportModel(model, format, { view: values.view });
@@ -149,6 +151,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
           mkdirSync(dirname(path), { recursive: true });
           writeFileSync(path, data);
           io.out(join(values.out, formats.length > 1 ? format : '', name) + '\n');
+          listed.push({ format, path: (formats.length > 1 ? `${format}/` : '') + name, sha256: hashOf(data) });
         }
         written.push(format);
       }
@@ -157,8 +160,11 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
       io.err(`topo: ${format}: ${(error as Error).message}\n`);
     }
   }
+  const manifested = written.length > 0 && values.out !== undefined;
+  if (manifested) writeFileSync(join(resolve(values.out!), MANIFEST_NAME), manifestFor(model, VERSION, written, listed, resolve(values.out!)));
   if (written.length && written.length <= 3) for (const f of written) io.err(`Next: ${f}: ${NEXT_STEP[f]}\n`);
   else if (written.length) io.err('Next: run `topo formats` to see what to do with each format, or read ' + GUIDE + '\n');
+  if (manifested) io.err(`Wrote ${join(values.out!, MANIFEST_NAME)}: what is in this folder and the source it came from.\n`);
   return failed ? 1 : 0;
 }
 
