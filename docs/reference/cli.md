@@ -21,6 +21,8 @@ topo export [workspace] --format <format>[,<format>â€¦] [--view <id>] [--out <di
 - `--view` draws one view.
 - `--out` is needed for formats that write files.
 
+With `--out`, export also writes `manifest.json` beside the files. It says which workspace the folder is from (its `id`, its `uuid` and its title), the formats and the SHA-256 of every file written, and the source files the export was made from with a hash of each. It holds no date, so the same workspace always gives the same manifest. A tool that reads the folder, such as a Backstage plugin, uses it to find the workspace and to tell whether the export is out of date. If the workspace has no `uuid`, export suggests `topo uuid`.
+
 ## `check`
 
 ```sh
@@ -28,6 +30,16 @@ topo check [workspace] [--strict] [--against <dir> --format <format>[,<format>â€
 ```
 
 Lists the errors and warnings in the workspace, including your `rule` blocks. Exit code 1 on an error, or on a warning with `--strict`. With `--against`, it also exports the formats and fails if a file in the folder is missing or differs, so a pipeline can catch diagrams that are out of date.
+
+With `--against`, `check` also compares `manifest.json`, so a change to a `.topo` file that leaves the pictures the same still shows as out of date. A folder with no manifest is not failed for lacking one.
+
+## `uuid`
+
+```sh
+topo uuid [workspace]
+```
+
+Gives the workspace a `uuid`: a name that never changes, even when you move the folder or rename the workspace. It writes `uuid "<new id>"` into the `workspace` block and prints the id. If the workspace already has one it prints it and changes nothing. It stops without writing when the workspace has errors or has no `workspace` block. Commit the change.
 
 ## `formats`
 
