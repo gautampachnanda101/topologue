@@ -449,9 +449,9 @@ One MCP server, shipped as an npm package and a standalone binary, over stdio an
 
 ## 12. Backstage
 
-`@topologue/backstage-plugin` is the only package to install. It bundles all parsers, layout and rendering (no CDN loads, so it works air-gapped) and depends only on what every Backstage app already has (the frontend framework and the catalog). It doesn't need `@backstage/plugin-api-docs`; if that plugin is present, an optional subpath export also upgrades its definition widget.
+**Status: planned.** The plugin is built in the `backstage-plugins` repository, as `@gpachnanda/plugin-topologue` with a `-backend` and a `-common` package, under the Apache-2.0 licence. It reads only what `topo export` writes and commits: it never runs `topo`, and it contains no code from this repository, so the licences stay apart.
 
-It provides an entity tab (schema graph, tree, C4), a catalog-wide workspace graph page, a "uses / used by" card, derived C4 views on system pages, and "Propose change" (FR-28). Standalone JSON Schema is registered as `spec.type: jsonschema` on an ordinary API entity. Where the instance has an actions/MCP registry, the plugin registers its tools there too (optional).
+It finds a workspace by the `topologue.dev/workspace` annotation, which is the workspace `uuid` and never changes, then reads `manifest.json` from the export folder. The manifest records a hash of the source, so the plugin can say when an export is out of date, or say it cannot tell. The built parts today are `topo uuid`, `manifest.json`, the `topologue.dev/workspace` annotation and the manifest check in `topo check --against`. The entity tab, the system card and the gallery are not built.
 
 ## 13. Architecture views: C4, diagram types and decisions
 

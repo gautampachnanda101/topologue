@@ -32,6 +32,7 @@ Topo **does not replace** OpenAPI, AsyncAPI or JSON Schema. Contracts stay in th
 // workspace.topo: the root of a workspace
 workspace acme-retail "Acme Retail architecture" {
   version "2026.11"
+  uuid "3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f"   // an id that never changes; topo uuid writes it
   import "./org.topo"
   import "./systems/*.topo"
   import payments from "../acme-payments"          // another workspace (local path)
