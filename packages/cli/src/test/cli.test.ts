@@ -598,3 +598,48 @@ describe('topo uuid', () => {
     });
   });
 });
+
+describe('topo check --against and the manifest', () => {
+  const security = join(resolve(dirname(fileURLToPath(import.meta.url)), '../../../..'), 'examples/security-architecture');
+  const exportTo = (ws: string, dir: string) => assert.equal(topo('export', ws, '--format', 'svg', '--out', dir).code, 0);
+  const copyOf = (dir: string) => { const ws = join(dir, 'ws'); cpSync(security, ws, { recursive: true }); return ws; };
+
+  it('counts the manifest as one of the files it compares, and passes when it is current', () => inTemp((dir) => {
+    const out = join(dir, 'out');
+    exportTo(security, out);
+    const result = topo('check', security, '--against', out, '--format', 'svg');
+    assert.equal(result.code, 0, result.out + result.err);
+    const files = readdirSync(out).filter((f) => f.endsWith('.svg')).length;
+    assert.match(result.out, new RegExp(`All ${files + 1} diagram files`));
+  }));
+
+  it('fails when the manifest is out of date, is not JSON, or lists a format that does not exist', () => inTemp((dir) => {
+    const out = join(dir, 'out');
+    exportTo(security, out);
+    const path = join(out, 'manifest.json');
+    const good = readFileSync(path, 'utf8');
+    for (const bad of [good.replace('"topologue-manifest/1"', '"topologue-manifest/9"'), 'not json', JSON.stringify({ ...JSON.parse(good), formats: ['svg', 'visio'] }, null, 2) + '\n', '{"formats":"svg"}']) {
+      writeFileSync(path, bad);
+      const result = topo('check', security, '--against', out, '--format', 'svg');
+      assert.equal(result.code, 1, bad);
+      assert.match(result.out, /out of date: manifest\.json/);
+    }
+  }));
+
+  it('fails when the source changed, because the manifest records its hash, and says so for the manifest too', () => inTemp((dir) => {
+    const ws = copyOf(dir), out = join(dir, 'out');
+    exportTo(ws, out);
+    assert.equal(topo('check', ws, '--against', out, '--format', 'svg').code, 0);
+    appendFileSync(join(ws, 'workspace.topo'), '\n// a comment changes the source but not the pictures\n');
+    const result = topo('check', ws, '--against', out, '--format', 'svg');
+    assert.equal(result.code, 1);
+    assert.match(result.out, /out of date: manifest\.json/);
+  }));
+
+  it('still passes for a folder with no manifest, as exports from before it was added', () => inTemp((dir) => {
+    const out = join(dir, 'out');
+    exportTo(security, out);
+    rmSync(join(out, 'manifest.json'));
+    assert.equal(topo('check', security, '--against', out, '--format', 'svg').code, 0);
+  }));
+});
