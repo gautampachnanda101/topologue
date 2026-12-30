@@ -606,6 +606,10 @@ describe('the docs build installs only locked packages', () => {
     assert.match(install, /topo --version[^]*0\.1\.0-alpha/, 'the page shows what the version looks like');
     assert.ok(install.includes('npx @gpachnanda/topologue examples --out playground'), 'the page says how to run it without installing');
     assert.match(read('scripts/build-binary.mjs'), /bin: \{ topo: 'topo\.cjs' \}/, 'the npm package has one program, so npx knows which to run');
+    const builder = read('scripts/build-binary.mjs');
+    assert.match(builder, /main: 'topologue\.cjs'/, 'the npm package can be required as a library, which draws from text');
+    assert.match(builder, /files: \['topo\.cjs', 'topologue\.cjs', 'LICENSE'\]/, 'and the library is in the package');
+    assert.match(read('.github/workflows/release.yml'), /require\('\.\/npm-package'\)[^\n]*render/, 'the workflow checks that the package draws before it publishes');
     assert.match(read('CONTRIBUTING.md'), /Trusted Publisher[^]*no npm token is stored/, 'the release steps say how npm is set up');
     const boot = read('scripts/bootstrap-npm.sh');
     assert.match(boot, /set-release-version\.mjs/, 'the first npm version is built as the workflow builds it');

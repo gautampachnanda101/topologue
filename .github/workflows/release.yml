@@ -107,6 +107,8 @@ jobs:
           set -euo pipefail
           (cd npm-package && npm pkg set "version=${TAG#v}")
           node -e 'const v=require("./npm-package/package.json").version; if ("v"+v!==process.env.TAG) throw new Error("package version "+v+" is not "+process.env.TAG)'
+      - name: The package draws a picture from text, and requiring it runs no command
+        run: node -e "const t=require('./npm-package'); const r=t.render('workspace x \"X\"\n\nsystem x \"X\" {\n}\n'); if (typeof t.render!=='function'||!r.ok) throw new Error('render does not work')"
       - run: npm pack ./npm-package --dry-run
       - uses: actions/upload-artifact@v7
         with:
