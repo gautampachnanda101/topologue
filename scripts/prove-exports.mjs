@@ -132,7 +132,8 @@ for (const example of examples) {
     const run = spawnSync(process.execPath, [bin, 'export', join(repo, 'examples', example), '--format', 'all', '--out', out], { encoding: 'utf8' });
     if (run.status !== 0) { failures.push(`${example}: export failed: ${run.stderr.split('\n')[0]}`); continue; }
     const ctx = { example, catalogs: new Map() };
-    for (const format of readdirSync(out)) {
+    // each folder is a format; manifest.json beside them is not one
+    for (const format of readdirSync(out, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)) {
       const r = record(format), spec = CHECKS[format];
       for (const f of files(join(out, format))) {
         if (!spec || !spec.match.test(f)) continue;
