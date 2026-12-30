@@ -259,6 +259,18 @@ function uuidOf(workspace: string, io: Io, fail: (message: string) => number): n
   return 0;
 }
 
+/** Whether the manifest in an export folder is what topo export would write now, for the formats it lists. */
+function manifestCurrent(model: Model, path: string, folder: string): boolean {
+  let formats: unknown;
+  try { formats = (JSON.parse(readFileSync(path, 'utf8')) as { formats?: unknown }).formats; } catch { return false; }
+  if (!Array.isArray(formats) || !formats.every((f) => EXPORT_FORMATS.includes(f))) return false;
+  const listed: ListedFile[] = [];
+  for (const format of formats as ExportFormat[]) {
+    for (const [name, data] of filesOf(model, format)) listed.push({ format, path: (formats.length > 1 ? `${format}/` : '') + name, sha256: hashOf(data) });
+  }
+  return manifestFor(model, VERSION, formats as string[], listed, folder) === readFileSync(path, 'utf8');
+}
+
 function checkWorkspace(workspace: string, values: { strict?: boolean; against?: string; format?: string }, io: Io, fail: (message: string) => number): number {
   const formats = values.format === 'all' ? EXPORT_FORMATS : values.format?.split(',') as ExportFormat[] | undefined;
   if (values.against !== undefined && !formats) return fail('--against needs --format, to say which formats to compare');
@@ -284,6 +296,11 @@ function checkWorkspace(workspace: string, values: { strict?: boolean; against?:
         if (!existsSync(path)) { io.out(`missing: ${rel}\n`); stale++; }
         else if (!Buffer.from(data).equals(readFileSync(path))) { io.out(`out of date: ${rel}\n`); stale++; }
       }
+    }
+    const manifest = join(resolve(values.against), MANIFEST_NAME);
+    if (existsSync(manifest)) {
+      compared++;
+      if (manifestCurrent(model, manifest, resolve(values.against))) { /* matches */ } else { io.out(`out of date: ${MANIFEST_NAME}\n`); stale++; }
     }
     if (stale) code = fail(`${stale} of ${compared} diagram files do not match the workspace; run topo export again`);
     else io.out(`All ${compared} diagram files in ${values.against} match the workspace.\n`);
