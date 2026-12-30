@@ -33,6 +33,14 @@ Lists the errors and warnings in the workspace, including your `rule` blocks. Ex
 
 With `--against`, `check` also compares `manifest.json`, so a change to a `.topo` file that leaves the pictures the same still shows as out of date. A folder with no manifest is not failed for lacking one.
 
+## `scan`
+
+```sh
+topo scan [folder] [--strict]
+```
+
+Looks under a folder for every `workspace.topo` and every export folder with a `manifest.json`, the way a catalog looks for `catalog-info.yaml`. For each workspace it prints the id and the uuid, then each export folder and whether it is `current` or `out of date`. It reports as warnings a workspace with no uuid, one with no export, an export that is out of date, and an export whose workspace is not under the folder. It reports as errors a workspace with errors and two workspaces with the same uuid, which a copied folder causes. It exits 1 on an error, or on a warning with `--strict`. It skips folders that start with a dot and `node_modules`, and it writes nothing.
+
 ## `uuid`
 
 ```sh

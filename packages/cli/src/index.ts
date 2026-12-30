@@ -1,6 +1,6 @@
 /** `topo`: the Topologue command line. */
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { Server } from 'node:http';
 import { parseArgs } from 'node:util';
@@ -11,6 +11,7 @@ import { startServer, workspacesIn } from './serve.js';
 import { EXAMPLES, KIT, VERSION } from './kit.js';
 import { GUIDE, NEXT_STEP } from './steps.js';
 import { MANIFEST_NAME, hashOf, manifestFor, type ListedFile } from './manifest.js';
+import { scanFolder } from './scan.js';
 import { PAGES, START, render, suggest } from './help.js';
 import { styler, wantsColour, type Style } from './style.js';
 import { initHome, readConfig, topoHome } from './home.js';
@@ -31,6 +32,7 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo --version
        topo icons [--out <dir>]
        topo uuid [workspace]
+       topo scan [folder] [--strict]
 
   workspace   folder containing workspace.topo, or a .topo file (default: .)
   --format    ${EXPORT_FORMATS.join(', ')}, or all
@@ -46,6 +48,7 @@ Commands
   serve      open the editor in your browser, on this computer (port 4321)
   export     write the workspace as pictures, documents and diagram files
   check      list what is wrong in a workspace; exits 1, so a build can stop on it
+  scan       find the workspaces under a folder and say what each is missing
   uuid       give a workspace an identity that never changes, for tools that find it by that
 
   examples   the example workspaces that come with this program
@@ -112,6 +115,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   if (command === 'import') return importBill(positionals[1], positionals[2], values, io, fail);
   if (command === 'agent') return AGENT_ACTIONS.includes(positionals[1] ?? '') ? assistants(positionals[1]!, positionals[2], values, io, fail) : agent(positionals[1], positionals[2], values.out, io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
+  if (command === 'scan') return scan(resolve(workspace), values.strict === true, io, fail);
   if (command === 'uuid') return uuidOf(resolve(workspace), io, fail);
   if (command === 'check') return checkWorkspace(resolve(workspace), values, io, fail);
   let config;
@@ -231,6 +235,16 @@ function filesOf(model: Model, format: ExportFormat): [string, string | Uint8Arr
 }
 
 /** `topo check`: problems in the workspace and, with --against, diagrams that no longer match it. */
+/** topo scan: finds the workspaces under a folder and says what each is missing. */
+function scan(root: string, strict: boolean, io: Io, fail: (message: string) => number): number {
+  if (!existsSync(root) || !statSync(root).isDirectory()) return fail(`${root} is not a folder`);
+  const found = scanFolder(root, manifestCurrent);
+  for (const line of found.lines) io.out(line + '\n');
+  io.out(`${found.workspaces} workspace${found.workspaces === 1 ? '' : 's'}, ${found.errors} error${found.errors === 1 ? '' : 's'}, ${found.warnings} warning${found.warnings === 1 ? '' : 's'}\n`);
+  if (found.errors) return fail(`${found.errors} error${found.errors === 1 ? '' : 's'} found`);
+  return strict && found.warnings ? fail(`--strict: ${found.warnings} warning${found.warnings === 1 ? '' : 's'} found`) : 0;
+}
+
 /** topo uuid: gives the workspace an identity that never changes, even when it is moved or renamed. */
 function uuidOf(workspace: string, io: Io, fail: (message: string) => number): number {
   const model = loadWorkspace(workspace);

@@ -31,6 +31,13 @@ export const PAGES: Record<string, Page> = {
     examples: [['topo check', 'check this folder'], ['topo check --strict', 'fail on warnings too'], ['topo check --against diagrams --format svg', 'fail if diagrams/svg is out of date']],
     next: 'Fix what it lists, then run it again. topo export rewrites the diagrams.',
   },
+  scan: {
+    usage: 'topo scan [folder] [--strict]',
+    about: 'Looks under a folder, the way a catalog looks for catalog-info.yaml, for every workspace.topo and every export folder with a manifest.json. For each workspace it says its id and uuid, and whether it has an export and whether the export is current. It reports a workspace with errors, one with no uuid, one with no export, an export that is out of date, and two workspaces that share a uuid (a copied folder keeps it). It exits 1 on an error, or on a warning with --strict. It writes nothing.',
+    options: [['--strict', 'treat a warning as a failure']],
+    examples: [['topo scan', 'scan from this folder'], ['topo scan ~/code/shop --strict', 'fail on warnings too']],
+    next: 'Fix what it lists: topo uuid, then topo export.',
+  },
   uuid: {
     usage: 'topo uuid [workspace]',
     about: 'Gives the workspace a uuid: a name that never changes, even when you move the folder or rename the workspace. Tools such as the Backstage plugin find your exported diagrams by it. It writes uuid "<new id>" into the workspace block. If the workspace already has one, it prints it and changes nothing.',
