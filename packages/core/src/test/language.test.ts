@@ -111,6 +111,22 @@ describe('loading a workspace', () => {
     assert.ok(model.elements.has('a.b.deep'));
   });
 
+  it('reads the uuid of a workspace, in lower case, and refuses one that is not a UUID', () => {
+    const id = '3F2B8C1E-5D4A-4E6B-9C7D-1A2B3C4D5E6F';
+    const ok = load(`workspace w {\n  uuid "${id}"\n}\n`);
+    assert.equal(ok.workspace.uuid, id.toLowerCase());
+    assert.deepEqual(ok.diagnostics.map((d) => d.code), []);
+    for (const bad of ['uuid "not-a-uuid"', 'uuid 7', 'uuid', 'uuid "3f2b8c1e5d4a4e6b9c7d1a2b3c4d5e6f"']) {
+      const model = load(`workspace w {\n  ${bad}\n}\n`);
+      assert.deepEqual(model.diagnostics.map((d) => d.code), ['invalid-workspace-uuid'], bad);
+      assert.equal(model.workspace.uuid, undefined, bad);
+    }
+    assert.equal(load('workspace w\n').workspace.uuid, undefined);
+    // Only the workspace that is opened names the workspace. An imported one has its own.
+    const nested = load('workspace w {\n  import a from "../a"\n}\n', { '/a/workspace.topo': `workspace inner {\n  uuid "${id}"\n}\nsystem deep\n` });
+    assert.equal(nested.workspace.uuid, undefined);
+  });
+
   it('adds the element kinds a workspace declares', () => {
     const model = load('workspace w {\n  vocabulary {\n    element gateway group=software exports=backstage:Component\n    element guild\n    element "x"\n    other y\n  }\n}\ngateway g\nguild h\n');
     assert.equal(model.elements.get('g')!.group, 'software');

@@ -27,6 +27,8 @@ const DEFAULT_SHAPES: Record<string, string> = {
   region: 'region', zone: 'az', cluster: 'k8s-cluster', node: 'vm', database: 'database', function: 'function', deployment: 'cloud',
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Loads a workspace from a directory (containing `workspace.topo`) or a single `.topo` file. */
 export function loadWorkspace(path: string, options: LoadOptions = {}): Model {
   const fs = options.fs ?? nodeFileSystem;
@@ -136,6 +138,12 @@ function loadInto(
       for (const inner of st.body?.statements ?? []) {
         handleImport(inner);
         if (prefix === '' && inner.type === 'property' && inner.key === 'version') info.version = String(valueJSON(inner.values[0]));
+        if (prefix === '' && inner.type === 'property' && inner.key === 'uuid') {
+          const only = inner.values.length === 1 ? inner.values[0]! : undefined;
+          const text = only?.type === 'string' ? only.value : '';
+          if (UUID.test(text)) info.uuid = text.toLowerCase();
+          else diagnostics.push({ severity: 'error', code: 'invalid-workspace-uuid', message: 'The workspace uuid must be a UUID in quotes, such as uuid "3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f"', file, span: inner.keySpan });
+        }
         if (prefix === '' && inner.type === 'property' && inner.key === 'icons') info.icons = fs.resolve(fs.dirname(file), String(valueJSON(inner.values[0])));
       }
     }
@@ -233,7 +241,7 @@ class Builder {
       if (st.type === 'import') continue;
       if (st.type === 'element') {
         if (st.kind === 'workspace' || st.kind === 'vocabulary') {
-          if (st.kind === 'workspace' && st.body) this.visitStatements(lf, st.body.statements.filter((s) => s.type !== 'property' || s.key !== 'version'), scope, parent, context);
+          if (st.kind === 'workspace' && st.body) this.visitStatements(lf, st.body.statements.filter((s) => s.type !== 'property' || (s.key !== 'version' && s.key !== 'uuid')), scope, parent, context);
           continue;
         }
         this.visitElement(lf, st, scope, parent, context);
