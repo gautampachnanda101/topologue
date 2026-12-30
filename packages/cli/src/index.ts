@@ -170,6 +170,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   if (written.length && written.length <= 3) for (const f of written) io.err(`Next: ${f}: ${NEXT_STEP[f]}\n`);
   else if (written.length) io.err('Next: run `topo formats` to see what to do with each format, or read ' + GUIDE + '\n');
   if (manifested) io.err(`Wrote ${join(values.out!, MANIFEST_NAME)}: what is in this folder and the source it came from.\n`);
+  if (manifested && model.workspace.uuid === undefined) io.err('Tip: run `topo uuid` once and commit the change. A tool that reads this folder, such as the Backstage plugin, then finds it by that id even after files move.\n');
   return failed ? 1 : 0;
 }
 
