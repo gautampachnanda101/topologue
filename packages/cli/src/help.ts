@@ -31,6 +31,12 @@ export const PAGES: Record<string, Page> = {
     examples: [['topo check', 'check this folder'], ['topo check --strict', 'fail on warnings too'], ['topo check --against diagrams --format svg', 'fail if diagrams/svg is out of date']],
     next: 'Fix what it lists, then run it again. topo export rewrites the diagrams.',
   },
+  uuid: {
+    usage: 'topo uuid [workspace]',
+    about: 'Gives the workspace a uuid: a name that never changes, even when you move the folder or rename the workspace. Tools such as the Backstage plugin find your exported diagrams by it. It writes uuid "<new id>" into the workspace block. If the workspace already has one, it prints it and changes nothing.',
+    examples: [['topo uuid', 'give this folder\'s workspace a uuid'], ['topo uuid shop', 'the same for the workspace in shop']],
+    next: 'Commit the change. Then topo export writes the uuid into manifest.json.',
+  },
   formats: {
     usage: 'topo formats [format]',
     about: 'Says what to do with the files each export format writes: how to open it, or where to import it.',

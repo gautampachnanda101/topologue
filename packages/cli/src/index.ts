@@ -1,8 +1,10 @@
 /** `topo`: the Topologue command line. */
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { Server } from 'node:http';
 import { parseArgs } from 'node:util';
+import type { ElementStatement } from '@topologue/core';
 import { QUIET_SHAPES, SHAPES, check, formatDiagnostic, loadWorkspace, placeGlyph, tileColour, type Model } from '@topologue/core';
 import { EXPORT_FORMATS, exportModel, importBom, type ExportFormat } from '@topologue/interop';
 import { startServer, workspacesIn } from './serve.js';
@@ -28,6 +30,7 @@ const USAGE = `Usage: topo serve [workspace] [--port <number>]
        topo version
        topo --version
        topo icons [--out <dir>]
+       topo uuid [workspace]
 
   workspace   folder containing workspace.topo, or a .topo file (default: .)
   --format    ${EXPORT_FORMATS.join(', ')}, or all
@@ -43,6 +46,7 @@ Commands
   serve      open the editor in your browser, on this computer (port 4321)
   export     write the workspace as pictures, documents and diagram files
   check      list what is wrong in a workspace; exits 1, so a build can stop on it
+  uuid       give a workspace an identity that never changes, for tools that find it by that
 
   examples   the example workspaces that come with this program
   import     turn a software or cryptographic bill of materials (CycloneDX, SPDX) into a workspace
@@ -108,6 +112,7 @@ export function run(argv: string[], given: Io = { out: (t) => process.stdout.wri
   if (command === 'import') return importBill(positionals[1], positionals[2], values, io, fail);
   if (command === 'agent') return AGENT_ACTIONS.includes(positionals[1] ?? '') ? assistants(positionals[1]!, positionals[2], values, io, fail) : agent(positionals[1], positionals[2], values.out, io, fail);
   if (extra.length) return fail(`unexpected argument '${extra[0]}'`);
+  if (command === 'uuid') return uuidOf(resolve(workspace), io, fail);
   if (command === 'check') return checkWorkspace(resolve(workspace), values, io, fail);
   let config;
   try { config = readConfig(topoHome()); } catch (error) { return fail((error as Error).message); }
@@ -225,6 +230,35 @@ function filesOf(model: Model, format: ExportFormat): [string, string | Uint8Arr
 }
 
 /** `topo check`: problems in the workspace and, with --against, diagrams that no longer match it. */
+/** topo uuid: gives the workspace an identity that never changes, even when it is moved or renamed. */
+function uuidOf(workspace: string, io: Io, fail: (message: string) => number): number {
+  const model = loadWorkspace(workspace);
+  if (model.diagnostics.some((d) => d.code === 'workspace-not-found')) return fail(`no workspace found at ${workspace}`);
+  if (model.workspace.uuid !== undefined) {
+    io.out(model.workspace.uuid + '\n');
+    io.err('This workspace already has a uuid. It never changes, so nothing was written.\n');
+    return 0;
+  }
+  if (model.diagnostics.some((d) => d.severity === 'error')) return fail('the workspace has errors, so nothing was written. Run topo check, fix them, then try again.');
+  const root = model.files.find((f) => f.prefix === '' && f.file.statements.some((s) => s.type === 'element' && s.kind === 'workspace'));
+  const block = root?.file.statements.find((s): s is ElementStatement => s.type === 'element' && s.kind === 'workspace');
+  if (!root || !block) return fail('there is no workspace block to put the uuid in. Start the file with: workspace <id> "<title>"');
+  const id = randomUUID();
+  const line = `uuid "${id}"`;
+  const text = root.file.text;
+  let patched: string;
+  if (!block.body) patched = text.slice(0, block.headerEnd) + ` {\n  ${line}\n}` + text.slice(block.headerEnd);
+  else {
+    const after = block.body.open + 1;
+    const lineBreak = /^[ \t]*\r?\n/.test(text.slice(after));
+    patched = text.slice(0, after) + (lineBreak ? `\n  ${line}` : `\n  ${line}\n  `) + text.slice(after + (lineBreak ? 0 : /^[ \t]*/.exec(text.slice(after))![0].length));
+  }
+  writeFileSync(root.file.path, patched);
+  io.out(id + '\n');
+  io.err(`Added a uuid to ${root.file.path}. Commit it: it never changes.\n`);
+  return 0;
+}
+
 function checkWorkspace(workspace: string, values: { strict?: boolean; against?: string; format?: string }, io: Io, fail: (message: string) => number): number {
   const formats = values.format === 'all' ? EXPORT_FORMATS : values.format?.split(',') as ExportFormat[] | undefined;
   if (values.against !== undefined && !formats) return fail('--against needs --format, to say which formats to compare');

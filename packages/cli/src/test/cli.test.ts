@@ -539,3 +539,62 @@ describe('topo home', () => {
     assert.match(topo('--help').out, /topo home \[--init\]/);
   });
 });
+
+describe('topo uuid', () => {
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  const write = (dir: string, text: string) => { writeFileSync(join(dir, 'workspace.topo'), text); return join(dir, 'workspace.topo'); };
+
+  it('gives a workspace a new uuid in each way a workspace block can be written, and the workspace still checks clean', () => {
+    for (const header of ['workspace shop "Shop" {\n  version "1"\n}\n', 'workspace shop "Shop" {}\n', 'workspace shop "Shop"\n', 'workspace shop "Shop" { version "1" }\n', 'workspace shop "Shop" {\n}\n']) {
+      inTemp((dir) => {
+        const file = write(dir, header + '\nperson buyer "Buyer"\n');
+        const r = topo('uuid', dir);
+        assert.equal(r.code, 0, header);
+        const id = r.out.trim();
+        assert.match(id, UUID);
+        const text = readFileSync(file, 'utf8');
+        assert.ok(text.includes(`uuid "${id}"`), header);
+        assert.ok(text.includes('person buyer "Buyer"'), 'the rest of the file stays');
+        assert.match(r.err, /Added a uuid/);
+        const checked = topo('check', dir);
+        assert.equal(checked.code, 0, header + checked.out);
+      });
+    }
+  });
+
+  it('never changes a uuid that is already there: it prints it and leaves the file alone', () => {
+    inTemp((dir) => {
+      const text = 'workspace shop "Shop" {\n  uuid "3F2B8C1E-5D4A-4E6B-9C7D-1A2B3C4D5E6F"\n}\n';
+      const file = write(dir, text);
+      const r = topo('uuid', dir);
+      assert.equal(r.code, 0);
+      assert.equal(r.out, '3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f\n');
+      assert.match(r.err, /already/);
+      assert.equal(readFileSync(file, 'utf8'), text);
+    });
+  });
+
+  it('refuses, and leaves the file alone, when there is no workspace block, no workspace, or an error', () => {
+    inTemp((dir) => {
+      const text = 'person buyer "Buyer"\n';
+      const file = write(dir, text);
+      const r = topo('uuid', dir);
+      assert.equal(r.code, 1);
+      assert.match(r.err, /no workspace block/);
+      assert.equal(readFileSync(file, 'utf8'), text);
+    });
+    inTemp((dir) => {
+      const r = topo('uuid', dir);
+      assert.equal(r.code, 1);
+      assert.match(r.err, /no workspace/i);
+    });
+    inTemp((dir) => {
+      const text = 'workspace shop "Shop" {\n  uuid "nope"\n}\n';
+      const file = write(dir, text);
+      const r = topo('uuid', dir);
+      assert.equal(r.code, 1);
+      assert.match(r.err, /topo check/);
+      assert.equal(readFileSync(file, 'utf8'), text);
+    });
+  });
+});
