@@ -196,6 +196,8 @@ export interface WorkspaceInfo {
   id?: string;
   title?: string;
   version?: string;
+  /** The workspace's permanent identity, from `uuid "…"` in the workspace block, in lower case. It never changes, so a tool can find the workspace again after its files are renamed or moved. */
+  uuid?: string;
   /** Folder of the author's own icon files, from `icons "./icons"` in the workspace block. */
   icons?: string;
   root: string;
