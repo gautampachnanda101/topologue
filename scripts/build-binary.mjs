@@ -50,11 +50,15 @@ try {
     const { version } = JSON.parse(readFileSync(join(repo, 'packages/cli/package.json'), 'utf8'));
     mkdirSync(npmAt, { recursive: true });
     await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', target: 'node22', minify: true, outfile: join(npmAt, 'topo.cjs'), banner: { js: '#!/usr/bin/env node' }, logLevel: 'warning' });
+    // the library: `require('@gpachnanda/topologue')` gives render(), which draws a workspace from text. It runs nothing on load.
+    const lib = join(work, 'topologue-lib.mjs');
+    writeFileSync(lib, `export { render } from ${JSON.stringify(join(repo, 'packages/cli/dist/render.js'))};\n`);
+    await build({ entryPoints: [lib], bundle: true, platform: 'node', format: 'cjs', target: 'node22', minify: true, outfile: join(npmAt, 'topologue.cjs'), logLevel: 'warning' });
     copyFileSync(join(repo, 'LICENSE'), join(npmAt, 'LICENSE'));
     writeFileSync(join(npmAt, 'package.json'), JSON.stringify({
       name: '@gpachnanda/topologue', version, description: 'Describe your software in plain text; get diagrams and documents', license: 'BUSL-1.1',
       homepage: 'https://gautampachnanda101.github.io/topologue/', repository: { type: 'git', url: 'git+https://github.com/gautampachnanda101/topologue.git' },
-      bin: { topo: 'topo.cjs' }, files: ['topo.cjs', 'LICENSE'], engines: { node: '>=22.8' },
+      main: 'topologue.cjs', bin: { topo: 'topo.cjs' }, files: ['topo.cjs', 'topologue.cjs', 'LICENSE'], engines: { node: '>=22.8' },
     }, null, 2) + '\n');
     console.log(npmAt);
     process.exit(0);
