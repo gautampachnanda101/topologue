@@ -643,3 +643,24 @@ describe('topo check --against and the manifest', () => {
     assert.equal(topo('check', security, '--against', out, '--format', 'svg').code, 0);
   }));
 });
+
+describe('topo export and the missing uuid', () => {
+  const make = (dir: string, header: string) => { writeFileSync(join(dir, 'workspace.topo'), header + '\nperson buyer "Buyer"\n'); return dir; };
+
+  it('suggests topo uuid when a workspace exported to a folder has none, and says nothing when it has one', () => inTemp((dir) => {
+    mkdirSync(join(dir, 'a'));
+    const ws = make(join(dir, 'a'), 'workspace shop "Shop"');
+    const without = topo('export', ws, '--format', 'svg', '--out', join(dir, 'out1'));
+    assert.equal(without.code, 0, without.err);
+    assert.match(without.err, /topo uuid/);
+    assert.equal(topo('uuid', ws).code, 0);
+    const withIt = topo('export', ws, '--format', 'svg', '--out', join(dir, 'out2'));
+    assert.doesNotMatch(withIt.err, /topo uuid/);
+  }));
+
+  it('does not suggest it when nothing is written to a folder', () => inTemp((dir) => {
+    mkdirSync(join(dir, 'a'));
+    make(join(dir, 'a'), 'workspace shop "Shop"');
+    assert.doesNotMatch(topo('export', join(dir, 'a'), '--format', 'mermaid').err, /topo uuid/);
+  }));
+});
