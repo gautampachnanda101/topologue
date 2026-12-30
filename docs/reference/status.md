@@ -17,6 +17,7 @@ We would rather you know now.
 - Security and Infrastructure pictures, and `topo import` for CycloneDX and SPDX bills of materials in JSON (see [the guide](../guides/security-and-supply-chain.md)). Tested by scripts, not yet checked with real bills from real tools, and not in a real diagram tool.
 - Writing bills of materials from the model, a picture of each bill of materials, and a **Compliance** board with red, amber and green for every system, team and organisation, from your rules and data (see [the guide](../guides/compliance.md)). The bills have not been run through a real scanner.
 - Backstage import, and Structurizr and LikeC4 export. The Backstage export names the workspace `uuid` in `topologue.dev/workspace` on every entity.
+- `topo scan`, which finds the workspaces under a folder and says which lack a uuid or a current export.
 - `topo uuid`, and `manifest.json` beside every export folder, which `topo check --against` compares. Tested by scripts; the Backstage plugin that reads them is not built yet.
 - Several hundred AWS, Azure and Google Cloud service names, and your own icon folder.
 

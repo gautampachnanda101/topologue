@@ -664,3 +664,75 @@ describe('topo export and the missing uuid', () => {
     assert.doesNotMatch(topo('export', join(dir, 'a'), '--format', 'mermaid').err, /topo uuid/);
   }));
 });
+
+describe('topo scan', () => {
+  const U1 = '3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f', U2 = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+  const tree = (dir: string, files: Record<string, string>) => {
+    for (const [path, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, path)), { recursive: true }); writeFileSync(join(dir, path), text); }
+  };
+  const ws = (id: string, uuid?: string) => `workspace ${id} "${id}"${uuid ? ` {\n  uuid "${uuid}"\n}` : ''}\n\nperson buyer "Buyer"\n`;
+
+  it('lists each workspace with its uuid and export, and says what each is missing', () => inTemp((dir) => {
+    tree(dir, { 'a/workspace.topo': ws('alpha', U1), 'b/workspace.topo': ws('beta'), 'c/workspace.topo': ws('gamma', U2),
+      'node_modules/x/workspace.topo': ws('ignored'), '.hidden/workspace.topo': ws('hidden') });
+    assert.equal(topo('export', join(dir, 'a'), '--format', 'svg', '--out', join(dir, 'a/out')).code, 0);
+    assert.equal(topo('export', join(dir, 'c'), '--format', 'svg', '--out', join(dir, 'c/out')).code, 0);
+    assert.equal(topo('export', join(dir, 'a'), '--format', 'svg', '--out', join(dir, 'a/second')).code, 0);
+    appendFileSync(join(dir, 'c/workspace.topo'), '\nperson seller "Seller"\n');
+    const r = topo('scan', dir);
+    assert.equal(r.code, 0, r.err + r.out);
+    assert.match(r.out, new RegExp(`^a  alpha  ${U1}\\n  export a/out: current\\n  export a/second: current`, 'm'));
+    assert.match(r.out, /^b {2}beta {2}no uuid$/m);
+    assert.match(r.out, /^warning: b: no uuid; run topo uuid b$/m);
+    assert.match(r.out, /^warning: b: no export; run topo export b /m);
+    assert.match(r.out, /^ {2}export c\/out: out of date$/m);
+    assert.match(r.out, /^warning: c\/out: out of date; run topo export again$/m);
+    assert.doesNotMatch(r.out, /ignored|hidden/);
+    assert.match(r.out, /^3 workspaces, 0 errors, 3 warnings$/m);
+    assert.equal(topo('scan', dir, '--strict').code, 1);
+  }));
+
+  it('fails on two workspaces with one uuid, and on a workspace with errors, and says what is not ours', () => inTemp((dir) => {
+    tree(dir, { 'a/workspace.topo': ws('alpha', U1), 'copy/workspace.topo': ws('alpha', U1), 'bad/workspace.topo': ws('bad', U2) + 'nowhere -> gone "x"\n',
+      'nb/workspace.topo': 'person lone "Lone"\n', 'w/manifest.json': '{}', 'v/manifest.json': '{"schema":"topologue-manifest/1"}', 'x/manifest.json': '{"schema":"other/1"}', 'y/manifest.json': 'not json', 'z/manifest.json': '{"schema":"topologue-manifest/1","source":{"root":"../nothing"}}' });
+    const r = topo('scan', dir);
+    assert.equal(r.code, 1);
+    assert.match(r.out, new RegExp(`^error: the uuid ${U1} is in a and copy; a copied folder keeps it`, 'm'));
+    assert.match(r.out, /^error: bad: the workspace has \d+ errors?; run topo check$/m);
+    assert.match(r.out, /^warning: z\/manifest\.json: an export of a workspace that is not under here$/m);
+    assert.match(r.out, /^nb {2}\(no id\) {2}no uuid$/m);
+    assert.doesNotMatch(r.out, /[vwxy]\/manifest/);
+  }));
+
+  it('says it cannot tell whether an export is current when the workspace has errors', () => inTemp((dir) => {
+    tree(dir, { 'a/workspace.topo': ws('alpha', U1) });
+    assert.equal(topo('export', join(dir, 'a'), '--format', 'svg', '--out', join(dir, 'a/out')).code, 0);
+    appendFileSync(join(dir, 'a/workspace.topo'), 'nowhere -> gone "x"\n');
+    assert.match(topo('scan', dir).out, /^ {2}export a\/out: cannot tell$/m);
+  }));
+
+  it('works on an empty folder, and refuses a path that is not a folder', () => inTemp((dir) => {
+    const r = topo('scan', dir);
+    assert.equal(r.code, 0);
+    assert.match(r.out, /^0 workspaces, 0 errors, 0 warnings$/m);
+    assert.match(topo('scan', join(dir, 'nope')).err, /is not a folder/);
+    writeFileSync(join(dir, 'f'), 'x');
+    assert.match(topo('scan', join(dir, 'f')).err, /is not a folder/);
+    tree(dir, { 'one/workspace.topo': ws('one', U1) });
+    assert.match(topo('scan', dir).out, /^1 workspace, 0 errors, 1 warning$/m);
+    assert.match(topo('scan', dir, '--strict').err, /--strict: 1 warning found/);
+  }));
+
+  it('names a workspace at the folder itself with a dot', () => inTemp((dir) => {
+    tree(dir, { 'workspace.topo': ws('root', U1) });
+    assert.match(topo('scan', dir).out, new RegExp(`^\\.  root  ${U1}$`, 'm'));
+  }));
+
+  it('counts one error as one error', () => inTemp((dir) => {
+    tree(dir, { 'c/workspace.topo': ws('c', U1) + 'buyer -> gone "x"\n' });
+    const r = topo('scan', dir);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /^1 workspace, 1 error, 1 warning$/m);
+    assert.match(r.err, /1 error found/);
+  }));
+});
